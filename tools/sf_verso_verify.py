@@ -7,8 +7,8 @@
 Usage:
     uv run tools/sf_verso_verify.py secf        # one or more volumes
 
-Needs books/<volume>/_out/html-multi and html-single, made by
-`lake exe <volume> --depth 2 --with-html-single` in books/<volume>/.
+Needs books/coq/<volume>/_out/html-multi and html-single, made by
+`lake exe <volume> --depth 2 --with-html-single` in books/coq/<volume>/.
 Also checks that no id occurs twice on a page.
 """
 

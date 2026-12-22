@@ -1,4 +1,4 @@
-"""A whole volume as a Verso book: ``books/<volume>/``.
+"""A whole volume as a Verso book: ``books/coq/<volume>/``.
 
 Every file of the book is computed here, as text, so that the same inputs
 always give the same bytes.  ``book_files`` builds them in memory;
@@ -22,12 +22,10 @@ from .build_chapter import TranslationError, read_translations, render_all
 from .common import (
     BOOKS_DIR,
     ORIGINAL_DIR,
-    RIGHTS,
     ROOT_DIR,
     SERIES_TITLE_EN,
     SERIES_TITLE_KO,
     SITE_URL,
-    TRANSLATOR,
     VOLUMES,
     chapter_work_dir,
     read_json,
@@ -74,8 +72,13 @@ from .verso_markup import (
 from .volume import VolumeInfo, load_volume_info
 
 SUPPORT_DIR = ROOT_DIR / "sfverso"
-SUPPORT_PATH = "../../sfverso"
+# The shared package from a book's directory, books/coq/<volume>/
+SUPPORT_PATH = "../../../sfverso"
 PACKAGES_DIR = f"{SUPPORT_PATH}/.lake/packages"
+# verso-press's export step, which writes _out/verso-press/pages.json for
+# verso-press to read; sfverso requires its package, verso-press-export
+EXPORT_MODULE = "VersoPressExport"
+EXPORT_STEP = "VersoPress.Export.step"
 FIGURES_DIR = "figures"
 MAIN_MODULE = "Main"
 LINKS_MODULE = "CoqLinks"
@@ -100,17 +103,16 @@ NUMBER_FALSE = ("number", "false")
 SVG_SIZE_ATTRIBUTES = ("width", "height")
 COMMENT_KIND = "comment"
 DOUBLED_NEWLINES_RE = re.compile(r"\n{2,}")
-COLLECTION_NAME = "software-foundations-ko"
-COLLECTION_DESCRIPTION = "Software Foundations 전 권의 한국어 번역"
-# The repository's address: verso-press makes the EPUBs' identifiers of it
-REPOSITORY_URL = "https://github.com/2chanhaeng/software-foundation-ko"
-# The covers are kept by hand in books/, not generated: in books/<volume>/,
-# and in books/ for all volumes together, the drawing cover.svg, which the
-# EPUBs and PDFs take as it is.  Its background photograph is inside it, as
-# a data: address, so that the drawing stays whole where reading systems
-# draw it as an image (an SVG drawn as an image loads no other file).  The
-# converter only names the covers in verso-press.toml and checks that they
-# are there and use no other file.
+# verso-press.toml publishes this edition and the Lean edition (books/lean/)
+# and is kept by hand; the converter checks only this edition's volume in it
+PRESS_CONFIG = ROOT_DIR / "verso-press.toml"
+# The covers are kept by hand in books/coq/, not generated: in
+# books/coq/<volume>/, and in books/coq/ for all volumes together, the
+# drawing cover.svg, which the EPUBs and PDFs take as it is.  Its background
+# photograph is inside it, as a data: address, so that the drawing stays
+# whole where reading systems draw it as an image (an SVG drawn as an image
+# loads no other file).  The converter only checks that they are there and
+# use no other file, and that verso-press.toml names the one of all volumes.
 COVER_FILE = "cover.svg"
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 HREF_ATTRIBUTES = ("href", XLINK_HREF, "src")
@@ -163,7 +165,7 @@ class ChapterResult:
 
 @dataclass(frozen=True)
 class Book:
-    """All files of a book (paths relative to ``books/<volume>``)."""
+    """All files of a book (paths relative to ``books/coq/<volume>``)."""
 
     volume: str
     files: Mapping[str, bytes]
@@ -541,6 +543,7 @@ def main_module(volume: str) -> str:
     root = MODULE_ROOTS[volume]
     return (
         "import VersoManual\n"
+        f"import {EXPORT_MODULE}\n"
         f"import {root}\n\n"
         "open Verso.Genre Manual\n\n"
         "/-- verso-press asks for the multi-page and single-page HTML. -/\n"
@@ -549,7 +552,10 @@ def main_module(volume: str) -> str:
         "  emitHtmlSingle := .no\n"
         "  emitHtmlMulti := .immediately\n"
         "  htmlDepth := 2\n\n"
+        "/-- The export step comes last: it writes the pages for verso-press\n"
+        "after Verso has written the HTML. -/\n"
         f"def main := manualMain (%doc {root}) (config := config)\n"
+        f"  (extraSteps := [{EXPORT_STEP}])\n"
     )
 
 
@@ -570,12 +576,16 @@ def lakefile(volume: str) -> str:
 
 
 def manifest(volume: str) -> str:
-    """The Lake manifest, as Lake itself writes it for this layout."""
+    """The Lake manifest, as Lake itself writes it for this layout: the
+    packages of sfverso's manifest, inherited, with the directories of its
+    path packages (verso-press-export) joined to sfverso's, unnormalized."""
     support = (SUPPORT_DIR / "lake-manifest.json").read_text(encoding="utf-8")
     start = support.index("[{") + 1
     end = support.rindex("}]") + 1
-    packages = support[start:end].replace(
-        '"inherited": false', '"inherited": true'
+    packages = (
+        support[start:end]
+        .replace('"inherited": false', '"inherited": true')
+        .replace('"dir": "', f'"dir": "{SUPPORT_PATH}/')
     )
     return (
         '{"version": "1.3.0",\n'
@@ -747,8 +757,9 @@ def cover_directories() -> tuple[Path, ...]:
 
 
 def cover_paths() -> tuple[Path, ...]:
-    """Every cover that verso-press.toml names, in the order of
-    ``cover_directories``."""
+    """Every cover kept in books/coq/, in the order of
+    ``cover_directories``: the last, of all volumes together, is the one
+    that verso-press.toml names."""
     return tuple(directory / COVER_FILE for directory in cover_directories())
 
 
@@ -862,44 +873,38 @@ def root_relative(path: Path) -> str:
     return path.relative_to(ROOT_DIR).as_posix()
 
 
-def toml_strings(values: tuple[str, ...]) -> str:
-    return "[" + ", ".join(lean_string(value) for value in values) + "]"
-
-
-def book_settings(key: str) -> str:
-    """The ``[books."PATH"]`` table of a volume: its cover."""
-    path = f"{BOOKS_DIR.name}/{key}"
-    return (
-        f"[books.{lean_string(path)}]\n"
-        f"cover = {lean_string(root_relative(BOOKS_DIR / key / COVER_FILE))}"
-        "\n\n"
+def volume_tables(config: Mapping) -> tuple[Mapping, ...]:
+    """The entries of verso-press.toml's ``volumes`` (a path, or a list of
+    paths and tables), each as a table."""
+    volumes = config.get("volumes", ())
+    entries = (volumes,) if isinstance(volumes, str) else tuple(volumes)
+    return tuple(
+        entry if isinstance(entry, Mapping) else {"path": entry}
+        for entry in entries
     )
 
 
-def press_config() -> str:
-    """verso-press.toml: each volume on its own, then all of them combined."""
-    keys = tuple(volume.key for volume in VOLUMES)
-    books = "".join(f'  "{BOOKS_DIR.name}/{key}",\n' for key in keys)
-    combined = (
-        f'  {{ path = "{BOOKS_DIR.name}/", name = "{COLLECTION_NAME}", '
-        f"title = {lean_string(SERIES_TITLE_KO)}, "
-        f"description = {lean_string(COLLECTION_DESCRIPTION)}, "
-        f"order = {toml_strings(keys)}, "
-        f"cover = {lean_string(root_relative(BOOKS_DIR / COVER_FILE))} }},\n"
+def press_problems(config: Mapping) -> tuple[str, ...]:
+    """Why verso-press.toml (parsed) does not publish the books as one
+    combined volume, in the order of the volumes and with the cover of
+    them all.  The rest of the file is not the converter's."""
+    path = root_relative(BOOKS_DIR)
+    tables = tuple(
+        table
+        for table in volume_tables(config)
+        if str(table.get("path", "")).rstrip("/") == path
     )
-    return (
-        "# The seven volumes of the Korean Software Foundations, published\n"
-        "# by "
-        "verso-press (https://github.com/2chanhaeng/verso-press).\n"
-        "# Generated by tools/sf_verso.py.\n\n"
-        'lang = "ko"\n'
-        f"repository = {lean_string(REPOSITORY_URL)}\n"
-        f"volumes = [\n{books}{combined}]\n\n"
-        f"{''.join(map(book_settings, keys))}"
-        "[site]\n"
-        f"title = {lean_string(SERIES_TITLE_KO)}\n"
-        f"description = {lean_string(COLLECTION_DESCRIPTION)}\n\n"
-        "[epub]\n"
-        f"translators = {toml_strings((TRANSLATOR,))}\n"
-        f"rights = {lean_string(RIGHTS)}\n"
+    if len(tables) != 1:
+        return (
+            f"volumes names {path}/ {len(tables)} times; it must name it once",
+        )
+    (table,) = tables
+    expected = (
+        ("order", [volume.key for volume in VOLUMES]),
+        ("cover", root_relative(BOOKS_DIR / COVER_FILE)),
+    )
+    return tuple(
+        f"the volume {path}/ has {key} = {table.get(key)!r}, not {value!r}"
+        for key, value in expected
+        if table.get(key) != value
     )

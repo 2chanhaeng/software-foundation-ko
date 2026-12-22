@@ -2,43 +2,46 @@
 # requires-python = ">=3.12"
 # dependencies = ["lxml"]
 # ///
-"""Generate the Verso books (books/<volume>/) from the translation.
+"""Generate the Verso books of the Coq edition (books/coq/<volume>/) from
+the translation.
 
 Usage:
     uv run tools/sf_verso.py                 # every volume
     uv run tools/sf_verso.py secf plf        # selected volumes
-    uv run tools/sf_verso.py --check secf    # compare with books/ on disk
+    uv run tools/sf_verso.py --check secf    # compare with books/coq/
 
 Reads work/<volume>/<chapter>/ (skeleton, segments, ko/), the original
 pages in original/<volume>/ (identifier links of the code, authors,
 versions, licence) and images/<volume>/roadmap.svg, and writes
-books/<volume>/ and verso-press.toml.  Every run also checks that no
-segment, word or code link was lost, and that the covers that
-verso-press.toml names are in books/: cover.svg in books/<volume>/ and
-books/, each holding its photograph and referring to no other file.  The
-covers are kept by hand and never written or removed here.  With --check
-nothing is written and the files on disk must equal what would be
-generated.
+books/coq/<volume>/.  Every run also checks that no segment, word or code
+link was lost; that the covers in books/coq/ (cover.svg in
+books/coq/<volume>/ and books/coq/) hold their photographs and refer to no
+other file; and that verso-press.toml publishes books/coq/ as one volume,
+in the order of the volumes and with the cover books/coq/cover.svg.  The
+covers and verso-press.toml, which also publishes the Lean edition, are
+kept by hand and never written here.  With --check nothing is written and
+the files on disk must equal what would be generated.
 """
 
 import sys
+import tomllib
 
 from sfko.build_chapter import TranslationError
 from sfko.common import ROOT_DIR, VOLUMES
 from sfko.verso_book import (
     BOOKS_DIR,
+    PRESS_CONFIG,
     Book,
     book_files,
     cover_paths,
     cover_problems,
-    press_config,
+    press_problems,
     write_book,
 )
 from sfko.verso_check import ChapterReport, check_book
 from sfko.verso_code import ConversionError
 
 CHECK_FLAG = "--check"
-PRESS_CONFIG = ROOT_DIR / "verso-press.toml"
 
 
 def stale_files(book: Book) -> tuple[str, ...]:
@@ -92,8 +95,9 @@ def run(volume: str, check_only: bool) -> bool:
     ok = report(volume, check_book(book))
     if check_only:
         stale = stale_files(book)
+        directory = (BOOKS_DIR / volume).relative_to(ROOT_DIR)
         for path in stale:
-            print(f"  DIFFERS books/{volume}/{path}")
+            print(f"  DIFFERS {directory.as_posix()}/{path}")
         ok = ok and not stale
     else:
         directory = write_book(book)
@@ -114,21 +118,27 @@ def covers_present() -> bool:
     return not problems
 
 
+def press_configured() -> bool:
+    """Whether verso-press.toml publishes the books as one volume; says
+    why not."""
+    try:
+        config = tomllib.loads(PRESS_CONFIG.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        problems = (str(error),)
+    else:
+        problems = press_problems(config)
+    for problem in problems:
+        print(f"PRESS {PRESS_CONFIG.relative_to(ROOT_DIR)}: {problem}")
+    return not problems
+
+
 def main(argv: list[str]) -> int:
     check_only = CHECK_FLAG in argv
-    names = [arg for arg in argv if arg != CHECK_FLAG]
-    volumes = names or [volume.key for volume in VOLUMES]
-    results = [run(volume, check_only) for volume in volumes]
-    config = press_config().encode("utf-8")
-    if check_only:
-        same = PRESS_CONFIG.exists() and PRESS_CONFIG.read_bytes() == config
-        results.append(same)
-        if not same:
-            print(f"DIFFERS {PRESS_CONFIG.relative_to(ROOT_DIR)}")
-    else:
-        PRESS_CONFIG.write_bytes(config)
-    results.append(covers_present())
-    return 0 if all(results) else 1
+    names = tuple(arg for arg in argv if arg != CHECK_FLAG)
+    volumes = names or tuple(volume.key for volume in VOLUMES)
+    results = tuple(run(volume, check_only) for volume in volumes)
+    checks = (press_configured(), covers_present())
+    return 0 if all((*results, *checks)) else 1
 
 
 if __name__ == "__main__":

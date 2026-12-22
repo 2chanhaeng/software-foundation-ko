@@ -1,10 +1,18 @@
-# Builds the eight EPUBs from the committed translations and publishes them
-# as assets of a GitHub Release.  EPUB files are never committed.
+# Builds the two combined volumes of verso-press.toml with verso-press
+# (https://github.com/2chanhaeng/verso-press) and publishes their EPUB and PDF
+# files as assets of a GitHub Release.  The files are never committed:
+#
+#   software-foundations-ko-coq.epub, .pdf, -dark.pdf    Coq (Rocq) edition, books/coq/
+#   software-foundations-ko-lean.epub, .pdf, -dark.pdf   Lean edition, books/lean/
 #
 # - Pushing a tag such as v1.0.0 creates (or updates) the release of that tag.
-# - Running the workflow by hand only builds, and keeps the EPUBs as a
+# - Running the workflow by hand only builds, and keeps the files as a
 #   workflow artifact for checking before a release.
-name: Release EPUBs
+#
+# The Lean builds (.lake) are cached per edition.  A tag's run can restore the
+# caches of the default branch but not those of another tag, so a run by hand
+# on main before tagging also spares the release most of the Lean build.
+name: Release EPUBs and PDFs
 
 on:
   push:
@@ -17,54 +25,128 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # The .lake directories of each edition's Lean projects: the shared
+      # package (with Verso and its dependencies) and every book
+      COQ_LAKE: |
+        sfverso/.lake
+        sfverso/verso-press-export/.lake
+        books/coq/*/.lake
+      LEAN_LAKE: |
+        books/lean/*/.lake
     steps:
+      # The token stays out of .git, where the Lean builds could read it
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@v6
-
-      - name: Download the original volumes
-        run: uv run tools/sf_fetch.py
 
       - name: Run tests
         run: uv run --with lxml --with pytest pytest tools/tests -q
 
-      - name: Build chapter EPUBs
-        run: uv run tools/sf_build_chapter.py
+      # Each edition's cache depends on its toolchains and dependencies; the
+      # commit in the key keeps the latest books, and a restore goes no further
+      # back than the same toolchains and dependencies
+      - id: lake
+        name: Key the Lean builds
+        env:
+          COQ: ${{ hashFiles('sfverso/lean-toolchain', 'sfverso/lake-manifest.json', 'sfverso/verso-press-export/lean-toolchain', 'sfverso/verso-press-export/lake-manifest.json', 'books/coq/*/lean-toolchain', 'books/coq/*/lake-manifest.json') }}
+          LEAN: ${{ hashFiles('books/lean/*/lean-toolchain', 'books/lean/*/lake-manifest.json') }}
+        run: |
+          echo "coq=lake-coq-$RUNNER_OS-$RUNNER_ARCH-$COQ" >> "$GITHUB_OUTPUT"
+          echo "lean=lake-lean-$RUNNER_OS-$RUNNER_ARCH-$LEAN" >> "$GITHUB_OUTPUT"
 
-      - name: Merge volumes and the all-in-one edition
-        run: uv run tools/sf_merge.py
+      - id: restore-coq
+        name: Restore the Lean builds of the Coq edition
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.COQ_LAKE }}
+          key: ${{ steps.lake.outputs.coq }}-${{ github.sha }}
+          restore-keys: ${{ steps.lake.outputs.coq }}-
 
-      - name: Check EPUB structure
-        run: uv run tools/sf_check.py
+      - id: restore-lean
+        name: Restore the Lean builds of the Lean edition
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.LEAN_LAKE }}
+          key: ${{ steps.lake.outputs.lean }}-${{ github.sha }}
+          restore-keys: ${{ steps.lake.outputs.lean }}-
+
+      # Installs elan, builds verso-press itself (cached by the action), and
+      # runs verso-press build: lake exe BOOK --depth 2 --with-html-single in
+      # each book, one at a time, in the order of the volumes (lf, hl, ts in
+      # the Lean edition)
+      - name: Build the books with Lean
+        uses: 2chanhaeng/verso-press@v1
+        with:
+          commands: build
+
+      - name: Save the Lean builds of the Coq edition
+        if: steps.restore-coq.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.COQ_LAKE }}
+          key: ${{ steps.restore-coq.outputs.cache-primary-key }}
+
+      - name: Save the Lean builds of the Lean edition
+        if: steps.restore-lean.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.LEAN_LAKE }}
+          key: ${{ steps.restore-lean.outputs.cache-primary-key }}
+
+      # Pygments for the Coq code and the runner's Google Chrome for printing
+      # come with the action; the Korean PDFs need CJK fonts.  The release
+      # notes are written on every run, so that a broken template shows
+      # before a release.
+      - id: books
+        name: Make the EPUB and PDF files
+        uses: 2chanhaeng/verso-press@v1
+        with:
+          commands: epub pdf
+          apt-packages: fonts-noto-cjk
+          epubcheck: false
+          release-notes: true
+          release-notes-template: .github/release-notes.md
 
       # Informational only: a finding here does not block the release.
+      # EPUBCheck is the version that verso-press checks its EPUBs with.
       - name: Validate with W3C EPUBCheck
         continue-on-error: true
+        env:
+          DIST: ${{ steps.books.outputs.dist-directory }}
+          EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
         run: |
           curl -sSfL -o "$RUNNER_TEMP/epubcheck.zip" \
-            https://github.com/w3c/epubcheck/releases/download/v5.2.1/epubcheck-5.2.1.zip
+            https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/epubcheck.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
           status=0
-          for book in dist/*.epub; do
-            java -jar "$RUNNER_TEMP/epubcheck-5.2.1/epubcheck.jar" "$book" || status=1
+          for book in "$DIST"/*.epub; do
+            java -jar "$RUNNER_TEMP/epubcheck-5.4.0/epubcheck.jar" "$book" || status=1
           done
           exit "$status"
 
-      - name: Keep EPUBs as a workflow artifact
+      - name: Keep the files as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: epubs
-          path: dist/*.epub
+          name: books
+          path: ${{ steps.books.outputs.files }}
+          if-no-files-found: error
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          NOTES: ${{ steps.books.outputs.release-notes }}
+          DIST: ${{ steps.books.outputs.dist-directory }}
         run: |
           sed "s#{{REPO_URL}}#$GITHUB_SERVER_URL/$GITHUB_REPOSITORY#g" \
-            .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+            "$NOTES" > "$RUNNER_TEMP/notes.md"
           gh release view "$TAG" >/dev/null 2>&1 ||
             gh release create "$TAG" --title "$TAG" \
               --notes-file "$RUNNER_TEMP/notes.md"
-          gh release upload "$TAG" dist/*.epub --clobber
+          gh release upload "$TAG" "$DIST"/*.epub "$DIST"/*.pdf --clobber

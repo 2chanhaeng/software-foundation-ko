@@ -2,8 +2,8 @@
 # requires-python = ">=3.12"
 # dependencies = ["lxml", "pillow"]
 # ///
-"""Render every books/<key>/cover.svg (and books/cover.svg) into the
-cover.jpg beside it.
+"""Render every books/coq/<key>/cover.svg (and books/coq/cover.svg) into
+the cover.jpg beside it.
 
 Usage:
     uv run tools/sf_cover.py
@@ -11,8 +11,8 @@ Usage:
 The SVG covers are the sources; the EPUBs and PDFs take a bitmap, which
 e-reader libraries want for their thumbnails, so a JPEG rendering of each
 cover is kept next to it.  Run this after editing a cover.  It needs
-Inkscape on PATH and a Korean font; the background photos are the
-cover-photo.jpg beside the drawings.
+Inkscape on PATH and a Korean font; the background photos are embedded
+in the SVGs themselves (as data: URIs), so no other file is read.
 """
 
 import subprocess

@@ -4,6 +4,7 @@ Run from the project root:
     uv run --with lxml --with pytest pytest tools/tests
 """
 
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -17,9 +18,16 @@ from lxml import etree  # noqa: E402
 
 from sfko.verso_book import (  # noqa: E402
     BOOKS_DIR,
+    PRESS_CONFIG,
+    SUPPORT_DIR,
+    SUPPORT_PATH,
     cover_paths,
     cover_problems,
-    press_config,
+    lakefile,
+    main_module,
+    manifest,
+    press_problems,
+    read_svg,
     reference_problems,
     restore_pre_indent,
     single_spaced,
@@ -573,31 +581,87 @@ def test_repeated_ids_of_a_page() -> None:
 # --------------------------------------------------------------------------
 
 
-def test_press_config_names_repository_and_covers() -> None:
-    config = tomllib.loads(press_config())
-    assert config["repository"].startswith("https://github.com/")
-    books = config["books"]
-    assert {path: table["cover"] for path, table in books.items()} == {
-        f"books/{key}": f"books/{key}/cover.svg"
-        for key in ("lf", "plf", "vfa", "qc", "vc", "slf", "secf")
+def coq_volume(**changes: object) -> dict:
+    """The Coq edition's entry of verso-press.toml's volumes."""
+    return {
+        "path": "books/coq/",
+        "name": "software-foundations-ko-coq",
+        "order": ["lf", "plf", "vfa", "qc", "vc", "slf", "secf"],
+        "cover": "books/coq/cover.svg",
+        **changes,
     }
-    combined = config["volumes"][-1]
-    assert combined["path"] == "books/"
-    assert combined["cover"] == "books/cover.svg"
 
 
-def test_cover_paths_are_those_of_the_config() -> None:
-    config = tomllib.loads(press_config())
-    named = (
-        *(table["cover"] for table in config["books"].values()),
-        config["volumes"][-1]["cover"],
+def test_the_books_are_in_books_coq() -> None:
+    root = BOOKS_DIR.parents[1]
+    assert BOOKS_DIR.relative_to(root).as_posix() == "books/coq"
+    assert (BOOKS_DIR / "lf" / SUPPORT_PATH).resolve() == SUPPORT_DIR
+
+
+def test_lakefile_shares_the_support_package() -> None:
+    text = lakefile("lf")
+    assert 'packagesDir := "../../../sfverso/.lake/packages"' in text
+    assert 'require sfverso from "../../../sfverso"' in text
+
+
+def test_manifest_joins_inherited_paths_to_the_support_package() -> None:
+    text = manifest("lf")
+    entries = json.loads(text)["packages"]
+    assert entries[0]["dir"] == "../../../sfverso"
+    assert not entries[0]["inherited"]
+    assert all(entry["inherited"] for entry in entries[1:])
+    assert all(
+        entry["dir"].startswith("../../../sfverso/")
+        for entry in entries[1:]
+        if entry["type"] == "path"
     )
-    root = BOOKS_DIR.parent
-    assert (
-        tuple(path.relative_to(root).as_posix() for path in cover_paths())
-        == named
+
+
+def test_main_runs_the_export_step_last() -> None:
+    text = main_module("lf")
+    assert "import VersoPressExport\n" in text
+    assert text.rstrip().endswith("(extraSteps := [VersoPress.Export.step])")
+
+
+def test_press_problems_of_a_good_config() -> None:
+    config = {"volumes": ["books/lean/", coq_volume()]}
+    assert press_problems(config) == ()
+
+
+def test_press_problems_of_a_missing_volume() -> None:
+    (problem,) = press_problems({"volumes": "books/lean"})
+    assert "books/coq/ 0 times" in problem
+
+
+def test_press_problems_of_a_volume_named_twice() -> None:
+    config = {"volumes": [coq_volume(), "books/coq"]}
+    (problem,) = press_problems(config)
+    assert "books/coq/ 2 times" in problem
+
+
+def test_press_problems_of_a_wrong_order_and_cover() -> None:
+    volume = coq_volume(order=["plf", "lf"], cover="c.svg")
+    problems = press_problems({"volumes": [volume]})
+    assert len(problems) == 2
+    assert "order" in problems[0]
+    assert "cover" in problems[1]
+
+
+def test_press_problems_of_the_repository_config() -> None:
+    config = tomllib.loads(PRESS_CONFIG.read_text(encoding="utf-8"))
+    assert press_problems(config) == ()
+
+
+def test_cover_paths_end_with_that_of_the_config() -> None:
+    config = tomllib.loads(PRESS_CONFIG.read_text(encoding="utf-8"))
+    root = BOOKS_DIR.parents[1]
+    (volume,) = (
+        table
+        for table in config["volumes"]
+        if isinstance(table, dict) and table["path"] == "books/coq/"
     )
-    assert BOOKS_DIR / "cover.svg" in cover_paths()
+    assert cover_paths()[-1].relative_to(root).as_posix() == volume["cover"]
+    assert len(cover_paths()) == 8
 
 
 def test_svg_references_are_files_only() -> None:
@@ -687,3 +751,29 @@ def test_cover_problems_of_a_self_contained_cover(tmp_path: Path) -> None:
 
 def test_the_covers_are_self_contained() -> None:
     assert all(cover_problems(path) == () for path in cover_paths())
+
+
+def test_the_lean_edition_has_a_self_contained_cover_of_its_own() -> None:
+    config = tomllib.loads(PRESS_CONFIG.read_text(encoding="utf-8"))
+    (volume,) = (
+        table
+        for table in config["volumes"]
+        if isinstance(table, dict) and table["path"] == "books/lean/"
+    )
+    assert volume["cover"] == "books/lean/cover.svg"
+    cover = BOOKS_DIR.parents[1] / volume["cover"]
+    assert cover_problems(cover) == ()
+    svg = read_svg(cover)
+    text = "".join(svg.itertext())
+    assert svg.get("viewBox") == "0 0 1200 1600"
+    assert all(
+        words in text
+        for words in (
+            "소프트웨어 기초",
+            "Lean 판",
+            "논리적 기초",
+            "호어 논리",
+            "타입 시스템",
+            "비공식 한국어판",
+        )
+    )
