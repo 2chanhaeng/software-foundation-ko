@@ -1,0 +1,381 @@
+<chunk chapter="plf/LibTactics" n="5" of="11">
+<seg id="151" kind="h1">Introduction and Generalization</seg>
+<seg id="152" kind="h2">Introduction</seg>
+<seg id="153" kind="p"><c1>introv</c1> is used to name only non-dependent hypothesis.</seg>
+<seg id="154" kind="p">If <c1>introv</c1> is called on a goal of the form <c2>∀ x, H</c2>, it should introduce all the variables quantified with a <c3>∀</c3> at the head of the goal, but it does not introduce hypotheses that preceed an arrow constructor, like in <c4>P → Q</c4>.</seg>
+<seg id="155" kind="p">If <c1>introv</c1> is called on a goal that is not of the form <c2>∀ x, H</c2> nor <c3>P → Q</c3>, the tactic unfolds definitions until the goal takes the form <c4>∀ x, H</c4> or <c5>P → Q</c5>. If unfolding definitions does not produces a goal of this form, then the tactic <c6>introv</c6> does nothing at all.</seg>
+<code-context>
+(* introv_rec introduces all visible variables.
+
+   It does not try to unfold any definition. *)
+
+Ltac introv_rec :=
+
+  match goal with
+
+  | ⊢ ?P → ?Q ⇒ idtac
+
+  | ⊢ ∀ _, _ ⇒ intro; introv_rec
+
+  | ⊢ _ ⇒ idtac
+
+  end.
+
+(* introv_noarg forces the goal to be a ∀ or an →,
+
+   and then calls introv_rec to introduces variables
+
+   (possibly none, in which case introv is the same as hnf).
+
+   If the goal is not a product, then it does not do anything. *)
+
+Ltac introv_noarg :=
+
+  match goal with
+
+  | ⊢ ?P → ?Q ⇒ idtac
+
+  | ⊢ ∀ _, _ ⇒ introv_rec
+
+  | ⊢ ?G ⇒ hnf;
+
+     match goal with
+
+     | ⊢ ?P → ?Q ⇒ idtac
+
+     | ⊢ ∀ _, _ ⇒ introv_rec
+
+     end
+
+  | ⊢ _ ⇒ idtac
+
+  end.
+
+  (* simpler yet perhaps less efficient imlementation *)
+
+  Ltac introv_noarg_not_optimized :=
+
+    intro; match goal with H:_⊢_ ⇒ revert H end; introv_rec.
+
+(* introv_arg H introduces one non-dependent hypothesis
+
+   under the name H, after introducing the variables
+
+   quantified with a ∀ that preceeds this hypothesis.
+
+   This tactic fails if there does not exist a hypothesis
+
+   to be introduced. *)
+
+(* Note: __ in introv means "intros" *)
+
+Ltac introv_arg H :=
+
+  hnf; match goal with
+
+  | ⊢ ?P → ?Q ⇒ intros H
+
+… (생략: 코드 2124자)
+</code-context>
+<seg id="156" kind="comment">(* introv_rec introduces all visible variables.
+
+   It does not try to unfold any definition. *)</seg>
+<seg id="157" kind="comment">(* introv_noarg forces the goal to be a ∀ or an →,
+
+   and then calls introv_rec to introduces variables
+
+   (possibly none, in which case introv is the same as hnf).
+
+   If the goal is not a product, then it does not do anything. *)</seg>
+<seg id="158" kind="comment">(* simpler yet perhaps less efficient imlementation *)</seg>
+<seg id="159" kind="comment">(* introv_arg H introduces one non-dependent hypothesis
+
+   under the name H, after introducing the variables
+
+   quantified with a ∀ that preceeds this hypothesis.
+
+   This tactic fails if there does not exist a hypothesis
+
+   to be introduced. *)</seg>
+<seg id="160" kind="comment">(* Note: __ in introv means "intros" *)</seg>
+<seg id="161" kind="comment">(* introv I1 .. IN iterates introv Ik *)</seg>
+<seg id="162" kind="p"><c1>intros_all</c1> repeats <c2>intro</c2> as long as possible. Contrary to <c3>intros</c3>, it unfolds any definition on the way. Remark that it also unfolds the definition of negation, so applying <c4>intros_all</c4> to a goal of the form <c5>∀ x, P x → ¬Q</c5> will introduce <c6>x</c6> and <c7>P x</c7> and <c8>Q</c8>, and will leave <c9>False</c9> in the goal.</seg>
+<code-context>
+Tactic Notation "intros_all" :=
+
+  repeat intro.
+</code-context>
+<seg id="163" kind="p"><c1>intros_hnf</c1> introduces an hypothesis and sets in head normal form</seg>
+<code-context>
+Tactic Notation "intro_hnf" :=
+
+  intro; match goal with H: _ ⊢ _ ⇒ hnf in H end.
+</code-context>
+<seg id="164" kind="h2">Introduction using <c1>⇒</c1> and <c2>=&gt;&gt;</c2></seg>
+<code-context>
+(* ⇒ I1 .. IN is the same as intros I1 .. IN *)
+
+Ltac ltac_intros_post := idtac.
+
+Tactic Notation "=&gt;" :=
+
+  intros.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) :=
+
+  intros I1.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2) :=
+
+  intros I1 I2.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2)
+
+ simple_intropattern(I3) :=
+
+  intros I1 I2 I3.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2)
+
+ simple_intropattern(I3) simple_intropattern(I4) :=
+
+  intros I1 I2 I3 I4.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2)
+
+ simple_intropattern(I3) simple_intropattern(I4) simple_intropattern(I5) :=
+
+  intros I1 I2 I3 I4 I5.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2)
+
+ simple_intropattern(I3) simple_intropattern(I4) simple_intropattern(I5)
+
+ simple_intropattern(I6) :=
+
+  intros I1 I2 I3 I4 I5 I6.
+
+Tactic Notation "=&gt;" simple_intropattern(I1) simple_intropattern(I2)
+
+ simple_intropattern(I3) simple_intropattern(I4) simple_intropattern(I5)
+
+ simple_intropattern(I6) simple_intropattern(I7) :=
+
+  intros I1 I2 I3 I4 I5 I6 I7.
+
+… (생략: 코드 3642자)
+</code-context>
+<seg id="165" kind="comment">(* ⇒ I1 .. IN is the same as intros I1 .. IN *)</seg>
+<seg id="166" kind="comment">(* =&gt;&gt; first introduces all non-dependent variables,
+
+   then behaves as intros. It unfolds the head of the goal using hnf
+
+   if there are not head visible quantifiers.
+
+
+
+   Remark: instances of Inhab are treated as non-dependent and
+
+   are introduced automatically. *)</seg>
+<seg id="167" kind="comment">(* NOTE: this tactic is later redefined for supporting Inhab *)</seg>
+<seg id="168" kind="h2">Generalization</seg>
+<seg id="169" kind="p"><c1>gen X1 .. XN</c1> is a shorthand for calling <c2>generalize dependent</c2> successively on variables <c3>XN</c3>...<c4>X1</c4>. Note that the variables are generalized in reverse order, following the convention of the <c5>generalize</c5> tactic: it means that <c6>X1</c6> will be the first quantified variable in the resulting goal.</seg>
+<code-context>
+Tactic Notation "gen" ident(X1) :=
+
+  generalize dependent X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) :=
+
+  gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) :=
+
+  gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4)  :=
+
+  gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5) :=
+
+  gen X5; gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5)
+
+ ident(X6) :=
+
+  gen X6; gen X5; gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5)
+
+ ident(X6) ident(X7) :=
+
+  gen X7; gen X6; gen X5; gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5)
+
+ ident(X6) ident(X7) ident(X8) :=
+
+  gen X8; gen X7; gen X6; gen X5; gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5)
+
+ ident(X6) ident(X7) ident(X8) ident(X9) :=
+
+  gen X9; gen X8; gen X7; gen X6; gen X5; gen X4; gen X3; gen X2; gen X1.
+
+Tactic Notation "gen" ident(X1) ident(X2) ident(X3) ident(X4) ident(X5)
+
+… (생략: 코드 139자)
+</code-context>
+<seg id="170" kind="p"><c1>generalizes X</c1> is a shorthand for calling <c2>generalize X; clear X</c2>. It is weaker than tactic <c3>gen X</c3> since it does not support dependencies. It is mainly intended for writing tactics.</seg>
+<code-context>
+Tactic Notation "generalizes" hyp(X) :=
+
+  generalize X; clear X.
+
+Tactic Notation "generalizes" hyp(X1) hyp(X2) :=
+
+  generalizes X1; generalizes X2.
+
+Tactic Notation "generalizes" hyp(X1) hyp(X2) hyp(X3) :=
+
+  generalizes X1 X2; generalizes X3.
+
+Tactic Notation "generalizes" hyp(X1) hyp(X2) hyp(X3) hyp(X4) :=
+
+  generalizes X1 X2 X3; generalizes X4.
+</code-context>
+<seg id="171" kind="h2">Naming</seg>
+<seg id="172" kind="p"><c1>sets X: E</c1> is the same as <c2>set (X := E) in ×</c2>, that is, it replaces all occurences of <c3>E</c3> by a fresh meta-variable <c4>X</c4> whose definition is <c5>E</c5>.</seg>
+<code-context>
+Tactic Notation "sets" ident(X) ":" constr(E) :=
+
+  set (X := E) in ×.
+</code-context>
+<seg id="173" kind="p"><c1>def_to_eq E X H</c1> applies when <c2>X := E</c2> is a local definition. It adds an assumption <c3>H: X = E</c3> and then clears the definition of <c4>X</c4>. <c5>def_to_eq_sym</c5> is similar except that it generates the equality <c6>H: E = X</c6>.</seg>
+<code-context>
+Ltac def_to_eq X HX E :=
+
+  assert (HX : X = E) by reflexivity; clearbody X.
+
+Ltac def_to_eq_sym X HX E :=
+
+  assert (HX : E = X) by reflexivity; clearbody X.
+</code-context>
+<seg id="174" kind="p"><c1>set_eq X H: E</c1> generates the equality <c2>H: X = E</c2>, for a fresh name <c3>X</c3>, and replaces <c4>E</c4> by <c5>X</c5> in the current goal. Syntaxes <c6>set_eq X: E</c6> and <c7>set_eq: E</c7> are also available. Similarly, <c8>set_eq &lt;- X H: E</c8> generates the equality <c9>H: E = X</c9>.</seg>
+<seg id="175" kind="p"><c1>sets_eq X HX: E</c1> does the same but replaces <c2>E</c2> by <c3>X</c3> everywhere in the goal. <c4>sets_eq X HX: E in H</c4> replaces in <c5>H</c5>. <c6>set_eq X HX: E in ⊢</c6> performs no substitution at all.</seg>
+<code-context>
+Tactic Notation "set_eq" ident(X) ident(HX) ":" constr(E) :=
+
+  set (X := E); def_to_eq X HX E.
+
+Tactic Notation "set_eq" ident(X) ":" constr(E) :=
+
+  let HX := fresh "EQ" X in set_eq X HX: E.
+
+Tactic Notation "set_eq" ":" constr(E) :=
+
+  let X := fresh "X" in set_eq X: E.
+
+Tactic Notation "set_eq" "&lt;-" ident(X) ident(HX) ":" constr(E) :=
+
+  set (X := E); def_to_eq_sym X HX E.
+
+Tactic Notation "set_eq" "&lt;-" ident(X) ":" constr(E) :=
+
+  let HX := fresh "EQ" X in set_eq &lt;- X HX: E.
+
+Tactic Notation "set_eq" "&lt;-" ":" constr(E) :=
+
+  let X := fresh "X" in set_eq &lt;- X: E.
+
+Tactic Notation "sets_eq" ident(X) ident(HX) ":" constr(E) :=
+
+  set (X := E) in *; def_to_eq X HX E.
+
+Tactic Notation "sets_eq" ident(X) ":" constr(E) :=
+
+  let HX := fresh "EQ" X in sets_eq X HX: E.
+
+Tactic Notation "sets_eq" ":" constr(E) :=
+
+  let X := fresh "X" in sets_eq X: E.
+
+Tactic Notation "sets_eq" "&lt;-" ident(X) ident(HX) ":" constr(E) :=
+
+  set (X := E) in *; def_to_eq_sym X HX E.
+
+Tactic Notation "sets_eq" "&lt;-" ident(X) ":" constr(E) :=
+
+  let HX := fresh "EQ" X in sets_eq &lt;- X HX: E.
+
+Tactic Notation "sets_eq" "&lt;-" ":" constr(E) :=
+
+  let X := fresh "X" in sets_eq &lt;- X: E.
+
+… (생략: 코드 1335자)
+</code-context>
+<seg id="176" kind="p"><c1>gen_eq X: E</c1> is a tactic whose purpose is to introduce equalities so as to work around the limitation of the <c2>induction</c2> tactic which typically loses information. <c3>gen_eq E as X</c3> replaces all occurences of term <c4>E</c4> with a fresh variable <c5>X</c5> and the equality <c6>X = E</c6> as extra hypothesis to the current conclusion. In other words a conclusion <c7>C</c7> will be turned into <c8>(X = E) → C</c8>. <c9>gen_eq: E</c9> and <c10>gen_eq: E as X</c10> are also accepted.</seg>
+<code-context>
+Tactic Notation "gen_eq" ident(X) ":" constr(E) :=
+
+  let EQ := fresh "EQ" X in sets_eq X EQ: E; revert EQ.
+
+Tactic Notation "gen_eq" ":" constr(E) :=
+
+  let X := fresh "X" in gen_eq X: E.
+
+Tactic Notation "gen_eq" ":" constr(E) "as" ident(X) :=
+
+  gen_eq X: E.
+
+Tactic Notation "gen_eq" ident(X1) ":" constr(E1) ","
+
+  ident(X2) ":" constr(E2) :=
+
+  gen_eq X2: E2; gen_eq X1: E1.
+
+Tactic Notation "gen_eq" ident(X1) ":" constr(E1) ","
+
+  ident(X2) ":" constr(E2) "," ident(X3) ":" constr(E3) :=
+
+  gen_eq X3: E3; gen_eq X2: E2; gen_eq X1: E1.
+</code-context>
+<seg id="177" kind="p"><c1>sets_let X</c1> finds the first let-expression in the goal and names its body <c2>X</c2>. <c3>sets_eq_let X</c3> is similar, except that it generates an explicit equality. Tactics <c4>sets_let X in H</c4> and <c5>sets_eq_let X in H</c5> allow specifying a particular hypothesis (by default, the first one that contains a <c6>let</c6> is considered).</seg>
+<seg id="178" kind="p">Known limitation: it does not seem possible to support naming of multiple let-in constructs inside a term, from ltac.</seg>
+<code-context>
+Ltac sets_let_base tac :=
+
+  match goal with
+
+  | ⊢ context[let _ := ?E in _] ⇒ tac E; cbv zeta
+
+  | H: context[let _ := ?E in _] ⊢ _ ⇒ tac E; cbv zeta in H
+
+  end.
+
+Ltac sets_let_in_base H tac :=
+
+  match type of H with context[let _ := ?E in _] ⇒
+
+    tac E; cbv zeta in H end.
+
+Tactic Notation "sets_let" ident(X) :=
+
+  sets_let_base ltac:(fun E ⇒ sets X: E).
+
+Tactic Notation "sets_let" ident(X) "in" hyp(H) :=
+
+  sets_let_in_base H ltac:(fun E ⇒ sets X: E).
+
+Tactic Notation "sets_eq_let" ident(X) :=
+
+  sets_let_base ltac:(fun E ⇒ sets_eq X: E).
+
+Tactic Notation "sets_eq_let" ident(X) "in" hyp(H) :=
+
+  sets_let_in_base H ltac:(fun E ⇒ sets_eq X: E).
+</code-context>
+</chunk>

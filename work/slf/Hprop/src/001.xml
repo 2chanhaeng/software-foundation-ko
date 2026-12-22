@@ -1,0 +1,108 @@
+<chunk chapter="slf/Hprop" n="1" of="3">
+<seg id="1" kind="subtitle">Heap Predicates</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Export LibSepReference.
+
+Import ProgramSyntax.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">The first two chapters have illustrated how to specify and verify programs using Separation Logic. The purpose of the coming chapters is to explain how to formally assign meaning to the tokens used in the statement of specifications (e.g., the star operator), formally define the notion of Separation Triples, and prove the reasoning rules of Separation Logic. These rules are exploited by the "x-tactics" used in the first two chapters.</seg>
+<seg id="4" kind="p">This chapter presents the formal definitions of the key heap predicate operators from Separation Logic:</seg>
+<seg id="5" kind="p"><c1>\[]</c1> denotes the empty heap predicate,</seg>
+<seg id="6" kind="p"><c1>\[P]</c1> denotes a pure fact,</seg>
+<seg id="7" kind="p"><c1>p ~~&gt; v</c1> denotes a predicate that characterizes a singleton heap,</seg>
+<seg id="8" kind="p"><c1>H1 \* H2</c1> denotes the separating conjunction,</seg>
+<seg id="9" kind="p"><c1>Q1 \*+ H2</c1> denotes the separating conjunction between a postcondition and a heap predicate,</seg>
+<seg id="10" kind="p"><c1>\∃ x, H</c1> denotes an existential quantifier.</seg>
+<seg id="11" kind="p">To begin with, we define the types <c1>heap</c1>, used to represent a memory state, or a piece of a memory state.</seg>
+<seg id="12" kind="p">In Separation Logic, specifications are expressed using "heap predicates", predicates over heaps, of type <c1>heap→Prop</c1>. We define <c2>hprop</c2> to be a shorthand for that type.</seg>
+<seg id="13" kind="p">By convention, throughout the course:</seg>
+<seg id="14" kind="p"><c1>H</c1> denotes a heap predicate of type <c2>hprop</c2>; it describes a piece of state,</seg>
+<seg id="15" kind="p"><c1>Q</c1> denotes a postcondition, of type <c2>val→hprop</c2>; it describes both a result value and a piece of state.</seg>
+<seg id="16" kind="h2">Description of Memory States</seg>
+<seg id="17" kind="p">To reason about imperative programs, Separation Logic relies on heap predicates for describing memory states. As the name suggests, a "heap predicate" is a predicate over heaps, i.e., over memory states. Heap predicates such as <c1>p ~~&gt; n</c1>, or <c2>H1 \* H2</c2> admit the type <c3>heap → Prop</c3>, where the type <c4>heap</c4> corresponds to a finite map used to describe the contents of a piece of the memory. In what follows, we give the formal definition of <c5>heap</c5> and of the type of heap predicates.</seg>
+<seg id="18" kind="p">In the previous chapters, we have assumed a type <c1>val</c1> to range over program values and a type <c2>loc</c2> to denote memory locations. Concrete definitions will be provided later on, in chapter <c3>Rules</c3>. At this point, we are interested in the definition of the type <c4>heap</c4>, used to describe the contents of the memory during the execution of a program.</seg>
+<seg id="19" kind="p">A <c1>heap</c1> is a finite map from locations to values. The file <c2>LibSepFmap.v</c2> provides a self-contained formalization of finite maps. An object of type <c3>fmap A B</c3> represents a finite map binding keys of type <c4>A</c4> to values of type <c5>B</c5>. We define the type <c6>heap</c6> as a map from locations, of type <c7>loc</c7>, to program values, of type <c8>val</c8>. Internally, <c9>fmap A B</c9> is implemented as a function of type <c10>A → option B</c10>, like in <c11>Maps.v</c11> from the LF volume.</seg>
+<code-context>
+Definition heap : Type := fmap loc val.
+</code-context>
+<seg id="20" kind="p">The file <c1>LibSepReference</c1> introduces the module name <c2>Fmap</c2> as a shorthand for <c3>LibSepFmap</c3>. The key operations associated with finite maps are:</seg>
+<seg id="21" kind="p"><c1>Fmap.empty</c1> denotes the empty state,</seg>
+<seg id="22" kind="p"><c1>Fmap.single p v</c1> denotes a singleton state, that is, a unique cell at location <c2>p</c2> with contents <c3>v</c3>,</seg>
+<seg id="23" kind="p"><c1>Fmap.union h1 h2</c1> denotes the union of the two states <c2>h1</c2> and <c3>h2</c3>.</seg>
+<seg id="24" kind="p"><c1>Fmap.disjoint h1 h2</c1> asserts that <c2>h1</c2> and <c3>h2</c3> have disjoint domains.</seg>
+<seg id="25" kind="p">Note that the union operation is commutative only when its arguments have disjoint domains. Throughout the course, we only consider disjoint unions, for which commutativity holds.</seg>
+<seg id="26" kind="p">Hereafter, to improve readability of statements in proofs, we introduce the notation <c1>h1 \u h2</c1> for heap union.</seg>
+<code-context>
+Notation "h1 \u h2" := (Fmap.union h1 h2) (at level 37, right associativity).
+</code-context>
+<seg id="27" kind="h2">Heap Predicates</seg>
+<seg id="28" kind="p">In Separation Logic, the state is described using "heap predicates", of type <c1>hprop</c1>.</seg>
+<code-context>
+Definition hprop := heap → Prop.
+</code-context>
+<seg id="29" kind="p"><c1>H</c1> ranges over heap predicates.</seg>
+<code-context>
+Implicit Type H : hprop.
+</code-context>
+<seg id="30" kind="p">An essential aspect of Separation Logic is that all heap predicates defined and used in practice are built using a few basic combinators. In other words, except for the definition of the combinators themselves, we will never define a custom heap predicate directly as a function of the state.</seg>
+<seg id="31" kind="p">We next describe the most important combinators, which were used pervasively throughout the first two chapters.</seg>
+<seg id="32" kind="p">The <c1>hempty</c1> predicate, usually written <c2>\[]</c2>, characterizes an empty heap.</seg>
+<code-context>
+Definition hempty : hprop :=
+
+  fun (h:heap) ⇒ (h = Fmap.empty).
+
+Notation "\[]" := (hempty) (at level 0).
+</code-context>
+<seg id="33" kind="p">The pure fact predicate, written <c1>\[P]</c1>, characterizes an empty state and moreover asserts that the proposition <c2>P</c2> is true.</seg>
+<code-context>
+Definition hpure (P:Prop) : hprop :=
+
+  fun (h:heap) ⇒ (h = Fmap.empty) ∧ P.
+
+Notation "\[ P ]" := (hpure P) (at level 0, format "\[ P ]").
+</code-context>
+<seg id="34" kind="p">The singleton heap predicate, written <c1>p ~~&gt; v</c1>, characterizes a state with a single allocated cell, at location <c2>p</c2>, storing the value <c3>v</c3>.</seg>
+<code-context>
+Definition hsingle (p:loc) (v:val) : hprop :=
+
+  fun (h:heap) ⇒ (h = Fmap.single p v).
+
+Notation "p '~~&gt;' v" := (hsingle p v) (at level 32).
+</code-context>
+<seg id="35" kind="p">The "separating conjunction", written <c1>H1 \* H2</c1>, characterizes a state that can be decomposed in two disjoint parts, one that satisfies <c2>H1</c2> and another that satisfies <c3>H2</c3>.</seg>
+<code-context>
+Definition hstar (H1 H2 : hprop) : hprop :=
+
+  fun (h:heap) ⇒ ∃ h1 h2, H1 h1
+
+                             ∧ H2 h2
+
+                             ∧ Fmap.disjoint h1 h2
+
+                             ∧ h = h1 \u h2.
+
+Notation "H1 '\*' H2" := (hstar H1 H2) (at level 41, right associativity).
+</code-context>
+<seg id="36" kind="p">The existential quantifier for heap predicates, written <c1>\∃ x, H</c1> characterizes a heap that satisfies <c2>H</c2> for some <c3>x</c3>. The variable <c4>x</c4> has type <c5>A</c5>, for some arbitrary <c6>A</c6>.</seg>
+<seg id="37" kind="p">The notation <c1>\∃ x, H</c1> stands for <c2>hexists (fun x ⇒ H)</c2>. The generalized notation <c3>\∃ x1 ... xn, H</c3> is also available.</seg>
+<seg id="38" kind="p">The definition of <c1>hexists</c1> is a bit technical, and it is not essential to master it at this point. Additional explanations are provided near the end of this chapter.</seg>
+<code-context>
+Definition hexists (A:Type) (J:A→hprop) : hprop :=
+
+  fun (h:heap) ⇒ ∃ x, J x h.
+
+Notation "'\exists' x1 .. xn , H" :=
+
+  (hexists (fun x1 ⇒ .. (hexists (fun xn ⇒ H)) ..))
+
+  (at level 39, x1 binder, H at level 50, right associativity,
+
+   format "'[' '\exists' '/ '  x1  ..  xn , '/ '  H ']'").
+</code-context>
+<seg id="39" kind="p">Universal quantification in <c1>hprop</c1> is also possible, but it is only useful for more advanced features of Separation Logic. We postpone its introduction to chapter <c2>Wand</c2>.</seg>
+<seg id="40" kind="p">All the definitions above will eventually be made <c1>Opaque</c1>, after the appropriate introduction and elimination lemmas have been established, making it no longer possible to execute, say, <c2>unfold hstar</c2>. Opacity is essential to ensure that proofs do not depend on the details of the definitions.</seg>
+</chunk>

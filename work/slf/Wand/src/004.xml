@@ -1,0 +1,233 @@
+<chunk chapter="slf/Wand" n="4" of="5">
+<seg id="128" kind="h2">The Ramified Frame Rule</seg>
+<code-context>
+Module RamifiedFrame.
+
+Import Hwand Qwand.
+</code-context>
+<seg id="129" kind="p">Recall the consequence-frame rule, which is used pervasively -- for example by the tactic <c1>xapp</c1>, for reasoning about applications.</seg>
+<code-context>
+Parameter triple_conseq_frame : ∀ H2 H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  triple t H Q.
+</code-context>
+<seg id="130" kind="p">This rule suffers from a practical issue, which we illustrate in detail on a concrete example further on. At a high-level, though, the problem stems from the fact that we need to instantiate <c1>H2</c1> when applying the rule. Providing <c2>H2</c2> by hand is not practical, thus we need to infer it. The value of <c3>H2</c3> can be computed as the subtraction of <c4>H</c4> minus <c5>H1</c5>. The resulting value may then exploited in the last premise for constructing <c6>Q1 \*+ H2</c6>. This transfer of information via <c7>H2</c7> from one subgoal to another can be obtained by introducing an "evar" (Rocq unification variable) for <c8>H2</c8>. However this approach does not work well in cases where <c9>H</c9> contains existential quantifiers. This is because such existential quantifiers are typically first extracted out of the entailment <c10>H ==&gt; H1 \* H2</c10> by the tactic <c11>xsimpl</c11>. But these existentially quantified variables are not in the scope of <c12>H2</c12>, so the instantiation of the evar associated with <c13>H2</c13> typically fails.</seg>
+<seg id="131" kind="p">The "ramified frame rule" exploits the magic wand operator to circumvent this problem, by merging the two premises <c1>H ==&gt; H1 \* H2</c1> and <c2>Q1 \*+ H2 ===&gt; Q</c2> into a single premise that no longer mentions <c3>H2</c3>. This replacement premise is <c4>H ==&gt; H1 \* (Q1 \−−∗ Q)</c4>. To understand where it comes from, observe first that the second premise <c5>Q1 \*+ H2 ===&gt; Q</c5> is equivalent to <c6>H2 ==&gt; (Q1 \−−∗ Q)</c6>. By replacing <c7>H2</c7> with <c8>Q1 \−−∗ Q</c8> inside the first premise <c9>H ==&gt; H1 \* H2</c9>, we obtain the new premise <c10>H ==&gt; H1 \* (Q1 \−−∗ Q)</c10>. This merge of the two entailments leads us to the statement of the "ramified frame rule" shown below.</seg>
+<code-context>
+Lemma triple_ramified_frame : ∀ H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* (Q1 \−−∗ Q) →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M W. applys triple_conseq_frame (Q1 \−−∗ Q) M.
+
+  { applys W. } { applys qwand_cancel. }
+
+Qed.
+</code-context>
+<seg id="132" kind="p">Reciprocally, we can prove that the ramified frame rule entails the consequence-frame rule. Hence, the ramified frame rule has the same expressive power as the consequence-frame rule.</seg>
+<code-context>
+Lemma triple_conseq_frame_of_ramified_frame : ∀ H2 H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M WH WQ. applys triple_ramified_frame M.
+
+  xchange WH. xsimpl. rewrite qwand_equiv. applys WQ.
+
+Qed.
+</code-context>
+<seg id="133" kind="h1">More Details</seg>
+<seg id="134" kind="h2">Benefits of the Ramified Frame Rule</seg>
+<seg id="135" kind="p">Earlier on, we sketched an argument claiming that the consequence-frame rule is not very well suited for carrying out proofs in practice, due to issues with working with evars for instantiating the heap predicate <c1>H2</c1> in the rule. Let us come back to this point and describe the issue in depth on a concrete example, then show how the ramified frame rule smoothly handles that example.</seg>
+<seg id="136" kind="p">Recall, once again, the consequence-frame rule.</seg>
+<code-context>
+Parameter triple_conseq_frame' : ∀ H2 H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  triple t H Q.
+</code-context>
+<seg id="137" kind="p">One practical caveat with this rule is that we must resolve <c1>H2</c1>, which corresponds to the difference between <c2>H</c2> and <c3>H1</c3>. In practice, providing <c4>H2</c4> explicitly is extremely tedious. The alternative is to leave <c5>H2</c5> as an evar, and count on the fact that the tactic <c6>xsimpl</c6>, when applied to <c7>H ==&gt; H1 \* H2</c7>, will correctly instantiate <c8>H2</c8>. This approach works in simple cases, but fails in particular in the case where <c9>H</c9> contains an existential quantifier.</seg>
+<seg id="138" kind="p">For a concrete example, recall the specification of the primitive <c1>ref</c1>, which allocates a reference.</seg>
+<code-context>
+Parameter triple_ref : ∀ (v:val),
+
+  triple (val_ref v)
+
+    \[]
+
+    (funloc p ⇒ p ~~&gt; v).
+</code-context>
+<seg id="139" kind="p">Assume that wish to derive the following triple, which extends both the precondition and the postcondition of <c1>triple_ref</c1> with the heap predicate <c2>\∃ l' v', l' ~~&gt; v'</c2>.</seg>
+<seg id="140" kind="p">This predicate describes the existence of some other, totally unspecified, reference cell. It is a bit artificial but illustrates the issue.</seg>
+<code-context>
+Lemma triple_ref_extended : ∀ (v:val),
+
+  triple (val_ref v)
+
+    (\∃ l' v', l' ~~&gt; v')
+
+    (funloc p ⇒ p ~~&gt; v \* \∃ l' v', l' ~~&gt; v').
+</code-context>
+<seg id="141" kind="p">Let's try to prove that this specification is derivable from the original <c1>triple_ref</c1>.</seg>
+<code-context>
+Proof using.
+
+  intros. applys triple_conseq_frame.
+
+  (* observe the evar ?H2 that appears in the second and third subgoals *)
+
+  { applys triple_ref. }
+
+  { (* here, ?H2 should in theory be instantiated with the LHS.
+
+       but xsimpl's strategy is to first extract the quantifiers
+
+       from the LHS. After that, the instantiation of ?H2 fails,
+
+       because the LHS contains variables that are not defined in
+
+       the scope of the evar ?H2 at the time it was introduced. *)
+
+    xsimpl.
+
+Abort.
+</code-context>
+<seg id="142" kind="comment">(* observe the evar ?H2 that appears in the second and third subgoals *)</seg>
+<seg id="143" kind="comment">(* here, ?H2 should in theory be instantiated with the LHS.
+
+       but xsimpl's strategy is to first extract the quantifiers
+
+       from the LHS. After that, the instantiation of ?H2 fails,
+
+       because the LHS contains variables that are not defined in
+
+       the scope of the evar ?H2 at the time it was introduced. *)</seg>
+<seg id="144" kind="p">Now, let us apply the ramified frame rule to carry out the same proof, and observe how the problem does not show up.</seg>
+<code-context>
+Lemma triple_ref_extended' : ∀ (v:val),
+
+  triple (val_ref v)
+
+    (\∃ l' v', l' ~~&gt; v')
+
+    (funloc p ⇒ p ~~&gt; v \* \∃ l' v', l' ~~&gt; v').
+
+Proof using.
+
+  intros. applys triple_ramified_frame.
+
+  { applys triple_ref. }
+
+  { xsimpl.
+
+    (* Here again, xsimpl's strategy pulls out the existentially quantified
+
+       variables from the LHS. But it works here because the remainder of the
+
+       reasoning takes place in the same subgoal, in the scope of the extended
+
+       Rocq context. *)
+
+    intros l' v'.
+
+     (* The proof obligation is of the form (l' ~~&gt; v) ==&gt; (Q1 \−−∗ Q2),
+
+        which is equivalent to Q1 \*+ (l' ~~&gt; v) ===&gt; Q2 according to
+
+        the lemma qwand_equiv. *)
+
+    rewrite qwand_equiv. (* same as apply qwand_equiv *)
+
+    intros x. xsimpl. auto. }
+
+Qed.
+
+End RamifiedFrame.
+</code-context>
+<seg id="145" kind="comment">(* Here again, xsimpl's strategy pulls out the existentially quantified
+
+       variables from the LHS. But it works here because the remainder of the
+
+       reasoning takes place in the same subgoal, in the scope of the extended
+
+       Rocq context. *)</seg>
+<seg id="146" kind="comment">(* The proof obligation is of the form (l' ~~&gt; v) ==&gt; (Q1 \−−∗ Q2),
+
+        which is equivalent to Q1 \*+ (l' ~~&gt; v) ===&gt; Q2 according to
+
+        the lemma qwand_equiv. *)</seg>
+<seg id="147" kind="comment">(* same as apply qwand_equiv *)</seg>
+<seg id="148" kind="h2">Some Tempting, But False, Properties of the Magic Wand</seg>
+<code-context>
+Module HwandFalse.
+
+Import Hwand.
+</code-context>
+<seg id="149" kind="p">The entailment <c1>\[] ==&gt; (H \−∗ H)</c1> holds for any <c2>H</c2>. But the symmetrical entailement <c3>(H \−∗ H) ==&gt; \[]</c3> is false. For a counterexample, instantiate <c4>H</c4> as <c5>\[False]</c5>. Any heap satisfies <c6>\[False] \−∗ \[False]</c6>. But only the empty heap satisfies <c7>\[]</c7>.</seg>
+<code-context>
+Lemma himpl_hwand_same_hempty_counterexample :
+
+  ¬ (∀ H, (H \−∗ H) ==&gt; \[]).
+
+Proof using.
+
+  rew_logic. (* rewrite "not forall" as "exists not" *)
+
+  ∃ \[False]. intros M.
+
+  lets (h,Hh): (@Fmap.exists_not_empty val _).
+
+  forwards K: M h.
+
+  { applys* himpl_hwand_r (fun h ⇒ h ≠ Fmap.empty). xsimpl*. }
+
+  lets: hempty_inv K. false* Hh.
+
+Qed.
+</code-context>
+<seg id="150" kind="comment">(* rewrite "not forall" as "exists not" *)</seg>
+<seg id="151" kind="p">As another tempting yet false property of the magic wand, consider the converse of the cancellation lemma, that is, <c1>H2 ==&gt; H1 \* (H1 \−∗ H2)</c1>. It does not hold in general. As a counter-example, consider <c2>H2 = \[]</c2> and <c3>H1 = \[False]</c3>. The empty heap satisfies the left-hand side of the entailment, but it does does not satisfy <c4>\[False] \* (\[False] \−∗ \[])</c4>, because there is no way to establish <c5>False</c5> out of thin air.</seg>
+<code-context>
+Lemma not_himpl_hwand_r_inv_reciprocal : ∃ H1 H2,
+
+  ¬ (H2 ==&gt; H1 \* (H1 \−∗ H2)).
+
+Proof using.
+
+  ∃ \[False] \[]. intros N. forwards K: N (Fmap.empty:heap).
+
+  applys hempty_intro. rewrite hstar_hpure_l in K. destruct K. auto.
+
+Qed.
+</code-context>
+<seg id="152" kind="p">More generally, we should be suspicious of any entailment that introduces wands "out of nowhere".</seg>
+<seg id="153" kind="p">The entailment <c1>hwand_trans_elim</c1>: <c2>(H1 \−∗ H2) \* (H2 \−∗ H3) ==&gt; (H1 \−∗ H3)</c2> is correct because, intuitively, the left-hand-side captures that <c3>H1 ≤ H2</c3> and that <c4>H2 ≤ H3</c4> for some vaguely defined notion of <c5>≤</c5> as "being a subset of". On the contrary, the reciprocal entailment <c6>(H1 \−∗ H3) ==&gt; (H1 \−∗ H2) \* (H2 \−∗ H3)</c6> is false. Intuitively, from <c7>H1 ≤ H3</c7> there is no way to justify <c8>H1 ≤ H2</c8> nor <c9>H2 ≤ H3</c9>.</seg>
+<code-context>
+End HwandFalse.
+</code-context>
+</chunk>

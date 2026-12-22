@@ -1,0 +1,350 @@
+<chunk chapter="plf/Hoare" n="4" of="7">
+<seg id="113" kind="h2">Automation</seg>
+<seg id="114" kind="p">Many of the proofs we have done so far with Hoare triples can be streamlined using the automation techniques that we introduced in the <c1>Auto</c1> chapter of <i>Logical Foundations</i>.</seg>
+<seg id="115" kind="p">Recall that the <c1>auto</c1> tactic can be told to <c2>unfold</c2> definitions as part of its proof search. Let's give it that hint for the definitions and coercions we're using:</seg>
+<code-context>
+Hint Unfold assert_implies assertion_sub t_update : core.
+
+Hint Unfold valid_hoare_triple : core.
+
+Hint Unfold assert_of_Prop Aexp_of_nat Aexp_of_aexp : core.
+</code-context>
+<seg id="116" kind="p">Also recall that <c1>auto</c1> will search for a proof involving <c2>intros</c2> and <c3>apply</c3>. By default, the theorems that it will apply include any of the local hypotheses, as well as theorems in the "core" hint database.</seg>
+<seg id="117" kind="p">The proof of <c1>hoare_consequence_pre</c1>, repeated below, looks like an opportune place for such automation, because all it does is <c2>unfold</c2>, <c3>intros</c3>, and <c4>apply</c4>. (It uses <c5>assumption</c5>, too, but that's just application of a hypothesis.)</seg>
+<code-context>
+Theorem hoare_consequence_pre' : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  unfold valid_hoare_triple, "-&gt;&gt;".
+
+  intros P P' Q c Hhoare Himp st st' Heval Hpre.
+
+  apply Hhoare with (st := st).
+
+  - assumption.
+
+  - apply Himp. assumption.
+
+Qed.
+</code-context>
+<seg id="118" kind="p">Merely using <c1>auto</c1>, though, doesn't complete the proof.</seg>
+<code-context>
+Theorem hoare_consequence_pre'' : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  auto. (* no progress *)
+
+Abort.
+</code-context>
+<seg id="119" kind="comment">(* no progress *)</seg>
+<seg id="120" kind="p">The problem is the <c1>apply Hhoare with...</c1> part of the proof. Rocq isn't able to figure out how to instantiate <c2>st</c2> without some help from us. Recall, though, that there are versions of many tactics that will use <i>existential variables</i> to make progress even when the regular versions of those tactics would get stuck.</seg>
+<seg id="121" kind="p">Here, the <c1>eapply</c1> tactic will introduce an existential variable <c2>?st</c2> as a placeholder for <c3>st</c3>, and <c4>eassumption</c4> will instantiate <c5>?st</c5> with <c6>st</c6> when it discovers <c7>st</c7> in assumption <c8>Heval</c8>. By using <c9>eapply</c9> we are essentially telling Rocq, "Be patient: The missing part is going to be filled in later in the proof."</seg>
+<code-context>
+Theorem hoare_consequence_pre''' : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  unfold valid_hoare_triple, "-&gt;&gt;".
+
+  intros P P' Q c Hhoare Himp st st' Heval Hpre.
+
+  eapply Hhoare.
+
+  - eassumption.
+
+  - apply Himp. assumption.
+
+Qed.
+</code-context>
+<seg id="122" kind="p">The <c1>eauto</c1> tactic will use <c2>eapply</c2> as part of its proof search. So, the entire proof can actually be done in just one line.</seg>
+<code-context>
+Theorem hoare_consequence_pre'''' : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  eauto.
+
+Qed.
+</code-context>
+<seg id="123" kind="p">Of course, it's hard to predict that <c1>eauto</c1> suffices here without having gone through the original proof of <c2>hoare_consequence_pre</c2> to see the tactics it used. But now that we know <c3>eauto</c3> worked there, it's a good bet that it will also work for <c4>hoare_consequence_post</c4>.</seg>
+<code-context>
+Theorem hoare_consequence_post' : ∀ (P Q Q' : Assertion) c,
+
+  {{P}} c {{Q'}} →
+
+  Q' -&gt;&gt; Q →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  eauto.
+
+Qed.
+</code-context>
+<seg id="124" kind="p">We can also use <c1>eapply</c1> to streamline a proof (<c2>hoare_asgn_example1</c2>), that we did earlier as an example of using the consequence rule:</seg>
+<code-context>
+Example hoare_asgn_example1' :
+
+  {{True}} X := 1 {{X = 1}}.
+
+Proof.
+
+  eapply hoare_consequence_pre. (* no need to state an assertion *)
+
+  - apply hoare_asgn.
+
+  - unfold "-&gt;&gt;", assertion_sub, t_update.
+
+    intros st _. simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="125" kind="comment">(* no need to state an assertion *)</seg>
+<seg id="126" kind="p">The final bullet of that proof also looks like a candidate for automation.</seg>
+<code-context>
+Example hoare_asgn_example1'' :
+
+  {{True}} X := 1 {{X = 1}}.
+
+Proof.
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - auto.
+
+Qed.
+</code-context>
+<seg id="127" kind="p">Now we have quite a nice proof script: it simply identifies the Hoare rules that need to be used and leaves the remaining low-level details up to Rocq to figure out.</seg>
+<seg id="128" kind="p">By now it might be apparent that the <i>entire</i> proof could be automated if we added <c1>hoare_consequence_pre</c1> and <c2>hoare_asgn</c2> to the hint database. We won't do that in this chapter, so that we can get a better understanding of when and how the Hoare rules are used. In the next chapter, <c3>Hoare2</c3>, we'll dive deeper into automating entire proofs of Hoare triples.</seg>
+<seg id="129" kind="p">The other example of using consequence that we did earlier, <c1>hoare_asgn_example2</c1>, requires a little more work to automate. We can streamline the first line with <c2>eapply</c2>, but we can't just use <c3>auto</c3> for the final bullet, since it needs <c4>lia</c4>.</seg>
+<code-context>
+Example assertion_sub_example2' :
+
+  {{X &lt; 4}}
+
+    X := X + 1
+
+  {{X &lt; 5}}.
+
+Proof.
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - auto. (* no progress *)
+
+    unfold "-&gt;&gt;", assertion_sub, t_update.
+
+    intros st H. simpl in ×. lia.
+
+Qed.
+</code-context>
+<seg id="130" kind="p">Let's introduce our own tactic to handle both that bullet and the bullet from example 1:</seg>
+<code-context>
+Ltac assertion_auto :=
+
+  try auto;  (* as in example 1, above *)
+
+  try (unfold "-&gt;&gt;", assertion_sub, t_update;
+
+       intros; simpl in *; lia). (* as in example 2 *)
+
+Example assertion_sub_example2'' :
+
+  {{X &lt; 4}}
+
+    X := X + 1
+
+  {{X &lt; 5}}.
+
+Proof.
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - assertion_auto.
+
+Qed.
+
+Example hoare_asgn_example1''':
+
+  {{True}} X := 1 {{X = 1}}.
+
+Proof.
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - assertion_auto.
+
+Qed.
+</code-context>
+<seg id="131" kind="comment">(* as in example 1, above *)</seg>
+<seg id="132" kind="comment">(* as in example 2 *)</seg>
+<seg id="133" kind="p">Again, we have quite a nice proof script. All the low-level details of proofs about assertions have been taken care of automatically. Of course, <c1>assertion_auto</c1> isn't able to prove everything we could possibly want to know about assertions -- there's no magic here! But it's pretty good.</seg>
+<seg id="135" kind="p">Prove these triples. Try to make your proof scripts nicely automated by following the examples above.</seg>
+<code-context>
+Example assertion_sub_ex1' :
+
+  {{ X ≤ 5 }}
+
+    X := 2 × X
+
+  {{ X ≤ 10 }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Example assertion_sub_ex2' :
+
+  {{ 0 ≤ 3 ∧ 3 ≤ 5 }}
+
+    X := 3
+
+  {{ 0 ≤ X ∧ X ≤ 5 }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="136" kind="h2">Sequencing + Assignment</seg>
+<seg id="137" kind="p">Here's an example of a program involving both sequencing and assignment. Note the use of <c1>hoare_seq</c1> in conjunction with <c2>hoare_consequence_pre</c2> and the <c3>eapply</c3> tactic.</seg>
+<code-context>
+Example hoare_asgn_example3 : ∀ (a:aexp) (n:nat),
+
+  {{a = n}}
+
+    X := a;
+
+    skip
+
+  {{X = n}}.
+
+Proof.
+
+  intros a n. eapply hoare_seq.
+
+  - (* right part of seq *)
+
+    apply hoare_skip.
+
+  - (* left part of seq *)
+
+    eapply hoare_consequence_pre.
+
+    + apply hoare_asgn.
+
+    + assertion_auto.
+
+Qed.
+</code-context>
+<seg id="138" kind="comment">(* right part of seq *)</seg>
+<seg id="139" kind="comment">(* left part of seq *)</seg>
+<seg id="140" kind="p">Informally, a nice way of displaying a proof using the sequencing rule is as a "decorated program" where the intermediate assertion <c1>Q</c1> is written between <c2>c1</c2> and <c3>c2</c3>: <br/> <c4>{{ a = n }} X := a {{ X = n }}; &lt;--- decoration for Q skip {{ X = n }}</c4> We'll come back to the idea of decorated programs in much more detail in the next chapter.</seg>
+<seg id="142" kind="p">Translate this "decorated program" into a formal proof: <br/> <c1>{{ True }} -&gt;&gt; {{ 1 = 1 }} X := 1 {{ X = 1 }} -&gt;&gt; {{ X = 1 ∧ 2 = 2 }}; Y := 2 {{ X = 1 ∧ Y = 2 }}</c1> Note the use of "<c2>-&gt;&gt;</c2>" decorations, each marking a use of <c3>hoare_consequence_pre</c3>.</seg>
+<seg id="143" kind="p">We've started you off by providing a use of <c1>hoare_seq</c1> that explicitly identifies <c2>X = 1</c2> as the intermediate assertion.</seg>
+<code-context>
+Example hoare_asgn_example4 :
+
+  {{ True }}
+
+    X := 1;
+
+    Y := 2
+
+  {{ X = 1 ∧ Y = 2 }}.
+
+Proof.
+
+  eapply hoare_seq with (Q := {{ X = 1 }}).
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="145" kind="p">Write an Imp program <c1>c</c1> that swaps the values of <c2>X</c2> and <c3>Y</c3> and show that it satisfies the following specification: <br/> <c4>{{X ≤ Y}} c {{Y ≤ X}}</c4> Your proof should not need to use <c5>unfold valid_hoare_triple</c5>.</seg>
+<seg id="146" kind="p">Hints:</seg>
+<seg id="147" kind="p">Remember that Imp commands need to be enclosed in &lt;{...}&gt; brackets.</seg>
+<seg id="148" kind="p">Remember that the assignment rule works best when it's applied "back to front," from the postcondition to the precondition. So your proof will want to start at the end and work back to the beginning of your program.</seg>
+<seg id="149" kind="p">Remember that <c1>eapply</c1> is your friend.)</seg>
+<code-context>
+Definition swap_program : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem swap_exercise :
+
+  {{X ≤ Y}}
+
+    swap_program
+
+  {{Y ≤ X}}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="152" kind="p">Show that <br/> <c1>{{ a = n }} X := 3; Y := a {{ Y = n }}</c1> is not a valid Hoare triple for some choices of <c2>a</c2> and <c3>n</c3>.</seg>
+<seg id="153" kind="p">Conceptual hint: Invent a particular <c1>a</c1> and <c2>n</c2> for which the triple in invalid, then use those to complete the proof.</seg>
+<seg id="154" kind="p">Technical hint: Hypothesis <c1>H</c1> below begins <c2>∀ a n, ...</c2>. You'll want to instantiate that with the particular <c3>a</c3> and <c4>n</c4> you've invented. You can do that with <c5>assert</c5> and <c6>apply</c6>, but you may remember (from <c7>Tactics.v</c7> in Logical Foundations) that Rocq offers an even easier tactic: <c8>specialize</c8>. If you write <br/> <c9>specialize H with (a := your_a) (n := your_n)</c9> the hypothesis will be instantiated on <c10>your_a</c10> and <c11>your_n</c11>.</seg>
+<seg id="155" kind="p">Having chosen your <c1>a</c1> and <c2>n</c2>, proceed as follows:</seg>
+<seg id="156" kind="p">Use the (assumed) validity of the given hoare triple to derive a state <c1>st'</c1> in which <c2>Y</c2> has some value <c3>y1</c3></seg>
+<seg id="157" kind="p">Use the evaluation rules (<c1>E_Seq</c1> and <c2>E_Asgn</c2>) to show that <c3>Y</c3> has a <i>different</i> value <c4>y2</c4> in the same final state <c5>st'</c5></seg>
+<seg id="158" kind="p">Since <c1>y1</c1> and <c2>y2</c2> are both equal to <c3>st' Y</c3>, they are equal to each other. But we chose them to be different, so this is a contradiction, which finishes the proof.</seg>
+<code-context>
+Theorem invalid_triple : ¬ ∀ (a : aexp) (n : nat),
+
+    {{ a = n }}
+
+      X := 3; Y := a
+
+    {{ Y = n }}.
+
+Proof.
+
+  unfold valid_hoare_triple.
+
+  intros H.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

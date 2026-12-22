@@ -1,0 +1,100 @@
+<chunk chapter="vc/Verif_sumarray" n="2" of="5">
+<seg id="37" kind="h2">API spec for the sumarray.c program</seg>
+<seg id="38" kind="p">The Application Programmer Interface (API) of a C program is expressed in its header file: function prototypes and data-structure definitions that explain how to call upon the modules' functionality. In Verifiable C, an <i>API specification</i> is written as a series of <i>function specifications</i> (<c1>funspec</c1>s) corresponding to the function prototypes.</seg>
+<code-context>
+Definition sumarray_spec : ident × funspec :=
+
+DECLARE _sumarray
+
+ WITH a: val, sh : share, contents : list Z, size: Z
+
+ PRE [ tptr tuint, tint ]
+
+  PROP  (readable_share sh; 0 ≤ size ≤ Int.max_signed;
+
+         Forall (fun x ⇒ 0 ≤ x ≤ Int.max_unsigned) contents)
+
+  PARAMS (a; Vint (Int.repr size))
+
+  SEP   (data_at sh (tarray tuint size) (map Vint (map Int.repr contents)) a)
+
+ POST [ tuint ]
+
+  PROP () RETURN (Vint (Int.repr (sum_Z contents)))
+
+  SEP (data_at sh (tarray tuint size) (map Vint (map Int.repr contents)) a).
+</code-context>
+<seg id="39" kind="p">This <c1>DECLARE</c1> statement has type <c2>ident×funspec</c2>. That is, it associates the name of a function (the identifier <c3>_sumarray</c3>) with a function-specification. The identifier <c4>_sumarray</c4> comes directly from the C program, as parsed by <c5>clightgen</c5>. If you are curious, you can look in <c6>sumarray.v</c6> (the output of <c7>clightgen</c7>) for <c8>Definition _sumarray := ...</c8>. Later in <c9>sumarray.v</c9>, you can see <c10>Definition f_sumarray</c10> that is the C-language function body (represented as a syntax tree).</seg>
+<seg id="40" kind="p">A function is specified by its <i>precondition</i> and its <i>postcondition</i>. The <c1>WITH</c1> clause quantifies over Rocq values that may appear in both the precondition and the postcondition. The precondition has access to the function parameters (in this case <c2>a</c2> and <c3>size</c3>) and the postcondition has access to the return value <c4>(sum_Z contents)</c4>.</seg>
+<seg id="41" kind="p">Function preconditions, postconditions, and loop invariants are <i>assertions</i> about the state of variables and memory at a particular program point. In an assertion <c1>PROP(P) LOCAL(Q) SEP(R)</c1>, the propositions in the sequence <c2>P</c2> are all of Rocq type <c3>Prop</c3>. They describe things that are true independent of program state. In the precondition above, the statement <c4>0 ≤ size ≤ Int.max_signed</c4> is true <i>just within the scope of the quantification of the variable</i> <c5>size</c5>; that variable is bound by <c6>WITH</c6>, and spans the <c7>PRE</c7> and <c8>POST</c8> assertions.</seg>
+<seg id="42" kind="p">The <c1>LOCAL</c1> clause, describing what's in C local variables, takes different forms depending on context:</seg>
+<seg id="43" kind="p">In a function-precondition, we write PROP/PARAMS/SEP, that is, the <c1>PARAMS</c1> lists the values of C function parameters (in order).</seg>
+<seg id="44" kind="p">In a function-postcondition, we write <c1>RETURN(v)</c1> to indicate the return value of the function.</seg>
+<seg id="45" kind="p">Within a function body (in assertions and invariants) we write <c1>LOCAL</c1> to describe the values of local variables (including parameters).</seg>
+<seg id="46" kind="p">Whether it is PARAMS or RETURN or LOCAL, we are talking about the <i>values</i> contained in parameters or local variables. In general, a C scalar variable holds something of type <c1>val</c1>; this type is defined by CompCert as,</seg>
+<code-context>
+Print val.
+
+(*
+
+ Inductive val: Type :=
+
+ | Vundef: val
+
+ | Vint: int -&gt; val
+
+ | Vlong: int64 -&gt; val
+
+ | Vfloat: float -&gt; val
+
+ | Vsingle: float32 -&gt; val
+
+ | Vptr: block -&gt; ptrofs -&gt; val. *)
+</code-context>
+<seg id="47" kind="comment">(*
+
+ Inductive val: Type :=
+
+ | Vundef: val
+
+ | Vint: int -&gt; val
+
+ | Vlong: int64 -&gt; val
+
+ | Vfloat: float -&gt; val
+
+ | Vsingle: float32 -&gt; val
+
+ | Vptr: block -&gt; ptrofs -&gt; val. *)</seg>
+<seg id="48" kind="p">In an assertion <c1>PROP(P) LOCAL(Q) SEP(R)</c1>, the <c2>SEP</c2> conjuncts <c3>R</c3> are <i>spatial assertions</i> in separation logic. In our example precondition, there's just one SEP conjunct, a <c4>data_at</c4> assertion saying that at address <c5>a</c5> in memory, there is a data structure of type</seg>
+<seg id="49" kind="pre">  array[size] of unsigned int;</seg>
+<seg id="50" kind="p">with access-permission <c1>sh</c1>, and the contents of that array is the sequence <c2>map Vint (map Int.repr contents)</c2>.</seg>
+<seg id="51" kind="p">The postcondition is introduced by <c1>POST [ tuint ]</c1>, indicating that this function returns a value of type <c2>unsigned int</c2>. There are no <c3>PROP</c3> statements in this postcondition--no forever-true facts hold now, that weren't already true on entry to the function.</seg>
+<seg id="52" kind="p"><c1>RETURN(v)</c1> gives the return value <c2>v</c2>; <c3>RETURN()</c3> for void functions.</seg>
+<seg id="53" kind="p">The postcondition's <c1>SEP</c1> clause mentions all the spatial resources from the precondition, minus ones that have been freed (deallocated), plus ones that have been malloc'd (allocated).</seg>
+<seg id="54" kind="p">So, overall, the specification for <c1>sumarray</c1> is this: "At any call to sumarray, there exist values <c2>a, sh, contents, size</c2> such that <c3>sh</c3> gives at least read-permission; <c4>size</c4> is representable as a nonnegative 32-bit signed integer; function-parameter <c5>_a</c5> contains value <c6>a</c6> and <c7>_n</c7> contains the 32-bit representation of <c8>size</c8>; and there's an array in memory at address <c9>a</c9> with permission <c10>sh</c10> containing <c11>contents</c11>. The function returns a value equal to <c12>sum_int(contents)</c12>, and leaves the array in memory unaltered."</seg>
+<seg id="55" kind="h3">Function specification for main()</seg>
+<seg id="56" kind="p">The function-spec for <c1>main</c1> has a special form, which we discuss below in the section called <i>Global variables and main</i>. In particular, its precondition is defined using <c2>main_pre</c2>.</seg>
+<code-context>
+Definition main_spec :=
+
+ DECLARE _main
+
+  WITH gv : globals
+
+  PRE  [] main_pre prog tt gv
+
+  POST [ tint ]
+
+     PROP()
+
+     RETURN (Vint (Int.repr (1+2+3+4)))
+
+     SEP(TT).
+</code-context>
+<seg id="57" kind="p">This postcondition says we have indeed added up the global array <c1>four</c1>.</seg>
+<seg id="58" kind="h3">Integer overflow</seg>
+<seg id="59" kind="p">In Verifiable C's signed integer arithmetic, you must prove (if the system cannot prove automatically) that no overflow occurs. For unsigned integers, arithmetic is treated as modulo-2^n (where n is typically 32 or 64), and overflow is not an issue. The function <c1>Int.repr: Z → int</c1> truncates mathematical integers into 32-bit integers by taking the (sign-extended) low-order 32 bits. <c2>Int.signed: int → Z</c2> injects back into the signed integers.</seg>
+<seg id="60" kind="p">The <c1>sumarray</c1> program uses unsigned arithmetic for <c2>s</c2> and the array contents; it uses signed arithmetic for <c3>i</c3>.</seg>
+<seg id="61" kind="p">The postcondition guarantees that the value returned is <c1>Int.repr (sum_Z contents)</c1>. But what if the sum of all the <c2>s</c2> is larger than 2^32, so the sum doesn't fit in a 32-bit signed integer? Then <c3>Int.unsigned(Int.repr (sum_Z contents)) ≠ sum_Z contents</c3>. In general, for a claim about <c4>Int.repr(x)</c4> to be <i>useful</i> one also needs to know that <c5>0 ≤ x ≤ Int.max_unsigned</c5> or <c6>Int.min_signed ≤ x ≤ Int.max_signed</c6>. The caller of <c7>sumarray</c7> will probably need to prove <c8>0 ≤ sum_Z contents ≤ Int.max_unsigned</c8> in order to make much use of the postcondition.</seg>
+</chunk>

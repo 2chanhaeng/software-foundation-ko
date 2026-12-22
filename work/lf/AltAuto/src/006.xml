@@ -1,0 +1,306 @@
+<chunk chapter="lf/AltAuto" n="6" of="7">
+<seg id="190" kind="h2">Ltac Pattern Matching</seg>
+<seg id="191" kind="p">Here is another common proof pattern that we have seen in many simple proofs by induction:</seg>
+<code-context>
+Theorem app_nil_r : ∀ (X : Type) (lst : list X),
+
+    lst ++ [] = lst.
+
+Proof.
+
+  intros X lst. induction lst as [ | h t IHt].
+
+  - reflexivity.
+
+  - simpl. rewrite IHt. reflexivity.
+
+Qed.
+</code-context>
+<seg id="192" kind="p">At the point we <c1>rewrite</c1>, we can't substitute away <c2>t</c2>: it is present on both sides of the equality in the inductive hypothesis <c3>IHt : t ++ [] = t</c3>. How can we pick out which hypothesis to rewrite in an Ltac tactic?</seg>
+<seg id="193" kind="p">To solve this and other problems, Ltac contains a pattern-matching tactic <c1>match goal</c1>. It allows us to match against the <i>proof state</i> rather than against a program.</seg>
+<code-context>
+Theorem match_ex1 : True.
+
+Proof.
+
+  match goal with
+
+  | [ ⊢ True ] ⇒ apply I
+
+  end.
+
+Qed.
+</code-context>
+<seg id="194" kind="p">The syntax is similar to a <c1>match</c1> in Gallina (Rocq's term language), but has some new features:</seg>
+<seg id="195" kind="p">The word <c1>goal</c1> here is a keyword, rather than an expression being matched. It means to match against the proof state, rather than a program term.</seg>
+<seg id="196" kind="p">The square brackets around the pattern can often be omitted, but they do make it easier to visually distinguish which part of the code is the pattern.</seg>
+<seg id="197" kind="p">The turnstile <c1>⊢</c1> separates the hypothesis patterns (if any) from the conclusion pattern. It represents the big horizontal line shown by your IDE in the proof state: the hypotheses are to the left of it, the conclusion is to the right.</seg>
+<seg id="198" kind="p">The hypotheses in the pattern need not completely describe all the hypotheses present in the proof state. It is fine for there to be additional hypotheses in the proof state that do not match any of the patterns. The point is for <c1>match goal</c1> to pick out particular hypotheses of interest, rather than fully specify the proof state.</seg>
+<seg id="199" kind="p">The right-hand side of a branch is a tactic to run, rather than a program term.</seg>
+<seg id="200" kind="p">The single branch above therefore specifies to match a goal whose conclusion is the term <c1>True</c1> and whose hypotheses may be anything. If such a match occurs, it will run <c2>apply I</c2>.</seg>
+<seg id="201" kind="p">There may be multiple branches, which are tried in order.</seg>
+<code-context>
+Theorem match_ex2 : True ∧ True.
+
+Proof.
+
+  match goal with
+
+  | [ ⊢ True ] ⇒ apply I
+
+  | [ ⊢ True ∧ True ] ⇒ split; apply I
+
+  end.
+
+Qed.
+</code-context>
+<seg id="202" kind="p">To see what branches are being tried, it can help to insert calls to the identity tactic <c1>idtac</c1>. It optionally accepts an argument to print out as debugging information.</seg>
+<code-context>
+Theorem match_ex2' : True ∧ True.
+
+Proof.
+
+  match goal with
+
+  | [ ⊢ True ] ⇒ idtac "branch 1"; apply I
+
+  | [ ⊢ True ∧ True ] ⇒ idtac "branch 2"; split; apply I
+
+  end.
+
+Qed.
+</code-context>
+<seg id="203" kind="p">Only the second branch was tried. The first one did not match the goal.</seg>
+<seg id="204" kind="p">The semantics of the tactic <c1>match goal</c1> have a big difference with the semantics of the term <c2>match</c2>. With the latter, the first matching pattern is chosen, and later branches are never considered. In fact, an error is produced if later branches are known to be redundant.</seg>
+<code-context>
+Fail Definition redundant_match (n : nat) : nat :=
+
+  match n with
+
+  | x ⇒ x
+
+  | 0 ⇒ 1
+
+  end.
+</code-context>
+<seg id="205" kind="p">But with <c1>match goal</c1>, if the tactic for the branch fails, pattern matching continues with the next branch, until a branch succeeds, or all branches have failed.</seg>
+<code-context>
+Theorem match_ex2'' : True ∧ True.
+
+Proof.
+
+  match goal with
+
+  | [ ⊢ _ ] ⇒ idtac "branch 1"; apply I
+
+  | [ ⊢ True ∧ True ] ⇒ idtac "branch 2"; split; apply I
+
+  end.
+
+Qed.
+</code-context>
+<seg id="206" kind="p">The first branch was tried but failed, then the second branch was tried and succeeded. If all the branches fail, the <c1>match goal</c1> fails.</seg>
+<code-context>
+Theorem match_ex2''' : True ∧ True.
+
+Proof.
+
+  Fail match goal with
+
+  | [ ⊢ _ ] ⇒ idtac "branch 1"; apply I
+
+  | [ ⊢ _ ] ⇒ idtac "branch 2"; apply I
+
+  end.
+
+Abort.
+</code-context>
+<seg id="207" kind="p">Next, let's try matching against hypotheses. We can bind a hypothesis name, as with <c1>H</c1> below, and use that name on the right-hand side of the branch.</seg>
+<code-context>
+Theorem match_ex3 : ∀ (P : Prop), P → P.
+
+Proof.
+
+  intros P HP.
+
+  match goal with
+
+  | [ H : _ ⊢ _ ] ⇒ apply H
+
+  end.
+
+Qed.
+</code-context>
+<seg id="208" kind="p">The actual name of the hypothesis is of course <c1>HP</c1>, but the pattern binds it as <c2>H</c2>. Using <c3>idtac</c3>, we can even observe the actual name: stepping through the following proof causes "HP" to be printed.</seg>
+<code-context>
+Theorem match_ex3' : ∀ (P : Prop), P → P.
+
+Proof.
+
+  intros P HP.
+
+  match goal with
+
+  | [ H : _ ⊢ _ ] ⇒ idtac H; apply H
+
+  end.
+
+Qed.
+</code-context>
+<seg id="209" kind="p">We'll keep using <c1>idtac</c1> for awhile to observe the behavior of <c2>match goal</c2>, but, note that it isn't necessary for the successful proof of any of the following examples.</seg>
+<seg id="210" kind="p">If there are multiple hypotheses that match, which one does Ltac choose? Here is a big difference with regular <c1>match</c1> against terms: Ltac will try all possible matches until one succeeds (or all have failed).</seg>
+<code-context>
+Theorem match_ex4 : ∀ (P Q : Prop), P → Q → P.
+
+Proof.
+
+  intros P Q HP HQ.
+
+  match goal with
+
+  | [ H : _ ⊢ _ ] ⇒ idtac H; apply H
+
+  end.
+
+Qed.
+</code-context>
+<seg id="211" kind="p">That example prints "HQ" followed by "HP". Ltac first matched against the most recently introduced hypothesis <c1>HQ</c1> and tried applying it. That did not solve the goal. So Ltac <i>backtracks</i> and tries the next most-recent matching hypothesis, which is <c2>HP</c2>. Applying that does succeed.</seg>
+<seg id="212" kind="p">But if there were no successful hypotheses, the entire match would fail:</seg>
+<code-context>
+Theorem match_ex5 : ∀ (P Q R : Prop), P → Q → R.
+
+Proof.
+
+  intros P Q R HP HQ.
+
+  Fail match goal with
+
+  | [ H : _ ⊢ _ ] ⇒ idtac H; apply H
+
+  end.
+
+Abort.
+</code-context>
+<seg id="213" kind="p">So far we haven't been very demanding in how to match hypotheses. The <i>wildcard</i> (aka <i>joker</i>) pattern we've used matches everything. We could be more specific by using <i>metavariables</i>:</seg>
+<code-context>
+Theorem match_ex5 : ∀ (P Q : Prop), P → Q → P.
+
+Proof.
+
+  intros P Q HP HQ.
+
+  match goal with
+
+  | [ H : ?X ⊢ ?X ] ⇒ idtac H; apply H
+
+  end.
+
+Qed.
+</code-context>
+<seg id="214" kind="p">Note that this time, the only hypothesis printed by <c1>idtac</c1> is <c2>HP</c2>. The <c3>HQ</c3> hypothesis is ruled out, because it does not have the form <c4>?X ⊢ ?X</c4>.</seg>
+<seg id="215" kind="p">The occurrences of <c1>?X</c1> in that pattern are as <i>metavariables</i> that stand for the same term appearing both as the type of hypothesis <c2>H</c2> and as the conclusion of the goal.</seg>
+<seg id="216" kind="p">(The syntax of <c1>match goal</c1> requires that <c2>?</c2> to distinguish metavariables from other identifiers that might be in scope. However, the <c3>?</c3> is used only in the pattern. On the right-hand side of the branch, it's actually required to drop the <c4>?</c4>.)</seg>
+<seg id="217" kind="p">Now we have seen yet another difference between <c1>match goal</c1> and regular <c2>match</c2> against terms: <c3>match goal</c3> allows a metavariable to be used multiple times in a pattern, each time standing for the same term. The regular <c4>match</c4> does not allow that:</seg>
+<code-context>
+Fail Definition dup_first_two_elts (lst : list nat) :=
+
+  match lst with
+
+  | x :: x :: _ ⇒ true
+
+  | _ ⇒ false
+
+  end.
+</code-context>
+<seg id="218" kind="p">The technical term for this is <i>linearity</i>: regular <c1>match</c1> requires pattern variables to be <i>linear</i>, meaning that they are used only once. Tactic <c2>match goal</c2> permits <i>non-linear</i> metavariables, meaning that they can be used multiple times in a pattern and must bind the same term each time.</seg>
+<seg id="219" kind="p">Now that we've learned a bit about <c1>match goal</c1>, let's return to the proof pattern of some simple inductions:</seg>
+<code-context>
+Theorem app_nil_r' : ∀ (X : Type) (lst : list X),
+
+    lst ++ [] = lst.
+
+Proof.
+
+  intros X lst. induction lst as [ | h t IHt].
+
+  - reflexivity.
+
+  - simpl. rewrite IHt. reflexivity.
+
+Qed.
+</code-context>
+<seg id="220" kind="p">With <c1>match goal</c1>, we can automate that proof pattern:</seg>
+<code-context>
+Ltac simple_induction t :=
+
+  induction t; simpl;
+
+  try match goal with
+
+      | [H : _ = _ ⊢ _] ⇒ rewrite H
+
+      end;
+
+  reflexivity.
+
+Theorem app_nil_r'' : ∀ (X : Type) (lst : list X),
+
+    lst ++ [] = lst.
+
+Proof.
+
+  intros X lst. simple_induction lst.
+
+Qed.
+</code-context>
+<seg id="221" kind="p">That works great! Here are two other proofs that follow the same pattern.</seg>
+<code-context>
+Theorem add_assoc'' : ∀ n m p : nat,
+
+    n + (m + p) = (n + m) + p.
+
+Proof.
+
+  intros n m p. induction n.
+
+  - reflexivity.
+
+  - simpl. rewrite IHn. reflexivity.
+
+Qed.
+
+Theorem add_assoc''' : ∀ n m p : nat,
+
+    n + (m + p) = (n + m) + p.
+
+Proof.
+
+  intros n m p. simple_induction n.
+
+Qed.
+
+Theorem plus_n_Sm : ∀ n m : nat,
+
+    S (n + m) = n + (S m).
+
+Proof.
+
+  intros n m. induction n.
+
+  - reflexivity.
+
+  - simpl. rewrite IHn. reflexivity.
+
+Qed.
+
+Theorem plus_n_Sm' : ∀ n m : nat,
+
+    S (n + m) = n + (S m).
+
+Proof.
+
+  intros n m. simple_induction n.
+
+Qed.
+</code-context>
+</chunk>

@@ -1,0 +1,245 @@
+<chunk chapter="plf/References" n="1" of="7">
+<seg id="1" kind="subtitle">Typing Mutable References</seg>
+<seg id="2" kind="p">Up to this point, we have considered a variety of <i>pure</i> language features, including functional abstraction, basic types such as numbers and booleans, and structured types such as records and variants. These features form the backbone of most programming languages -- including purely functional languages such as Haskell and "mostly functional" languages such as ML, as well as imperative languages such as C and object-oriented languages such as Java, C<c1>#</c1>, and Scala.</seg>
+<seg id="3" kind="p">Most practical languages also include various <i>impure</i> features that cannot be described in the simple semantic framework we have used so far. In particular, besides just yielding results, computation in these languages may assign to mutable variables (reference cells, arrays, mutable record fields, etc.); perform input and output to files, displays, or network connections; make non-local transfers of control via exceptions, jumps, or continuations; engage in inter-process synchronization and communication; and so on. In the literature on programming languages, such "side effects" of computation are collectively referred to as <i>computational effects</i>.</seg>
+<seg id="4" kind="p">In this chapter, we'll see how one sort of computational effect -- mutable references -- can be added to the calculi we have studied. The main extension will be dealing explicitly with a <i>store</i> (or <i>heap</i>) and <i>pointers</i> that name store locations. This extension is fairly straightforward to define; the most interesting part is the refinement we need to make to the statement of the type preservation theorem.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+Set Warnings "-deprecated-syntactic-definition".
+
+From Stdlib Require Import Strings.String.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import PeanoNat.
+
+From Stdlib Require Import Lia.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Smallstep.
+
+From Stdlib Require Import List. Import Datatypes.
+
+Check length.
+
+Import Nat.
+</code-context>
+<seg id="5" kind="h1">Definitions</seg>
+<seg id="6" kind="p">Pretty much every programming language provides some form of assignment operation that changes the contents of a previously allocated piece of storage. (Rocq's internal language Gallina is a rare exception!)</seg>
+<seg id="7" kind="p">In some languages -- notably ML and its relatives -- the mechanisms for name binding and those for assignment are kept separate. We can have a variable <c1>x</c1> whose <i>value</i> is the number <c2>5</c2>, or we can have a variable <c3>y</c3> whose value is a <i>reference</i> (or <i>pointer</i>) to a mutable cell whose current contents is <c4>5</c4>. These are different things, and the difference is visible to the programmer. We can add <c5>x</c5> to another number, but not assign to it. We can use <c6>y</c6> to assign a new value to the cell that it points to (by writing <c7>y:=84</c7>), but we cannot use <c8>y</c8> directly as an argument to an operation like <c9>+</c9>. Instead, we must explicitly <i>dereference</i> it, writing <c10>!y</c10> to obtain its current contents.</seg>
+<seg id="8" kind="p">In most other languages -- in particular, in all members of the C family, including Java -- <i>every</i> variable name refers to a mutable cell, and the operation of dereferencing a variable to obtain its current contents is implicit.</seg>
+<seg id="9" kind="p">For purposes of formal study, it is useful to keep these mechanisms separate. The development in this chapter will closely follow ML's model. Applying the lessons learned here to C-like languages is a straightforward matter of collapsing some distinctions and rendering some operations such as dereferencing implicit instead of explicit.</seg>
+<seg id="10" kind="h1">Syntax</seg>
+<seg id="11" kind="p">In this chapter, we study adding mutable references to the simply-typed lambda calculus with natural numbers.</seg>
+<code-context>
+Module STLCRef.
+</code-context>
+<seg id="12" kind="p">The basic operations on references are <i>allocation</i>, <i>dereferencing</i>, and <i>assignment</i>.</seg>
+<seg id="13" kind="p">To allocate a reference, we use the <c1>ref</c1> operator, providing an initial value for the new cell.</seg>
+<seg id="14" kind="p">For example, <c1>ref 5</c1> creates a new cell containing the value <c2>5</c2> and reduces to a reference to that cell.</seg>
+<seg id="15" kind="p">To read the current value of this cell, we use the dereferencing operator <c1>!</c1>.</seg>
+<seg id="16" kind="p">For example, <c1>!(ref 5)</c1> reduces to <c2>5</c2>.</seg>
+<seg id="17" kind="p">To change the value stored in a cell, we use the assignment operator.</seg>
+<seg id="18" kind="p">If <c1>r</c1> is a reference, <c2>r := 7</c2> will store the value <c3>7</c3> in the cell referenced by <c4>r</c4>.</seg>
+<seg id="19" kind="h3">Types</seg>
+<seg id="20" kind="p">We start with the simply typed lambda calculus over the natural numbers. Besides the base natural-number type and arrow types, we add two more types to deal with references. First, we need the <i>unit type</i>, which we will use as the result type of an assignment operation. We then add <i>reference types</i>.</seg>
+<seg id="21" kind="p">If <c1>T</c1> is a type, then <c2>Ref T</c2> is the type of references to cells holding values of type <c3>T</c3>. <br/> <c4>T ::= Nat | Unit | T → T | Ref T</c4></seg>
+<code-context>
+Inductive ty : Type :=
+
+  | Ty_Nat   : ty
+
+  | Ty_Unit  : ty
+
+  | Ty_Arrow : ty → ty → ty
+
+  | Ty_Ref   : ty → ty.
+</code-context>
+<seg id="22" kind="h3">Terms</seg>
+<seg id="23" kind="p">Besides the usual variables, abstractions, applications, terms related to natural numbers, and <c1>unit</c1>, we need four more sorts of terms to handle mutable references:</seg>
+<seg id="24" kind="pre">      t ::= ...              Terms
+          | ref t              allocation
+          | !t                 dereference
+          | t := t             assignment
+          | l                  location</seg>
+<code-context>
+Inductive tm  : Type :=
+
+  (* STLC with numbers: *)
+
+  | tm_var    : string → tm
+
+  | tm_app    : tm → tm → tm
+
+  | tm_abs    : string → ty → tm → tm
+
+  | tm_const  : nat → tm
+
+  | tm_succ    : tm → tm
+
+  | tm_pred    : tm → tm
+
+  | tm_mult    : tm → tm → tm
+
+  | tm_if0  : tm → tm → tm → tm
+
+  (* New terms: *)
+
+  | tm_unit   : tm
+
+  | tm_ref    : tm → tm
+
+  | tm_deref  : tm → tm
+
+  | tm_assign : tm → tm → tm
+
+  | tm_loc    : nat → tm.
+
+Declare Custom Entry stlc_ty.
+
+Declare Custom Entry stlc_tm.
+
+Declare Scope stlc_scope.
+
+Notation "x" := x (in custom stlc_ty at level 0, x global) : stlc_scope.
+
+Notation "&lt;{{ x }}&gt;" := x (x custom stlc_ty).
+
+Notation "( t )" := t (in custom stlc_ty at level 0, t custom stlc_ty) : stlc_scope.
+
+Notation "S -&gt; T" :=
+
+  (Ty_Arrow S T) (in custom stlc_ty at level 99, right associativity) : stlc_scope.
+
+Notation "$( t )" := t (in custom stlc_ty at level 0, t constr) : stlc_scope.
+
+Notation "$( x )" := x (in custom stlc_tm at level 0, x constr, only parsing) : stlc_scope.
+
+Notation "x" := x (in custom stlc_tm at level 0, x constr at level 0) : stlc_scope.
+
+Notation "&lt;{ e }&gt;" := e (e custom stlc_tm at level 200) : stlc_scope.
+
+… (생략: 코드 1840자)
+</code-context>
+<seg id="25" kind="comment">(* STLC with numbers: *)</seg>
+<seg id="26" kind="comment">(* New terms: *)</seg>
+<seg id="27" kind="p">Intuitively:</seg>
+<seg id="28" kind="p"><c1>ref t</c1> (formally, <c2>ref t</c2>) allocates a new reference cell with the value <c3>t</c3> and reduces to the location of the newly allocated cell;</seg>
+<seg id="29" kind="p"><c1>!t</c1> (formally, <c2>deref t</c2>) reduces to the contents of the cell referenced by <c3>t</c3>;</seg>
+<seg id="30" kind="p"><c1>t1 := t2</c1> (formally, <c2>assign t1 t2</c2>) assigns <c3>t2</c3> to the cell referenced by <c4>t1</c4>; and</seg>
+<seg id="31" kind="p"><c1>l</c1> (formally, <c2>loc l</c2>) is a reference to the cell at location <c3>l</c3>. We'll discuss locations later.</seg>
+<seg id="32" kind="p">In informal examples, we'll also freely use the extensions of the STLC developed in the <c1>MoreStlc</c1> chapter; however, to keep the proofs small, we won't bother formalizing them again here. (It would be easy to do so, since there are no very interesting interactions between those features and references.)</seg>
+<seg id="33" kind="h3">Typing (Preview)</seg>
+<seg id="34" kind="p">Informally, the typing rules for allocation, dereferencing, and assignment look roughly like this:</seg>
+<seg id="35" kind="p">The rule for locations will require a bit more machinery, and this will motivate some changes to the other rules; we'll come back to this later.</seg>
+<seg id="36" kind="h3">Values and Substitution</seg>
+<seg id="37" kind="p">Besides abstractions, numbers, and the unit value, we have one new type of value: locations.</seg>
+<seg id="38" kind="p">A location is a concrete pointer value -- think of it like an address in memory. Locations should never be written directly by programmers; they are used to keep track of the intermediate states of programs involving references. In particular, the result of a <c1>ref</c1> expression is a location.</seg>
+<code-context>
+Inductive value : tm → Prop :=
+
+  | v_abs : ∀ x T2 t1,
+
+      value &lt;{\x:T2, t1}&gt;
+
+  | v_nat : ∀ n : nat ,
+
+      value &lt;{ n }&gt;
+
+  | v_unit :
+
+      value &lt;{ unit }&gt;
+
+  | v_loc : ∀ l,
+
+      value &lt;{ loc l }&gt;.
+
+Hint Constructors value : core.
+</code-context>
+<seg id="39" kind="p">Extending substitution to handle the new syntax of terms is straightforward: substituting into a pointer leaves it unchanged.</seg>
+<code-context>
+Reserved Notation "'[' x ':=' s ']' t"
+
+     (in custom stlc_tm at level 5, x global, s custom stlc_tm,
+
+      t custom stlc_tm at next level, right associativity).
+
+Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
+
+  match t with
+
+  (* pure STLC *)
+
+  | tm_var y ⇒
+
+      if String.eqb x y then s else t
+
+  | &lt;{\y:T, t1}&gt; ⇒
+
+      if String.eqb x y then t else &lt;{\y:T, [x:=s] t1}&gt;
+
+  | &lt;{t1 t2}&gt; ⇒
+
+      &lt;{([x:=s] t1) ([x:=s] t2)}&gt;
+
+  (* numbers *)
+
+  | tm_const _ ⇒
+
+      t
+
+  | &lt;{succ t1}&gt; ⇒
+
+      &lt;{succ [x := s] t1}&gt;
+
+  | &lt;{pred t1}&gt; ⇒
+
+      &lt;{pred [x := s] t1}&gt;
+
+  | &lt;{t1 × t2}&gt; ⇒
+
+      &lt;{ ([x := s] t1) × ([x := s] t2)}&gt;
+
+  | &lt;{if0 t1 then t2 else t3}&gt; ⇒
+
+      &lt;{if0 [x := s] t1 then [x := s] t2 else [x := s] t3}&gt;
+
+  (* unit *)
+
+  | &lt;{ unit }&gt; ⇒
+
+    t
+
+  (* references *)
+
+  | &lt;{ ref t1 }&gt; ⇒
+
+      &lt;{ ref ([x:=s] t1) }&gt;
+
+  | &lt;{ !t1 }&gt; ⇒
+
+      &lt;{ !([x:=s] t1) }&gt;
+
+  | &lt;{ t1 := t2 }&gt; ⇒
+
+    &lt;{ ([x:=s] t1) := ([x:=s] t2) }&gt;
+
+  | &lt;{ loc _ }&gt; ⇒
+
+      t
+
+  end
+
+
+
+where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm) : stlc_scope.
+</code-context>
+<seg id="40" kind="comment">(* pure STLC *)</seg>
+<seg id="41" kind="comment">(* numbers *)</seg>
+<seg id="42" kind="comment">(* unit *)</seg>
+<seg id="43" kind="comment">(* references *)</seg>
+</chunk>

@@ -1,0 +1,643 @@
+<chunk chapter="slf/LibSepMinimal" n="1" of="2">
+<seg id="1" kind="subtitle">Appendix - Minimalistic Soundness Proof</seg>
+<seg id="2" kind="p">This file contains a stand-alone, minimalistic formalization of the soundness of Separation Logic reasoning rules with respect to an omni-big-step semantics. For a development grounded with respect to a small-step semantics, see the two approaches described in chapter <c1>Triples</c1>.</seg>
+<seg id="3" kind="h1">Source Language</seg>
+<seg id="4" kind="h2">Syntax</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Export LibString LibCore.
+
+From SLF Require Export LibSepTLCbuffer LibSepFmap.
+
+Module Fmap := LibSepFmap.
+</code-context>
+<seg id="5" kind="p">Variables are defined as strings, <c1>var_eq</c1> denotes boolean comparison.</seg>
+<code-context>
+Definition var : Type := string.
+
+Definition var_eq := String.string_dec.
+</code-context>
+<seg id="6" kind="p">Locations are defined as natural numbers.</seg>
+<code-context>
+Definition loc : Type := nat.
+</code-context>
+<seg id="7" kind="p">Primitive operations include memory operations, as well as addition and division to illustrate a total and a partial arithmetic operations.</seg>
+<code-context>
+Inductive prim : Type :=
+
+  | val_ref : prim
+
+  | val_get : prim
+
+  | val_set : prim
+
+  | val_free : prim
+
+  | val_add : prim
+
+  | val_div : prim
+
+  | val_rand : prim.
+</code-context>
+<seg id="8" kind="p">The grammar of closed values (assumed to contain no free variables) includes values of ground types, primitive operations, and closures.</seg>
+<code-context>
+Inductive val : Type :=
+
+  | val_unit : val
+
+  | val_bool : bool → val
+
+  | val_int : int → val
+
+  | val_loc : loc → val
+
+  | val_prim : prim → val
+
+  | val_fix : var → var → trm → val
+</code-context>
+<seg id="9" kind="p">The grammar of terms includes closed values, variables, functions, applications, let-binding and conditional.</seg>
+<code-context>
+with trm : Type :=
+
+  | trm_val : val → trm
+
+  | trm_var : var → trm
+
+  | trm_fix : var → var → trm → trm
+
+  | trm_app : trm → trm → trm
+
+  | trm_let : var → trm → trm → trm
+
+  | trm_if : trm → trm → trm → trm.
+</code-context>
+<seg id="10" kind="p">Coercions are used to improve conciseness in the statment of evaluation rules.</seg>
+<code-context>
+Coercion val_bool : bool &gt;-&gt; val.
+
+Coercion val_int : Z &gt;-&gt; val.
+
+Coercion val_loc : loc &gt;-&gt; val.
+
+Coercion val_prim : prim &gt;-&gt; val.
+
+Coercion trm_val : val &gt;-&gt; trm.
+
+Coercion trm_var : var &gt;-&gt; trm.
+
+Coercion trm_app : trm &gt;-&gt; Funclass.
+</code-context>
+<seg id="11" kind="p">The type of values is inhabited (useful for finite map operations).</seg>
+<code-context>
+Global Instance Inhab_val : Inhab val.
+
+Proof. apply (Inhab_of_val val_unit). Qed.
+</code-context>
+<seg id="12" kind="p">A heap, a.k.a. heap, consists of a finite map from location to values. Finite maps are formalized in the file <c1>LibSepFmap.v</c1>. (We purposely do not use TLC's finite map library to avoid complications with typeclasses.)</seg>
+<code-context>
+Definition heap : Type := fmap loc val.
+</code-context>
+<seg id="13" kind="p">Implicit types associate meta-variable with types.</seg>
+<code-context>
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types p : loc.
+
+Implicit Types n : int.
+
+Implicit Types v w r : val.
+
+Implicit Types t : trm.
+
+Implicit Types s h : heap.
+</code-context>
+<seg id="14" kind="h2">Semantics</seg>
+<seg id="15" kind="p">The standard capture-avoiding substitution is written <c1>subst y w t</c1>.</seg>
+<code-context>
+Fixpoint subst (y:var) (w:val) (t:trm) : trm :=
+
+  let aux t := subst y w t in
+
+  let if_y_eq x t1 t2 := if var_eq x y then t1 else t2 in
+
+  match t with
+
+  | trm_val v ⇒ trm_val v
+
+  | trm_var x ⇒ if_y_eq x (trm_val w) t
+
+  | trm_fix f x t1 ⇒ trm_fix f x (if_y_eq f t1 (if_y_eq x t1 (aux t1)))
+
+  | trm_app t1 t2 ⇒ trm_app (aux t1) (aux t2)
+
+  | trm_let x t1 t2 ⇒ trm_let x (aux t1) (if_y_eq x t2 (aux t2))
+
+  | trm_if t0 t1 t2 ⇒ trm_if (aux t0) (aux t1) (aux t2)
+
+  end.
+</code-context>
+<seg id="16" kind="h2">Definition of Omni-Big-Step Semantics</seg>
+<code-context>
+Implicit Types Q : val→heap→Prop.
+
+Inductive eval : heap → trm → (val→heap→Prop) → Prop :=
+
+  | eval_val : ∀ s v Q,
+
+      Q v s →
+
+      eval s (trm_val v) Q
+
+  | eval_fix : ∀ s f x t1 Q,
+
+      Q (val_fix f x t1) s →
+
+      eval s (trm_fix f x t1) Q
+
+  | eval_app_fix : ∀ s v1 v2 f x t1 Q,
+
+      v1 = val_fix f x t1 →
+
+      eval s (subst x v2 (subst f v1 t1)) Q →
+
+      eval s (trm_app v1 v2) Q
+
+  | eval_let : ∀ Q1 s x t1 t2 Q,
+
+      eval s t1 Q1 →
+
+      (∀ v1 s2, Q1 v1 s2 → eval s2 (subst x v1 t2) Q) →
+
+      eval s (trm_let x t1 t2) Q
+
+  | eval_if : ∀ s (b:bool) t1 t2 Q,
+
+      eval s (if b then t1 else t2) Q →
+
+      eval s (trm_if (val_bool b) t1 t2) Q
+
+  | eval_add : ∀ s n1 n2 Q,
+
+      Q (val_int (n1 + n2)) s →
+
+      eval s (val_add (val_int n1) (val_int n2)) Q
+
+  | eval_div : ∀ s n1 n2 Q,
+
+      n2 ≠ 0 →
+
+      Q (val_int (Z.quot n1 n2)) s →
+
+      eval s (val_div (val_int n1) (val_int n2)) Q
+
+  | eval_rand : ∀ s n Q,
+
+      n &gt; 0 →
+
+      (∀ n1, 0 ≤ n1 &lt; n → Q n1 s) →
+
+      eval s (val_rand (val_int n)) Q
+
+  | eval_ref : ∀ s v Q,
+
+      (∀ p, ¬ Fmap.indom s p →
+
+          Q (val_loc p) (Fmap.update s p v)) →
+
+      eval s (val_ref v) Q
+
+  | eval_get : ∀ s p Q,
+
+… (생략: 코드 349자)
+</code-context>
+<seg id="17" kind="h2">Automation for Heap Equality and Heap Disjointness</seg>
+<seg id="18" kind="p">For goals asserting equalities between heaps, i.e., of the form <c1>h1 = h2</c1>, we set up automation so that it performs some tidying: substitution, removal of empty heaps, normalization with respect to associativity.</seg>
+<code-context>
+#[global] Hint Rewrite union_assoc union_empty_l union_empty_r : fmap.
+
+#[global] Hint Extern 1 (_ = _ :&gt; heap) ⇒ subst; autorewrite with fmap.
+</code-context>
+<seg id="19" kind="p">For goals asserting disjointness between heaps, i.e., of the form <c1>Fmap.disjoint h1 h2</c1>, we set up automation to perform simplifications: substitution, exploit distributivity of the disjointness predicate over unions of heaps, and exploit disjointness with empty heaps. The tactic <c2>jauto_set</c2> used here comes from the TLC library; essentially, it destructs conjunctions and existentials.</seg>
+<code-context>
+#[global] Hint Resolve Fmap.disjoint_empty_l Fmap.disjoint_empty_r.
+
+#[global] Hint Rewrite disjoint_union_eq_l disjoint_union_eq_r : disjoint.
+
+#[global] Hint Extern 1 (Fmap.disjoint _ _) ⇒
+
+  subst; autorewrite with rew_disjoint in *; jauto_set.
+</code-context>
+<seg id="20" kind="h1">Heap Predicates and Entailment</seg>
+<seg id="21" kind="h2">Extensionality Axioms</seg>
+<seg id="22" kind="p">Extensionality axioms are essential to assert equalities between heap predicates of type <c1>hprop</c1>, and between postconditions, of type <c2>val→hprop</c2>.</seg>
+<code-context>
+Axiom functional_extensionality : ∀ A B (f g:A→B),
+
+  (∀ x, f x = g x) →
+
+  f = g.
+
+Axiom propositional_extensionality : ∀ (P Q:Prop),
+
+  (P ↔ Q) →
+
+  P = Q.
+</code-context>
+<seg id="23" kind="h2">Core Heap Predicates</seg>
+<seg id="24" kind="p">The type of heap predicates is named <c1>hprop</c1>.</seg>
+<code-context>
+Definition hprop := heap → Prop.
+</code-context>
+<seg id="25" kind="p">We bind a few more meta-variables.</seg>
+<code-context>
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+</code-context>
+<seg id="26" kind="p">Core heap predicates, and their associated notations:</seg>
+<seg id="27" kind="p"><c1>\[]</c1> denotes the empty heap predicate</seg>
+<seg id="28" kind="p"><c1>\[P]</c1> denotes a pure fact</seg>
+<seg id="29" kind="p"><c1>p ~~&gt; v</c1> denotes a singleton heap</seg>
+<seg id="30" kind="p"><c1>H1 \* H2</c1> denotes the separating conjunction</seg>
+<seg id="31" kind="p"><c1>Q1 \*+ H2</c1> denotes the separating conjunction extending a postcondition</seg>
+<seg id="32" kind="p"><c1>\∃ x, H</c1> denotes an existential</seg>
+<seg id="33" kind="p"><c1>\∀ x, H</c1> denotes a universal.</seg>
+<code-context>
+Definition hempty : hprop :=
+
+  fun h ⇒ (h = Fmap.empty).
+
+Definition hsingle (p:loc) (v:val) : hprop :=
+
+  fun h ⇒ (h = Fmap.single p v).
+
+Definition hstar (H1 H2 : hprop) : hprop :=
+
+  fun h ⇒ ∃ h1 h2, H1 h1
+
+                              ∧ H2 h2
+
+                              ∧ Fmap.disjoint h1 h2
+
+                              ∧ h = Fmap.union h1 h2.
+
+Definition hexists A (J:A→hprop) : hprop :=
+
+  fun h ⇒ ∃ x, J x h.
+
+Definition hforall (A : Type) (J : A → hprop) : hprop :=
+
+  fun h ⇒ ∀ x, J x h.
+
+Definition hpure (P:Prop) : hprop := (* encoded as \∃ (p:P), \[] *)
+
+  hexists (fun (p:P) ⇒ hempty).
+
+Declare Scope hprop_scope.
+
+Notation "\[]" := (hempty)
+
+  (at level 0) : hprop_scope.
+
+Notation "\[ P ]" := (hpure P)
+
+  (at level 0, format "\[ P ]") : hprop_scope.
+
+Notation "p '~~&gt;' v" := (hsingle p v) (at level 32) : hprop_scope.
+
+Notation "H1 '\*' H2" := (hstar H1 H2)
+
+  (at level 41, right associativity) : hprop_scope.
+
+Notation "Q \*+ H" := (fun x ⇒ hstar (Q x) H)
+
+  (at level 40) : hprop_scope.
+
+Notation "'\exists' x1 .. xn , H" :=
+
+  (hexists (fun x1 ⇒ .. (hexists (fun xn ⇒ H)) ..))
+
+  (at level 39, x1 binder, H at level 50, right associativity,
+
+… (생략: 코드 302자)
+</code-context>
+<seg id="34" kind="comment">(* encoded as \∃ (p:P), \[] *)</seg>
+<seg id="35" kind="h2">Entailment</seg>
+<code-context>
+Declare Scope hprop_scope.
+
+Open Scope hprop_scope.
+</code-context>
+<seg id="36" kind="p">Entailment for heap predicates, written <c1>H1 ==&gt; H2</c1>.</seg>
+<code-context>
+Definition himpl (H1 H2:hprop) : Prop :=
+
+  ∀ h, H1 h → H2 h.
+
+Notation "H1 ==&gt; H2" := (himpl H1 H2) (at level 55) : hprop_scope.
+</code-context>
+<seg id="37" kind="p">Entailment between postconditions, written <c1>Q1 ===&gt; Q2</c1></seg>
+<code-context>
+Definition qimpl A (Q1 Q2:A→hprop) : Prop :=
+
+  ∀ (v:A), Q1 v ==&gt; Q2 v.
+
+Notation "Q1 ===&gt; Q2" := (qimpl Q1 Q2) (at level 55) : hprop_scope.
+</code-context>
+<seg id="38" kind="p">Entailment defines an order on heap predicates</seg>
+<code-context>
+Lemma himpl_refl : ∀ H,
+
+  H ==&gt; H.
+
+Proof. introv M. auto. Qed.
+
+Lemma himpl_trans : ∀ H2 H1 H3,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H3) →
+
+  (H1 ==&gt; H3).
+
+Proof. introv M1 M2. unfolds* himpl. Qed.
+
+Lemma himpl_antisym : ∀ H1 H2,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H1) →
+
+  (H1 = H2).
+
+Proof. introv M1 M2. applys pred_ext_1. intros h. iff*. Qed.
+
+Lemma qimpl_refl : ∀ Q,
+
+  Q ===&gt; Q.
+
+Proof. intros Q v. applys himpl_refl. Qed.
+
+#[global] Hint Resolve himpl_refl qimpl_refl.
+</code-context>
+<seg id="39" kind="h2">Properties of <c1>hstar</c1></seg>
+<code-context>
+Lemma hstar_intro : ∀ H1 H2 h1 h2,
+
+  H1 h1 →
+
+  H2 h2 →
+
+  Fmap.disjoint h1 h2 →
+
+  (H1 \* H2) (Fmap.union h1 h2).
+
+Proof. intros. ∃* h1 h2. Qed.
+
+Lemma hstar_comm : ∀ H1 H2,
+
+   H1 \* H2 = H2 \* H1.
+
+Proof.
+
+  unfold hprop, hstar. intros H1 H2. applys himpl_antisym.
+
+  { intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U).
+
+    rewrite* Fmap.union_comm_of_disjoint in U. ∃* h2 h1. }
+
+  { intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U).
+
+    rewrite* Fmap.union_comm_of_disjoint in U. ∃* h2 h1. }
+
+Qed.
+
+Lemma hstar_assoc : ∀ H1 H2 H3,
+
+  (H1 \* H2) \* H3 = H1 \* (H2 \* H3).
+
+Proof.
+
+  intros H1 H2 H3. applys himpl_antisym; intros h.
+
+  { intros (h'&amp;h3&amp;(h1&amp;h2&amp;M3&amp;M4&amp;D'&amp;U')&amp;M2&amp;D&amp;U). subst h'.
+
+    ∃ h1 (h2 \+ h3). splits*. { applys* hstar_intro. } }
+
+  { intros (h1&amp;h'&amp;M1&amp;(h2&amp;h3&amp;M3&amp;M4&amp;D'&amp;U')&amp;D&amp;U). subst h'.
+
+    ∃ (h1 \+ h2) h3. splits*. { applys* hstar_intro. } }
+
+Qed.
+
+Lemma hstar_hempty_l : ∀ H,
+
+  \[] \* H = H.
+
+Proof.
+
+  intros. applys himpl_antisym; intros h.
+
+  { intros (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). hnf in M1. subst. rewrite* Fmap.union_empty_l. }
+
+  { intros M. ∃ (@Fmap.empty loc val) h. splits*. { hnfs*. } }
+
+Qed.
+
+Lemma hstar_hexists : ∀ A (J:A→hprop) H,
+
+  (hexists J) \* H = hexists (fun x ⇒ (J x) \* H).
+
+Proof.
+
+… (생략: 코드 463자)
+</code-context>
+<seg id="40" kind="p">Additional, symmetric results, useful for tactics</seg>
+<code-context>
+Lemma hstar_hempty_r : ∀ H,
+
+  H \* \[] = H.
+
+Proof.
+
+  applys neutral_r_of_comm_neutral_l. applys* hstar_comm. applys* hstar_hempty_l.
+
+Qed.
+
+Lemma himpl_frame_r : ∀ H1 H2 H2',
+
+  H2 ==&gt; H2' →
+
+  (H1 \* H2) ==&gt; (H1 \* H2').
+
+Proof.
+
+  introv M. do 2 rewrite (@hstar_comm H1). applys* himpl_frame_l.
+
+Qed.
+</code-context>
+<seg id="41" kind="h2">Properties of <c1>hpure</c1></seg>
+<code-context>
+Lemma hstar_hpure_l : ∀ P H h,
+
+  (\[P] \* H) h = (P ∧ H h).
+
+Proof.
+
+  intros. apply prop_ext. unfold hpure.
+
+  rewrite hstar_hexists. rewrite* hstar_hempty_l.
+
+  iff (p&amp;M) (p&amp;M). { split*. } { ∃* p. }
+
+Qed.
+
+Lemma himpl_hstar_hpure_r : ∀ P H H',
+
+  P →
+
+  (H ==&gt; H') →
+
+  H ==&gt; (\[P] \* H').
+
+Proof. introv HP W. intros h K. rewrite* hstar_hpure_l. Qed.
+
+Lemma himpl_hstar_hpure_l : ∀ P H H',
+
+  (P → H ==&gt; H') →
+
+  (\[P] \* H) ==&gt; H'.
+
+Proof. introv W Hh. rewrite hstar_hpure_l in Hh. applys* W. Qed.
+</code-context>
+<seg id="42" kind="h2">Properties of <c1>hexists</c1></seg>
+<code-context>
+Lemma himpl_hexists_l : ∀ A H (J:A→hprop),
+
+  (∀ x, J x ==&gt; H) →
+
+  (hexists J) ==&gt; H.
+
+Proof. introv W. intros h (x&amp;Hh). applys* W. Qed.
+
+Lemma himpl_hexists_r : ∀ A (x:A) H J,
+
+  (H ==&gt; J x) →
+
+  H ==&gt; (hexists J).
+
+Proof. introv W. intros h. ∃ x. apply* W. Qed.
+
+Lemma himpl_hexists : ∀ A (J1 J2:A→hprop),
+
+  J1 ===&gt; J2 →
+
+  hexists J1 ==&gt; hexists J2.
+
+Proof.
+
+  introv W. applys himpl_hexists_l. intros x. applys himpl_hexists_r W.
+
+Qed.
+</code-context>
+<seg id="43" kind="h2">Properties of <c1>hforall</c1></seg>
+<code-context>
+Lemma himpl_hforall_r : ∀ A (J:A→hprop) H,
+
+  (∀ x, H ==&gt; J x) →
+
+  H ==&gt; (hforall J).
+
+Proof. introv M. intros h Hh x. apply* M. Qed.
+
+Lemma himpl_hforall_l : ∀ A x (J:A→hprop) H,
+
+  (J x ==&gt; H) →
+
+  (hforall J) ==&gt; H.
+
+Proof. introv M. intros h Hh. apply* M. Qed.
+
+Lemma himpl_hforall : ∀ A (J1 J2:A→hprop),
+
+  J1 ===&gt; J2 →
+
+  hforall J1 ==&gt; hforall J2.
+
+Proof.
+
+  introv W. applys himpl_hforall_r. intros x. applys himpl_hforall_l W.
+
+Qed.
+</code-context>
+<seg id="44" kind="h2">Properties of <c1>hsingle</c1></seg>
+<code-context>
+Lemma hstar_hsingle_same_loc : ∀ p v1 v2,
+
+  (p ~~&gt; v1) \* (p ~~&gt; v2) ==&gt; \[False].
+
+Proof.
+
+  intros. unfold hsingle. intros h (h1&amp;h2&amp;E1&amp;E2&amp;D&amp;E). false.
+
+  subst. applys* Fmap.disjoint_single_single_same_inv.
+
+Qed.
+</code-context>
+<seg id="45" kind="h2">Basic Tactics for Simplifying Entailments</seg>
+<seg id="46" kind="p"><c1>xsimpl</c1> performs immediate simplifications on entailment relations.</seg>
+<code-context>
+#[global] Hint Rewrite hstar_assoc hstar_hempty_l hstar_hempty_r : hstar.
+
+Tactic Notation "xsimpl" :=
+
+  try solve [ apply qimpl_refl ];
+
+  try match goal with ⊢ _ ===&gt; _ ⇒ intros ? end;
+
+  autorewrite with hstar; repeat match goal with
+
+  | ⊢ ?H \* _ ==&gt; ?H \* _ ⇒ apply himpl_frame_r
+
+  | ⊢ _ \* ?H ==&gt; _ \* ?H ⇒ apply himpl_frame_l
+
+  | ⊢ _ \* ?H ==&gt; ?H \* _ ⇒ rewrite hstar_comm; apply himpl_frame_r
+
+  | ⊢ ?H \* _ ==&gt; _ \* ?H ⇒ rewrite hstar_comm; apply himpl_frame_l
+
+  | ⊢ ?H ==&gt; ?H ⇒ apply himpl_refl
+
+  | ⊢ ?H ==&gt; ?H' ⇒ is_evar H'; apply himpl_refl end.
+
+Tactic Notation "xsimpl" "*" := xsimpl; auto_star.
+</code-context>
+<seg id="47" kind="p"><c1>xchange</c1> helps rewriting in entailments.</seg>
+<code-context>
+Lemma xchange_lemma : ∀ H1 H1',
+
+  H1 ==&gt; H1' → ∀ H H' H2,
+
+  H ==&gt; H1 \* H2 →
+
+  H1' \* H2 ==&gt; H' →
+
+  H ==&gt; H'.
+
+Proof.
+
+  introv M1 M2 M3. applys himpl_trans M2. applys himpl_trans.
+
+  { applys himpl_frame_l. applys M1. } { applys M3. }
+
+Qed.
+
+Tactic Notation "xchange" constr(M) :=
+
+  forwards_nounfold_then M ltac:(fun K ⇒
+
+    eapply xchange_lemma; [ eapply K | xsimpl | ]).
+</code-context>
+</chunk>

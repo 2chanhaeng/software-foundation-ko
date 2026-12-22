@@ -1,0 +1,100 @@
+<main>
+
+<h1 class="libtitle">Spec_stack<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><ul class="doclist">
+<li><sfseg n="3"></sfseg></li>
+<li><sfseg n="4"></sfseg></li>
+<li><sfseg n="5"></sfseg></li>
+<li><sfseg n="6"></sfseg></li>
+</ul><p><sfseg n="7"></sfseg></p><pre><sfseg n="8"></sfseg></pre><h1 class="section" id="lab166"><sfseg n="9"></sfseg></h1></div>
+<div class="code">
+
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.stack2.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.Spec_stdlib.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab167"><sfseg n="10"></sfseg></h2><p><sfseg n="11"></sfseg></p><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Record</span> <span class="r">StackAPD</span> := {<br />
+  <span class="d">stackrep</span>: <span class="t">list</span> <span class="t">Z</span> → <span class="t">val</span> → <span class="d">mpred</span>;<br />
+  <span class="d">stackrep_local_facts</span>: <span class="k">∀</span> il p, <span class="d">stackrep</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span> !! (<span class="d">isptr</span> <span class="v">p</span>);<br />
+  <span class="d">stackrep_valid_pointer</span>: <span class="k">∀</span> il p, <span class="d">stackrep</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span><br />
+}.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+<span class="k">Check</span> <span class="d">stackrep</span>. <span class="comment"><sfseg n="15"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="16"></sfseg></p><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">stackrep_local_facts</span> : <span class="v">saturate_local</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">stackrep_valid_pointer</span>: <span class="v">valid_pointer</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab168"><sfseg n="18"></sfseg></h2><p><sfseg n="19"></sfseg></p><p><sfseg n="20"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Section</span> StackASI.<br />
+<span class="k">Variable</span> <span class="v">M</span>: <span class="r">MallocFreeAPD</span>.<br />
+<span class="k">Variable</span> <span class="v">STACK</span>: <span class="r">StackAPD</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Locate</span> <span class="v">mem_mgr</span>. <span class="comment"><sfseg n="22"></sfseg></span><br />
+<span class="k">Check</span> <span class="d">mem_mgr</span>. <span class="comment"><sfseg n="23"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">newstack_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_newstack</span><br />
+ WITH gv: <span class="d">globals</span><br />
+ PRE [ ] <br />
+    PROP () PARAMS() GLOBALS(<span class="v">gv</span>) SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) ] <br />
+    EX p: <span class="t">val</span>, PROP ( ) RETURN (<span class="v">p</span>) <br />
+               SEP (<span class="d">stackrep</span> <span class="v">STACK</span> <span class="c">nil</span> <span class="v">p</span>; <span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">push_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_push</span><br />
+ WITH p: <span class="t">val</span>, i: <span class="t">Z</span>, il: <span class="t">list</span> <span class="t">Z</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>), <span class="d">tint</span> ] <br />
+    PROP (<span class="d">Int.min_signed</span> ≤ <span class="v">i</span> ≤ <span class="d">Int.max_signed</span>) <br />
+    PARAMS (<span class="v">p</span>; <span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>)) GLOBALS(<span class="v">gv</span>) <br />
+    SEP (<span class="d">stackrep</span> <span class="v">STACK</span> <span class="v">il</span> <span class="v">p</span>; <span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>)<br />
+ POST [ <span class="d">tvoid</span> ] <br />
+    PROP ( ) RETURN ()<br />
+    SEP (<span class="d">stackrep</span> <span class="v">STACK</span> (<span class="v">i</span>::<span class="v">il</span>) <span class="v">p</span>; <span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">pop_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_pop</span><br />
+ WITH p: <span class="t">val</span>, i: <span class="t">Z</span>, il: <span class="t">list</span> <span class="t">Z</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) ] <br />
+    PROP () <br />
+    PARAMS (<span class="v">p</span>) GLOBALS(<span class="v">gv</span>) <br />
+    SEP (<span class="d">stackrep</span> <span class="v">STACK</span> (<span class="v">i</span>::<span class="v">il</span>) <span class="v">p</span>; <span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>)<br />
+ POST [ <span class="d">tint</span> ] <br />
+    PROP ( ) RETURN (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>))<br />
+    SEP (<span class="d">stackrep</span> <span class="v">STACK</span> <span class="v">il</span> <span class="v">p</span>; <span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">StackASI</span> : <span class="d">funspecs</span> := [  <span class="d">newstack_spec</span>; <span class="d">push_spec</span>; <span class="d">pop_spec</span> ].<br /><hr class="doublespaceincode" />
+<span class="k">End</span> StackASI.<br />
+</div>
+
+<div class="doc"><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+<span class="k">Check</span> <span class="d">StackASI</span>. <span class="comment"><sfseg n="26"></sfseg></span><br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab169"><sfseg n="27"></sfseg></h2></div>
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

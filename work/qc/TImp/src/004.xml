@@ -1,0 +1,394 @@
+<chunk chapter="qc/TImp" n="4" of="6">
+<seg id="97" kind="h2">States</seg>
+<seg id="98" kind="p"><i>States</i> in TImp are just maps from identifiers to values</seg>
+<code-context>
+Definition state := Map value.
+</code-context>
+<seg id="99" kind="p">We introduce an inductive relation that specifies when a state is well typed in a context (that is, when all of its variables are mapped to values of appropriate types).</seg>
+<seg id="100" kind="p">We encode this in an element-by-element style inductive relation: empty states are only well typed with respect to an empty context, while non-empty states need to map their head identifier to a value of the appropriate type (and their tail must similarly be well typed).</seg>
+<code-context>
+Inductive well_typed_state : context → state → Prop :=
+
+| TS_Empty : well_typed_state map_empty map_empty
+
+| TS_Elem  : ∀ x v T st Gamma,
+
+    has_type_value v T → well_typed_state Gamma st →
+
+    well_typed_state ((x,T)::Gamma) ((x,v)::st).
+
+#[export] Instance dec_well_typed_state Gamma st : Dec (well_typed_state Gamma st).
+
+
+
+Proof.
+
+constructor; unfold ssrbool.decidable.
+
+generalize dependent Gamma.
+
+induction st; intros; destruct Gamma; solve_sum.
+
+destruct a as [a v]; destruct p as [a' T].
+
+destruct (@dec (a = a') _ ); solve_sum.
+
+subst; specialize (IHst Gamma); destruct IHst; solve_sum.
+
+destruct (dec_has_type_value v T); destruct dec; solve_sum.
+
+Defined.
+</code-context>
+<seg id="101" kind="p">To write a generator for well-typed states given a context <c1>Gamma</c1>, we use the QuickChick combinator <c2>sequenceGen : list (G A) → G (list A)</c2>, which takes a list of generators and produces a generator for lists.</seg>
+<seg id="102" kind="p">We just need to iterate (<c1>map</c1>) through the context, producing an arbitrary value of the appropriate type for each pair <c2>(x,T)</c2>. The <c3>sequenceGen</c3> combinator will then chain all those generators in sequence, producing a generator for well-typed states</seg>
+<code-context>
+Definition gen_well_typed_state (Gamma : context) : G state :=
+
+  sequenceGen (List.map (fun '(x, T) ⇒
+
+                           v &lt;- gen_typed_value T;;
+
+                           ret (x, v)) Gamma).
+</code-context>
+<seg id="103" kind="h1">Evaluation</seg>
+<seg id="104" kind="p">The evaluation function takes a state and an expression and returns an optional value, which can be <c1>None</c1> if the expression encounters a dynamic type error like trying to perform addition on a boolean.</seg>
+<code-context>
+Fixpoint eval (st : state) (e : exp) : option value :=
+
+  match e with
+
+  | EVar x ⇒ map_get st x
+
+  | ENum n ⇒ Some (VNat n)
+
+  | EPlus e1 e2 ⇒
+
+    match eval st e1, eval st e2 with
+
+    | Some (VNat n1), Some (VNat n2) ⇒ Some (VNat (n1 + n2))
+
+    | _, _ ⇒ None
+
+    end
+
+  | EMinus e1 e2 ⇒
+
+    match eval st e1, eval st e2 with
+
+    | Some (VNat n1), Some (VNat n2) ⇒ Some (VNat (n1 - n2))
+
+    | _, _ ⇒ None
+
+    end
+
+  | EMult e1 e2 ⇒
+
+    match eval st e1, eval st e2 with
+
+    | Some (VNat n1), Some (VNat n2) ⇒ Some (VNat (n1 × n2))
+
+    | _, _ ⇒ None
+
+    end
+
+  | ETrue       ⇒ Some (VBool true  )
+
+  | EFalse      ⇒ Some (VBool false )
+
+  | EEq e1 e2 ⇒
+
+    match eval st e1, eval st e2 with
+
+    | Some (VNat n1), Some (VNat n2) ⇒ Some (VBool (n1 =? n2))
+
+    | _, _ ⇒ None
+
+    end
+
+  | ELe e1 e2 ⇒
+
+    match eval st e1, eval st e2 with
+
+    | Some (VNat n1), Some (VNat n2) ⇒ Some (VBool (n1 &lt;? n2))
+
+    | _, _ ⇒ None
+
+    end
+
+  | ENot e ⇒
+
+    match eval st e with
+
+    | Some (VBool b) ⇒ Some (VBool (negb b))
+
+    | _ ⇒ None
+
+    end
+
+  | EAnd e1 e2  ⇒
+
+    match eval st e1, eval st e2 with
+
+(* Let's include a silly bug here! *)
+
+… (생략: 코드 169자)
+</code-context>
+<seg id="105" kind="comment">(* Let's include a silly bug here! *)</seg>
+<seg id="106" kind="comment">(*  | Some (VBool b1), Some (VBool b2) =&gt; Some (VBool (andb b1 b2)) *)</seg>
+<seg id="107" kind="p">We will see in a later chapter (<c1>QuickChickTool</c1>) how we can use QuickChick to introduce such <i>mutations</i> and have them automatically checked.</seg>
+<seg id="108" kind="p"><i>Type soundness</i> states that, if we have an expression <c1>e</c1> of a given type <c2>T</c2> as well as a well-typed state <c3>st</c3>, then evaluating <c4>e</c4> in <c5>st</c5> will never fail.</seg>
+<code-context>
+Definition isNone {A : Type} (m : option A) :=
+
+  match m with
+
+  | None ⇒ true
+
+  | Some _ ⇒ false
+
+  end.
+
+Conjecture expression_soundness : ∀ Gamma st e T,
+
+    well_typed_state Gamma st →  Gamma |⊢ e \IN T →
+
+    isNone (eval st e) = false.
+</code-context>
+<seg id="109" kind="p">To test this property, we construct an appropriate checker:</seg>
+<code-context>
+Definition expression_soundness_exec :=
+
+  let num_vars := 4 in
+
+  let top_level_size := 3 in
+
+  forAll (gen_context num_vars)  (fun Gamma ⇒
+
+  forAll (gen_well_typed_state Gamma) (fun st ⇒
+
+  forAll arbitrary (fun T ⇒
+
+  forAll (gen_exp_typed_sized 3 Gamma T) (fun me ⇒
+
+  match me with
+
+  | Some e ⇒ negb (isNone (eval st e))
+
+  | _ ⇒ true
+
+  end)))).
+
+(* QuickChick expression_soundness_exec. *)
+</code-context>
+<seg id="110" kind="comment">(* QuickChick expression_soundness_exec. *)</seg>
+<seg id="111" kind="pre">     ===&gt;
+       QuickChecking expression_soundness_exec
+       [(1,TNat), (2,TNat), (3,TBool), (4,TNat)]
+       [(1,VNat 0), (2,VNat 0), (3,VBool true), (4,VNat 0)]
+       TBool
+       Some EAnd (EAnd (EEq (EVar 4) (EVar 1)) (EEq (ENum 0) (EVar 4))) EFalse
+       *** Failed after 8 tests and 0 shrinks. (0 discards)</seg>
+<seg id="112" kind="p">Where is the bug?? Looks like we need some shrinking!</seg>
+<seg id="113" kind="h2">Shrinking for Expressions</seg>
+<seg id="114" kind="p">Let's see what happens if we use the default shrinker for expressions carelessly.</seg>
+<code-context>
+QCDerive Shrink for exp.
+
+Definition expression_soundness_exec_firstshrink :=
+
+  let num_vars := 4 in
+
+  let top_level_size := 3 in
+
+  forAll (gen_context num_vars)  (fun Gamma ⇒
+
+  forAll (gen_well_typed_state Gamma) (fun st ⇒
+
+  forAll arbitrary (fun T ⇒
+
+  forAllShrink (gen_exp_typed_sized 3 Gamma T) shrink (fun me ⇒
+
+  match me with
+
+  | Some e ⇒ negb (isNone (eval st e))
+
+  | _ ⇒ true
+
+  end)))).
+
+(* QuickChick expression_soundness_exec_firstshrink. *)
+</code-context>
+<seg id="115" kind="comment">(* QuickChick expression_soundness_exec_firstshrink. *)</seg>
+<seg id="116" kind="pre">     ===&gt;
+       QuickChecking expression_soundness_exec_firsttry
+       [(1,TBool), (2,TNat), (3,TBool), (4,TBool)]
+       [(1,VBool false), (2,VNat 0), (3,VBool true), (4,VBool false)]
+       TBool
+       Some EAnd (ENum 0) ETrue
+       *** Failed after 28 tests and 7 shrinks. (0 discards)</seg>
+<seg id="117" kind="p">The expression shrank to something ill-typed! Since it causes the checker to fail, QuickChick views this as a succesfull shrink, even though this could not actually be produced by our generator and doesn't satisfy our preconditions! One solution would be to check the preconditions in the Checker, filtering out shrinks. But that would be inefficient.</seg>
+<seg id="118" kind="p">We not only need to shrink expressions, we need to shrink them so that their type is preserved! To accomplish this, we need to intuitively follow the opposite of the procedure we did for generators: look at a typing derivation and see what parts of it we can shrink to while maintaining their types so that the type of the entire thing is preserved.</seg>
+<seg id="119" kind="p">As in the case of <c1>gen_exp_typed</c1>, we are going to build up the full shrinker in steps. Let's begin with shrinking constants.</seg>
+<seg id="120" kind="p">If <c1>e = ENum x</c1> for some <c2>x</c2>, all we can do is try to shrink <c3>x</c3>.</seg>
+<seg id="121" kind="p">If <c1>e = ETrue</c1> or <c2>e = EFalse</c2>, we could shrink it to the other. But remember, we don't want to do both, as this would lead to an infinite loop in shrinking! We choose to shrink <c3>EFalse</c3> to <c4>ETrue</c4>.</seg>
+<code-context>
+Definition shrink_base (e : exp) : list exp :=
+
+  match e with
+
+  | ENum n ⇒ map ENum (shrink n)
+
+  | ETrue ⇒ []
+
+  | EFalse ⇒ [ETrue]
+
+  | _ ⇒ []
+
+  end.
+</code-context>
+<seg id="122" kind="p">The next case, <c1>EVar</c1>, must take the type <c2>T</c2> to be preserved into account. To shrink an <c3>EVar</c3> we could try shrinking the inner identifier, but shrinking an identifier by shrinking its natural number representation makes little sense. Better, we can try to shrink the <c4>EVar</c4> to a constant of the appropriate type.</seg>
+<code-context>
+Definition shrink_evar (T : ty) (e : exp) : list exp :=
+
+  match e with
+
+  | EVar x ⇒
+
+    match T with
+
+    | TNat ⇒ [ENum 0]
+
+    | TBool ⇒ [ETrue ; EFalse]
+
+    end
+
+  | _ ⇒ []
+
+  end.
+</code-context>
+<seg id="123" kind="p">Finally, we need to be able to shrink the recursive cases. Consider <c1>EPlus e1 e2</c1>:</seg>
+<seg id="124" kind="p">We could try (recursively) shrinking <c1>e1</c1> or <c2>e2</c2> preserving their <c3>TNat</c3> type.</seg>
+<seg id="125" kind="p">We could try to shrink directly to <c1>e1</c1> or <c2>e2</c2> since their type is the same as <c3>EPlus e1 e2</c3>.</seg>
+<seg id="126" kind="p">On the other hand, consider <c1>EEq e1 e2</c1>:</seg>
+<seg id="127" kind="p">Again, we could recursively shrink <c1>e1</c1> or <c2>e2</c2>.</seg>
+<seg id="128" kind="p">But we can't shrink <i>to</i> <c1>e1</c1> or <c2>e2</c2> since they are of a different type.</seg>
+<seg id="129" kind="p">For faster shrinking, we can also try to shrink such expressions to boolean constants directly.</seg>
+<code-context>
+Fixpoint shrink_rec (T : ty) (e : exp) : list exp :=
+
+  match e with
+
+  | EPlus e1 e2 ⇒
+
+    e1 :: e2
+
+       :: (List.map (fun e1' ⇒ EPlus e1' e2) (shrink_rec T e1))
+
+       ++ (List.map (fun e2' ⇒ EPlus e1 e2') (shrink_rec T e2))
+
+  | EEq e1 e2 ⇒
+
+    ETrue :: EFalse
+
+       :: (List.map (fun e1' ⇒ EEq e1' e2) (shrink_rec TNat e1))
+
+       ++ (List.map (fun e2' ⇒ EEq e1 e2') (shrink_rec TNat e2))
+
+  | _ ⇒ []
+
+  end.
+</code-context>
+<seg id="130" kind="p">Putting it all together yields the following smart shrinker:</seg>
+<code-context>
+Fixpoint shrink_exp_typed (T : ty) (e : exp) : list exp :=
+
+  match e with
+
+  | EVar _ ⇒
+
+    match T with
+
+    | TNat ⇒ [ENum 0]
+
+    | TBool ⇒ [ETrue ; EFalse]
+
+    end
+
+  | ENum _ ⇒ []
+
+  | ETrue ⇒ []
+
+  | EFalse ⇒ [ETrue]
+
+  | EPlus e1 e2 ⇒
+
+    e1 :: e2
+
+       :: (List.map (fun e1' ⇒ EPlus e1' e2) (shrink_exp_typed T e1))
+
+       ++ (List.map (fun e2' ⇒ EPlus e1 e2') (shrink_exp_typed T e2))
+
+  | EMinus e1 e2 ⇒
+
+    e1 :: e2 :: (EPlus e1 e2)
+
+       :: (List.map (fun e1' ⇒ EMinus e1' e2) (shrink_exp_typed T e1))
+
+       ++ (List.map (fun e2' ⇒ EMinus e1 e2') (shrink_exp_typed T e2))
+
+  | EMult e1 e2 ⇒
+
+    e1 :: e2 :: (EPlus e1 e2)
+
+       :: (List.map (fun e1' ⇒ EMult e1' e2) (shrink_exp_typed T e1))
+
+       ++ (List.map (fun e2' ⇒ EMult e1 e2') (shrink_exp_typed T e2))
+
+  | EEq e1 e2 ⇒
+
+    ETrue :: EFalse
+
+       :: (List.map (fun e1' ⇒ EEq e1' e2) (shrink_exp_typed TNat e1))
+
+       ++ (List.map (fun e2' ⇒ EEq e1 e2') (shrink_exp_typed TNat e2))
+
+  | ELe e1 e2 ⇒
+
+    ETrue :: EFalse :: (EEq e1 e2)
+
+       :: (List.map (fun e1' ⇒ ELe e1' e2) (shrink_exp_typed TNat e1))
+
+       ++ (List.map (fun e2' ⇒ ELe e1 e2') (shrink_exp_typed TNat e2))
+
+  | ENot e ⇒
+
+… (생략: 코드 274자)
+</code-context>
+<seg id="131" kind="p">As we saw for generators, we can also perform sanity checks on our shrinkers. Here, when the shrinker is applied to an expression of a given type, all of its results should have the same type.</seg>
+<code-context>
+Definition shrink_typed_has_type :=
+
+  let num_vars := 4 in
+
+  let top_level_size := 3 in
+
+  forAll (gen_context num_vars) (fun Gamma ⇒
+
+  forAll arbitrary (fun T ⇒
+
+  forAll (gen_exp_typed_sized top_level_size Gamma T) (fun me ⇒
+
+  match me with
+
+  | Some e ⇒
+
+    List.forallb (fun e' ⇒ (has_type Gamma e' T)?) (shrink_exp_typed T e)
+
+  | _ ⇒ false
+
+  end))).
+
+(* QuickChick shrink_typed_has_type. *)
+</code-context>
+<seg id="132" kind="comment">(* QuickChick shrink_typed_has_type. *)</seg>
+</chunk>

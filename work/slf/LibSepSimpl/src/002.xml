@@ -1,0 +1,827 @@
+<chunk chapter="slf/LibSepSimpl" n="2" of="3">
+<seg id="58" kind="p">As a special feature, <c1>xsimpl</c1> may be provided optional arguments for instantiating the existentials (instead of introducing evars). These optional arguments need to be given in left-right order, and are used on a first-match basis: the head value is used if its type matches the type expected by the existential, else an evar is introduced for that existential.</seg>
+<seg id="59" kind="p"><c1>Xsimpl (Hla, Hlw, Hlt) (Hra, Hrg, Hrt)</c1> is interepreted as the entailment <c2>Hla \* Hlw \* Hlt ==&gt; Hra \* Hrg \* Hrt</c2> where</seg>
+<seg id="60" kind="p"><c1>Hla</c1> denotes "cleaned up" items from the left hand side</seg>
+<seg id="61" kind="p"><c1>Hlw</c1> denotes the <c2>H1 \−∗ H2</c2> and <c3>Q1 \−−∗ Q2</c3> items from the left hand side</seg>
+<seg id="62" kind="p"><c1>Hlt</c1> denotes the remaining items to process items from the left hand side</seg>
+<seg id="63" kind="p"><c1>Hra</c1> denotes "cleaned up" items from the right hand side</seg>
+<seg id="64" kind="p"><c1>Hrg</c1> denotes the <c2>\GC</c2> and <c3>\Top</c3> items from the right hand side</seg>
+<seg id="65" kind="p"><c1>Hrt</c1> denotes the remaining items to process from the right hand side</seg>
+<seg id="66" kind="p">Note: we assume that all items consist of iterated hstars, and are always terminated by an empty heap.</seg>
+<code-context>
+Definition Xsimpl (HL HR:hprop*hprop*hprop) :=
+
+  let '(Hla,Hlw,Hlt) := HL in
+
+  let '(Hra,Hrg,Hrt) := HR in
+
+  Hla \* Hlw \* Hlt ==&gt; Hra \* Hrg \* Hrt.
+</code-context>
+<seg id="67" kind="p"><c1>protect X</c1> is use to prevent <c2>xsimpl</c2> from investigating inside <c3>X</c3></seg>
+<code-context>
+Definition protect (A:Type) (X:A) : A := X.
+</code-context>
+<seg id="68" kind="p">Auxiliary lemmas to prove lemmas for <c1>xsimpl</c1> implementation.</seg>
+<code-context>
+Lemma Xsimpl_trans_l : ∀ Hla1 Hlw1 Hlt1 Hla2 Hlw2 Hlt2 HR,
+
+  Xsimpl (Hla2,Hlw2,Hlt2) HR →
+
+  Hla1 \* Hlw1 \* Hlt1 ==&gt; Hla2 \* Hlw2 \* Hlt2 →
+
+  Xsimpl (Hla1,Hlw1,Hlt1) HR.
+
+Proof using.
+
+  introv M1 E. destruct HR as [[Hra Hrg] Hrt]. unfolds Xsimpl.
+
+  applys* himpl_trans M1.
+
+Qed.
+
+Lemma Xsimpl_trans_r : ∀ Hra1 Hrg1 Hrt1 Hra2 Hrg2 Hrt2 HL,
+
+  Xsimpl HL (Hra2,Hrg2,Hrt2) →
+
+  Hra2 \* Hrg2 \* Hrt2 ==&gt; Hra1 \* Hrg1 \* Hrt1 →
+
+  Xsimpl HL (Hra1,Hrg1,Hrt1).
+
+Proof using.
+
+  introv M1 E. destruct HL as [[Hla Hlw] Hlt]. unfolds Xsimpl.
+
+  applys* himpl_trans M1.
+
+Qed.
+
+Lemma Xsimpl_trans : ∀ Hla1 Hlw1 Hlt1 Hla2 Hlw2 Hlt2 Hra1 Hrg1 Hrt1 Hra2 Hrg2 Hrt2,
+
+  Xsimpl (Hla2,Hlw2,Hlt2) (Hra2,Hrg2,Hrt2) →
+
+  (Hla2 \* Hlw2 \* Hlt2 ==&gt; Hra2 \* Hrg2 \* Hrt2 →
+
+   Hla1 \* Hlw1 \* Hlt1 ==&gt; Hra1 \* Hrg1 \* Hrt1) →
+
+  Xsimpl (Hla1,Hlw1,Hlt1) (Hra1,Hrg1,Hrt1).
+
+Proof using. introv M1 E. unfolds Xsimpl. eauto. Qed.
+</code-context>
+<seg id="69" kind="h3">Basic cancellation tactic used to establish lemmas used by <c1>xsimpl</c1></seg>
+<code-context>
+Lemma hstars_simpl_start : ∀ H1 H2,
+
+  H1 \* \[] ==&gt; \[] \* H2 \* \[] →
+
+  H1 ==&gt; H2.
+
+Proof using. introv M. rew_heap¬in *. Qed.
+
+Lemma hstars_simpl_keep : ∀ H1 Ha H Ht,
+
+  H1 ==&gt; (H \* Ha) \* Ht →
+
+  H1 ==&gt; Ha \* H \* Ht.
+
+Proof using. introv M. rew_heap in *. rewrite¬hstar_comm_assoc. Qed.
+
+Lemma hstars_simpl_cancel : ∀ H1 Ha H Ht,
+
+  H1 ==&gt; Ha \* Ht →
+
+  H \* H1 ==&gt; Ha \* H \* Ht.
+
+Proof using. introv M. rewrite hstar_comm_assoc. applys¬himpl_frame_lr. Qed.
+
+Lemma hstars_simpl_pick_lemma : ∀ H1 H1' H2,
+
+  H1 = H1' →
+
+  H1' ==&gt; H2 →
+
+  H1 ==&gt; H2.
+
+Proof using. introv M. subst¬. Qed.
+
+Ltac hstars_simpl_pick i :=
+
+  (* Remark: the hstars_pick_last lemmas should never be needed here *)
+
+  let L := hstars_pick_lemma i in
+
+  eapply hstars_simpl_pick_lemma; [ apply L | ].
+
+Ltac hstars_simpl_start tt :=
+
+  match goal with ⊢ ?H1 ==&gt; ?H2 ⇒ idtac end;
+
+  applys hstars_simpl_start;
+
+  rew_heap_assoc.
+
+Ltac hstars_simpl_step tt :=
+
+  match goal with ⊢ ?Hl ==&gt; ?Ha \* ?H \* ?H2 ⇒
+
+    first [
+
+      hstars_search Hl ltac:(fun i H' ⇒
+
+        match H' with H ⇒ hstars_simpl_pick i end);
+
+      apply hstars_simpl_cancel
+
+    | apply hstars_simpl_keep ]
+
+  end.
+
+Ltac hstars_simpl_post tt :=
+
+… (생략: 코드 209자)
+</code-context>
+<seg id="70" kind="comment">(* Remark: the hstars_pick_last lemmas should never be needed here *)</seg>
+<seg id="71" kind="h3">Transition lemmas</seg>
+<seg id="72" kind="p">Transition lemmas to start the process</seg>
+<code-context>
+Lemma xpull_protect : ∀ H1 H2,
+
+  H1 ==&gt; protect H2 →
+
+  H1 ==&gt; H2.
+
+Proof using. auto. Qed.
+
+Lemma xsimpl_start : ∀ H1 H2,
+
+  Xsimpl (\[], \[], (H1 \* \[])) (\[], \[], (H2 \* \[])) →
+
+  H1 ==&gt; H2.
+
+Proof using. introv M. unfolds Xsimpl. rew_heap¬in *. Qed.
+
+(* Note: repeat rewrite hstar_assoc after applying this lemma *)
+</code-context>
+<seg id="73" kind="comment">(* Note: repeat rewrite hstar_assoc after applying this lemma *)</seg>
+<seg id="74" kind="p">Transition lemmas for LHS extraction operations</seg>
+<code-context>
+Ltac xsimpl_l_start M :=
+
+  introv M;
+
+  match goal with HR: hprop*hprop*hprop ⊢ _ ⇒
+
+    destruct HR as [[Hra Hrg] Hrt]; unfolds Xsimpl end.
+
+Ltac xsimpl_l_start' M :=
+
+  xsimpl_l_start M; applys himpl_trans (rm M); hstars_simpl.
+
+Lemma xsimpl_l_hempty : ∀ Hla Hlw Hlt HR,
+
+  Xsimpl (Hla, Hlw, Hlt) HR →
+
+  Xsimpl (Hla, Hlw, (\[] \* Hlt)) HR.
+
+Proof using. xsimpl_l_start' M. Qed.
+
+Lemma xsimpl_l_hpure : ∀ P Hla Hlw Hlt HR,
+
+  (P → Xsimpl (Hla, Hlw, Hlt) HR) →
+
+  Xsimpl (Hla, Hlw, (\[P] \* Hlt)) HR.
+
+Proof using.
+
+  xsimpl_l_start M. rewrite hstars_pick_3. applys* himpl_hstar_hpure_l.
+
+Qed.
+
+Lemma xsimpl_l_hexists : ∀ A (J:A→hprop) Hla Hlw Hlt HR,
+
+  (∀ x, Xsimpl (Hla, Hlw, (J x \* Hlt)) HR) →
+
+  Xsimpl (Hla, Hlw, (hexists J \* Hlt)) HR.
+
+Proof using.
+
+  xsimpl_l_start M. rewrite hstars_pick_3. rewrite hstar_hexists.
+
+  applys* himpl_hexists_l. intros. rewrite¬&lt;- hstars_pick_3.
+
+Qed.
+
+Lemma xsimpl_l_acc_wand : ∀ H Hla Hlw Hlt HR,
+
+  Xsimpl (Hla, (H \* Hlw), Hlt) HR →
+
+  Xsimpl (Hla, Hlw, (H \* Hlt)) HR.
+
+Proof using. xsimpl_l_start' M. Qed.
+
+Lemma xsimpl_l_acc_other : ∀ H Hla Hlw Hlt HR,
+
+  Xsimpl ((H \* Hla), Hlw, Hlt) HR →
+
+  Xsimpl (Hla, Hlw, (H \* Hlt)) HR.
+
+… (생략: 코드 37자)
+</code-context>
+<seg id="75" kind="p">Transition lemmas for LHS cancellation operations Hlt is meant to be empty there</seg>
+<code-context>
+Lemma xsimpl_l_cancel_hwand_hempty : ∀ H2 Hla Hlw Hlt HR,
+
+  Xsimpl (Hla, Hlw, (H2 \* Hlt)) HR →
+
+  Xsimpl (Hla, ((\[] \−∗ H2) \* Hlw), Hlt) HR.
+
+Proof using. xsimpl_l_start' M. Qed.
+
+Lemma xsimpl_l_cancel_hwand : ∀ H1 H2 Hla Hlw Hlt HR,
+
+  Xsimpl (\[], Hlw, (Hla \* H2 \* Hlt)) HR →
+
+  Xsimpl ((H1 \* Hla), ((H1 \−∗ H2) \* Hlw), Hlt) HR.
+
+Proof using. xsimpl_l_start' M. applys¬hwand_cancel. Qed.
+
+Lemma xsimpl_l_cancel_qwand : ∀ A (x:A) (Q1 Q2:A→hprop) Hla Hlw Hlt HR,
+
+  Xsimpl (\[], Hlw, (Hla \* Q2 x \* Hlt)) HR →
+
+  Xsimpl ((Q1 x \* Hla), ((Q1 \−−∗ Q2) \* Hlw), Hlt) HR.
+
+Proof using.
+
+  xsimpl_l_start' M. rewrite hstar_comm. applys himpl_hstar_trans_l.
+
+  applys qwand_specialize x. rewrite hstar_comm. applys hwand_cancel.
+
+Qed.
+
+Lemma xsimpl_l_keep_wand : ∀ H Hla Hlw Hlt HR,
+
+  Xsimpl ((H \* Hla), Hlw, Hlt) HR →
+
+  Xsimpl (Hla, (H \* Hlw), Hlt) HR.
+
+Proof using. xsimpl_l_start' M. Qed.
+
+Lemma xsimpl_l_hwand_reorder : ∀ H1 H1' H2 Hla Hlw Hlt HR,
+
+  H1 = H1' →
+
+  Xsimpl (Hla, ((H1' \−∗ H2) \* Hlw), Hlt) HR →
+
+  Xsimpl (Hla, ((H1 \−∗ H2) \* Hlw), Hlt) HR.
+
+Proof using. intros. subst*. Qed.
+
+Lemma xsimpl_l_cancel_hwand_hstar : ∀ H1 H2 H3 Hla Hlw Hlt HR,
+
+… (생략: 코드 407자)
+</code-context>
+<seg id="76" kind="p">Transition lemmas for RHS extraction operations</seg>
+<code-context>
+Ltac xsimpl_r_start M :=
+
+  introv M;
+
+  match goal with HL: hprop*hprop*hprop ⊢ _ ⇒
+
+    destruct HL as [[Hla Hlw] Hlt]; unfolds Xsimpl end.
+
+Ltac xsimpl_r_start' M :=
+
+  xsimpl_r_start M; applys himpl_trans (rm M); hstars_simpl.
+
+Lemma xsimpl_r_hempty : ∀ Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (\[] \* Hrt)).
+
+Proof using. xsimpl_r_start' M. Qed.
+
+Lemma xsimpl_r_hwand_same : ∀ H Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, ((H \−∗ H) \* Hrt)).
+
+Proof using. xsimpl_r_start' M. rewrite hwand_equiv. rew_heap¬. Qed.
+
+Lemma xsimpl_r_hpure : ∀ P Hra Hrg Hrt HL,
+
+  P →
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (\[P] \* Hrt)).
+
+Proof using.
+
+  introv HP. xsimpl_r_start' M. applys* himpl_hempty_hpure.
+
+Qed.
+
+Lemma xsimpl_r_hexists : ∀ A (x:A) (J:A→hprop) Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, Hrg, (J x \* Hrt)) →
+
+  Xsimpl HL (Hra, Hrg, (hexists J \* Hrt)).
+
+Proof using. xsimpl_r_start' M. applys* himpl_hexists_r. Qed.
+
+Lemma xsimpl_r_id : ∀ A (x X:A) Hra Hrg Hrt HL,
+
+  (X = x) →
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (x ~&gt; Id X \* Hrt)).
+
+Proof using.
+
+  introv →. xsimpl_r_start' M. rewrite repr_id.
+
+… (생략: 코드 370자)
+</code-context>
+<seg id="77" kind="p">Transition lemmas for <c1>\Top</c1> and <c2>\GC</c2> cancellation</seg>
+<code-context>
+  (* H meant to be \GC or \Top *)
+
+Lemma xsimpl_r_hgc_or_htop : ∀ H Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, (H \* Hrg), Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (H \* Hrt)).
+
+Proof using. xsimpl_r_start' M. Qed.
+
+Lemma xsimpl_r_htop_replace_hgc : ∀ Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, (\Top \* Hrg), Hrt) →
+
+  Xsimpl HL (Hra, (\GC \* Hrg), (\Top \* Hrt)).
+
+Proof using. xsimpl_r_start' M. applys himpl_hgc_r. xaffine. Qed.
+
+Lemma xsimpl_r_hgc_drop : ∀ Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (\GC \* Hrt)).
+
+Proof using. xsimpl_r_start' M. applys himpl_hgc_r. xaffine. Qed.
+
+Lemma xsimpl_r_htop_drop : ∀ Hra Hrg Hrt HL,
+
+  Xsimpl HL (Hra, Hrg, Hrt) →
+
+  Xsimpl HL (Hra, Hrg, (\Top \* Hrt)).
+
+Proof using. xsimpl_r_start' M. applys himpl_htop_r. Qed.
+</code-context>
+<seg id="78" kind="comment">(* H meant to be \GC or \Top *)</seg>
+<seg id="79" kind="p">Transition lemmas for LHS/RHS cancellation meant to be applied when Hlw and Hlt are empty</seg>
+<code-context>
+Ltac xsimpl_lr_start M :=
+
+  introv M; unfolds Xsimpl; rew_heap in *.
+
+Ltac xsimpl_lr_start' M :=
+
+  xsimpl_lr_start M; hstars_simpl;
+
+  try (applys himpl_trans (rm M); hstars_simpl).
+
+Lemma xsimpl_lr_cancel_same : ∀ H Hla Hlw Hlt Hra Hrg Hrt,
+
+  Xsimpl (Hla, Hlw, Hlt) (Hra, Hrg, Hrt) →
+
+  Xsimpl ((H \* Hla), Hlw, Hlt) (Hra, Hrg, (H \* Hrt)).
+
+Proof using. xsimpl_lr_start' M. Qed.
+
+Lemma xsimpl_lr_cancel_htop : ∀ H Hla Hlw Hlt Hra Hrg Hrt,
+
+  Xsimpl (Hla, Hlw, Hlt) (Hra, (\Top \* Hrg), Hrt) →
+
+  Xsimpl ((H \* Hla), Hlw, Hlt) (Hra, (\Top \* Hrg), Hrt).
+
+Proof using.
+
+  xsimpl_lr_start M. rewrite (hstar_comm_assoc Hra) in *.
+
+  rewrite &lt;- hstar_htop_htop. rew_heap. applys himpl_frame_lr M.
+
+  applys himpl_htop_r.
+
+Qed.
+
+Lemma xsimpl_lr_cancel_hgc : ∀ Hla Hlw Hlt Hra Hrg Hrt,
+
+  Xsimpl (Hla, Hlw, Hlt) (Hra, (\GC \* Hrg), Hrt) →
+
+  Xsimpl ((\GC \* Hla), Hlw, Hlt) (Hra, (\GC \* Hrg), Hrt).
+
+Proof using.
+
+  xsimpl_lr_start M. rewrite (hstar_comm_assoc Hra).
+
+  rewrite &lt;- hstar_hgc_hgc at 2. rew_heap.
+
+  applys¬himpl_frame_lr. applys himpl_trans M. hstars_simpl.
+
+Qed.
+
+Lemma xsimpl_lr_cancel_eq : ∀ H1 H2 Hla Hlw Hlt Hra Hrg Hrt,
+
+  (H1 = H2) →
+
+  Xsimpl (Hla, Hlw, Hlt) (Hra, Hrg, Hrt) →
+
+… (생략: 코드 2954자)
+</code-context>
+<seg id="80" kind="p">Lemmas to flip accumulators back in place</seg>
+<code-context>
+Lemma xsimpl_flip_acc_l : ∀ Hla Hra Hla' Hrg,
+
+  Hla = Hla' →
+
+  Xsimpl (Hla', \[], \[]) (Hra, Hrg, \[]) →
+
+  Xsimpl (Hla, \[], \[]) (Hra, Hrg, \[]).
+
+Proof using. introv E1 M. subst*. Qed.
+
+Lemma xsimpl_flip_acc_r : ∀ Hla Hra Hra' Hrg,
+
+  Hra = Hra' →
+
+  Xsimpl (Hla, \[], \[]) (Hra', Hrg, \[]) →
+
+  Xsimpl (Hla, \[], \[]) (Hra, Hrg, \[]).
+
+Proof using. introv E1 M. subst*. Qed.
+
+Ltac xsimpl_flip_acc_l tt :=
+
+  eapply xsimpl_flip_acc_l; [ hstars_flip tt | ].
+
+Ltac xsimpl_flip_acc_r tt :=
+
+  eapply xsimpl_flip_acc_r; [ hstars_flip tt | ].
+
+Ltac xsimpl_flip_acc_lr tt :=
+
+  xsimpl_flip_acc_l tt; xsimpl_flip_acc_r tt.
+</code-context>
+<seg id="81" kind="h3">Lemmas to pick the hypothesis to cancel</seg>
+<seg id="82" kind="p"><c1>xsimpl_pick i</c1> applies to a goal of the form <c2>Xsimpl ((H1 \* .. \* Hi \* .. \* Hn), Hlw, Hlt) HR</c2> and turns it into <c3>Xsimpl ((Hi \* H1 .. \* H{i-1} \* H{i+1} \* .. \* Hn), Hlw, Hlt) HR</c3>.</seg>
+<code-context>
+Lemma xsimpl_pick_lemma : ∀ Hla1 Hla2 Hlw Hlt HR,
+
+  Hla1 = Hla2 →
+
+  Xsimpl (Hla2, Hlw, Hlt) HR →
+
+  Xsimpl (Hla1, Hlw, Hlt) HR.
+
+Proof using. introv M. subst¬. Qed.
+
+Ltac xsimpl_pick i :=
+
+  let L := hstars_pick_lemma i in
+
+  eapply xsimpl_pick_lemma; [ apply L | ].
+</code-context>
+<seg id="83" kind="p"><c1>xsimpl_pick_st f</c1> applies to a goal of the form <c2>Xsimpl ((H1 \* .. \* Hi \* .. \* Hn), Hlw, Hlt) HR</c2> and turns it into <c3>Xsimpl ((Hi \* H1 .. \* H{i-1} \* H{i+1} \* .. \* Hn), Hlw, Hlt) HR</c3> for the first <c4>i</c4> such that <c5>f Hi</c5> returns <c6>true</c6>.</seg>
+<code-context>
+Ltac xsimpl_pick_st f :=
+
+  match goal with ⊢ Xsimpl (?Hla, ?Hlw, ?Hlt) ?HR ⇒
+
+    hstars_search Hla ltac:(fun i H ⇒
+
+      match f H with true ⇒ xsimpl_pick i end)
+
+  end.
+</code-context>
+<seg id="84" kind="p"><c1>xsimpl_pick_syntactically H</c1> is a variant of the above that only checks for syntactic equality, not unifiability.</seg>
+<code-context>
+Ltac xsimpl_pick_syntactically H :=
+
+  xsimpl_pick_st ltac:(fun H' ⇒
+
+    match H' with H ⇒ constr:(true) end).
+</code-context>
+<seg id="85" kind="p"><c1>xsimpl_pick_unifiable H</c1> applies to a goal of the form <c2>Xsimpl (Hla, Hlw, Hlt) HR</c2>, where <c3>Hla</c3> is of the form <c4>H1 \* .. \* Hn \* \[]</c4>. It searches for <c5>H</c5> among the <c6>Hi</c6>. If it finds it, it moves this <c7>Hi</c7> to the front, just before <c8>H1</c8>. Else, it fails.</seg>
+<code-context>
+Ltac xsimpl_pick_unifiable H :=
+
+  match goal with ⊢ Xsimpl (?Hla, ?Hlw, ?Hlt) ?HR ⇒
+
+    hstars_search Hla ltac:(fun i H' ⇒
+
+      unify H H'; xsimpl_pick i)
+
+  end.
+</code-context>
+<seg id="86" kind="p"><c1>xsimpl_pick_same H</c1> is a choice for one of the above two, it is the default version used by <c2>xsimpl</c2>. Syntactic matching is faster but less expressive.</seg>
+<code-context>
+Ltac xsimpl_pick_same H :=
+
+  xsimpl_pick_unifiable H.
+</code-context>
+<seg id="87" kind="p"><c1>xsimpl_pick_applied Q</c1> applies to a goal of the form <c2>Xsimpl (Hla, Hlw, Hlt) HR</c2>, where <c3>Hla</c3> is of the form <c4>H1 \* .. \* Hn \* \[]</c4>. It searches for <c5>Q ?x</c5> among the <c6>Hi</c6>. If it finds it, it moves this <c7>Hi</c7> to the front, just before <c8>H1</c8>. Else, it fails.</seg>
+<code-context>
+Ltac xsimpl_pick_applied Q :=
+
+  xsimpl_pick_st ltac:(fun H' ⇒
+
+    match H' with Q _ ⇒ constr:(true) end).
+</code-context>
+<seg id="88" kind="p"><c1>repr_get_predicate H</c1> applies to a <c2>H</c2> of the form <c3>p ~&gt; R _ ... _</c3> and it returns <c4>R</c4>.</seg>
+<code-context>
+Ltac repr_get_predicate H :=
+
+  match H with ?p ~&gt; ?E ⇒ get_head E end.
+</code-context>
+<seg id="89" kind="p"><c1>xsimpl_pick_repr H</c1> applies to a goal of the form <c2>Xsimpl (Hla, Hlw, Hlt) HR</c2>, where <c3>Hla</c3> is of the form <c4>H1 \* .. \* Hn \* \[]</c4>, and where <c5>H</c5> is of the form <c6>p ~&gt; R _</c6> (same as <c7>repr _ p</c7>). It searches for <c8>p ~&gt; R _</c8> among the <c9>Hi</c9>. If it finds it, it moves this <c10>Hi</c10> to the front, just before <c11>H1</c11>. Else, it fails.</seg>
+<code-context>
+Ltac xsimpl_pick_repr H :=
+
+  match H with ?p ~&gt; ?E ⇒
+
+    let R := get_head E in
+
+    xsimpl_pick_st ltac:(fun H' ⇒
+
+      match H' with (p ~&gt; ?E') ⇒
+
+        let R' := get_head E' in
+
+        match R' with R ⇒ constr:(true) end end)
+
+  end.
+</code-context>
+<seg id="90" kind="h3">Tactic start and stop</seg>
+<code-context>
+Opaque Xsimpl.
+
+Ltac xsimpl_handle_qimpl tt :=
+
+  match goal with
+
+  | ⊢ @qimpl _ _ ?Q2 ⇒ is_evar Q2; apply qimpl_refl
+
+  | ⊢ @qimpl unit ?Q1 ?Q2 ⇒ let t := fresh "_tt" in intros t; destruct t
+
+  | ⊢ @qimpl _ _ _ ⇒ let r := fresh "r" in intros r
+
+  | ⊢ himpl _ ?H2 ⇒ is_evar H2; apply himpl_refl
+
+  | ⊢ himpl _ _ ⇒ idtac
+
+  | ⊢ @eq hprop _ _ ⇒ applys himpl_antisym
+
+  | ⊢ @eq (_ → hprop) _ _ ⇒ applys fun_ext_1; applys himpl_antisym
+
+  | _ ⇒ fail 1 "not a goal for xsimpl/xpull"
+
+  end.
+
+Ltac xsimpl_intro tt :=
+
+  applys xsimpl_start.
+
+Ltac xpull_start tt :=
+
+  pose ltac_mark;
+
+  intros;
+
+  xsimpl_handle_qimpl tt;
+
+  applys xpull_protect;
+
+  xsimpl_intro tt.
+
+Ltac xsimpl_start tt :=
+
+  pose ltac_mark;
+
+  intros;
+
+  xsimpl_handle_qimpl tt;
+
+  xsimpl_intro tt.
+
+Ltac xsimpl_post_before_generalize tt :=
+
+  idtac.
+
+Ltac xsimpl_post_after_generalize tt :=
+
+  idtac.
+
+Ltac himpl_post_processing_for_hyp H :=
+
+  idtac.
+
+Ltac xsimpl_handle_false_subgoals tt :=
+
+  tryfalse.
+
+Ltac xsimpl_clean tt :=
+
+  try remove_empty_heaps_right tt;
+
+  try remove_empty_heaps_left tt;
+
+  try xsimpl_hint_remove tt.
+
+Ltac gen_until_mark_with_processing_and_cleaning cont :=
+
+  match goal with H: ?T ⊢ _ ⇒
+
+… (생략: 코드 796자)
+</code-context>
+<seg id="91" kind="comment">(* discard non-dependent hyps that are not of type Prop *)</seg>
+<seg id="92" kind="h3">Auxiliary functions step</seg>
+<seg id="93" kind="p"><c1>xsimpl_lr_cancel_eq_repr_post tt</c1> is meant to simplify goals of the form <c2>E1 = E2</c2> that arises from cancelling <c3>p ~&gt; E1</c3> with <c4>p ~&gt; E2</c4> in the case where <c5>E1</c5> and <c6>E2</c6> share the same head symbol, that is, the same representation predicate <c7>R</c7>.</seg>
+<code-context>
+Ltac xsimpl_lr_cancel_eq_repr_post tt :=
+
+  try fequal; try reflexivity.
+
+  (* Later refined for records *)
+</code-context>
+<seg id="94" kind="comment">(* Later refined for records *)</seg>
+<seg id="95" kind="p"><c1>xsimpl_r_hexists_apply tt</c1> is a tactic to apply <c2>xsimpl_r_hexists</c2> by exploiting a hint if one is available (see the hint section above) to specify the instantiation of the existential.</seg>
+<code-context>
+(* Note: need to use nrapply instead of eapply to correctly handle \∃ (EA:Enc ?A) *)
+
+Ltac xsimpl_r_hexists_apply tt :=
+
+  first [
+
+    xsimpl_hint_next ltac:(fun x ⇒
+
+      match x with
+
+      | __ ⇒ nrapply xsimpl_r_hexists
+
+      | _ ⇒ apply (@xsimpl_r_hexists _ x)
+
+      end)
+
+  | nrapply xsimpl_r_hexists ].
+</code-context>
+<seg id="96" kind="comment">(* Note: need to use nrapply instead of eapply to correctly handle \∃ (EA:Enc ?A) *)</seg>
+<seg id="97" kind="p"><c1>xsimpl_hook H</c1> can be customize to handle cancellation of specific kind of heap predicates (e.g., <c2>hsingle</c2>).</seg>
+<code-context>
+Ltac xsimpl_hook H := fail.
+</code-context>
+<seg id="98" kind="h3">Tactic step</seg>
+<code-context>
+Ltac xsimpl_hwand_hstars_l tt :=
+
+  match goal with ⊢ Xsimpl (?Hla, ((?H1s \−∗ ?H2) \* ?Hlw), \[]) ?HR ⇒
+
+    hstars_search H1s ltac:(fun i H ⇒
+
+      let L := hstars_pick_lemma i in
+
+      eapply xsimpl_l_hwand_reorder;
+
+      [ apply L
+
+      | match H with
+
+        | \[] ⇒ apply xsimpl_l_cancel_hwand_hstar_hempty
+
+        | _ ⇒ xsimpl_pick_same H; apply xsimpl_l_cancel_hwand_hstar
+
+        end
+
+      ])
+
+  end.
+
+Ltac xsimpl_step_l cancel_wands :=
+
+  (* next line is for backward compatibility for calls to xsimpl_step_l tt. *)
+
+  let cancel_wands := match cancel_wands with tt ⇒ constr:(true) | ?x ⇒ x end in
+
+  match goal with ⊢ Xsimpl ?HL ?HR ⇒
+
+  match HL with
+
+  | (?Hla, ?Hlw, (?H \* ?Hlt)) ⇒
+
+    match H with
+
+    | \[] ⇒ eapply xsimpl_l_hempty
+
+    | \[?P] ⇒ eapply xsimpl_l_hpure; intro
+
+    | ?H1 \* ?H2 ⇒ rewrite (@hstar_assoc H1 H2)
+
+    | hexists ?J ⇒ eapply xsimpl_l_hexists; intro
+
+    | ?H1 \−∗ ?H2 ⇒ eapply xsimpl_l_acc_wand
+
+    | ?Q1 \−−∗ ?Q2 ⇒ eapply xsimpl_l_acc_wand
+
+    | _ ⇒ eapply xsimpl_l_acc_other
+
+    end
+
+  | (?Hla, ((?H1 \−∗ ?H2) \* ?Hlw), \[]) ⇒
+
+      match H1 with
+
+      | \[] ⇒ apply xsimpl_l_cancel_hwand_hempty
+
+… (생략: 코드 4100자)
+</code-context>
+<seg id="99" kind="comment">(* next line is for backward compatibility for calls to xsimpl_step_l tt. *)</seg>
+<seg id="100" kind="comment">(* else continue *)</seg>
+<seg id="101" kind="comment">(* Applies to goal of the form:
+
+     match goal with ⊢ Xsimpl (?Hla, \[], \[]) (?Hra, (?H \* ?Hrg), ?Hrt) ⇒ *)</seg>
+<seg id="102" kind="comment">(* don't cancel out cause P might contain a contradiction *)</seg>
+<seg id="103" kind="comment">(* | protect H =&gt; we purposely refuse to unify if proetcted*)</seg>
+<seg id="104" kind="h3">Tactic Notation</seg>
+<code-context>
+Ltac xpull_core tt :=
+
+  xpull_start tt;
+
+  repeat (xsimpl_step tt);
+
+  xpull_post tt.
+
+Tactic Notation "xpull" := xpull_core tt.
+
+Tactic Notation "xpull" "~" := xpull; auto_tilde.
+
+Tactic Notation "xpull" "*" := xpull; auto_star.
+
+Ltac xsimpl_core_mode cancel_wands :=
+
+  xsimpl_start tt;
+
+  repeat (xsimpl_step cancel_wands);
+
+  xsimpl_post tt.
+
+Ltac xsimpl_core tt := (* cancel wands *)
+
+  xsimpl_core_mode constr:(true).
+
+Ltac xsimpl_no_cancel_wand tt := (* don't cancel wands *)
+
+  xsimpl_core_mode constr:(false).
+
+Tactic Notation "xsimpl" := xsimpl_core tt.
+
+Tactic Notation "xsimpl" "~" := xsimpl; auto_tilde.
+
+Tactic Notation "xsimpl" "*" := xsimpl; auto_star.
+
+Tactic Notation "xsimpl" constr(L) :=
+
+  match type of L with
+
+  | list Boxer ⇒ xsimpl_hint_put L
+
+  | _ ⇒ xsimpl_hint_put (boxer L :: nil)
+
+  end; xsimpl.
+
+Tactic Notation "xsimpl" constr(X1) constr(X2) :=
+
+  xsimpl (&gt;&gt; X1 X2).
+
+Tactic Notation "xsimpl" constr(X1) constr(X2) constr(X3) :=
+
+  xsimpl (&gt;&gt; X1 X2 X3).
+
+  Tactic Notation "xsimpl" constr(X1) constr(X2) constr(X3) constr(X4):=
+
+  xsimpl (&gt;&gt; X1 X2 X3 X4).
+
+Tactic Notation "xsimpl" constr(X1) constr(X2) constr(X3) constr(X4) constr(X5) :=
+
+… (생략: 코드 1407자)
+</code-context>
+<seg id="105" kind="comment">(* cancel wands *)</seg>
+<seg id="106" kind="comment">(* don't cancel wands *)</seg>
+<seg id="107" kind="h3">Tactic <c1>xchange</c1></seg>
+<seg id="108" kind="p"><c1>xchange</c1> performs rewriting on the LHS of an entailment. Essentially, it applies to a goal of the form <c2>H1 \* H2 ==&gt; H3</c2>, and exploits an entailment <c3>H1 ==&gt; H1'</c3> to replace the goal with <c4>H1' \* H2 ==&gt; H3</c4>.</seg>
+<seg id="109" kind="p">The tactic is actually a bit more flexible in two respects:</seg>
+</chunk>

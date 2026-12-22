@@ -1,0 +1,424 @@
+<chunk chapter="secf/StaticIFC" n="5" of="8">
+<seg id="151" kind="h1">Type system for termination-sensitive noninterference</seg>
+<seg id="152" kind="p">The noninterference notion we used above was "termination insensitive". If we reject loop conditions depending on secrets we can actually enforce termination-sensitive noninterference (TSNI), in which the attacker can also observe whether the program terminates or not.</seg>
+<seg id="153" kind="p">So we can prove that <c1>cf_well_typed</c1> enforces TSNI, but that typing relation is too restrictive, since for TSNI we can allow if-then-else conditions to depend on secrets. So we define another type system that only prevents <i>loop</i> conditions from depending on secrets <c2>[Volpano and Smith 1997]</c2>.</seg>
+<seg id="154" kind="p">We just need to update the while rule of <c1>ni_well_typed</c1>. Here is the old rule for termination-insensitive noninterference (TINI):</seg>
+<seg id="155" kind="p">Here is the new rule for termination-sensitive noninterference (TSNI):</seg>
+<seg id="156" kind="p">Beyond requiring the label of <c1>b</c1> to be <c2>public</c2>, this rule also requires that once one branches on secrets with if-then-else (i.e. <c3>pc=secret</c3>) no while loops are allowed.</seg>
+<code-context>
+Reserved Notation "L ';;' pc '⊢ts-' c" (at level 40).
+
+Inductive ts_well_typed (L:label_map) : label → com → Prop :=
+
+  | TSWT_Com : ∀ pc,
+
+      L;; pc ⊢ts- &lt;{ skip }&gt;
+
+  | TSWT_Asgn : ∀ pc X a la,
+
+      L ⊢a- a \in la →
+
+      can_flow (join pc la) (L X) = true →
+
+      L;; pc ⊢ts- &lt;{ X := a }&gt;
+
+  | TSWT_Seq : ∀ pc c1 c2,
+
+      L;; pc ⊢ts- c1 →
+
+      L;; pc ⊢ts- c2 →
+
+      L;; pc ⊢ts- &lt;{ c1 ; c2 }&gt;
+
+  | TSWT_If : ∀ pc b l c1 c2,
+
+      L ⊢b- b \in l →
+
+      L;; (join pc l) ⊢ts- c1 →
+
+      L;; (join pc l) ⊢ts- c2 →
+
+      L;; pc ⊢ts- &lt;{ if b then c1 else c2 end }&gt;
+
+  | TSWT_While : ∀ b c1,
+
+      L ⊢b- b \in public → (* &lt;-- NEW *)
+
+      L;; public ⊢ts- c1 → (* &lt;-- ONLY pc=public *)
+
+      L;; public ⊢ts- &lt;{ while b do c1 end }&gt;
+
+
+
+where "L ';;' pc '⊢ts-' c" := (ts_well_typed L pc c).
+</code-context>
+<seg id="157" kind="comment">(* &lt;-- NEW *)</seg>
+<seg id="158" kind="comment">(* &lt;-- ONLY pc=public *)</seg>
+<seg id="159" kind="h2">TSNI Type-Checker</seg>
+<seg id="160" kind="p">In the following exercises you will write a type-checker for the TSNI type system above and prove your type-checker sound and complete.</seg>
+<code-context>
+Fixpoint ts_type_checker (L:label_map) (pc:label) (c:com) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ true
+
+  | &lt;{ X := a }&gt; ⇒ can_flow (join pc (label_of_aexp L a)) (L X)
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ ts_type_checker L pc c1 &amp;&amp; ts_type_checker L pc c2
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+      ts_type_checker L (join pc (label_of_bexp L b)) c1 &amp;&amp;
+
+      ts_type_checker L (join pc (label_of_bexp L b)) c2
+
+  (* FILL IN HERE *)
+
+   | _ ⇒ false (* &lt;--- Add your type-checking code for while here *)
+
+    end.
+
+☐
+</code-context>
+<seg id="162" kind="comment">(* &lt;--- Add your type-checking code for while here *)</seg>
+<code-context>
+Lemma ts_type_checker_sound : ∀ L pc c,
+
+  ts_type_checker L pc c = true →
+
+  L ;; pc ⊢ts- c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma ts_type_checker_complete : ∀ L pc c,
+
+  ts_type_checker L pc c = false →
+
+  ~(L ;; pc ⊢ts- c).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="165" kind="p">With this termination-sensitive type system, we reject programs where the termination behavior itself leaks secret information:</seg>
+<code-context>
+Print termination_leak.
+
+(* =  &lt;{ if Y = 0                    (* Y is a secret variable *)
+
+         then while true do skip end (* if Y = 0 run forever *)
+
+         else skip                   (* if Y &lt;&gt; 0 terminate immediately *)
+
+         end }&gt;. *)
+</code-context>
+<seg id="166" kind="comment">(* =  &lt;{ if Y = 0                    (* Y is a secret variable *)
+
+         then while true do skip end (* if Y = 0 run forever *)
+
+         else skip                   (* if Y &lt;&gt; 0 terminate immediately *)
+
+         end }&gt;. *)</seg>
+<seg id="167" kind="comment">(* Y is a secret variable *)</seg>
+<seg id="168" kind="comment">(* if Y = 0 run forever *)</seg>
+<seg id="169" kind="comment">(* if Y &lt;&gt; 0 terminate immediately *)</seg>
+<seg id="170" kind="p">Our previous termination-insensitive type system accepts this program:</seg>
+<code-context>
+Example ni_termination_leak :
+
+  LXP ;; public ⊢ni- termination_leak.
+
+Proof. apply ni_type_checker_sound. reflexivity. Qed.
+</code-context>
+<seg id="171" kind="p">But our new termination-sensitive type system rejects it, and you can use your own type-checker to prove it:</seg>
+<code-context>
+Example not_ts_non_termination_com :
+
+  ~(LXP ;; public ⊢ts- termination_leak).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="173" kind="p">We defined TSNI in <c1>Noninterference</c1> as follows:</seg>
+<code-context>
+Print tsni_com_R.
+
+(* fun R L c =&gt; *)
+
+(*   forall s1 s2 s1', *)
+
+(*   R c s1 s1' -&gt; *)
+
+(*   pub_equiv L s1 s2 -&gt; *)
+
+(*   (exists s2', R c s2 s2' /\ pub_equiv L s1' s2'). *)
+</code-context>
+<seg id="174" kind="comment">(* fun R L c =&gt; *)</seg>
+<seg id="175" kind="comment">(*   forall s1 s2 s1', *)</seg>
+<seg id="176" kind="comment">(*   pub_equiv L s1 s2 -&gt; *)</seg>
+<seg id="177" kind="comment">(*   (exists s2', R c s2 s2' /\ pub_equiv L s1' s2'). *)</seg>
+<seg id="178" kind="p">We just instantiate relation <c1>R</c1> in this definition to <c2>ceval</c2>:</seg>
+<code-context>
+Definition tsni_com := tsni_com_R ceval.
+</code-context>
+<seg id="179" kind="h2">Equivalent <c1>tsni</c1> characterization</seg>
+<seg id="180" kind="p">To prove the security of the termination-sensitive type system, we rely on an equivalent characterization of <c1>tsni</c1>:</seg>
+<code-context>
+Definition pub_equiv_equiterminating L c := ∀ s1 s1',
+
+  s1 =[ c ]=&gt; s1' →
+
+  ∀ s2, pub_equiv L s1 s2 →
+
+  ∃ s2', s2 =[ c ]=&gt; s2'.
+
+Definition tsni_alt L c :=
+
+  noninterferent_com L c ∧ pub_equiv_equiterminating L c.
+
+Lemma tsni_com_tsni_alt_same: ∀ L c,
+
+  tsni_com L c ↔ tsni_alt L c.
+
+
+
+Proof.
+
+  unfold tsni_com, tsni_com_R, tsni_alt. split.
+
+  (* tsni_com -&gt; tsni_alt *)
+
+  - intros H. split.
+
+    + (* noninterferent *)
+
+      unfold noninterferent_com.
+
+      intros s1 s2 s1' s2' PEQ E1 E2.
+
+      eapply H in E1; eauto. destruct E1 as [s2'' [E2' PEQ']].
+
+      (* The tsni definition requires that Imp is deterministic. *)
+
+      eapply ceval_deterministic in E2; eauto. subst. eauto.
+
+    + (* pub_equiv_equiterminating *)
+
+      unfold pub_equiv_equiterminating. intros s1 s1' E1 s2 PEQ1.
+
+      eapply H in E1; eauto. destruct E1 as [s2' [E2 PEQ2]].
+
+      eexists. eassumption.
+
+  (* tsni_alt -&gt; tsni_com *)
+
+  - intros [NI EQT] s1 s2 s1' E1 PEQ.
+
+    specialize (EQT s1 s1' E1 s2 PEQ). destruct EQT as [s2' E].
+
+    specialize (NI s1 s2 s1' s2' PEQ E1 E).
+
+    ∃ s2'. split; auto.
+
+Qed.
+</code-context>
+<seg id="181" kind="comment">(* tsni_com -&gt; tsni_alt *)</seg>
+<seg id="182" kind="comment">(* noninterferent *)</seg>
+<seg id="183" kind="comment">(* The tsni definition requires that Imp is deterministic. *)</seg>
+<seg id="184" kind="comment">(* tsni_alt -&gt; tsni_com *)</seg>
+<seg id="185" kind="h2">We first prove that <c1>ts_well_typed</c1> enforces <c2>noninterference</c2></seg>
+<seg id="186" kind="p">We show that <c1>ts_well_typed</c1> implies <c2>ni_well_typed</c2>, so by our previous theorem also (termination-insensitive) <c3>noninterference</c3>.</seg>
+<code-context>
+Theorem ts_well_typed_ni_well_typed : ∀ L c pc,
+
+  L;; pc ⊢ts- c →
+
+  L;; pc ⊢ni- c.
+
+Proof.
+
+  intros L c pc H. induction H; econstructor; eassumption.
+
+Qed.
+
+Theorem ts_well_typed_noninterferent : ∀ L c,
+
+  L;; public ⊢ts- c →
+
+  noninterferent_com L c.
+
+Proof.
+
+  intros L c H. apply ts_well_typed_ni_well_typed in H.
+
+  apply ni_well_typed_noninterferent in H. apply H.
+
+Qed.
+</code-context>
+<seg id="187" kind="h2">We use this to show <c1>ts_well_typed</c1> enforces equitermination</seg>
+<seg id="188" kind="p">Then we show that <c1>L;; secret ⊢ts- c</c1> ensures that <c2>c</c2> terminates for all initial states:</seg>
+<code-context>
+Lemma ts_secret_run_terminating : ∀ L c s,
+
+  L;; secret ⊢ts- c →
+
+  ∃ s', s =[ c ]=&gt; s'.
+
+
+
+Proof.
+
+  intros L c s Hwt. remember secret as l.
+
+  generalize dependent s. induction Hwt; intro s.
+
+  - eexists. econstructor.
+
+  - eexists. econstructor. reflexivity.
+
+  - destruct (IHHwt1 Heql s) as  [s' IH1].
+
+    destruct (IHHwt2 Heql s') as [s'' IH2].
+
+    eexists. econstructor; eassumption.
+
+  - rewrite Heql in ×. rewrite join_secret_l in ×.
+
+    destruct (IHHwt1 Logic.eq_refl s) as [s1 IH1].
+
+    destruct (IHHwt2 Logic.eq_refl s) as [s2 IH2].
+
+    destruct (beval s b) eqn:Heq; eexists; econstructor; eassumption.
+
+  - discriminate Heql.
+
+Qed.
+</code-context>
+<seg id="189" kind="p">We use this to show that <c1>ts_well_typed</c1> implies equitermination. This proof uses <c2>ts_well_typed_noninterferent</c2>, since otherwise induction doesn't go through for the <c3>E_Seq</c3> and <c4>E_WhileTrue</c4> cases:</seg>
+<code-context>
+Print pub_equiv_equiterminating. (* 
+
+= fun L c ⇒ ∀ s1 s1',
+
+    s1 =[ c ]=&gt; s1' →
+
+    ∀ s2, pub_equiv L s1 s2 →
+
+    ∃ s2', s2 =[ c ]=&gt; s2'. 
+*)
+
+Theorem ts_wt_pub_equiv_equiterminating : ∀ L c,
+
+  L;; public ⊢ts- c →
+
+  pub_equiv_equiterminating L c.
+
+
+
+Proof.
+
+  intros L C Hwt s1 s1' Heval.
+
+  induction Heval; intros s2 Heq; inversion Hwt; subst.
+
+  - eexists. constructor.
+
+  - eexists. econstructor. reflexivity.
+
+  - destruct (IHHeval1 H2 _ Heq) as [s2' IH1].
+
+    assert (Heq' : pub_equiv L st' s2').
+
+    { eapply ts_well_typed_noninterferent;
+
+        [ | eassumption | eassumption | eassumption]. assumption. }
+
+    destruct (IHHeval2 H3 _ Heq') as [s2'' IH2].
+
+    eexists. econstructor; eassumption.
+
+  - rewrite join_public_l in ×. destruct l.
+
+    + destruct (IHHeval H5 _ Heq) as [s2' IH1].
+
+      eexists. apply E_IfTrue; [ | eassumption ].
+
+      × eapply noninterferent_bexp in Heq; [ | eassumption ]. congruence.
+
+    + eapply ts_secret_run_terminating in H5. destruct H5 as [s1' H5].
+
+      eapply ts_secret_run_terminating in H6. destruct H6 as [s2' H6].
+
+      destruct (beval s2 b) eqn:Heq2; eexists; econstructor; eassumption.
+
+  - rewrite join_public_l in ×. destruct l.
+
+… (생략: 코드 881자)
+</code-context>
+<seg id="190" kind="comment">(* 
+
+= fun L c ⇒ ∀ s1 s1',
+
+    s1 =[ c ]=&gt; s1' →
+
+    ∀ s2, pub_equiv L s1 s2 →
+
+    ∃ s2', s2 =[ c ]=&gt; s2'. 
+*)</seg>
+<seg id="191" kind="h2">We put things together to prove <c1>ts_well_typed</c1> enforces <c2>tsni</c2></seg>
+<seg id="192" kind="p">Finally, (termination-insensitive) noninterference together with equitermination directly implies <c1>tsni</c1>:</seg>
+<code-context>
+Corollary ts_well_typed_tsni : ∀ L c,
+
+  L;; public ⊢ts- c →
+
+  tsni_com L c.
+
+Proof.
+
+  intros L c Hwt. apply tsni_com_tsni_alt_same. split.
+
+  - apply ts_well_typed_noninterferent. assumption.
+
+  - eapply ts_wt_pub_equiv_equiterminating. assumption.
+
+Qed.
+</code-context>
+<seg id="194" kind="p">The restrictive <c1>cf_well_typed</c1> relation from the beginning of the chapter is stronger than <c2>ts_well_typed</c2>: it prevents not only loop conditions from depending on secrets, but any branching on secrets at all. Prove that any <c3>cf_well_typed</c3> command is also <c4>ts_well_typed</c4> under the <c5>public</c5> pc label. (Hint: this proof can be done in one line.)</seg>
+<code-context>
+Theorem cf_well_typed_ts_well_typed : ∀ L c,
+
+  L ⊢cf- c →
+
+  L;; public ⊢ts- c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="195" kind="p">Use this to conclude that <c1>cf_well_typed</c1> also enforces <c2>tsni</c2>:</seg>
+<code-context>
+Corollary cf_well_typed_tsni : ∀ L c,
+
+  L ⊢cf- c →
+
+  tsni_com L c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

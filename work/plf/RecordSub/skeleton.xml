@@ -1,0 +1,776 @@
+<main>
+
+<h1 class="libtitle">RecordSub<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Set</span> <span class="v">Warnings</span> "-notation-overridden,-parsing,-deprecated-hint-without-locality".<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Strings.String.<br />
+<span class="k">From</span> <span class="v">PLF</span> <span class="k">Require</span> <span class="k">Import</span> Maps.<br />
+<span class="k">From</span> <span class="v">PLF</span> <span class="k">Require</span> <span class="k">Import</span> Smallstep.<br /><hr class="doublespaceincode" />
+<span class="k">Module</span> RecordSub.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab456"><sfseg n="3"></sfseg></h1></div>
+
+<div class="doc"><h3 class="section" id="lab457"><sfseg n="4"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">ty</span> : <span class="k">Type</span> :=<br />
+  <span class="comment"><sfseg n="5"></sfseg></span><br />
+  | <span class="c">Ty_Top</span>   : <span class="t">ty</span><br />
+  | <span class="c">Ty_Base</span>  : <span class="t">string</span> → <span class="t">ty</span><br />
+  | <span class="c">Ty_Arrow</span> : <span class="t">ty</span> → <span class="t">ty</span> → <span class="t">ty</span><br />
+  <span class="comment"><sfseg n="6"></sfseg></span><br />
+  | <span class="c">Ty_RNil</span> : <span class="t">ty</span><br />
+  | <span class="c">Ty_RCons</span> : <span class="t">string</span> → <span class="t">ty</span> → <span class="t">ty</span> → <span class="t">ty</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">tm</span> : <span class="k">Type</span> :=<br />
+  <span class="comment"><sfseg n="7"></sfseg></span><br />
+  | <span class="c">tm_var</span> : <span class="t">string</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_app</span> : <span class="t">tm</span> → <span class="t">tm</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_abs</span> : <span class="t">string</span> → <span class="t">ty</span> → <span class="t">tm</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_rproj</span> : <span class="t">tm</span> → <span class="t">string</span> → <span class="t">tm</span><br />
+  <span class="comment"><sfseg n="8"></sfseg></span><br />
+  | <span class="c">tm_rnil</span> :  <span class="t">tm</span><br />
+  | <span class="c">tm_rcons</span> : <span class="t">string</span> → <span class="t">tm</span> → <span class="t">tm</span> → <span class="t">tm</span>.<br /><hr class="doublespaceincode" />
+<span class="v">Declare</span> <span class="v">Custom</span> <span class="v">Entry</span> <span class="v">stlc</span>.<br />
+<span class="v">Declare</span> <span class="v">Custom</span> <span class="v">Entry</span> <span class="v">stlc_ty</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "&lt;{ e }&gt;" := <span class="v">e</span> (<span class="v">e</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 99).<br />
+<span class="k">Notation</span> "&lt;<span style="letter-spacing:-.4em;">{</span>{ e <span style="letter-spacing:-.4em;">}</span>}&gt;" := <span class="v">e</span> (<span class="v">e</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 99).<br />
+<span class="k">Notation</span> "( x )" := <span class="v">x</span> (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span>, <span class="v">x</span> at <span class="k">level</span> 99).<br />
+<span class="k">Notation</span> "( x )" := <span class="v">x</span> (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span>, <span class="v">x</span> at <span class="k">level</span> 99).<br />
+<span class="k">Notation</span> "x" := <span class="v">x</span> (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 0, <span class="v">x</span> <span class="k">constr</span> at <span class="k">level</span> 0).<br />
+<span class="k">Notation</span> "x" := <span class="v">x</span> (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 0, <span class="v">x</span> <span class="k">constr</span> at <span class="k">level</span> 0).<br />
+<span class="k">Notation</span> "S <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> T" := (<span class="c">Ty_Arrow</span> <span class="v">S</span> <span class="v">T</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 50, right <span class="k">associativity</span>).<br />
+<span class="k">Notation</span> "x y" := (<span class="c">tm_app</span> <span class="v">x</span> <span class="v">y</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 1, left <span class="k">associativity</span>).<br />
+<span class="k">Notation</span> "\ x : t , y" :=<br />
+  (<span class="c">tm_abs</span> <span class="v">x</span> <span class="v">t</span> <span class="v">y</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 90, <span class="v">x</span> at <span class="k">level</span> 99,<br />
+                     <span class="v">t</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 99,<br />
+                     <span class="v">y</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 99,<br />
+                     left <span class="k">associativity</span>).<br />
+<span class="k">Coercion</span> <span class="c">tm_var</span> <span class="c">:</span> <span class="c">string</span> <span class="c">&gt;<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span></span> <span class="c">tm</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "{ x }" := <span class="v">x</span> (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 1, <span class="v">x</span> <span class="k">constr</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "'Base' x" := (<span class="c">Ty_Base</span> <span class="v">x</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 0).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "  l ':' t<sub>1</sub>  '::' t<sub>2</sub>" := (<span class="c">Ty_RCons</span> <span class="v">l</span> <span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 3, right <span class="k">associativity</span>).<br />
+<span class="k">Notation</span> " l := e<sub>1</sub> '::' e<sub>2</sub>" := (<span class="c">tm_rcons</span> <span class="v">l</span> <span class="v">e<sub>1</sub></span> <span class="v">e<sub>2</sub></span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 3, right <span class="k">associativity</span>).<br />
+<span class="k">Notation</span> "'nil'" := (<span class="c">Ty_RNil</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span>).<br />
+<span class="k">Notation</span> "'nil'" := (<span class="c">tm_rnil</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span>).<br />
+<span class="k">Notation</span> "o <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> l" := (<span class="c">tm_rproj</span> <span class="v">o</span> <span class="v">l</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 0).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "'Top'" := (<span class="c">Ty_Top</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc_ty</span> at <span class="k">level</span> 0).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab458"><sfseg n="9"></sfseg></h3><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">record_ty</span> : <span class="t">ty</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">RTnil</span> :<br />
+        <span class="t">record_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ nil <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">RTcons</span> : <span class="k">∀</span> i T<sub>1</sub> T<sub>2</sub>,<br />
+        <span class="t">record_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">T<sub>1</sub></span> :: <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">record_tm</span> : <span class="t">tm</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">rtnil</span> :<br />
+        <span class="t">record_tm</span> &lt;{ nil }&gt;<br />
+  | <span class="c">rtcons</span> : <span class="k">∀</span> i t<sub>1</sub> t<sub>2</sub>,<br />
+        <span class="t">record_tm</span> &lt;{ <span class="v">i</span> := <span class="v">t<sub>1</sub></span> :: <span class="v">t<sub>2</sub></span> }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">well_formed_ty</span> : <span class="t">ty</span> → <span class="k">Prop</span> :=<br />
+  |  <span class="c">wfTop</span> :<br />
+        <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Top <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">wfBase</span> : <span class="k">∀</span> (i : <span class="t">string</span>),<br />
+        <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Base <span class="v">i</span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">wfArrow</span> : <span class="k">∀</span> T<sub>1</sub> T<sub>2</sub>,<br />
+        <span class="t">well_formed_ty</span> <span class="v">T<sub>1</sub></span> →<br />
+        <span class="t">well_formed_ty</span> <span class="v">T<sub>2</sub></span> →<br />
+        <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">T<sub>1</sub></span> → <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">wfRNil</span> :<br />
+        <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ nil <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">wfRCons</span> : <span class="k">∀</span> i T<sub>1</sub> T<sub>2</sub>,<br />
+        <span class="t">well_formed_ty</span> <span class="v">T<sub>1</sub></span> →<br />
+        <span class="t">well_formed_ty</span> <span class="v">T<sub>2</sub></span> →<br />
+        <span class="t">record_ty</span> <span class="v">T<sub>2</sub></span> →<br />
+        <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">T<sub>1</sub></span> :: <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">record_ty</span> <span class="t">record_tm</span> <span class="t">well_formed_ty</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab459"><sfseg n="11"></sfseg></h3><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Reserved Notation</span> "'[' x ':=' s ']' t" (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span> at <span class="k">level</span> 20, <span class="v">x</span> <span class="k">constr</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">subst</span> (x : <span class="t">string</span>) (s : <span class="t">tm</span>) (t : <span class="t">tm</span>) : <span class="t">tm</span> :=<br />
+  <span class="k">match</span> <span class="v">t</span> <span class="k">with</span><br />
+  | <span class="c">tm_var</span> <span class="v">y</span> ⇒<br />
+      <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">x</span> <span class="v">y</span> <span class="k">then</span> <span class="v">s</span> <span class="k">else</span> <span class="v">t</span><br />
+  | &lt;{\<span class="v">y</span>:<span class="v">T</span>, <span class="v">t<sub>1</sub></span>}&gt; ⇒<br />
+      <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">x</span> <span class="v">y</span> <span class="k">then</span> <span class="v">t</span> <span class="k">else</span> &lt;{\<span class="v">y</span>:<span class="v">T</span>, [<span class="v">x</span>:=<span class="v">s</span>] <span class="v">t<sub>1</sub></span>}&gt;<br />
+  | &lt;{<span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span>}&gt; ⇒<br />
+      &lt;{([<span class="v">x</span>:=<span class="v">s</span>] <span class="v">t<sub>1</sub></span>) ([<span class="v">x</span>:=<span class="v">s</span>] <span class="v">t<sub>2</sub></span>)}&gt;<br />
+  | &lt;{ <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt; ⇒<br />
+      &lt;{ ( [<span class="v">x</span> := <span class="v">s</span>] <span class="v">t<sub>1</sub></span>) <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt;<br />
+  | &lt;{ nil }&gt; ⇒<br />
+      &lt;{ nil }&gt;<br />
+  | &lt;{ <span class="v">i</span> := <span class="v">t<sub>1</sub></span> :: <span class="v">tr</span> }&gt; ⇒<br />
+     &lt;{ <span class="v">i</span> :=  [<span class="v">x</span> := <span class="v">s</span>] <span class="v">t<sub>1</sub></span> :: ( [<span class="v">x</span> := <span class="v">s</span>] <span class="v">tr</span>) }&gt;<br />
+  <span class="k">end</span><br />
+<br />
+<span class="k">where</span> "'[' x ':=' s ']' t" := (<span class="d">subst</span> <span class="v">x</span> <span class="v">s</span> <span class="v">t</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">stlc</span>).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab460"><sfseg n="13"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">value</span> : <span class="t">tm</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">v_abs</span> : <span class="k">∀</span> x T<sub>2</sub> t<sub>1</sub>,<br />
+      <span class="t">value</span>  &lt;{ \ <span class="v">x</span> : <span class="v">T<sub>2</sub></span>, <span class="v">t<sub>1</sub></span> }&gt;<br />
+  | <span class="c">v_rnil</span> : <span class="t">value</span> &lt;{ nil }&gt;<br />
+  | <span class="c">v_rcons</span> : <span class="k">∀</span> i v<sub>1</sub> vr,<br />
+      <span class="t">value</span> <span class="v">v<sub>1</sub></span> →<br />
+      <span class="t">value</span> <span class="v">vr</span> →<br />
+      <span class="t">value</span> &lt;{ <span class="v">i</span> := <span class="v">v<sub>1</sub></span> :: <span class="v">vr</span> }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">value</span> : <span class="v">core</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">Tlookup</span> (i:<span class="t">string</span>) (Tr:<span class="t">ty</span>) : <span class="t">option</span> <span class="t">ty</span> :=<br />
+  <span class="k">match</span> <span class="v">Tr</span> <span class="k">with</span><br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i'</span> : <span class="v">T</span> :: <span class="v">Tr'</span> <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">i</span> <span class="v">i'</span> <span class="k">then</span> <span class="c">Some</span> <span class="v">T</span> <span class="k">else</span> <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">Tr'</span><br />
+  | <span class="v">_</span> ⇒ <span class="c">None</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">tlookup</span> (i:<span class="t">string</span>) (tr:<span class="t">tm</span>) : <span class="t">option</span> <span class="t">tm</span> :=<br />
+  <span class="k">match</span> <span class="v">tr</span> <span class="k">with</span><br />
+  | &lt;{ <span class="v">i'</span> := <span class="v">t</span> :: <span class="v">tr'</span> }&gt; ⇒<br />
+      <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">i</span> <span class="v">i'</span> <span class="k">then</span> <span class="c">Some</span> <span class="v">t</span> <span class="k">else</span> <span class="d">tlookup</span> <span class="v">i</span> <span class="v">tr'</span><br />
+  | <span class="v">_</span> ⇒ <span class="c">None</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+
+<br />
+<span class="k">Inductive</span> <span class="d">step</span> : <span class="t">tm</span> → <span class="t">tm</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">ST_AppAbs</span> : <span class="k">∀</span> x T<sub>2</sub> t<sub>1</sub> v<sub>2</sub>,<br />
+         <span class="t">value</span> <span class="v">v<sub>2</sub></span> →<br />
+         &lt;{(\<span class="v">x</span>:<span class="v">T<sub>2</sub></span>, <span class="v">t<sub>1</sub></span>) <span class="v">v<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{ [<span class="v">x</span>:=<span class="v">v<sub>2</sub></span>]<span class="v">t<sub>1</sub></span> }&gt;<br />
+  | <span class="c">ST_App1</span> : <span class="k">∀</span> t<sub>1</sub> t<sub>1</sub>' t<sub>2</sub>,<br />
+         <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub>'</span> →<br />
+         &lt;{<span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{<span class="v">t<sub>1</sub>'</span> <span class="v">t<sub>2</sub></span>}&gt;<br />
+  | <span class="c">ST_App2</span> : <span class="k">∀</span> v<sub>1</sub> t<sub>2</sub> t<sub>2</sub>',<br />
+         <span class="t">value</span> <span class="v">v<sub>1</sub></span> →<br />
+         <span class="v">t<sub>2</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>2</sub>'</span> →<br />
+         &lt;{<span class="v">v<sub>1</sub></span> <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{<span class="v">v<sub>1</sub></span>  <span class="v">t<sub>2</sub>'</span>}&gt;<br />
+  | <span class="c">ST_Proj1</span> : <span class="k">∀</span> t<sub>1</sub> t<sub>1</sub>' i,<br />
+        <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub>'</span> →<br />
+        &lt;{ <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{ <span class="v">t<sub>1</sub>'</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt;<br />
+  | <span class="c">ST_ProjRcd</span> : <span class="k">∀</span> tr i vi,<br />
+        <span class="t">value</span> <span class="v">tr</span> →<br />
+        <span class="d">tlookup</span> <span class="v">i</span> <span class="v">tr</span> = <span class="c">Some</span> <span class="v">vi</span> →<br />
+        &lt;{ <span class="v">tr</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">vi</span><br />
+  | <span class="c">ST_Rcd_Head</span> : <span class="k">∀</span> i t<sub>1</sub> t<sub>1</sub>' tr<sub>2</sub>,<br />
+        <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub>'</span> →<br />
+        &lt;{ <span class="v">i</span> := <span class="v">t<sub>1</sub></span> :: <span class="v">tr<sub>2</sub></span> }&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{ <span class="v">i</span> := <span class="v">t<sub>1</sub>'</span> :: <span class="v">tr<sub>2</sub></span> }&gt;<br />
+  | <span class="c">ST_Rcd_Tail</span> : <span class="k">∀</span> i v<sub>1</sub> tr<sub>2</sub> tr<sub>2</sub>',<br />
+        <span class="t">value</span> <span class="v">v<sub>1</sub></span> →<br />
+        <span class="v">tr<sub>2</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">tr<sub>2</sub>'</span> →<br />
+        &lt;{ <span class="v">i</span> := <span class="v">v<sub>1</sub></span> :: <span class="v">tr<sub>2</sub></span> }&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{ <span class="v">i</span> := <span class="v">v<sub>1</sub></span> :: <span class="v">tr<sub>2</sub>'</span> }&gt;<br />
+<br />
+<span class="k">where</span> "t '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>' t'" := (<span class="t">step</span> <span class="v">t</span> <span class="v">t'</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">step</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab461"><sfseg n="14"></sfseg></h1><p><sfseg n="15"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab462"><sfseg n="16"></sfseg></h2><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+<hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">subtype</span> : <span class="t">ty</span> → <span class="t">ty</span> → <span class="k">Prop</span> :=<br />
+  <span class="comment"><sfseg n="18"></sfseg></span><br />
+  | <span class="c">S_Refl</span> : <span class="k">∀</span> T,<br />
+    <span class="t">well_formed_ty</span> <span class="v">T</span> →<br />
+    <span class="v">T</span> &lt;: <span class="v">T</span><br />
+  | <span class="c">S_Trans</span> : <span class="k">∀</span> S U T,<br />
+    <span class="v">S</span> &lt;: <span class="v">U</span> →<br />
+    <span class="v">U</span> &lt;: <span class="v">T</span> →<br />
+    <span class="v">S</span> &lt;: <span class="v">T</span><br />
+  | <span class="c">S_Top</span> : <span class="k">∀</span> S,<br />
+    <span class="t">well_formed_ty</span> <span class="v">S</span> →<br />
+    <span class="v">S</span> &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ Top <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">S_Arrow</span> : <span class="k">∀</span> S<sub>1</sub> S<sub>2</sub> T<sub>1</sub> T<sub>2</sub>,<br />
+    <span class="v">T<sub>1</sub></span> &lt;: <span class="v">S<sub>1</sub></span> →<br />
+    <span class="v">S<sub>2</sub></span> &lt;: <span class="v">T<sub>2</sub></span> →<br />
+    &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">S<sub>1</sub></span> → <span class="v">S<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">T<sub>1</sub></span> → <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  <span class="comment"><sfseg n="19"></sfseg></span><br />
+  | <span class="c">S_RcdWidth</span> : <span class="k">∀</span> i T<sub>1</sub> T<sub>2</sub>,<br />
+    <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">T<sub>1</sub></span> :: <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; →<br />
+    &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">T<sub>1</sub></span> :: <span class="v">T<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ nil <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">S_RcdDepth</span> : <span class="k">∀</span> i S<sub>1</sub> T<sub>1</sub> Sr<sub>2</sub> Tr<sub>2</sub>,<br />
+    <span class="v">S<sub>1</sub></span> &lt;: <span class="v">T<sub>1</sub></span> →<br />
+    <span class="v">Sr<sub>2</sub></span> &lt;: <span class="v">Tr<sub>2</sub></span> →<br />
+    <span class="t">record_ty</span> <span class="v">Sr<sub>2</sub></span> →<br />
+    <span class="t">record_ty</span> <span class="v">Tr<sub>2</sub></span> →<br />
+    &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">S<sub>1</sub></span> :: <span class="v">Sr<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i</span> : <span class="v">T<sub>1</sub></span> :: <span class="v">Tr<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | <span class="c">S_RcdPerm</span> : <span class="k">∀</span> i<sub>1</sub> i<sub>2</sub> T<sub>1</sub> T<sub>2</sub> Tr<sub>3</sub>,<br />
+    <span class="t">well_formed_ty</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i<sub>1</sub></span> : <span class="v">T<sub>1</sub></span> :: <span class="v">i<sub>2</sub></span> : <span class="v">T<sub>2</sub></span> :: <span class="v">Tr<sub>3</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; →<br />
+    <span class="v">i<sub>1</sub></span> ≠ <span class="v">i<sub>2</sub></span> →<br />
+       &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i<sub>1</sub></span> : <span class="v">T<sub>1</sub></span> :: <span class="v">i<sub>2</sub></span> : <span class="v">T<sub>2</sub></span> :: <span class="v">Tr<sub>3</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+    &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">i<sub>2</sub></span> : <span class="v">T<sub>2</sub></span> :: <span class="v">i<sub>1</sub></span> : <span class="v">T<sub>1</sub></span> :: <span class="v">Tr<sub>3</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+<br />
+<span class="k">where</span> "T '&lt;:' U" := (<span class="t">subtype</span> <span class="v">T</span> <span class="v">U</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">subtype</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab463"><sfseg n="20"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Module</span> Examples.<br />
+<span class="k">Open</span> <span class="k">Scope</span> <span class="v">string_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">x</span> := "x".<br />
+<span class="k">Notation</span> <span class="d">y</span> := "y".<br />
+<span class="k">Notation</span> <span class="d">z</span> := "z".<br />
+<span class="k">Notation</span> <span class="d">j</span> := "j".<br />
+<span class="k">Notation</span> <span class="d">k</span> := "k".<br />
+<span class="k">Notation</span> <span class="d">i</span> := "i".<br />
+<span class="k">Notation</span> <span class="d">A</span> := &lt;<span style="letter-spacing:-.4em;">{</span>{ Base "A" <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Notation</span> <span class="d">B</span> := &lt;<span style="letter-spacing:-.4em;">{</span>{ Base "B" <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Notation</span> <span class="d">C</span> := &lt;<span style="letter-spacing:-.4em;">{</span>{ Base "C" <span style="letter-spacing:-.4em;">}</span>}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">TRcd_j</span>  :=<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">j</span>  : (<span class="d">B</span> → <span class="d">B</span>) :: nil <span style="letter-spacing:-.4em;">}</span>}&gt;. <span class="comment">(* {j:B<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>B} *)</span><br />
+<span class="k">Definition</span> <span class="d">TRcd_kj</span> :=<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">k</span> : (<span class="d">A</span> → <span class="d">A</span>) :: <span class="d">TRcd_j</span> <span style="letter-spacing:-.4em;">}</span>}&gt;. <span class="comment">(* {k:C<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>C,j:B<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>B} *)</span><br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">subtyping_example_0</span> :<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">C</span> → <span class="d">TRcd_kj</span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">C</span> → nil <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Proof</span>.<br />
+  apply <span class="c">S_Arrow</span>.<br />
+    apply <span class="c">S_Refl</span>. auto.<br />
+    unfold <span class="d">TRcd_kj</span>, <span class="d">TRcd_j</span>. apply <span class="c">S_RcdWidth</span>; auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p><h4 class="section" id="lab464"><sfseg n="22"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">subtyping_example_1</span> :<br />
+  <span class="d">TRcd_kj</span> &lt;: <span class="d">TRcd_j</span>.<br />
+<span class="comment">(* {k:A<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>A,j:B<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>B} &lt;: {j:B<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>B} *)</span><br />
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab465"><sfseg n="24"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">subtyping_example_2</span> :<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ Top → <span class="d">TRcd_kj</span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;:<br />
+          &lt;<span style="letter-spacing:-.4em;">{</span>{ (<span class="d">C</span> → <span class="d">C</span>) → <span class="d">TRcd_j</span> <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab466"><sfseg n="25"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">subtyping_example_3</span> :<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ nil → (<span class="d">j</span> : <span class="d">A</span> :: nil) <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;:<br />
+          &lt;<span style="letter-spacing:-.4em;">{</span>{ (<span class="d">k</span> : <span class="d">B</span> :: nil) → nil <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="comment">(* {}<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>{j:A} &lt;: {k:B}<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>{} *)</span><br />
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab467"><sfseg n="26"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">subtyping_example_4</span> :<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">x</span> : <span class="d">A</span> :: <span class="d">y</span> : <span class="d">B</span> :: <span class="d">z</span> : <span class="d">C</span> :: nil <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;:<br />
+  &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="d">z</span> : <span class="d">C</span> :: <span class="d">y</span> : <span class="d">B</span> :: <span class="d">x</span> : <span class="d">A</span> :: nil <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">End</span> Examples.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab468"><sfseg n="27"></sfseg></h2><h3 class="section" id="lab469"><sfseg n="28"></sfseg></h3><p><sfseg n="29"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">subtype__wf</span> : <span class="k">∀</span> S T,<br />
+  <span class="t">subtype</span> <span class="v">S</span> <span class="v">T</span> →<br />
+  <span class="t">well_formed_ty</span> <span class="v">T</span> ∧ <span class="t">well_formed_ty</span> <span class="v">S</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">S</span> <span class="v">T</span> <span class="v">Hsub</span>.<br />
+  induction <span class="v">Hsub</span>;<br />
+    intros; try (destruct <span class="v">IHHsub1</span>; destruct <span class="v">IHHsub2</span>)...<br />
+  - <span class="comment">(* S_RcdPerm *)</span><br />
+    split... inversion <span class="v">H</span>. subst. inversion <span class="v">H<sub>5</sub></span>... <span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Lemma</span> <span class="d">wf_rcd_lookup</span> : <span class="k">∀</span> i T Ti,<br />
+  <span class="t">well_formed_ty</span> <span class="v">T</span> →<br />
+  <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">T</span> = <span class="c">Some</span> <span class="v">Ti</span> →<br />
+  <span class="t">well_formed_ty</span> <span class="v">Ti</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">i</span> <span class="v">T</span>.<br />
+  induction <span class="v">T</span>; intros; try <span class="v">solve_by_invert</span>.<br />
+  - <span class="comment"><sfseg n="30"></sfseg></span><br />
+    inversion <span class="v">H</span>. subst. unfold <span class="d">Tlookup</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>.<br />
+    destruct (<span class="d">String.eqb</span> <span class="v">i</span> <span class="v">s</span>)... inversion <span class="v">H<sub>0</sub></span>; subst... <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h3 class="section" id="lab470"><sfseg n="31"></sfseg></h3><p><sfseg n="32"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">rcd_types_match</span> : <span class="k">∀</span> S T i Ti,<br />
+  <span class="t">subtype</span> <span class="v">S</span> <span class="v">T</span> →<br />
+  <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">T</span> = <span class="c">Some</span> <span class="v">Ti</span> →<br />
+  ∃ Si, <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">S</span> = <span class="c">Some</span> <span class="v">Si</span> ∧ <span class="t">subtype</span> <span class="v">Si</span> <span class="v">Ti</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> (eauto <span class="k">using</span> <span class="d">wf_rcd_lookup</span>).<br />
+  intros <span class="v">S</span> <span class="v">T</span> <span class="v">i</span> <span class="v">Ti</span> <span class="v">Hsub</span> <span class="v">Hget</span>. generalize dependent <span class="v">Ti</span>.<br />
+  induction <span class="v">Hsub</span>; intros <span class="v">Ti</span> <span class="v">Hget</span>;<br />
+    try <span class="v">solve_by_invert</span>.<br />
+  - <span class="comment">(* S_Refl *)</span><br />
+    ∃ <span class="v">Ti</span>...<br />
+  - <span class="comment">(* S_Trans *)</span><br />
+    destruct (<span class="v">IHHsub2</span> <span class="v">Ti</span>) <span class="k">as</span> [<span class="v">Ui</span> <span class="v">Hui</span>]... destruct <span class="v">Hui</span>.<br />
+    destruct (<span class="v">IHHsub1</span> <span class="v">Ui</span>) <span class="k">as</span> [<span class="v">Si</span> <span class="v">Hsi</span>]... destruct <span class="v">Hsi</span>.<br />
+    ∃ <span class="v">Si</span>...<br />
+  - <span class="comment">(* S_RcdDepth *)</span><br />
+    rename <span class="v">i<sub>0</sub></span> <span class="v">into</span> <span class="v">k</span>.<br />
+    unfold <span class="d">Tlookup</span>. unfold <span class="d">Tlookup</span> <span class="k">in</span> <span class="v">Hget</span>.<br />
+    destruct (<span class="d">String.eqb</span> <span class="v">i</span> <span class="v">k</span>)...<br />
+    + <span class="comment"><sfseg n="33"></sfseg></span><br />
+      inversion <span class="v">Hget</span>. subst. ∃ <span class="v">S<sub>1</sub></span>...<br />
+  - <span class="comment">(* S_RcdPerm *)</span><br />
+    ∃ <span class="v">Ti</span>. split.<br />
+    + <span class="comment"><sfseg n="34"></sfseg></span><br />
+      unfold <span class="d">Tlookup</span>. unfold <span class="d">Tlookup</span> <span class="k">in</span> <span class="v">Hget</span>.<br />
+      destruct (<span class="d">eqb_spec</span> <span class="v">i</span> <span class="v">i<sub>1</sub></span>)...<br />
+      × <span class="comment"><sfseg n="35"></sfseg></span><br />
+        destruct (<span class="d">eqb_spec</span> <span class="v">i</span> <span class="v">i<sub>2</sub></span>)...<br />
+        <span class="comment"><sfseg n="36"></sfseg></span><br />
+        destruct <span class="v">H<sub>0</sub></span>.<br />
+        subst...<br />
+    + <span class="comment"><sfseg n="37"></sfseg></span><br />
+      inversion <span class="v">H</span>. subst. inversion <span class="v">H<sub>5</sub></span>. subst... <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h4 class="section" id="lab471"><sfseg n="38"></sfseg></h4><p><sfseg n="39"></sfseg></p></div>
+<div class="code">
+
+<span class="comment"><sfseg n="23"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="comment"><sfseg n="40"></sfseg></span><br />
+<span class="k">Definition</span> <span class="d">manual_grade_for_rcd_types_match_informal</span> : <span class="t">option</span> (<span class="t">nat</span>×<span class="t">string</span>) := <span class="c">None</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h3 class="section" id="lab472"><sfseg n="41"></sfseg></h3><h4 class="section" id="lab473"><sfseg n="42"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">sub_inversion_arrow</span> : <span class="k">∀</span> U V<sub>1</sub> V<sub>2</sub>,<br />
+     <span class="v">U</span> &lt;: &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">V<sub>1</sub></span> → <span class="v">V<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; →<br />
+     ∃ U<sub>1</sub> U<sub>2</sub>,<br />
+       (<span class="v">U</span>= &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">U<sub>1</sub></span> → <span class="v">U<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; ) ∧ (<span class="v">V<sub>1</sub></span> &lt;: <span class="v">U<sub>1</sub></span>) ∧ (<span class="v">U<sub>2</sub></span> &lt;: <span class="v">V<sub>2</sub></span>).<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">U</span> <span class="v">V<sub>1</sub></span> <span class="v">V<sub>2</sub></span> <span class="v">Hs</span>.<br />
+  <span class="v">remember</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">V<sub>1</sub></span> → <span class="v">V<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; <span class="k">as</span> <span class="v">V</span>.<br />
+  generalize dependent <span class="v">V<sub>2</sub></span>. generalize dependent <span class="v">V<sub>1</sub></span>.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab474"><sfseg n="43"></sfseg></h1></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">context</span> := <span class="d">partial_map</span> <span class="t">ty</span>.<br /><hr class="doublespaceincode" />
+
+<br />
+<span class="k">Inductive</span> <span class="d">has_type</span> : <span class="d">context</span> → <span class="t">tm</span> → <span class="t">ty</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">T_Var</span> : <span class="k">∀</span> Gamma (x : <span class="t">string</span>) T,<br />
+      <span class="v">Gamma</span> <span class="v">x</span> = <span class="c">Some</span> <span class="v">T</span> →<br />
+      <span class="t">well_formed_ty</span> <span class="v">T</span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">x</span> \in <span class="v">T</span><br />
+  | <span class="c">T_Abs</span> : <span class="k">∀</span> Gamma x T<sub>11</sub> T<sub>12</sub> t<sub>12</sub>,<br />
+      <span class="t">well_formed_ty</span> <span class="v">T<sub>11</sub></span> →<br />
+      (<span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">T<sub>11</sub></span>; <span class="v">Gamma</span>) <span class="nowrap">|--</span> <span class="v">t<sub>12</sub></span> \in <span class="v">T<sub>12</sub></span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> (\ <span class="v">x</span> : <span class="v">T<sub>11</sub></span>, <span class="v">t<sub>12</sub></span>) \in (<span class="v">T<sub>11</sub></span> → <span class="v">T<sub>12</sub></span>)<br />
+  | <span class="c">T_App</span> : <span class="k">∀</span> T<sub>1</sub> T<sub>2</sub> Gamma t<sub>1</sub> t<sub>2</sub>,<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> \in (<span class="v">T<sub>1</sub></span> → <span class="v">T<sub>2</sub></span>) →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>2</sub></span> \in <span class="v">T<sub>1</sub></span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span> \in <span class="v">T<sub>2</sub></span><br />
+  | <span class="c">T_Proj</span> : <span class="k">∀</span> Gamma i t T Ti,<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span> →<br />
+      <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">T</span> = <span class="c">Some</span> <span class="v">Ti</span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> \in <span class="v">Ti</span><br />
+  <span class="comment"><sfseg n="44"></sfseg></span><br />
+  | <span class="c">T_Sub</span> : <span class="k">∀</span> Gamma t S T,<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">S</span> →<br />
+      <span class="t">subtype</span> <span class="v">S</span> <span class="v">T</span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span><br />
+  <span class="comment"><sfseg n="45"></sfseg></span><br />
+  | <span class="c">T_RNil</span> : <span class="k">∀</span> Gamma,<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> nil \in nil<br />
+  | <span class="c">T_RCons</span> : <span class="k">∀</span> Gamma i t T tr Tr,<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">tr</span> \in <span class="v">Tr</span> →<br />
+      <span class="t">record_ty</span> <span class="v">Tr</span> →<br />
+      <span class="t">record_tm</span> <span class="v">tr</span> →<br />
+      <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">i</span> := <span class="v">t</span> :: <span class="v">tr</span> \in (<span class="v">i</span> : <span class="v">T</span> :: <span class="v">Tr</span>)<br />
+<br />
+<span class="k">where</span> "Gamma '<span class="nowrap">|--</span>' t '∈' T" := (<span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">has_type</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab475"><sfseg n="46"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Module</span> Examples2.<br />
+<span class="k">Import</span> Examples.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab476"><sfseg n="47"></sfseg></h4></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">trcd_kj</span> :=<br />
+  &lt;{ <span class="d">k</span> := (\<span class="d">z</span> : <span class="d">A</span>, <span class="d">z</span>) :: <span class="d">j</span> := (\<span class="d">z</span> : <span class="d">B</span>, <span class="d">z</span>) :: nil }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">typing_example_0</span> :<br />
+  <span class="d">empty</span> <span class="nowrap">|--</span> <span class="d">trcd_kj</span> \in <span class="d">TRcd_kj</span>.<br />
+<span class="comment"><sfseg n="48"></sfseg></span><br />
+
+<div class="proofscript">
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab477"><sfseg n="49"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">typing_example_1</span> :<br />
+  <span class="d">empty</span> <span class="nowrap">|--</span> (\<span class="d">x</span> : <span class="d">TRcd_j</span>, <span class="d">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="d">j</span>) <span class="d">trcd_kj</span> \in (<span class="d">B</span> → <span class="d">B</span>).<br />
+<span class="comment"><sfseg n="50"></sfseg></span><br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab478"><sfseg n="51"></sfseg></h4></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">typing_example_2</span> :<br />
+  <span class="d">empty</span> <span class="nowrap">|--</span> (\ <span class="d">z</span> : (<span class="d">C</span> → <span class="d">C</span>) → <span class="d">TRcd_j</span>, (<span class="d">z</span> (\ <span class="d">x</span> : <span class="d">C</span>, <span class="d">x</span>) ) <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="d">j</span> )<br />
+            ( \<span class="d">z</span> : (<span class="d">C</span> → <span class="d">C</span>), <span class="d">trcd_kj</span> ) \in (<span class="d">B</span> → <span class="d">B</span>).<br />
+<span class="comment"><sfseg n="52"></sfseg></span><br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<br />
+<span class="k">End</span> Examples2.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab479"><sfseg n="53"></sfseg></h2><h3 class="section" id="lab480"><sfseg n="54"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">has_type__wf</span> : <span class="k">∀</span> Gamma t T,<br />
+  <span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span> → <span class="t">well_formed_ty</span> <span class="v">T</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span> <span class="v">Htyp</span>.<br />
+  induction <span class="v">Htyp</span>...<br />
+  - <span class="comment">(* T_App *)</span><br />
+    inversion <span class="v">IHHtyp1</span>...<br />
+  - <span class="comment">(* T_Proj *)</span><br />
+    eapply <span class="d">wf_rcd_lookup</span>...<br />
+  - <span class="comment">(* T_Sub *)</span><br />
+    apply <span class="d">subtype__wf</span> <span class="k">in</span> <span class="v">H</span>.<br />
+    destruct <span class="v">H</span>...<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Lemma</span> <span class="d">step_preserves_record_tm</span> : <span class="k">∀</span> tr tr',<br />
+  <span class="t">record_tm</span> <span class="v">tr</span> →<br />
+  <span class="v">tr</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">tr'</span> →<br />
+  <span class="t">record_tm</span> <span class="v">tr'</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>.<br />
+  intros <span class="v">tr</span> <span class="v">tr'</span> <span class="v">Hrt</span> <span class="v">Hstp</span>.<br />
+  inversion <span class="v">Hrt</span>; subst; inversion <span class="v">Hstp</span>; subst; eauto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h3 class="section" id="lab481"><sfseg n="55"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">lookup_field_in_value</span> : <span class="k">∀</span> v T i Ti,<br />
+  <span class="t">value</span> <span class="v">v</span> →<br />
+  <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">v</span> \in <span class="v">T</span> →<br />
+  <span class="d">Tlookup</span> <span class="v">i</span> <span class="v">T</span> = <span class="c">Some</span> <span class="v">Ti</span> →<br />
+  ∃ vi, <span class="d">tlookup</span> <span class="v">i</span> <span class="v">v</span> = <span class="c">Some</span> <span class="v">vi</span> ∧ <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">vi</span> \in <span class="v">Ti</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="v">remember</span> <span class="d">empty</span> <span class="k">as</span> <span class="v">Gamma</span>.<br />
+  intros <span class="v">t</span> <span class="v">T</span> <span class="v">i</span> <span class="v">Ti</span> <span class="v">Hval</span> <span class="v">Htyp</span>. generalize dependent <span class="v">Ti</span>.<br />
+  induction <span class="v">Htyp</span>; intros; subst; try <span class="v">solve_by_invert</span>.<br />
+  - <span class="comment">(* T_Sub *)</span><br />
+    apply (<span class="d">rcd_types_match</span> <span class="v">S</span>) <span class="k">in</span> <span class="v">H<sub>0</sub></span>...<br />
+    destruct <span class="v">H<sub>0</sub></span> <span class="k">as</span> [<span class="v">Si</span> [<span class="v">HgetSi</span> <span class="v">Hsub</span>]].<br />
+    eapply <span class="v">IHHtyp</span> <span class="k">in</span> <span class="v">HgetSi</span>...<br />
+    destruct <span class="v">HgetSi</span> <span class="k">as</span> [<span class="v">vi</span> [<span class="v">Hget</span> <span class="v">Htyvi</span>]]...<br />
+  - <span class="comment">(* T_RCons *)</span><br />
+    simpl <span class="k">in</span> <span class="v">H<sub>0</sub></span>. simpl. simpl <span class="k">in</span> <span class="v">H<sub>1</sub></span>.<br />
+    destruct (<span class="d">String.eqb</span> <span class="v">i</span> <span class="v">i<sub>0</sub></span>).<br />
+    + <span class="comment"><sfseg n="56"></sfseg></span><br />
+      injection <span class="v">H<sub>1</sub></span> <span class="k">as</span> <span class="v">H<sub>1</sub></span>. subst. ∃ <span class="v">t</span>...<br />
+    + <span class="comment"><sfseg n="57"></sfseg></span><br />
+      eapply <span class="v">IHHtyp2</span> <span class="k">in</span> <span class="v">H<sub>1</sub></span>...<br />
+      inversion <span class="v">Hval</span>... <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h3 class="section" id="lab482"><sfseg n="58"></sfseg></h3><h4 class="section" id="lab483"><sfseg n="59"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">canonical_forms_of_arrow_types</span> : <span class="k">∀</span> Gamma s T<sub>1</sub> T<sub>2</sub>,<br />
+     <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">s</span> \in (<span class="v">T<sub>1</sub></span> → <span class="v">T<sub>2</sub></span>) →<br />
+     <span class="t">value</span> <span class="v">s</span> →<br />
+     ∃ x S<sub>1</sub> s<sub>2</sub>,<br />
+        <span class="v">s</span> = &lt;{ \ <span class="v">x</span>  : <span class="v">S<sub>1</sub></span>, <span class="v">s<sub>2</sub></span> }&gt;.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  <span class="comment"><sfseg n="23"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<br />
+<span class="k">Theorem</span> <span class="d">progress</span> : <span class="k">∀</span> t T,<br />
+     <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span> →<br />
+     <span class="t">value</span> <span class="v">t</span> ∨ ∃ t', <span class="v">t</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t'</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">t</span> <span class="v">T</span> <span class="v">Ht</span>.<br />
+  <span class="v">remember</span> <span class="d">empty</span> <span class="k">as</span> <span class="v">Gamma</span>.<br />
+  <span class="v">revert</span> <span class="v">HeqGamma</span>.<br />
+  induction <span class="v">Ht</span>;<br />
+    intros <span class="v">HeqGamma</span>; subst...<br />
+  - <span class="comment">(* T_Var *)</span><br />
+    inversion <span class="v">H</span>.<br />
+  - <span class="comment">(* T_App *)</span><br />
+    right.<br />
+    destruct <span class="v">IHHt1</span>; subst...<br />
+    + <span class="comment"><sfseg n="60"></sfseg></span><br />
+      destruct <span class="v">IHHt2</span>; subst...<br />
+      × <span class="comment"><sfseg n="61"></sfseg></span><br />
+        destruct (canonical_forms_of_arrow_types <span class="d">empty</span> <span class="v">t<sub>1</sub></span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span>)<br />
+          <span class="k">as</span> [<span class="v">x</span> [<span class="v">S<sub>1</sub></span> [<span class="v">t<sub>12</sub></span> <span class="v">Heqt1</span>]]]...<br />
+        subst. ∃ &lt;{ [<span class="v">x</span>:=<span class="v">t<sub>2</sub></span>] <span class="v">t<sub>12</sub></span> }&gt;...<br />
+      × <span class="comment"><sfseg n="62"></sfseg></span><br />
+        destruct <span class="v">H<sub>0</sub></span> <span class="k">as</span> [<span class="v">t<sub>2</sub>'</span> <span class="v">Hstp</span>]. ∃ &lt;{ <span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub>'</span> }&gt; ...<br />
+    + <span class="comment"><sfseg n="63"></sfseg></span><br />
+      destruct <span class="v">H</span> <span class="k">as</span> [<span class="v">t<sub>1</sub>'</span> <span class="v">Hstp</span>]. ∃ &lt;{ <span class="v">t<sub>1</sub>'</span> <span class="v">t<sub>2</sub></span> }&gt;...<br />
+  - <span class="comment">(* T_Proj *)</span><br />
+    right. destruct <span class="v">IHHt</span>...<br />
+    + <span class="comment"><sfseg n="64"></sfseg></span><br />
+      destruct (<span class="d">lookup_field_in_value</span> <span class="v">t</span> <span class="v">T</span> <span class="v">i</span> <span class="v">Ti</span>)<br />
+        <span class="k">as</span> [<span class="v">t'</span> [<span class="v">Hget</span> <span class="v">Ht'</span>]]...<br />
+    + <span class="comment">(* rcd_steps *)</span><br />
+      destruct <span class="v">H<sub>0</sub></span> <span class="k">as</span> [<span class="v">t'</span> <span class="v">Hstp</span>]. ∃ &lt;{ <span class="v">t'</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">i</span> }&gt;...<br />
+  - <span class="comment">(* T_RCons *)</span><br />
+    destruct <span class="v">IHHt1</span>...<br />
+    + <span class="comment"><sfseg n="65"></sfseg></span><br />
+      destruct <span class="v">IHHt2</span>...<br />
+      × <span class="comment"><sfseg n="66"></sfseg></span><br />
+        right. destruct <span class="v">H<sub>2</sub></span> <span class="k">as</span> [<span class="v">tr'</span> <span class="v">Hstp</span>].<br />
+        ∃ &lt;{ <span class="v">i</span> := <span class="v">t</span> :: <span class="v">tr'</span> }&gt;...<br />
+    + <span class="comment"><sfseg n="67"></sfseg></span><br />
+      right. destruct <span class="v">H<sub>1</sub></span> <span class="k">as</span> [<span class="v">t'</span> <span class="v">Hstp</span>].<br />
+      ∃ &lt;{ <span class="v">i</span> := <span class="v">t'</span> :: <span class="v">tr</span>}&gt;... <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><p><sfseg n="68"></sfseg></p><p><sfseg n="69"></sfseg></p><ul class="doclist">
+<li><sfseg n="70"></sfseg></li>
+<li><p><sfseg n="71"></sfseg></p><p><sfseg n="72"></sfseg></p><ul class="doclist">
+<li><sfseg n="73"></sfseg></li>
+<li><p><sfseg n="74"></sfseg></p><ul class="doclist">
+<li><sfseg n="75"></sfseg></li>
+<li><sfseg n="76"></sfseg></li>
+</ul></li>
+</ul></li>
+<li><p><sfseg n="77"></sfseg></p><p><sfseg n="78"></sfseg></p><p><sfseg n="79"></sfseg></p></li>
+<li><sfseg n="80"></sfseg></li>
+<li><p><sfseg n="81"></sfseg></p><p><sfseg n="82"></sfseg></p><ul class="doclist">
+<li><sfseg n="83"></sfseg></li>
+<li><p><sfseg n="84"></sfseg></p><ul class="doclist">
+<li><sfseg n="85"></sfseg></li>
+<li><sfseg n="86"></sfseg></li>
+</ul></li>
+</ul></li>
+</ul></div>
+
+<div class="doc"><h3 class="section" id="lab484"><sfseg n="87"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">typing_inversion_abs</span> : <span class="k">∀</span> Gamma x S<sub>1</sub> t<sub>2</sub> T,<br />
+     <span class="v">Gamma</span> <span class="nowrap">|--</span> \ <span class="v">x</span> : <span class="v">S<sub>1</sub></span>, <span class="v">t<sub>2</sub></span> \in <span class="v">T</span> →<br />
+     (∃ S<sub>2</sub>, &lt;<span style="letter-spacing:-.4em;">{</span>{ <span class="v">S<sub>1</sub></span> → <span class="v">S<sub>2</sub></span> <span style="letter-spacing:-.4em;">}</span>}&gt; &lt;: <span class="v">T</span><br />
+              ∧ (<span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">S<sub>1</sub></span>; <span class="v">Gamma</span>) <span class="nowrap">|--</span> <span class="v">t<sub>2</sub></span> \in <span class="v">S<sub>2</sub></span>).<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">Gamma</span> <span class="v">x</span> <span class="v">S<sub>1</sub></span> <span class="v">t<sub>2</sub></span> <span class="v">T</span> <span class="v">H</span>.<br />
+  <span class="v">remember</span> &lt;{ \ <span class="v">x</span> : <span class="v">S<sub>1</sub></span>, <span class="v">t<sub>2</sub></span> }&gt; <span class="k">as</span> <span class="v">t</span>.<br />
+  induction <span class="v">H</span>;<br />
+    inversion <span class="v">Heqt</span>; subst; intros; try <span class="v">solve_by_invert</span>.<br />
+  - <span class="comment">(* T_Abs *)</span><br />
+    assert (<span class="v">Hwf</span> := <span class="d">has_type__wf</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">H<sub>0</sub></span>).<br />
+    ∃ <span class="v">T<sub>12</sub></span>...<br />
+  - <span class="comment">(* T_Sub *)</span><br />
+    destruct <span class="v">IHhas_type</span> <span class="k">as</span> [<span class="v">S<sub>2</sub></span> [<span class="v">Hsub</span> <span class="v">Hty</span>]]...<br />
+    <span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Lemma</span> <span class="d">abs_arrow</span> : <span class="k">∀</span> x S<sub>1</sub> s<sub>2</sub> T<sub>1</sub> T<sub>2</sub>,<br />
+  <span class="d">empty</span> <span class="nowrap">|--</span> \<span class="v">x</span> : <span class="v">S<sub>1</sub></span>, <span class="v">s<sub>2</sub></span> \in (<span class="v">T<sub>1</sub></span> → <span class="v">T<sub>2</sub></span>) →<br />
+     <span class="v">T<sub>1</sub></span> &lt;: <span class="v">S<sub>1</sub></span><br />
+  ∧ (<span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">S<sub>1</sub></span>) <span class="nowrap">|--</span> <span class="v">s<sub>2</sub></span> \in <span class="v">T<sub>2</sub></span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">x</span> <span class="v">S<sub>1</sub></span> <span class="v">s<sub>2</sub></span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> <span class="v">Hty</span>.<br />
+  apply <span class="d">typing_inversion_abs</span> <span class="k">in</span> <span class="v">Hty</span>.<br />
+  destruct <span class="v">Hty</span> <span class="k">as</span> [<span class="v">S<sub>2</sub></span> [<span class="v">Hsub</span> <span class="v">Hty</span>]].<br />
+  apply sub_inversion_arrow <span class="k">in</span> <span class="v">Hsub</span>.<br />
+  destruct <span class="v">Hsub</span> <span class="k">as</span> [<span class="v">U<sub>1</sub></span> [<span class="v">U<sub>2</sub></span> [<span class="v">Heq</span> [<span class="v">Hsub1</span> <span class="v">Hsub2</span>]]]].<br />
+  inversion <span class="v">Heq</span>; subst... <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h2 class="section" id="lab485"><sfseg n="88"></sfseg></h2><p><sfseg n="89"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">weakening</span> : <span class="k">∀</span> Gamma Gamma' t T,<br />
+     <span class="d">includedin</span> <span class="v">Gamma</span> <span class="v">Gamma'</span> →<br />
+     <span class="v">Gamma</span>  <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span>  →<br />
+     <span class="v">Gamma'</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">Gamma</span> <span class="v">Gamma'</span> <span class="v">t</span> <span class="v">T</span> <span class="v">H</span> <span class="v">Ht</span>.<br />
+  generalize dependent <span class="v">Gamma'</span>.<br />
+  induction <span class="v">Ht</span>; eauto <span class="k">using</span> <span class="d">includedin_update</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">weakening_empty</span> : <span class="k">∀</span> Gamma t T,<br />
+     <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span>  →<br />
+     <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span>.<br />
+  eapply <span class="d">weakening</span>.<br />
+  discriminate.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab486"><sfseg n="90"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">substitution_preserves_typing</span> : <span class="k">∀</span> Gamma x U t v T,<br />
+   (<span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">U</span> ; <span class="v">Gamma</span>) <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span> →<br />
+   <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">v</span> \in <span class="v">U</span>   →<br />
+   <span class="v">Gamma</span> <span class="nowrap">|--</span> [<span class="v">x</span>:=<span class="v">v</span>]<span class="v">t</span> \in <span class="v">T</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>.<br />
+  intros <span class="v">Gamma</span> <span class="v">x</span> <span class="v">U</span> <span class="v">t</span> <span class="v">v</span> <span class="v">T</span> <span class="v">Ht</span> <span class="v">Hv</span>.<br />
+  <span class="v">remember</span> (<span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">U</span>; <span class="v">Gamma</span>) <span class="k">as</span> <span class="v">Gamma'</span>.<br />
+  generalize dependent <span class="v">Gamma</span>.<br />
+  induction <span class="v">Ht</span>; intros <span class="v">Gamma'</span> <span class="v">G</span>; simpl; eauto.<br />
+  - <span class="comment">(* T_Var *)</span><br />
+    rename <span class="v">x<sub>0</sub></span> <span class="v">into</span> <span class="v">y</span>.<br />
+    destruct (<span class="d">eqb_spec</span> <span class="v">x</span> <span class="v">y</span>) <span class="k">as</span> [<span class="v">Hxy</span>|<span class="v">Hxy</span>]; subst.<br />
+    + <span class="comment">(* x = y *)</span><br />
+      rewrite <span class="d">update_eq</span> <span class="k">in</span> <span class="v">H</span>.<br />
+      injection <span class="v">H</span> <span class="k">as</span> <span class="v">H</span>. subst.<br />
+      apply <span class="d">weakening_empty</span>. assumption.<br />
+    + <span class="comment">(* x&lt;&gt;y *)</span><br />
+      apply <span class="c">T_Var</span>; [|assumption].<br />
+      rewrite <span class="d">update_neq</span> <span class="k">in</span> <span class="v">H</span>; assumption.<br />
+  - <span class="comment">(* T_Abs *)</span><br />
+    rename <span class="v">x<sub>0</sub></span> <span class="v">into</span> <span class="v">y</span>. subst.<br />
+    destruct (<span class="d">eqb_spec</span> <span class="v">x</span> <span class="v">y</span>) <span class="k">as</span> [<span class="v">Hxy</span>|<span class="v">Hxy</span>]; apply <span class="c">T_Abs</span>; try assumption.<br />
+    + <span class="comment">(* x=y *)</span><br />
+      subst. rewrite <span class="d">update_shadow</span> <span class="k">in</span> <span class="v">Ht</span>. assumption.<br />
+    + <span class="comment">(* x &lt;&gt; y *)</span><br />
+      subst. apply <span class="v">IHHt</span>.<br />
+      rewrite <span class="d">update_permute</span>; auto.<br />
+      - <span class="comment"><sfseg n="91"></sfseg></span>   <span class="comment"><sfseg n="92"></sfseg></span><br />
+      apply <span class="c">T_RCons</span>; eauto.<br />
+      inversion <span class="v">H<sub>0</sub></span>; subst; simpl; auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Theorem</span> <span class="d">preservation</span> : <span class="k">∀</span> t t' T,<br />
+     <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">t</span> \in <span class="v">T</span>  →<br />
+     <span class="v">t</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t'</span>  →<br />
+     <span class="d">empty</span> <span class="nowrap">|--</span> <span class="v">t'</span> \in <span class="v">T</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span> <span class="k">with</span> eauto.<br />
+  intros <span class="v">t</span> <span class="v">t'</span> <span class="v">T</span> <span class="v">HT</span>. generalize dependent <span class="v">t'</span>.<br />
+  <span class="v">remember</span> <span class="d">empty</span> <span class="k">as</span> <span class="v">Gamma</span>.<br />
+  induction <span class="v">HT</span>;<br />
+       intros <span class="v">t'</span> <span class="v">HE</span>; subst;<br />
+       try solve [inversion <span class="v">HE</span>; subst; eauto].<br />
+  - <span class="comment">(* T_App *)</span><br />
+    inversion <span class="v">HE</span>; subst...<br />
+    + <span class="comment">(* ST_AppAbs *)</span><br />
+      destruct (<span class="d">abs_arrow</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">HT<sub>1</sub></span>) <span class="k">as</span> [<span class="v">HA<sub>1</sub></span> <span class="v">HA<sub>2</sub></span>].<br />
+      apply <span class="d">substitution_preserves_typing</span> <span class="k">with</span> <span class="v">T<sub>0</sub></span>...<br />
+  - <span class="comment">(* T_Proj *)</span><br />
+    inversion <span class="v">HE</span>; subst...<br />
+    destruct (<span class="d">lookup_field_in_value</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">H<sub>2</sub></span> <span class="v">HT</span> <span class="v">H</span>)<br />
+      <span class="k">as</span> [<span class="v">vi</span> [<span class="v">Hget</span> <span class="v">Hty</span>]].<br />
+    rewrite <span class="v">H<sub>4</sub></span> <span class="k">in</span> <span class="v">Hget</span>. inversion <span class="v">Hget</span>. subst...<br />
+  - <span class="comment">(* T_RCons *)</span><br />
+    inversion <span class="v">HE</span>; subst...<br />
+    eauto <span class="k">using</span> <span class="d">step_preserves_record_tm</span>. <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><p><sfseg n="93"></sfseg></p><p><sfseg n="94"></sfseg></p><ul class="doclist">
+<li><p><sfseg n="95"></sfseg></p><p><sfseg n="96"></sfseg></p><p><sfseg n="97"></sfseg></p><p><sfseg n="98"></sfseg></p></li>
+<li><p><sfseg n="99"></sfseg></p><p><sfseg n="100"></sfseg></p><p><sfseg n="101"></sfseg></p></li>
+<li><sfseg n="102"></sfseg></li>
+<li><p><sfseg n="103"></sfseg></p><p><sfseg n="104"></sfseg></p></li>
+</ul></div>
+<div class="code">
+
+<span class="k">End</span> RecordSub.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 09:57 *)</span><br />
+</div>
+</main>

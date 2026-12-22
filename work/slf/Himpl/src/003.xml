@@ -1,0 +1,364 @@
+<chunk chapter="slf/Himpl" n="3" of="4">
+<code-context>
+Lemma xpull_example_3 : ∀ (p:loc),
+
+  (\∃ (n:int), p ~~&gt; n) ==&gt;
+
+  (\∃ (m:int), p ~~&gt; (m + 1)).
+
+Proof using.
+
+  intros.
+
+  (* xsimpl. *)
+</code-context>
+<seg id="91" kind="comment">(* xsimpl. *)</seg>
+<seg id="92" kind="p">Invoking <c1>xsimpl</c1> here leaves the goal <c2>∀ x, x = ?Goal + 1</c2>. This statement is technically provable, because <c3>?Goal</c3> can be instantiated with <c4>x - 1</c4>. Yet, discharging such a proof obligation, which features a Rocq meta-variable <c5>?Goal</c5> that depends on a bound variable <c6>x</c6> is rather awkward and impractical. The proper route to solving this kind of entailment is to first extract the <c7>\∃ n</c7> into the context, then use <c8>xsimpl (n-1)</c8> to provide as hint to <c9>xsimpl</c9> that <c10>m</c10> should be instantiated with <c11>n-1</c11>.</seg>
+<code-context>
+  xpull. intros n. xsimpl (n-1). math.
+
+Qed.
+</code-context>
+<seg id="93" kind="h2">The <c1>xchange</c1> Tactic</seg>
+<seg id="94" kind="p">The tactic <c1>xchange</c1> is to entailment what <c2>rewrite</c2> is to equality.</seg>
+<seg id="95" kind="p">Assume an entailment goal of the form <c1>H1 \* H2 \* H3 ==&gt; H4</c1>. Assume an entailment assumption <c2>M</c2>, say <c3>H2 ==&gt; H2'</c3>. Then <c4>xchange M</c4> turns the goal into <c5>H1 \* H2' \* H3 ==&gt; H4</c5>, effectively replacing <c6>H2</c6> with <c7>H2'</c7>.</seg>
+<code-context>
+Lemma xchange_demo_base : ∀ H1 H2 H2' H3 H4,
+
+  H2 ==&gt; H2' →
+
+  H1 \* H2 \* H3 ==&gt; H4.
+
+Proof using.
+
+  introv M. xchange M.
+
+  (* Note that freshly produced items appear to the front *)
+
+Abort.
+</code-context>
+<seg id="96" kind="comment">(* Note that freshly produced items appear to the front *)</seg>
+<seg id="97" kind="p">The <c1>xchange</c1> tactic can also take an equality as an argument; <c2>xchange M</c2> exploits the left-to-right direction of an equality <c3>M</c3>, whereas <c4>xchange &lt;- M</c4> exploits the right-to-left direction.</seg>
+<code-context>
+Lemma xchange_demo_eq : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H3 = H5 →
+
+  H1 \* H2 \* H3 ==&gt; H4.
+
+Proof using.
+
+  introv M. xchange M.
+
+  xchange &lt;- M.
+
+Abort.
+</code-context>
+<seg id="98" kind="p">The tactic <c1>xchange M</c1> will accept a lemma or hypothesis <c2>M</c2> with universal quantifiers, as long as its conclusion is an equality or an entailment. In such case, <c3>xchange M</c3> instantiates <c4>M</c4> before attemting to perform a replacement.</seg>
+<code-context>
+Lemma xchange_demo_inst : ∀ H1 (J J':int→hprop) H3 H4,
+
+  (∀ n, J n = J' (n+1)) →
+
+  H1 \* J 3 \* H3 ==&gt; H4.
+
+Proof using.
+
+  introv M. xchange M.
+
+Abort.
+</code-context>
+<seg id="99" kind="h2">Identifying True and False Entailments</seg>
+<seg id="100" kind="p">Quiz: For each entailment below, indicate (without a Rocq proof) whether it is true or false. Solutions appear further on.</seg>
+<code-context>
+Module EntailmentQuiz.
+
+Implicit Types p q : loc.
+
+Implicit Types n m : int.
+
+Parameter case_study_1 : ∀ p q,
+
+      p ~~&gt; 3 \* q ~~&gt; 4
+
+  ==&gt; q ~~&gt; 4 \* p ~~&gt; 3.
+
+Parameter case_study_2 : ∀ p q,
+
+      p ~~&gt; 3
+
+  ==&gt; q ~~&gt; 4 \* p ~~&gt; 3.
+
+Parameter case_study_3 : ∀ p q,
+
+      q ~~&gt; 4 \* p ~~&gt; 3
+
+  ==&gt; p ~~&gt; 3.
+
+Parameter case_study_4 : ∀ p q,
+
+      \[False] \* p ~~&gt; 3
+
+  ==&gt; p ~~&gt; 4 \* q ~~&gt; 4.
+
+Parameter case_study_5 : ∀ p q,
+
+      p ~~&gt; 3 \* q ~~&gt; 4
+
+  ==&gt; \[False].
+
+Parameter case_study_6 : ∀ p,
+
+      p ~~&gt; 3 \* p ~~&gt; 4
+
+  ==&gt; \[False].
+
+Parameter case_study_7 : ∀ p,
+
+      p ~~&gt; 3 \* p ~~&gt; 3
+
+  ==&gt; \[False].
+
+Parameter case_study_8 : ∀ p,
+
+      p ~~&gt; 3
+
+  ==&gt; \∃ n, p ~~&gt; n.
+
+Parameter case_study_9 : ∀ p,
+
+      ∃ n, p ~~&gt; n
+
+  ==&gt; p ~~&gt; 3.
+
+Parameter case_study_10 : ∀ p,
+
+      \∃ n, p ~~&gt; n \* \[n &gt; 0]
+
+  ==&gt; \∃ n, \[n &gt; 1] \* p ~~&gt; (n-1).
+
+Parameter case_study_11 : ∀ p q,
+
+      p ~~&gt; 3 \* q ~~&gt; 3
+
+  ==&gt; \∃ n, p ~~&gt; n \* q ~~&gt; n.
+
+Parameter case_study_12 : ∀ p n,
+
+      p ~~&gt; n \* \[n &gt; 0] \* \[n &lt; 0]
+
+  ==&gt; p ~~&gt; n \* p ~~&gt; n.
+
+End EntailmentQuiz.
+
+Module EntailmentQuizAnswers.
+</code-context>
+<seg id="101" kind="p">The answers to the quiz are as follows.</seg>
+<seg id="102" kind="p">1. True, by commutativity.</seg>
+<seg id="103" kind="p">2. False, because one cell does not entail two cells.</seg>
+<seg id="104" kind="p">3. False, because two cells do not entail one cell.</seg>
+<seg id="105" kind="p">4. True, because \<c1>False</c1> entails anything.</seg>
+<seg id="106" kind="p">5. False, because a satisfiable heap predicate does not entail \<c1>False</c1>.</seg>
+<seg id="107" kind="p">6. True, because a cell cannot be starred with itself.</seg>
+<seg id="108" kind="p">7. True, because a cell cannot be starred with itself.</seg>
+<seg id="109" kind="p">8. True, by instantiating <c1>n</c1> with <c2>3</c2>.</seg>
+<seg id="110" kind="p">9. False, because <c1>n</c1> could be something else than <c2>3</c2>.</seg>
+<seg id="111" kind="p">10. True, by instantiating <c1>n</c1> in RHS with <c2>n+1</c2> for the <c3>n</c3> of the LHS.</seg>
+<seg id="112" kind="p">11. True, by instantiating <c1>n</c1> with <c2>3</c2>.</seg>
+<seg id="113" kind="p">12. True, because it is equivalent to <c1>\[False] ==&gt; \[False]</c1>.</seg>
+<seg id="114" kind="p">Proofs for the true results appear below, using the <c1>xsimpl</c1> tactic.</seg>
+<code-context>
+Implicit Types p q : loc.
+
+Implicit Types n m : int.
+
+Lemma case_study_1 : ∀ p q,
+
+      p ~~&gt; 3 \* q ~~&gt; 4
+
+  ==&gt; q ~~&gt; 4 \* p ~~&gt; 3.
+
+Proof using. xsimpl. Qed.
+
+Lemma case_study_4 : ∀ p q,
+
+      \[False] \* p ~~&gt; 3
+
+  ==&gt; p ~~&gt; 4 \* q ~~&gt; 4.
+
+Proof using. xsimpl. Qed.
+
+Lemma case_study_6 : ∀ p,
+
+      p ~~&gt; 3 \* p ~~&gt; 4
+
+  ==&gt; \[False].
+
+Proof using. intros. xchange (hstar_hsingle_same_loc p). Qed.
+
+Lemma case_study_7 : ∀ p,
+
+      p ~~&gt; 3 \* p ~~&gt; 3
+
+  ==&gt; \[False].
+
+Proof using. intros. xchange (hstar_hsingle_same_loc p). Qed.
+
+Lemma case_study_8 : ∀ p,
+
+      p ~~&gt; 3
+
+  ==&gt; \∃ n, p ~~&gt; n.
+
+Proof using. xsimpl. Qed.
+
+Lemma case_study_10 : ∀ p,
+
+      \∃ n, p ~~&gt; n \* \[n &gt; 0]
+
+  ==&gt; \∃ n, \[n &gt; 1] \* p ~~&gt; (n-1).
+
+Proof using.
+
+  intros. xpull. intros n Hn. xsimpl (n+1).
+
+  math. math.
+
+Qed.
+
+Lemma case_study_11 : ∀ p q,
+
+      p ~~&gt; 3 \* q ~~&gt; 3
+
+  ==&gt; \∃ n, p ~~&gt; n \* q ~~&gt; n.
+
+Proof using. xsimpl. Qed.
+
+Lemma case_study_12 : ∀ p n,
+
+  p ~~&gt; n \* \[n &gt; 0] \* \[n &lt; 0] ==&gt; p ~~&gt; n \* p ~~&gt; n.
+
+Proof using. intros. xsimpl. intros Hn1 Hn2. false. math. Qed.
+
+End EntailmentQuizAnswers.
+</code-context>
+<seg id="115" kind="h1">More Details</seg>
+<seg id="116" kind="h2">Proving Entailments by Hand</seg>
+<code-context>
+Module EntailmentProofs.
+
+Implicit Types p : loc.
+
+Implicit Types n : int.
+</code-context>
+<seg id="117" kind="p">Proving an entailment by hand is generally a tedious task. This is why most frameworks based on Separation Logic include an automated tactic for simplifying entailments. In this course, the relevant tactic is named <c1>xsimpl</c1>. In order to fully appreciate what a simplification tactic provides and better understand how it works internally, it is very useful to complete a few entailment proofs by hand.</seg>
+<seg id="119" kind="p">Prove the example entailment below. Hint: exploit <c1>hstar_comm</c1>, <c2>hstar_assoc</c2>, or <c3>hstar_comm_assoc</c3> which combines the two, and exploit <c4>himpl_frame_l</c4> or <c5>himpl_frame_r</c5> to cancel out matching pieces.</seg>
+<code-context>
+Lemma himpl_example_1 : ∀ p1 p2 p3 p4,
+
+      p1 ~~&gt; 6 \* p2 ~~&gt; 7 \* p3 ~~&gt; 8 \* p4 ~~&gt; 9
+
+  ==&gt; p4 ~~&gt; 9 \* p3 ~~&gt; 8 \* p2 ~~&gt; 7 \* p1 ~~&gt; 6.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="121" kind="p">Prove the example entailment below. Hint: use <c1>himpl_hstar_hpure_l</c1> to extract pure facts, once they appear at the head of the left-hand side of the entailment. For arithmetic inequalities, use the <c2>math</c2> tactic.</seg>
+<code-context>
+Lemma himpl_example_2 : ∀ p1 p2 p3 n,
+
+      p1 ~~&gt; 6 \* \[n &gt; 0] \* p2 ~~&gt; 7 \* \[n &lt; 0]
+
+  ==&gt; p3 ~~&gt; 8.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="123" kind="p">Prove the example entailment below. Hint: use <c1>himpl_hexists_r</c1>, <c2>himpl_hexists_l</c2>, <c3>himpl_hstar_hpure_l</c3> and/or <c4>himpl_hstar_hpure_r</c4> to deal with pure facts and quantifiers. You may find the TLC tactic <c5>math_rewrite (n+1-1 = n)</c5> helpful here.</seg>
+<code-context>
+Lemma himpl_example_3 : ∀ p,
+
+      \∃ n, p ~~&gt; n \* \[n &gt; 0]
+
+  ==&gt; \∃ n, \[n &gt; 1] \* p ~~&gt; (n-1).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End EntailmentProofs.
+</code-context>
+<seg id="124" kind="h2">Inside the <c1>xchange</c1> Tactic</seg>
+<seg id="125" kind="p">How does the <c1>xchange</c1> tactic work? Consider a goal of the form <c2>H ==&gt; H'</c2> and assume <c3>xchange</c3> is invoked with an hypothesis of type <c4>H1 ==&gt; H1'</c4> as argument. It attempts to decompose <c5>H</c5> as the star of <c6>H1</c6> and the rest of <c7>H</c7>, call it <c8>H2</c8>. If it succeeds, then the goal <c9>H ==&gt; H'</c9> can be rewritten as <c10>H1 \* H2 ==&gt; H'</c10>. To exploit the hypothesis <c11>H1 ==&gt; H1'</c11>, the tactic should replace the goal with the entailment <c12>H1' \* H2 ==&gt; H'</c12>. The lemma below mimics this piece of reasoning.</seg>
+<seg id="127" kind="p">Prove the following lemma without using <c1>xchange</c1>.</seg>
+<code-context>
+Lemma xchange_lemma : ∀ H1 H1' H H' H2,
+
+  H1 ==&gt; H1' →
+
+  H ==&gt; H1 \* H2 →
+
+  H1' \* H2 ==&gt; H' →
+
+  H ==&gt; H'.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End XsimplTactic.
+</code-context>
+<seg id="128" kind="h1">Optional Material</seg>
+<seg id="129" kind="h2">Proofs of Rules for Entailment</seg>
+<seg id="130" kind="p">We next show the details of the proofs establishing some of the fundamental properties of Separation Logic operators. All these results must be proved without help of <c1>xsimpl</c1>, because the implementation of <c2>xsimpl</c2> itself depends on these properties.</seg>
+<seg id="131" kind="p">We begin with the frame property, which is the simplest to prove.</seg>
+<code-context>
+Module EntailmentRulesProofs.
+</code-context>
+<seg id="133" kind="p">Prove the frame property for entailment. Hint: unfold the definition of <c1>hstar</c1>.</seg>
+<code-context>
+Lemma himpl_frame_l : ∀ H2 H1 H1',
+
+  H1 ==&gt; H1' →
+
+  (H1 \* H2) ==&gt; (H1' \* H2).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="134" kind="p">The lemma <c1>himpl_frame_l</c1> admits two useful corollaries, presented next.</seg>
+<seg id="136" kind="p">Prove <c1>himpl_frame_r</c1>, which is the symmetric of <c2>himpl_frame_l</c2>.</seg>
+<code-context>
+Lemma himpl_frame_r : ∀ H1 H2 H2',
+
+  H2 ==&gt; H2' →
+
+  (H1 \* H2) ==&gt; (H1 \* H2').
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="138" kind="p">The monotonicity property of the star operator w.r.t. entailment can also be stated in a symmetric fashion, as shown next. Prove this result. Hint: exploit the transitivity of entailment (<c1>himpl_trans</c1>) and the asymmetric monotonicity results from the two prior exercises.</seg>
+<code-context>
+Lemma himpl_frame_lr : ∀ H1 H1' H2 H2',
+
+  H1 ==&gt; H1' →
+
+  H2 ==&gt; H2' →
+
+  (H1 \* H2) ==&gt; (H1' \* H2').
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End EntailmentRulesProofs.
+</code-context>
+</chunk>

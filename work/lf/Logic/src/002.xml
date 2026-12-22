@@ -1,0 +1,314 @@
+<chunk chapter="lf/Logic" n="2" of="7">
+<seg id="40" kind="h2">Disjunction</seg>
+<seg id="41" kind="p">Another important connective is the <i>disjunction</i>, or <i>logical or</i>, of two propositions: <c1>A ∨ B</c1> is true when either <c2>A</c2> or <c3>B</c3> is. This infix notation stands for <c4>or A B</c4>, where <c5>or : Prop → Prop → Prop</c5>.</seg>
+<seg id="42" kind="p">To use a disjunctive hypothesis in a proof, we proceed by case analysis -- which, as with other data types like <c1>nat</c1>, can be done explicitly with <c2>destruct</c2> or implicitly with an <c3>intros</c3> pattern:</seg>
+<code-context>
+Lemma factor_is_O:
+
+  ∀ n m : nat, n = 0 ∨ m = 0 → n × m = 0.
+
+Proof.
+
+  (* This intro pattern implicitly does case analysis on
+
+     n = 0 ∨ m = 0... *)
+
+  intros n m [Hn | Hm].
+
+  - (* Here, n = 0 *)
+
+    rewrite Hn. reflexivity.
+
+  - (* Here, m = 0 *)
+
+    rewrite Hm. rewrite &lt;- mult_n_O.
+
+    reflexivity.
+
+Qed.
+</code-context>
+<seg id="43" kind="comment">(* This intro pattern implicitly does case analysis on
+
+     n = 0 ∨ m = 0... *)</seg>
+<seg id="44" kind="comment">(* Here, n = 0 *)</seg>
+<seg id="45" kind="comment">(* Here, m = 0 *)</seg>
+<seg id="46" kind="p">We can see in this example that, when we perform case analysis on a disjunction <c1>A ∨ B</c1>, we must separately discharge two proof obligations, each showing that the conclusion holds under a different assumption -- <c2>A</c2> in the first subgoal and <c3>B</c3> in the second.</seg>
+<seg id="47" kind="p">The case analysis pattern <c1>[Hn | Hm]</c1> allows us to name the hypotheses that are generated for the subgoals.</seg>
+<seg id="48" kind="p">Conversely, to show that a disjunction holds, it suffices to show that one of its sides holds. This can be done via the tactics <c1>left</c1> and <c2>right</c2>. As their names imply, the first one requires proving the left side of the disjunction, while the second requires proving the right side. Here is a trivial use...</seg>
+<code-context>
+Lemma or_intro_l : ∀ A B : Prop, A → A ∨ B.
+
+Proof.
+
+  intros A B HA.
+
+  left.
+
+  apply HA.
+
+Qed.
+</code-context>
+<seg id="49" kind="p">... and here is a slightly more interesting example requiring both <c1>left</c1> and <c2>right</c2>:</seg>
+<code-context>
+Lemma zero_or_succ :
+
+  ∀ n : nat, n = 0 ∨ n = S (pred n).
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros [|n'].
+
+  - left. reflexivity.
+
+  - right. reflexivity.
+
+Qed.
+</code-context>
+<code-context>
+Lemma mult_is_O :
+
+  ∀ n m, n × m = 0 → n = 0 ∨ m = 0.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem or_commut : ∀ P Q : Prop,
+
+  P ∨ Q  → Q ∨ P.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="52" kind="h2">Falsehood and Negation</seg>
+<seg id="53" kind="p">Up to this point, we have mostly been concerned with proving "positive" statements -- addition is commutative, appending lists is associative, etc. We are sometimes also interested in negative results, demonstrating that some proposition is <i>not</i> true. Such statements are expressed with the logical negation operator <c1>¬</c1>.</seg>
+<seg id="54" kind="p">To see how negation works, recall the <i>principle of explosion</i> from the <c1>Tactics</c1> chapter, which asserts that, if we assume a contradiction, then any other proposition can be derived.</seg>
+<seg id="55" kind="p">Following this intuition, we could define <c1>¬ P</c1> ("not <c2>P</c2>") as <c3>∀ Q, P → Q</c3>.</seg>
+<seg id="56" kind="p">Rocq actually makes an equivalent but slightly different choice, defining <c1>¬ P</c1> as <c2>P → False</c2>, where <c3>False</c3> is a specific un-provable proposition defined in the standard library.</seg>
+<code-context>
+Definition not (P:Prop) := P → False.
+
+Check not : Prop → Prop.
+
+Notation "~ x" := (not x) : type_scope.
+</code-context>
+<seg id="57" kind="p">Since <c1>False</c1> is a contradictory proposition, the principle of explosion also applies to it. If we can get <c2>False</c2> into the context, we can use <c3>destruct</c3> on it to complete any goal:</seg>
+<code-context>
+Theorem ex_falso_quodlibet : ∀ (P:Prop),
+
+  False → P.
+
+Proof.
+
+  intros P contra.
+
+  destruct contra. Qed.
+</code-context>
+<seg id="58" kind="p">The Latin <i>ex falso quodlibet</i> means, literally, "from falsehood follows whatever you like"; this is another common name for the principle of explosion.</seg>
+<seg id="60" kind="p">Show that Rocq's definition of negation implies the intuitive one mentioned above.</seg>
+<seg id="61" kind="p">Hint: While getting accustomed to Rocq's definition of <c1>not</c1>, you might find it helpful to <c2>unfold not</c2> near the beginning of proofs.</seg>
+<code-context>
+Theorem not_implies_our_not : ∀ (P:Prop),
+
+  ¬ P → (∀ (Q:Prop), P → Q).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="62" kind="p">Inequality is a very common form of negated statement, so there is a special notation for it:</seg>
+<code-context>
+Notation "x &lt;&gt; y" := (~(x = y)) : type_scope.
+</code-context>
+<seg id="63" kind="p">For example:</seg>
+<code-context>
+Theorem zero_not_one : 0 ≠ 1.
+
+Proof.
+</code-context>
+<seg id="64" kind="p">The proposition <c1>0 ≠ 1</c1> is exactly the same as <c2>~(0 = 1)</c2> -- that is, <c3>not (0 = 1)</c3> -- which unfolds to <c4>(0 = 1) → False</c4>. (We use <c5>unfold not</c5> explicitly here, to illustrate that point, but generally it can be omitted.)</seg>
+<code-context>
+  unfold not.
+</code-context>
+<seg id="65" kind="p">To prove an inequality, we may assume the opposite equality...</seg>
+<code-context>
+  intros contra.
+</code-context>
+<seg id="66" kind="p">... and deduce a contradiction from it. Here, the equality <c1>O = S O</c1> contradicts the disjointness of constructors <c2>O</c2> and <c3>S</c3>, so <c4>discriminate</c4> takes care of it.</seg>
+<code-context>
+  discriminate contra.
+
+Qed.
+</code-context>
+<seg id="67" kind="p">It takes a little practice to get used to working with negation in Rocq. Even though <i>you</i> may see perfectly well why a claim involving negation holds, it can be a little tricky at first to see how to make Rocq understand it!</seg>
+<seg id="68" kind="p">Here are proofs of a few familiar facts to help get you warmed up.</seg>
+<code-context>
+Theorem not_False :
+
+  ¬ False.
+
+Proof.
+
+  unfold not. intros H. destruct H. Qed.
+
+Theorem contradiction_implies_anything : ∀ P Q : Prop,
+
+  (P ∧ ¬P) → Q.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros P Q [HP HNP]. unfold not in HNP.
+
+  apply HNP in HP. destruct HP. Qed.
+
+Theorem double_neg : ∀ P : Prop,
+
+  P → ~~P.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros P H. unfold not. intros G. apply G. apply H. Qed.
+</code-context>
+<seg id="70" kind="p">Write an <i>informal</i> proof of <c1>double_neg</c1>:</seg>
+<seg id="71" kind="p"><i>Theorem</i>: <c1>P</c1> implies <c2>~~P</c2>, for any proposition <c3>P</c3>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_double_neg_informal : option (nat×string) := None.
+
+☐
+</code-context>
+<code-context>
+Theorem contrapositive : ∀ (P Q : Prop),
+
+  (P → Q) → (¬Q → ¬P).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem not_both_true_and_false : ∀ P : Prop,
+
+  ¬ (P ∧ ¬P).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="76" kind="p">Write an informal proof (in English) of the proposition <c1>∀ P : Prop, ~(P ∧ ¬P)</c1>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_not_PNP_informal : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="78" kind="p"><i>De Morgan's Laws</i>, named for Augustus De Morgan, describe how negation interacts with conjunction and disjunction. The following law says that "the negation of a disjunction is the conjunction of the negations." There is a dual law <c1>de_morgan_not_and_not</c1> to which we will return at the end of this chapter.</seg>
+<code-context>
+Theorem de_morgan_not_or : ∀ (P Q : Prop),
+
+    ¬ (P ∨ Q) → ¬P ∧ ¬Q.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="80" kind="p">Since we are working with natural numbers, we can disprove that <c1>S</c1> and <c2>pred</c2> are inverses of each other:</seg>
+<code-context>
+Lemma not_S_pred_n : ~(∀ n : nat, S (pred n) = n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="81" kind="p">Since inequality involves a negation, it also requires a little practice to be able to work with it fluently. Here is one useful trick.</seg>
+<seg id="82" kind="p">If you are trying to prove a goal that is nonsensical (e.g., the goal state is <c1>false = true</c1>), apply <c2>ex_falso_quodlibet</c2> to change the goal to <c3>False</c3>.</seg>
+<seg id="83" kind="p">This makes it easier to use assumptions of the form <c1>¬P</c1> that may be available in the context -- in particular, assumptions of the form <c2>x≠y</c2>.</seg>
+<code-context>
+Theorem not_true_is_false : ∀ b : bool,
+
+  b ≠ true → b = false.
+
+
+
+Proof.
+
+  intros b H. destruct b eqn:HE.
+
+  - (* b = true *)
+
+    unfold not in H.
+
+    apply ex_falso_quodlibet.
+
+    apply H. reflexivity.
+
+  - (* b = false *)
+
+    reflexivity.
+
+Qed.
+</code-context>
+<seg id="84" kind="comment">(* b = true *)</seg>
+<seg id="85" kind="comment">(* b = false *)</seg>
+<seg id="86" kind="p">Since reasoning with <c1>ex_falso_quodlibet</c1> is quite common, Rocq provides a built-in tactic, <c2>exfalso</c2>, for applying it.</seg>
+<code-context>
+Theorem not_true_is_false' : ∀ b : bool,
+
+  b ≠ true → b = false.
+
+Proof.
+
+  intros [] H. (* note implicit destruct b here! *)
+
+  - (* b = true *)
+
+    unfold not in H.
+
+    exfalso. (* &lt;=== *)
+
+    apply H. reflexivity.
+
+  - (* b = false *) reflexivity.
+
+Qed.
+</code-context>
+<seg id="87" kind="comment">(* note implicit destruct b here! *)</seg>
+<seg id="89" kind="p">We can also prove that for non-negative natural numbers the successor function is the inverse of predecessor.</seg>
+<code-context>
+Lemma S_pred_not_zero : ∀ n, n≠0 → S (pred n) = n.
+
+Proof.
+
+   (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

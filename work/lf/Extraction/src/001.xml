@@ -1,0 +1,94 @@
+<chunk chapter="lf/Extraction" n="1" of="1">
+<seg id="1" kind="subtitle">Extracting OCaml from Rocq</seg>
+<seg id="2" kind="h1">Basic Extraction</seg>
+<seg id="3" kind="p">In its simplest form, extracting an efficient program from one written in Rocq is completely straightforward.</seg>
+<seg id="4" kind="p">First we say what language we want to extract into. Options are OCaml (the most mature), Haskell (mostly works), and Scheme (a bit out of date).</seg>
+<code-context>
+From Stdlib Require Extraction.
+
+Set Extraction Output Directory ".".
+
+Extraction Language OCaml.
+</code-context>
+<seg id="5" kind="p">Now we load up the Rocq environment with some definitions, either directly or by importing them from other modules.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import EqNat.
+
+From LF Require Import ImpCEvalFun.
+</code-context>
+<seg id="6" kind="p">Finally, we tell Rocq the name of a definition to extract and the name of a file to put the extracted code into.</seg>
+<code-context>
+Extraction "imp1.ml" ceval_step.
+</code-context>
+<seg id="7" kind="p">When Rocq processes this command, it generates a file <c1>imp1.ml</c1> containing an extracted version of <c2>ceval_step</c2>, together with everything that it recursively depends on. Compile the present <c3>.v</c3> file and have a look at <c4>imp1.ml</c4> now.</seg>
+<seg id="8" kind="h1">Controlling Extraction of Specific Types</seg>
+<seg id="9" kind="p">We can tell Rocq to extract certain <c1>Inductive</c1> definitions to specific OCaml types. For each one, we must say</seg>
+<seg id="10" kind="p">how the Rocq type itself should be represented in OCaml, and</seg>
+<seg id="11" kind="p">how each constructor should be translated.</seg>
+<code-context>
+Extract Inductive bool ⇒ "bool" [ "true" "false" ].
+</code-context>
+<seg id="12" kind="p">Also, for non-enumeration types (where the constructors take arguments), we give an OCaml expression that can be used as a "recursor" over elements of the type. (Think Church numerals.)</seg>
+<code-context>
+Extract Inductive nat ⇒ "int"
+
+  [ "0" "(fun x -&gt; x + 1)" ]
+
+  "(fun zero succ n -&gt;
+      if n=0 then zero () else succ (n-1))".
+</code-context>
+<seg id="13" kind="p">We can also extract defined constants to specific OCaml terms or operators.</seg>
+<code-context>
+Extract Constant plus ⇒ "( + )".
+
+Extract Constant mult ⇒ "( * )".
+
+Extract Constant eqb ⇒ "( = )".
+</code-context>
+<seg id="14" kind="p">Important: It is entirely <i>your responsibility</i> to make sure that the translations you're proving make sense. For example, it might be tempting to include this one <br/> <c1>Extract Constant minus ⇒ "( - )".</c1> but doing so could lead to serious confusion! (Why?)</seg>
+<code-context>
+Extraction "imp2.ml" ceval_step.
+</code-context>
+<seg id="15" kind="p">Have a look at the file <c1>imp2.ml</c1>. Notice how the fundamental definitions have changed from <c2>imp1.ml</c2>.</seg>
+<seg id="16" kind="h1">A Complete Example</seg>
+<seg id="17" kind="p">To use our extracted evaluator to run Imp programs, all we need to add is a tiny driver program that calls the evaluator and prints out the result.</seg>
+<seg id="18" kind="p">For simplicity, we'll print results by dumping out the first four memory locations in the final state.</seg>
+<seg id="19" kind="p">Also, to make it easier to type in examples, let's extract a parser from the <c1>ImpParser</c1> Rocq module. To do this, we first need to set up the right correspondence between Rocq strings and lists of OCaml characters.</seg>
+<code-context>
+From Stdlib Require Import ExtrOcamlBasic.
+
+From Stdlib Require Import ExtrOcamlString.
+</code-context>
+<seg id="20" kind="p">We also need one more variant of booleans.</seg>
+<code-context>
+Extract Inductive sumbool ⇒ "bool" ["true" "false"].
+</code-context>
+<seg id="21" kind="p">The extraction is the same as always.</seg>
+<code-context>
+From LF Require Import Imp.
+
+From LF Require Import ImpParser.
+
+From LF Require Import Maps.
+
+Extraction "imp.ml" empty_st ceval_step parse.
+</code-context>
+<seg id="22" kind="p">Now let's run our generated Imp evaluator. First, have a look at <c1>impdriver.ml</c1>. (This was written by hand, not extracted.)</seg>
+<seg id="23" kind="p">Next, compile the driver together with the extracted code and execute it, as follows.</seg>
+<seg id="24" kind="pre">        ocamlc -w -20 -w -26 -o impdriver imp.mli imp.ml impdriver.ml
+        ./impdriver</seg>
+<seg id="25" kind="p">(The <c1>-w</c1> flags to <c2>ocamlc</c2> are just there to suppress a few spurious warnings.)</seg>
+<seg id="26" kind="h1">Discussion</seg>
+<seg id="27" kind="p">Since we've proved that the <c1>ceval_step</c1> function behaves the same as the <c2>ceval</c2> relation in an appropriate sense, the extracted program can be viewed as a <i>certified</i> Imp interpreter. Of course, the parser we're using is not certified, since we didn't prove anything about it!</seg>
+<seg id="28" kind="h1">Going Further</seg>
+<seg id="29" kind="p">Further details about extraction can be found in the Extract chapter in <i>Verified Functional Algorithms</i> (<i>Software Foundations</i> volume 3).</seg>
+<code-context>
+(* 2026-08-24 09:55 *)
+</code-context>
+</chunk>

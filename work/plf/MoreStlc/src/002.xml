@@ -1,0 +1,80 @@
+<chunk chapter="plf/MoreStlc" n="2" of="6">
+<seg id="35" kind="h2">Sums</seg>
+<seg id="36" kind="p">Many programs need to deal with values that can take two distinct forms. For example, we might identify students in a university database using <i>either</i> their name <i>or</i> their id number. A search function might return <i>either</i> a matching value <i>or</i> an error code.</seg>
+<seg id="37" kind="p">These are specific examples of a binary <i>sum type</i> (sometimes called a <i>disjoint union</i>), which describes a set of values drawn from one of two given types, e.g.:</seg>
+<seg id="38" kind="pre">       Nat + Bool</seg>
+<seg id="39" kind="p">We create elements of these types by <i>tagging</i> elements of the component types. For example, if <c1>n</c1> is a <c2>Nat</c2> then <c3>inl n</c3> is an element of <c4>Nat+Bool</c4>; similarly, if <c5>b</c5> is a <c6>Bool</c6> then <c7>inr b</c7> is a <c8>Nat+Bool</c8>. The names of the tags <c9>inl</c9> and <c10>inr</c10> arise from thinking of them as functions</seg>
+<seg id="40" kind="pre">       inl ∈ Nat  -&gt; Nat + Bool
+       inr ∈ Bool -&gt; Nat + Bool</seg>
+<seg id="41" kind="p">that "inject" elements of <c1>Nat</c1> or <c2>Bool</c2> into the left and right components of the sum type <c3>Nat+Bool</c3>. (But note that we don't actually treat them as functions in the way we formalize them: <c4>inl</c4> and <c5>inr</c5> are keywords, and <c6>inl t</c6> and <c7>inr t</c7> are primitive syntactic forms, not function applications.)</seg>
+<seg id="42" kind="p">In general, the elements of a type <c1>T1 + T2</c1> consist of the elements of <c2>T1</c2> tagged with the token <c3>inl</c3>, plus the elements of <c4>T2</c4> tagged with <c5>inr</c5>.</seg>
+<seg id="43" kind="p">As we've seen in Rocq programming, one important use of sums is signaling errors:</seg>
+<seg id="44" kind="pre">      div ∈ Nat -&gt; Nat -&gt; (Nat + Unit)
+      div =
+        \x:Nat, \y:Nat,
+          if iszero y then
+            inr unit
+          else
+            inl ...</seg>
+<seg id="45" kind="p">The type <c1>Nat + Unit</c1> above is in fact isomorphic to <c2>option nat</c2> in Rocq -- i.e., it's easy to write functions that translate back and forth.</seg>
+<seg id="46" kind="p">To <i>use</i> elements of sum types, we introduce a <c1>case</c1> construct (a very simplified form of Rocq's <c2>match</c2>) to destruct them. For example, the following procedure converts a <c3>Nat+Bool</c3> into a <c4>Nat</c4>:</seg>
+<seg id="47" kind="pre">    getNat ∈ Nat+Bool -&gt; Nat
+    getNat =
+      \x:Nat+Bool,
+        case x of
+          inl n =&gt; n
+        | inr b =&gt; if b then 1 else 0</seg>
+<seg id="48" kind="p">More formally...</seg>
+<seg id="49" kind="p">Syntax:</seg>
+<seg id="50" kind="pre">       t ::=                Terms
+           | ...               (other terms same as before)
+           | inl T2 t1         tagging (left)
+           | inr T1 t2         tagging (right)
+           | case t0 of        case analysis
+               inl x1 =&gt; t1
+             | inr x2 =&gt; t2
+
+       v ::=                Values
+           | ...
+           | inl T2 v1         tagged value (left)
+           | inr T1 v2         tagged value (right)
+
+       T ::=                Types
+           | ...
+           | T1 + T2           sum type</seg>
+<seg id="51" kind="p">Reduction:</seg>
+<seg id="52" kind="p">Typing:</seg>
+<seg id="53" kind="p">We use the type annotations on <c1>inl</c1> and <c2>inr</c2> to make the typing relation deterministic (each term has at most one type), as we did for functions.</seg>
+<seg id="54" kind="p">Without this extra information, the typing rule <c1>T_Inl</c1>, for example, would have to say that, once we have shown that <c2>t1</c2> is an element of type <c3>T1</c3>, we can derive that <c4>inl t1</c4> is an element of <c5>T1 + T2</c5> for <i>any</i> type <c6>T2</c6>. For example, we could derive both <c7>inl 5 : Nat + Nat</c7> and <c8>inl 5 : Nat + Bool</c8> (and infinitely many other types). This peculiarity (technically, a failure of uniqueness of types) would mean that we cannot build a typechecking algorithm simply by "reading the rules from bottom to top" as we could for all the other features seen so far.</seg>
+<seg id="55" kind="p">There are various ways to deal with this difficulty. One simple one -- which we've adopted here -- forces the programmer to explicitly annotate the "other side" of a sum type when performing an injection. This is a bit heavy for programmers (so real languages adopt other solutions), but it is easy to understand and formalize.</seg>
+<seg id="56" kind="h2">Lists</seg>
+<seg id="57" kind="p">The typing features we have seen can be classified into <i>base types</i> like <c1>Bool</c1>, and <i>type constructors</i> like <c2>→</c2> and <c3>×</c3> that build new types from old ones. Another useful type constructor is <c4>List</c4>. For every type <c5>T</c5>, the type <c6>List T</c6> describes finite-length lists whose elements are drawn from <c7>T</c7>.</seg>
+<seg id="58" kind="p">In principle, we could encode lists using pairs, sums, unit, and <i>recursive</i> types. But giving semantics to recursive types is non-trivial. Instead, we'll just discuss the special case of lists directly.</seg>
+<seg id="59" kind="p">Below we give the syntax, semantics, and typing rules for lists. Except for the fact that explicit type annotations are mandatory on <c1>nil</c1> and cannot appear on <c2>cons</c2>, these lists are essentially identical to those we built in Rocq. We use <c3>case</c3>, rather than <c4>head</c4> and <c5>tail</c5> operators, to destruct lists, to avoid dealing with questions like "what is the <c6>head</c6> of the empty list?"</seg>
+<seg id="60" kind="p">For example, here is a function that calculates the sum of the first two elements of a list of numbers:</seg>
+<seg id="61" kind="pre">      \x:List Nat,
+      case x of
+        nil   =&gt; 0
+        | a::x' =&gt; case x' of
+                     nil    =&gt; a
+                     | b::x'' =&gt; a+b</seg>
+<seg id="62" kind="p">Syntax:</seg>
+<seg id="63" kind="pre">       t ::=                Terms
+           | ...
+           | nil T             empty list
+           | t1 :: t2          cons
+           | case t1 of        case analysis
+               nil      =&gt; t2
+               | xh::xt =&gt; t3
+
+       v ::=                Values
+           | ...
+           | nil T             nil value
+           | v1 :: v2          cons value
+
+       T ::=                Types
+           | ...
+           | List T            list of Ts</seg>
+<seg id="64" kind="p">Reduction:</seg>
+<seg id="65" kind="p">Typing:</seg>
+</chunk>

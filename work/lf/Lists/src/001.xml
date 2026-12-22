@@ -1,0 +1,398 @@
+<chunk chapter="lf/Lists" n="1" of="4">
+<seg id="1" kind="subtitle">Working with Structured Data</seg>
+<code-context>
+From LF Require Export Induction.
+
+Module NatList.
+</code-context>
+<seg id="2" kind="h1">Pairs of Numbers</seg>
+<seg id="3" kind="p">In an <c1>Inductive</c1> type definition, each constructor can take any number of arguments -- none (as with <c2>true</c2> and <c3>O</c3>), one (as with <c4>S</c4>), or more than one (as with <c5>nybble</c5> and the following):</seg>
+<code-context>
+Inductive natprod : Type :=
+
+  | pair (n1 n2 : nat).
+</code-context>
+<seg id="4" kind="p">This declaration can be read: "The one and only way to construct a pair of numbers is by applying the constructor <c1>pair</c1> to two arguments of type <c2>nat</c2>."</seg>
+<code-context>
+Check (pair 3 5) : natprod.
+</code-context>
+<seg id="5" kind="p">Functions for extracting the first and second components of a pair can then be defined by pattern matching.</seg>
+<code-context>
+Definition fst (p : natprod) : nat :=
+
+  match p with
+
+  | pair x y ⇒ x
+
+  end.
+
+Definition snd (p : natprod) : nat :=
+
+  match p with
+
+  | pair x y ⇒ y
+
+  end.
+
+Compute (fst (pair 3 5)).
+
+(* ===&gt; 3 *)
+</code-context>
+<seg id="6" kind="p">Since pairs will be used heavily in what follows, it will be convenient to write them with the standard mathematical notation <c1>(x,y)</c1> instead of <c2>pair x y</c2>. We can tell Rocq to allow this with a <c3>Notation</c3> declaration.</seg>
+<code-context>
+Notation "( x , y )" := (pair x y).
+</code-context>
+<seg id="7" kind="p">The new notation can be used both in expressions and in pattern matches.</seg>
+<code-context>
+Compute (fst (3,5)).
+
+Definition fst' (p : natprod) : nat :=
+
+  match p with
+
+  | (x,y) ⇒ x
+
+  end.
+
+Definition snd' (p : natprod) : nat :=
+
+  match p with
+
+  | (x,y) ⇒ y
+
+  end.
+
+Definition swap_pair (p : natprod) : natprod :=
+
+  match p with
+
+  | (x,y) ⇒ (y,x)
+
+  end.
+</code-context>
+<seg id="8" kind="p">Note that pattern-matching on a pair (with parentheses: <c1>(x, y)</c1>) is not to be confused with the "multiple pattern" syntax (with no parentheses: <c2>x, y</c2>) that we have seen previously. The above examples illustrate pattern matching on a pair with elements <c3>x</c3> and <c4>y</c4>, whereas, for example, the definition of <c5>minus</c5> in <c6>Basics</c6> performs pattern matching on the values <c7>n</c7> and <c8>m</c8>: <br/> <c9>Fixpoint minus (n m : nat) : nat := match n, m with | O , _ ⇒ O | S _ , O ⇒ n | S n', S m' ⇒ minus n' m' end.</c9> The distinction is minor, but it is worth understanding that they are not the same. For instance, the following definitions are ill-formed: <br/> <c10>(* Can't match on a pair with multiple patterns: *) Definition bad_fst (p : natprod) : nat := match p with | x, y ⇒ x end. (* Can't match on multiple values with pair patterns: *) Definition bad_minus (n m : nat) : nat := match n, m with | (O , _ ) ⇒ O | (S _ , O ) ⇒ n | (S n', S m') ⇒ bad_minus n' m' end.</c10></seg>
+<seg id="9" kind="p">If we state properties of pairs in a slightly peculiar way, we can sometimes complete their proofs with just reflexivity and its built-in simplification:</seg>
+<code-context>
+Theorem surjective_pairing' : ∀ (n m : nat),
+
+  (n,m) = (fst (n,m), snd (n,m)).
+
+Proof.
+
+  reflexivity. Qed.
+</code-context>
+<seg id="10" kind="p">But just <c1>reflexivity</c1> is not enough if we state the lemma in a more natural way:</seg>
+<code-context>
+Theorem surjective_pairing_stuck : ∀ (p : natprod),
+
+  p = (fst p, snd p).
+
+Proof.
+
+  simpl. (* Doesn't reduce anything! *)
+
+Abort.
+</code-context>
+<seg id="11" kind="comment">(* Doesn't reduce anything! *)</seg>
+<seg id="12" kind="p">Instead, we need to expose the structure of <c1>p</c1> so that <c2>simpl</c2> can perform the pattern match in <c3>fst</c3> and <c4>snd</c4>. We can do this with <c5>destruct</c5>.</seg>
+<code-context>
+Theorem surjective_pairing : ∀ (p : natprod),
+
+  p = (fst p, snd p).
+
+Proof.
+
+  intros p. destruct p as [n m]. simpl. reflexivity. Qed.
+</code-context>
+<seg id="13" kind="p">Notice that, by contrast with the behavior of <c1>destruct</c1> on <c2>nat</c2>s, where it generates two subgoals, <c3>destruct</c3> generates just one subgoal here. That's because <c4>natprod</c4>s can only be constructed in one way.</seg>
+<code-context>
+Theorem snd_fst_is_swap : ∀ (p : natprod),
+
+  (snd p, fst p) = swap_pair p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem fst_swap_is_snd : ∀ (p : natprod),
+
+  fst (swap_pair p) = snd p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="17" kind="h1">Lists of Numbers</seg>
+<seg id="18" kind="p">Generalizing the definition of pairs, we can describe the type of <i>lists</i> of numbers like this: "A list is either the empty list or else a pair of a number and another list."</seg>
+<code-context>
+Inductive natlist : Type :=
+
+  | nil
+
+  | cons (n : nat) (l : natlist).
+</code-context>
+<seg id="19" kind="p">For example, here is a three-element list:</seg>
+<code-context>
+Definition mylist := cons 1 (cons 2 (cons 3 nil)).
+</code-context>
+<seg id="20" kind="p">As with pairs, it is convenient to write lists in familiar notation. The following declarations allow us to use <c1>::</c1> as an infix <c2>cons</c2> operator and square brackets as an "outfix" notation for constructing lists.</seg>
+<code-context>
+Notation "x :: l" := (cons x l)
+
+                     (at level 60, right associativity).
+
+Notation "[ ]" := nil.
+
+Notation "[ x ; .. ; y ]" := (cons x .. (cons y nil) ..).
+</code-context>
+<seg id="21" kind="p">It is not necessary to understand the details of these declarations, but here is roughly what's going on in case you are interested. The "<c1>right associativity</c1>" annotation tells Rocq how to parenthesize expressions involving multiple uses of <c2>::</c2> so that, for example, the next three declarations mean exactly the same thing:</seg>
+<code-context>
+Definition mylist1 := 1 :: (2 :: (3 :: nil)).
+
+Definition mylist2 := 1 :: 2 :: 3 :: nil.
+
+Definition mylist3 := [1;2;3].
+</code-context>
+<seg id="22" kind="p">The "<c1>at level 60</c1>" part tells Rocq how to parenthesize expressions that involve both <c2>::</c2> and some other infix operator. For example, since we defined <c3>+</c3> as infix notation for the <c4>plus</c4> function at level 50, <br/> <c5>Notation "x + y" := (plus x y) (at level 50, left associativity).</c5> the <c6>+</c6> operator will bind tighter than <c7>::</c7>, so <c8>1 + 2 :: [3]</c8> will be parsed, as we'd expect, as <c9>(1 + 2) :: [3]</c9> rather than <c10>1 + (2 :: [3])</c10>.</seg>
+<seg id="23" kind="p">(Expressions like "<c1>1 + 2 :: [3]</c1>" can be a little confusing when you read them in a <c2>.v</c2> file. The inner brackets, around 3, indicate a list, but the outer brackets, which are invisible in the HTML rendering, are there to instruct the "rocq doc" tool that the bracketed part should be displayed as Rocq code rather than running text.)</seg>
+<seg id="24" kind="p">The second and third <c1>Notation</c1> declarations above introduce the standard square-bracket notation for lists; the right-hand side of the third one illustrates Rocq's syntax for declaring n-ary notations and translating them to nested sequences of binary constructors.</seg>
+<seg id="25" kind="p">Again, don't worry if some of these parsing details are puzzling: all the notations you'll need in this course will be defined for you.</seg>
+<seg id="26" kind="h3">Repeat</seg>
+<seg id="27" kind="p">Next let's look at several functions for constructing and manipulating lists. First is the <c1>repeat</c1> function, which takes a number <c2>n</c2> and a <c3>count</c3> and returns a list of length <c4>count</c4> in which every element is <c5>n</c5>.</seg>
+<code-context>
+Fixpoint repeat (n count : nat) : natlist :=
+
+  match count with
+
+  | O ⇒ nil
+
+  | S count' ⇒ n :: (repeat n count')
+
+  end.
+</code-context>
+<seg id="28" kind="h3">Length</seg>
+<seg id="29" kind="p">The <c1>length</c1> function calculates the length of a list.</seg>
+<code-context>
+Fixpoint length (l:natlist) : nat :=
+
+  match l with
+
+  | nil ⇒ O
+
+  | h :: t ⇒ S (length t)
+
+  end.
+</code-context>
+<seg id="30" kind="h3">Append</seg>
+<seg id="31" kind="p">The <c1>app</c1> function appends (concatenates) two lists.</seg>
+<code-context>
+Fixpoint app (l1 l2 : natlist) : natlist :=
+
+  match l1 with
+
+  | nil    ⇒ l2
+
+  | h :: t ⇒ h :: (app t l2)
+
+  end.
+</code-context>
+<seg id="32" kind="p">Since <c1>app</c1> will be used extensively, it is again convenient to have an infix operator for it.</seg>
+<code-context>
+Notation "x ++ y" := (app x y)
+
+                     (right associativity, at level 60).
+
+Example test_app1:             [1;2;3] ++ [4;5] = [1;2;3;4;5].
+
+Proof. reflexivity. Qed.
+
+Example test_app2:             nil ++ [4;5] = [4;5].
+
+Proof. reflexivity. Qed.
+
+Example test_app3:             [1;2;3] ++ nil = [1;2;3].
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="33" kind="h3">Head and Tail</seg>
+<seg id="34" kind="p">Here are two more handy functions for working with lists. The <c1>hd</c1> function returns the first element (the "head") of the list, while <c2>tl</c2> returns everything but the first element (the "tail"). Since the empty list has no first element, we pass a default value to be returned in that case.</seg>
+<code-context>
+Definition hd (default : nat) (l : natlist) : nat :=
+
+  match l with
+
+  | nil ⇒ default
+
+  | h :: t ⇒ h
+
+  end.
+
+Definition tl (l : natlist) : natlist :=
+
+  match l with
+
+  | nil ⇒ nil
+
+  | h :: t ⇒ t
+
+  end.
+
+Example test_hd1:             hd 0 [1;2;3] = 1.
+
+Proof. reflexivity. Qed.
+
+Example test_hd2:             hd 0 [] = 0.
+
+Proof. reflexivity. Qed.
+
+Example test_tl:              tl [1;2;3] = [2;3].
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="35" kind="h3">Exercises</seg>
+<seg id="37" kind="p">Complete the definitions of <c1>nonzeros</c1>, <c2>oddmembers</c2>, and <c3>countoddmembers</c3> below. Have a look at the tests to understand what these functions should do.</seg>
+<code-context>
+Fixpoint nonzeros (l:natlist) : natlist
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_nonzeros:
+
+  nonzeros [0;1;0;2;3;0;0] = [1;2;3].
+
+  (* FILL IN HERE *) Admitted.
+
+Fixpoint oddmembers (l:natlist) : natlist
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_oddmembers:
+
+  oddmembers [0;1;0;2;3;0;0] = [1;3].
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="39" kind="p">For the next problem, <c1>countoddmembers</c1>, we're giving you a header that uses the keyword <c2>Definition</c2> instead of <c3>Fixpoint</c3>. The point of stating the question this way is to encourage you to implement the function by using already-defined functions, rather than writing your own recursive definition.</seg>
+<code-context>
+Definition countoddmembers (l:natlist) : nat
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_countoddmembers1:
+
+  countoddmembers [1;0;3;1;4;5] = 4.
+
+  (* FILL IN HERE *) Admitted.
+
+Example test_countoddmembers2:
+
+  countoddmembers [0;2;4] = 0.
+
+  (* FILL IN HERE *) Admitted.
+
+Example test_countoddmembers3:
+
+  countoddmembers nil = 0.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="41" kind="p">Complete the following definition of <c1>alternate</c1>, which interleaves two lists into one, alternating between elements taken from the first list and elements from the second. See the tests below for more specific examples.</seg>
+<seg id="42" kind="p">Hint: there are natural ways of writing <c1>alternate</c1> that fail to satisfy Rocq's requirement that all <c2>Fixpoint</c2> definitions be <i>structurally recursive</i>, as mentioned in <c3>Basics</c3>. If you encounter this difficulty, consider pattern matching against both lists at the same time with the "multiple pattern" syntax we've seen before.</seg>
+<code-context>
+Fixpoint alternate (l1 l2 : natlist) : natlist
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_alternate1:
+
+  alternate [1;2;3] [4;5;6] = [1;4;2;5;3;6].
+
+  (* FILL IN HERE *) Admitted.
+
+Example test_alternate2:
+
+  alternate [1] [4;5;6] = [1;4;5;6].
+
+  (* FILL IN HERE *) Admitted.
+
+Example test_alternate3:
+
+  alternate [1;2;3] [4] = [1;4;2;3].
+
+  (* FILL IN HERE *) Admitted.
+
+Example test_alternate4:
+
+  alternate [] [20;30] = [20;30].
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="43" kind="h3">Bags via Lists</seg>
+<seg id="44" kind="p">A <c1>bag</c1> (or <c2>multiset</c2>) is like a set, except that each element can appear multiple times rather than just once. One way of representating a bag of numbers is as a list.</seg>
+<code-context>
+Definition bag := natlist.
+</code-context>
+<seg id="46" kind="p">Complete the following definitions for the functions <c1>count</c1>, <c2>sum</c2>, <c3>add</c3>, and <c4>member</c4> for bags.</seg>
+<code-context>
+Fixpoint count (v : nat) (s : bag) : nat
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="47" kind="p">All these proofs can be completed with <c1>reflexivity</c1>.</seg>
+<code-context>
+Example test_count1:              count 1 [1;2;3;1;4;1] = 3.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_count2:              count 6 [1;2;3;1;4;1] = 0.
+
+ (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="48" kind="p">Multiset <c1>sum</c1> is similar to set <c2>union</c2>: <c3>sum a b</c3> contains all the elements of <c4>a</c4> and those of <c5>b</c5>. (Mathematicians usually define <c6>union</c6> on multisets a little bit differently -- using max instead of sum -- which is why we don't call this operation <c7>union</c7>.)</seg>
+<seg id="49" kind="p">We've deliberately given you a header that does not give explicit names to the arguments. Implement <c1>sum</c1> in terms of an already-defined function, without changing the header.</seg>
+<code-context>
+Definition sum : bag → bag → bag
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_sum1:              count 1 (sum [1;2;3] [1;4;1]) = 3.
+
+ (* FILL IN HERE *) Admitted.
+
+Definition add (v : nat) (s : bag) : bag
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_add1:                count 1 (add 1 [1;4;1]) = 3.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_add2:                count 5 (add 1 [1;4;1]) = 0.
+
+ (* FILL IN HERE *) Admitted.
+
+Fixpoint member (v : nat) (s : bag) : bool
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_member1:             member 1 [1;4;1] = true.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_member2:             member 2 [1;4;1] = false.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="51" kind="p">Here are some more <c1>bag</c1> functions for you to practice with.</seg>
+</chunk>

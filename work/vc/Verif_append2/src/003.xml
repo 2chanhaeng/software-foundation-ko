@@ -1,0 +1,122 @@
+<chunk chapter="vc/Verif_append2" n="3" of="3">
+<seg id="81" kind="h2">Comparison and connection: <c1>lseg</c1> vs. <c2>wlseg</c2></seg>
+<seg id="82" kind="p">We have demonstrated two different approaches to define a separation logic predicate for list segments. In <c1>Verif_append1</c1> we define it using recursive definition over the list. In this chapter, we use a quantifed magic wand expression. It is natural to ask: what is the relation between <c2>lseg</c2> and <c3>wlseg</c3>? Are they equivalent to each other? They following theorems can offer a brief answer.</seg>
+<seg id="83" kind="p">First of all, recursive defined <c1>lseg</c1> is a logically stronger predicate than <c2>wlseg</c2>.</seg>
+<code-context>
+Lemma lseg2wlseg: ∀ s x y, lseg s x y |-- wlseg s x y.
+
+Proof.
+
+  intros.
+
+  unfold wlseg.
+
+  apply allp_right; intros tail.
+
+  rewrite &lt;- wand_sepcon_adjoint.
+
+  sep_apply (lseg_list s tail x y).
+
+  apply derives_refl.
+
+Qed.
+</code-context>
+<seg id="84" kind="p">In some special cases, <c1>wlseg</c1> derives <c2>lseg</c2> as well.</seg>
+<code-context>
+Lemma wlseg2lseg_nullval: ∀ s x, wlseg s x nullval |-- lseg s x nullval.
+
+Proof.
+
+  intros.
+
+  unfold wlseg.
+
+  apply allp_left with (@nil val).
+
+  unfold listrep at 1.
+
+  rewrite prop_true_andp by auto.
+
+  entailer!.
+
+  rewrite app_nil_r.
+</code-context>
+<seg id="85" kind="p">The proof goal now has the form: a wand expression derives some wand-free assertion. Usually, this is a tough task because there is no good way to eliminate magic wand on left side. But this proof goal is special. We can add an extra separating conjunct <c1>emp</c1> to the left side and use <c2>modus_ponens_wand</c2> to eliminate wand.</seg>
+<code-context>
+  rewrite &lt;- (emp_sepcon (emp −∗ listrep s x)).
+
+  sep_apply (modus_ponens_wand emp (listrep s x)).
+</code-context>
+<seg id="86" kind="p">Then, easy!</seg>
+<code-context>
+  apply listrep2lseg.
+
+Qed.
+</code-context>
+<seg id="87" kind="p">Combining these two lemmas above together, we know that <c1>wlseg</c1>-to-null equals <c2>lseg</c2>.</seg>
+<code-context>
+Lemma wlseg_nullval: ∀ s x, wlseg s x nullval = lseg s x nullval.
+
+Proof.
+
+  intros.
+
+  apply pred_ext.
+
+  + apply wlseg2lseg_nullval.
+
+  + apply lseg2wlseg.
+
+Qed.
+
+Corollary wlseg_listrep_equiv: ∀ s x, wlseg s x nullval = listrep s x.
+
+Proof.
+
+  intros.
+
+  rewrite wlseg_nullval, lseg_listrep_equiv.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="88" kind="p">However, <c1>wlseg</c1> does not derive <c2>lseg</c2> in general. As mentioned above, to eliminate magic wand on the left side is hard. When <c3>y ≠ nullval</c3>, we cannot instantiate the universally quantified variable <c4>tail</c4> inside <c5>(wlseg s x y)</c5> to get the form <c6>emp −∗ _</c6>. The following is a counterexample of the general entailment from <c7>wlseg</c7> to <c8>lseg</c8>. On one hand, it is obvious that <c9>data_at_ Tsh t_list y ⊢/- lseg [a] x y</c9>. On the other hand, <c10>data_at_ Tsh t_list y |-- wlseg [a] x y</c10>. See the following theorem:</seg>
+<code-context>
+Lemma wlseg_weird: ∀ a x y,
+
+  data_at_ Tsh t_list y |-- wlseg [a] x y.
+
+Proof.
+
+  intros.
+
+  unfold wlseg.
+
+  apply allp_right; intros s.
+
+  rewrite &lt;- wand_sepcon_adjoint.
+
+  destruct s.
+
+  + unfold listrep at 1.
+
+    entailer!.
+
+    destruct H as [H _].
+
+    contradiction.
+
+  + unfold listrep at 1; fold listrep.
+
+    Intros u.
+
+    sep_apply (data_at_conflict Tsh t_list (default_val t_list) (v, u) y); auto.
+
+    entailer!.
+
+Qed.
+
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

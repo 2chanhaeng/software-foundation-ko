@@ -1,0 +1,1292 @@
+<main>
+
+<h1 class="libtitle">PE<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="code">
+
+<span class="comment"><sfseg n="2"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p></div>
+<div class="code">
+
+<span class="k">From</span> <span class="v">PLF</span> <span class="k">Require</span> <span class="k">Import</span> Maps.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Bool.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Arith.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> EqNat.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> PeanoNat. <span class="k">Import</span> Nat.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Lia.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> FunctionalExtensionality.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> List.<br />
+<span class="k">Import</span> ListNotations.<br /><hr class="doublespaceincode" />
+<span class="k">Set</span> <span class="v">Warnings</span> "-parsing".<br />
+<span class="k">From</span> <span class="v">PLF</span> <span class="k">Require</span> <span class="k">Import</span> Smallstep.<br />
+<span class="k">From</span> <span class="v">PLF</span> <span class="k">Require</span> <span class="k">Import</span> Imp.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab540"><sfseg n="5"></sfseg></h1><p><sfseg n="6"></sfseg></p><h2 class="section" id="lab541"><sfseg n="7"></sfseg></h2><p><sfseg n="8"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">pe_state</span> := <span class="t">list</span> (<span class="t">string</span> × <span class="t">nat</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="9"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_lookup</span> (pe_st : <span class="d">pe_state</span>) (V:<span class="t">string</span>) : <span class="t">option</span> <span class="t">nat</span> :=<br />
+  <span class="k">match</span> <span class="v">pe_st</span> <span class="k">with</span><br />
+  | [] ⇒ <span class="c">None</span><br />
+  | (<span class="v">V'</span>,<span class="v">n'</span>)::<span class="v">pe_st</span> ⇒ <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V'</span> <span class="k">then</span> <span class="c">Some</span> <span class="v">n'</span><br />
+                      <span class="k">else</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">empty_pe_state</span> : <span class="d">pe_state</span> := [].<br />
+</div>
+
+<div class="doc"><p><sfseg n="11"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Tactic Notation</span> "compare" <span class="v">ident</span>(<span class="v">i</span>) <span class="v">ident</span>(<span class="v">j</span>) :=<br />
+  <span class="k">let</span> <span class="v">H</span> := fresh "Heq" <span class="v">i</span> <span class="v">j</span> <span class="k">in</span><br />
+  destruct (<span class="d">String.eqb_spec</span> <span class="v">i</span> <span class="v">j</span>) <span class="k">as</span> [<span class="v">H</span>|<span class="v">H</span>];<br />
+  [ subst <span class="v">j</span> | ].<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_domain</span>: <span class="k">∀</span> pe_st V n,<br />
+  <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span> = <span class="c">Some</span> <span class="v">n</span> →<br />
+  <span class="d">In</span> <span class="v">V</span> (<span class="d">map</span> (@<span class="d">fst</span> <span class="v">_</span> <span class="v">_</span>) <span class="v">pe_st</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span> <span class="v">H</span>. induction <span class="v">pe_st</span> <span class="k">as</span> [| [<span class="v">V'</span> <span class="v">n'</span>] <span class="v">pe_st</span>].<br />
+  - <span class="comment">(* <span class="inlinecode"></span> *)</span> inversion <span class="v">H</span>.<br />
+  - <span class="comment">(* :: *)</span> simpl <span class="k">in</span> <span class="v">H</span>. simpl. <span class="v">compare</span> <span class="v">V</span> <span class="v">V'</span>; auto. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Print</span> <span class="v">In</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> <span class="d">filter_In</span>.<br />
+<span class="comment"><sfseg n="15"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">inb</span> {A : <span class="k">Type</span>} (eqb : <span class="v">A</span> → <span class="v">A</span> → <span class="t">bool</span>) (a : <span class="v">A</span>) (l : <span class="t">list</span> <span class="v">A</span>) :=<br />
+  <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+  | [] ⇒ false<br />
+  | <span class="v">a'</span>::<span class="v">l'</span> ⇒ <span class="v">eqb</span> <span class="v">a</span> <span class="v">a'</span> || <span class="d">inb</span> <span class="v">eqb</span> <span class="v">a</span> <span class="v">l'</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">inbP</span> : <span class="k">∀</span> A : <span class="k">Type</span>, <span class="k">∀</span> eqb : <span class="v">A</span>→<span class="v">A</span>→<span class="t">bool</span>,<br />
+  (<span class="k">∀</span> a<sub>1</sub> a<sub>2</sub>, <span class="t">reflect</span> (<span class="v">a<sub>1</sub></span> = <span class="v">a<sub>2</sub></span>) (<span class="v">eqb</span> <span class="v">a<sub>1</sub></span> <span class="v">a<sub>2</sub></span>)) →<br />
+  <span class="k">∀</span> a l, <span class="t">reflect</span> (<span class="d">In</span> <span class="v">a</span> <span class="v">l</span>) (<span class="d">inb</span> <span class="v">eqb</span> <span class="v">a</span> <span class="v">l</span>).<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">A</span> <span class="v">eqb</span> <span class="v">beqP</span> <span class="v">a</span> <span class="v">l</span>.<br />
+  induction <span class="v">l</span> <span class="k">as</span> [|<span class="v">a'</span> <span class="v">l'</span> <span class="v">IH</span>].<br />
+  - constructor. intros [].<br />
+  - simpl. destruct (<span class="v">beqP</span> <span class="v">a</span> <span class="v">a'</span>).<br />
+    + subst. constructor. left. reflexivity.<br />
+    + simpl. destruct <span class="v">IH</span>; constructor.<br />
+      × right. trivial.<br />
+      × intros [<span class="v">H<sub>1</sub></span> | <span class="v">H<sub>2</sub></span>]; congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab542"><sfseg n="18"></sfseg></h2><p><sfseg n="19"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_aexp</span> (pe_st : <span class="d">pe_state</span>) (a : <span class="t">aexp</span>) : <span class="t">aexp</span> :=<br />
+  <span class="k">match</span> <span class="v">a</span> <span class="k">with</span><br />
+  | <span class="c">ANum</span> <span class="v">n</span> ⇒ <span class="c">ANum</span> <span class="v">n</span><br />
+  | <span class="c">AId</span> <span class="v">i</span> ⇒ <span class="k">match</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">i</span> <span class="k">with</span> <span class="comment"><sfseg n="20"></sfseg></span><br />
+             | <span class="c">Some</span> <span class="v">n</span> ⇒ <span class="c">ANum</span> <span class="v">n</span><br />
+             | <span class="c">None</span> ⇒ <span class="c">AId</span> <span class="v">i</span><br />
+             <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> + <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="c">ANum</span> (<span class="v">n<sub>1</sub></span> + <span class="v">n<sub>2</sub></span>)<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> + <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> - <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="c">ANum</span> (<span class="v">n<sub>1</sub></span> - <span class="v">n<sub>2</sub></span>)<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> - <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> × <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="c">ANum</span> (<span class="v">n<sub>1</sub></span> × <span class="v">n<sub>2</sub></span>)<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> × <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">test_pe_aexp1</span>:<br />
+  <span class="d">pe_aexp</span> [(<span class="d">X</span>,3)] &lt;{<span class="d">X</span> + 1 + <span class="d">Y</span>}&gt;<br />
+  = &lt;{4 + <span class="d">Y</span>}&gt;.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Example</span> <span class="d">text_pe_aexp2</span>:<br />
+  <span class="d">pe_aexp</span> [(<span class="d">Y</span>,3)] &lt;{<span class="d">X</span> + 1 + <span class="d">Y</span>}&gt;<br />
+  = &lt;{<span class="d">X</span> + 1 + 3}&gt;.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><p><sfseg n="22"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">pe_consistent</span> (st:<span class="d">state</span>) (pe_st:<span class="d">pe_state</span>) :=<br />
+  <span class="k">∀</span> V n, <span class="c">Some</span> <span class="v">n</span> = <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span> → <span class="v">st</span> <span class="v">V</span> = <span class="v">n</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_aexp_correct_weak</span>: <span class="k">∀</span> st pe_st, <span class="d">pe_consistent</span> <span class="v">st</span> <span class="v">pe_st</span> →<br />
+  <span class="k">∀</span> a, <span class="d">aeval</span> <span class="v">st</span> <span class="v">a</span> = <span class="d">aeval</span> <span class="v">st</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a</span>).<br />
+<span class="k">Proof</span>. unfold <span class="d">pe_consistent</span>. intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">H</span> <span class="v">a</span>.<br />
+  induction <span class="v">a</span>; simpl;<br />
+    try reflexivity;<br />
+    try (destruct (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>);<br />
+         destruct (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>);<br />
+         rewrite <span class="v">IHa1</span>; rewrite <span class="v">IHa2</span>; reflexivity).<br />
+  <span class="comment"><sfseg n="23"></sfseg></span><br />
+  - <span class="comment"><sfseg n="24"></sfseg></span><br />
+    <span class="v">remember</span> (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">x</span>) <span class="k">as</span> <span class="v">l</span>. destruct <span class="v">l</span>.<br />
+    + <span class="comment"><sfseg n="25"></sfseg></span> rewrite <span class="v">H</span> <span class="k">with</span> (<span class="v">n</span>:=<span class="v">n</span>) by apply <span class="v">Heql</span>. reflexivity.<br />
+    + <span class="comment"><sfseg n="26"></sfseg></span> reflexivity.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="27"></sfseg></p><p><sfseg n="28"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_update</span> (st:<span class="d">state</span>) (pe_st:<span class="d">pe_state</span>) : <span class="d">state</span> :=<br />
+  <span class="k">match</span> <span class="v">pe_st</span> <span class="k">with</span><br />
+  | [] ⇒ <span class="v">st</span><br />
+  | (<span class="v">V</span>,<span class="v">n</span>)::<span class="v">pe_st</span> ⇒ <span class="d">t_update</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">V</span> <span class="v">n</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">test_pe_update</span>:<br />
+  <span class="d">pe_update</span> (<span class="d">Y</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 1) [(<span class="d">X</span>,3);(<span class="d">Z</span>,2)]<br />
+  = (<span class="d">X</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 3 ; <span class="d">Z</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 2 ; <span class="d">Y</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 1).<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><p><sfseg n="29"></sfseg></p></div>
+<div class="code">
+
+<span class="comment"><sfseg n="30"></sfseg></span><br />
+<span class="k">Theorem</span> <span class="d">false_eqb_string</span> : <span class="k">∀</span> x y : <span class="t">string</span>,<br />
+   <span class="v">x</span> ≠ <span class="v">y</span> → <span class="d">String.eqb</span> <span class="v">x</span> <span class="v">y</span> = false.<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">x</span> <span class="v">y</span>. rewrite <span class="d">String.eqb_neq</span>.<br />
+  intros <span class="v">H</span>. apply <span class="v">H</span>. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_update_correct</span>: <span class="k">∀</span> st pe_st V<sub>0</sub>,<br />
+  <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> <span class="v">V<sub>0</sub></span> =<br />
+  <span class="k">match</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V<sub>0</sub></span> <span class="k">with</span><br />
+  | <span class="c">Some</span> <span class="v">n</span> ⇒ <span class="v">n</span><br />
+  | <span class="c">None</span> ⇒ <span class="v">st</span> <span class="v">V<sub>0</sub></span><br />
+  <span class="k">end</span>.<br />
+<span class="k">Proof</span>. intros. induction <span class="v">pe_st</span> <span class="k">as</span> [| [<span class="v">V</span> <span class="v">n</span>] <span class="v">pe_st</span>]. reflexivity.<br />
+  simpl <span class="k">in</span> ×. unfold <span class="d">t_update</span>.<br />
+  <span class="v">compare</span> <span class="v">V<sub>0</sub></span> <span class="v">V</span>; auto. rewrite <span class="d">String.eqb_refl</span>; auto. rewrite <span class="d">false_eqb_string</span>; auto. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="31"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">pe_update_consistent</span>: <span class="k">∀</span> st pe_st,<br />
+  <span class="d">pe_consistent</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">pe_st</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span> <span class="v">H</span>. rewrite <span class="d">pe_update_correct</span>.<br />
+  destruct (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span>); inversion <span class="v">H</span>. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_consistent_update</span>: <span class="k">∀</span> st pe_st,<br />
+  <span class="d">pe_consistent</span> <span class="v">st</span> <span class="v">pe_st</span> → <span class="k">∀</span> V, <span class="v">st</span> <span class="v">V</span> = <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> <span class="v">V</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">H</span> <span class="v">V</span>. rewrite <span class="d">pe_update_correct</span>.<br />
+  <span class="v">remember</span> (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span>) <span class="k">as</span> <span class="v">l</span>. destruct <span class="v">l</span>; auto. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="32"></sfseg></p><p><sfseg n="33"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">pe_aexp_correct</span>: <span class="k">∀</span> (pe_st:<span class="d">pe_state</span>) (a:<span class="t">aexp</span>) (st:<span class="d">state</span>),<br />
+  <span class="d">aeval</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">a</span> = <span class="d">aeval</span> <span class="v">st</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a</span>).<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">pe_st</span> <span class="v">a</span> <span class="v">st</span>.<br />
+  induction <span class="v">a</span>; simpl;<br />
+    try reflexivity;<br />
+    try (destruct (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>);<br />
+         destruct (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>);<br />
+         rewrite <span class="v">IHa1</span>; rewrite <span class="v">IHa2</span>; reflexivity).<br />
+  <span class="comment"><sfseg n="34"></sfseg></span><br />
+  rewrite <span class="d">pe_update_correct</span>. destruct (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">x</span>); reflexivity.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab543"><sfseg n="35"></sfseg></h2><p><sfseg n="36"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_bexp</span> (pe_st : <span class="d">pe_state</span>) (b : <span class="t">bexp</span>) : <span class="t">bexp</span> :=<br />
+  <span class="k">match</span> <span class="v">b</span> <span class="k">with</span><br />
+  | &lt;{ true }&gt;        ⇒ &lt;{ true }&gt;<br />
+  | &lt;{ false }&gt;      ⇒ &lt;{ false }&gt;<br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> = <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="k">if</span> <span class="v">n<sub>1</sub></span> =? <span class="v">n<sub>2</sub></span> <span class="k">then</span> &lt;{ true }&gt; <span class="k">else</span> &lt;{ false }&gt;<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> = <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> ≠ <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="k">if</span> <span class="d">negb</span> (<span class="v">n<sub>1</sub></span> =? <span class="v">n<sub>2</sub></span>) <span class="k">then</span> &lt;{ true }&gt; <span class="k">else</span> &lt;{ false }&gt;<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> ≠ <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> ≤ <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="k">if</span> <span class="v">n<sub>1</sub></span> &lt;=? <span class="v">n<sub>2</sub></span> <span class="k">then</span> &lt;{ true }&gt; <span class="k">else</span> &lt;{ false }&gt;<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> ≤ <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">a<sub>1</sub></span> &gt; <span class="v">a<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>, <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">with</span><br />
+      | (<span class="c">ANum</span> <span class="v">n<sub>1</sub></span>, <span class="c">ANum</span> <span class="v">n<sub>2</sub></span>) ⇒ <span class="k">if</span> <span class="v">n<sub>1</sub></span> &lt;=? <span class="v">n<sub>2</sub></span> <span class="k">then</span> &lt;{ false }&gt; <span class="k">else</span> &lt;{ true }&gt;<br />
+      | (<span class="v">a<sub>1</sub>'</span>, <span class="v">a<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">a<sub>1</sub>'</span> &gt; <span class="v">a<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ ¬ <span class="v">b<sub>1</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span>) <span class="k">with</span><br />
+      | &lt;{ true }&gt; ⇒ &lt;{ false }&gt;<br />
+      | &lt;{ false }&gt; ⇒ &lt;{ true }&gt;<br />
+      | <span class="v">b<sub>1</sub>'</span> ⇒ &lt;{ ¬ <span class="v">b<sub>1</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  | &lt;{ <span class="v">b<sub>1</sub></span> &amp;&amp; <span class="v">b<sub>2</sub></span> }&gt; ⇒<br />
+      <span class="k">match</span> (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span>, <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>2</sub></span>) <span class="k">with</span><br />
+      | (&lt;{ true }&gt;, &lt;{ true }&gt;) ⇒ &lt;{ true }&gt;<br />
+      | (&lt;{ true }&gt;, &lt;{ false }&gt;) ⇒ &lt;{ false }&gt;<br />
+      | (&lt;{ false }&gt;, &lt;{ true }&gt;) ⇒ &lt;{ false }&gt;<br />
+      | (&lt;{ false }&gt;, &lt;{ false }&gt;) ⇒ &lt;{ false }&gt;<br />
+      | (<span class="v">b<sub>1</sub>'</span>, <span class="v">b<sub>2</sub>'</span>) ⇒ &lt;{ <span class="v">b<sub>1</sub>'</span> &amp;&amp; <span class="v">b<sub>2</sub>'</span> }&gt;<br />
+      <span class="k">end</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">test_pe_bexp1</span>:<br />
+  <span class="d">pe_bexp</span> [(<span class="d">X</span>,3)] &lt;{¬(<span class="d">X</span> ≤ 3)}&gt;<br />
+  = &lt;{ false }&gt;.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Example</span> <span class="d">test_pe_bexp2</span>: <span class="k">∀</span> b:<span class="t">bexp</span>,<br />
+  <span class="v">b</span> = &lt;{ ¬(<span class="d">X</span> ≤ (<span class="d">X</span> + 1)) }&gt; →<br />
+  <span class="d">pe_bexp</span> [] <span class="v">b</span> = <span class="v">b</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">b</span> <span class="v">H</span>. rewrite → <span class="v">H</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="37"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">pe_bexp_correct</span>: <span class="k">∀</span> (pe_st:<span class="d">pe_state</span>) (b:<span class="t">bexp</span>) (st:<span class="d">state</span>),<br />
+  <span class="d">beval</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">b</span> = <span class="d">beval</span> <span class="v">st</span> (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span>).<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">pe_st</span> <span class="v">b</span> <span class="v">st</span>.<br />
+  induction <span class="v">b</span>; simpl;<br />
+    try reflexivity;<br />
+    try (<span class="v">remember</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span>) <span class="k">as</span> <span class="v">a<sub>1</sub>'</span>;<br />
+         <span class="v">remember</span> (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>2</sub></span>) <span class="k">as</span> <span class="v">a<sub>2</sub>'</span>;<br />
+         assert (<span class="v">H<sub>1</sub></span>: <span class="d">aeval</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">a<sub>1</sub></span> = <span class="d">aeval</span> <span class="v">st</span> <span class="v">a<sub>1</sub>'</span>);<br />
+         assert (<span class="v">H<sub>2</sub></span>: <span class="d">aeval</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">a<sub>2</sub></span> = <span class="d">aeval</span> <span class="v">st</span> <span class="v">a<sub>2</sub>'</span>);<br />
+           try (subst; apply <span class="d">pe_aexp_correct</span>);<br />
+         destruct <span class="v">a<sub>1</sub>'</span>; destruct <span class="v">a<sub>2</sub>'</span>; rewrite <span class="v">H<sub>1</sub></span>; rewrite <span class="v">H<sub>2</sub></span>;<br />
+         simpl; try destruct (<span class="v">n</span> =? <span class="v">n<sub>0</sub></span>);<br />
+         try destruct (<span class="v">n</span> &lt;=? <span class="v">n<sub>0</sub></span>); reflexivity);<br />
+    try (destruct (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span>); rewrite <span class="v">IHb</span>; reflexivity);<br />
+    try (destruct (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span>);<br />
+         destruct (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>2</sub></span>);<br />
+         rewrite <span class="v">IHb1</span>; rewrite <span class="v">IHb2</span>; reflexivity).<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab544"><sfseg n="38"></sfseg></h1><p><sfseg n="39"></sfseg></p><p><sfseg n="40"></sfseg></p><p><sfseg n="41"></sfseg></p><p><sfseg n="42"></sfseg></p><h2 class="section" id="lab545"><sfseg n="43"></sfseg></h2><p><sfseg n="44"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_remove</span> (pe_st:<span class="d">pe_state</span>) (V:<span class="t">string</span>) : <span class="d">pe_state</span> :=<br />
+  <span class="k">match</span> <span class="v">pe_st</span> <span class="k">with</span><br />
+  | [] ⇒ []<br />
+  | (<span class="v">V'</span>,<span class="v">n'</span>)::<span class="v">pe_st</span> ⇒ <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V'</span> <span class="k">then</span> <span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">V</span><br />
+                      <span class="k">else</span> (<span class="v">V'</span>,<span class="v">n'</span>) :: <span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">V</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_remove_correct</span>: <span class="k">∀</span> pe_st V V<sub>0</sub>,<br />
+  <span class="d">pe_lookup</span> (<span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">V</span>) <span class="v">V<sub>0</sub></span><br />
+  = <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span> <span class="k">then</span> <span class="c">None</span> <span class="k">else</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V<sub>0</sub></span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>. induction <span class="v">pe_st</span> <span class="k">as</span> [| [<span class="v">V'</span> <span class="v">n'</span>] <span class="v">pe_st</span>].<br />
+  - <span class="comment">(* <span class="inlinecode"></span> *)</span> destruct (<span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>); reflexivity.<br />
+  - <span class="comment">(* :: *)</span> simpl. <span class="v">compare</span> <span class="v">V</span> <span class="v">V'</span>.<br />
+    + <span class="comment"><sfseg n="45"></sfseg></span> rewrite <span class="v">IHpe_st</span>.<br />
+      destruct (<span class="d">String.eqb_spec</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>). reflexivity.<br />
+      rewrite <span class="d">false_eqb_string</span>; auto.<br />
+    + <span class="comment"><sfseg n="46"></sfseg></span> simpl. <span class="v">compare</span> <span class="v">V<sub>0</sub></span> <span class="v">V'</span>.<br />
+      × <span class="comment"><sfseg n="45"></sfseg></span> rewrite <span class="d">false_eqb_string</span>; auto.<br />
+      × <span class="comment"><sfseg n="46"></sfseg></span> rewrite <span class="v">IHpe_st</span>. reflexivity.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">pe_add</span> (pe_st:<span class="d">pe_state</span>) (V:<span class="t">string</span>) (n:<span class="t">nat</span>) : <span class="d">pe_state</span> :=<br />
+  (<span class="v">V</span>,<span class="v">n</span>) :: <span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">V</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_add_correct</span>: <span class="k">∀</span> pe_st V n V<sub>0</sub>,<br />
+  <span class="d">pe_lookup</span> (<span class="d">pe_add</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span>) <span class="v">V<sub>0</sub></span><br />
+  = <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span> <span class="k">then</span> <span class="c">Some</span> <span class="v">n</span> <span class="k">else</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V<sub>0</sub></span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span> <span class="v">V<sub>0</sub></span>. unfold <span class="d">pe_add</span>. simpl.<br />
+  <span class="v">compare</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>.<br />
+  - <span class="comment"><sfseg n="45"></sfseg></span> rewrite <span class="d">String.eqb_refl</span>; auto.<br />
+  - <span class="comment"><sfseg n="46"></sfseg></span> rewrite <span class="d">pe_remove_correct</span>.<br />
+    repeat rewrite <span class="d">false_eqb_string</span>; auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="47"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">pe_update_update_remove</span>: <span class="k">∀</span> st pe_st V n,<br />
+  <span class="d">t_update</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">V</span> <span class="v">n</span> =<br />
+  <span class="d">pe_update</span> (<span class="d">t_update</span> <span class="v">st</span> <span class="v">V</span> <span class="v">n</span>) (<span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">V</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span>. apply <span class="d">functional_extensionality</span>.<br />
+  intros <span class="v">V<sub>0</sub></span>. unfold <span class="d">t_update</span>. rewrite !<span class="d">pe_update_correct</span>.<br />
+  rewrite <span class="d">pe_remove_correct</span>. destruct (<span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>); reflexivity.<br />
+  <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_update_update_add</span>: <span class="k">∀</span> st pe_st V n,<br />
+  <span class="d">t_update</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">V</span> <span class="v">n</span> =<br />
+  <span class="d">pe_update</span> <span class="v">st</span> (<span class="d">pe_add</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="v">n</span>. apply <span class="d">functional_extensionality</span>. intros <span class="v">V<sub>0</sub></span>.<br />
+  unfold <span class="d">t_update</span>. rewrite !<span class="d">pe_update_correct</span>. rewrite <span class="d">pe_add_correct</span>.<br />
+  destruct (<span class="d">String.eqb</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>); reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab546"><sfseg n="48"></sfseg></h2><p><sfseg n="49"></sfseg></p><p><sfseg n="50"></sfseg></p><p><sfseg n="51"></sfseg></p><p><sfseg n="52"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">pe_disagree_at</span> (pe_st<sub>1</sub> pe_st<sub>2</sub> : <span class="d">pe_state</span>) (V:<span class="t">string</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">match</span> <span class="d">pe_lookup</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">V</span>, <span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span> <span class="k">with</span><br />
+  | <span class="c">Some</span> <span class="v">x</span>, <span class="c">Some</span> <span class="v">y</span> ⇒ <span class="d">negb</span> (<span class="v">x</span> =? <span class="v">y</span>)<br />
+  | <span class="c">None</span>, <span class="c">None</span> ⇒ false<br />
+  | <span class="v">_</span>, <span class="v">_</span> ⇒ true<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_disagree_domain</span>: <span class="k">∀</span> (pe_st<sub>1</sub> pe_st<sub>2</sub> : <span class="d">pe_state</span>) (V:<span class="t">string</span>),<br />
+  true = <span class="d">pe_disagree_at</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span> →<br />
+  <span class="d">In</span> <span class="v">V</span> (<span class="d">map</span> (@<span class="d">fst</span> <span class="v">_</span> <span class="v">_</span>) <span class="v">pe_st<sub>1</sub></span> ++ <span class="d">map</span> (@<span class="d">fst</span> <span class="v">_</span> <span class="v">_</span>) <span class="v">pe_st<sub>2</sub></span>).<br />
+<span class="k">Proof</span>. unfold <span class="d">pe_disagree_at</span>. intros <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span> <span class="v">H</span>.<br />
+  apply <span class="d">in_app_iff</span>.<br />
+  <span class="v">remember</span> (<span class="d">pe_lookup</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">V</span>) <span class="k">as</span> <span class="v">lookup1</span>.<br />
+  destruct <span class="v">lookup1</span> <span class="k">as</span> [<span class="v">n<sub>1</sub></span>|]. left. apply <span class="d">pe_domain</span> <span class="k">with</span> <span class="v">n<sub>1</sub></span>. auto.<br />
+  <span class="v">remember</span> (<span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>) <span class="k">as</span> <span class="v">lookup2</span>.<br />
+  destruct <span class="v">lookup2</span> <span class="k">as</span> [<span class="v">n<sub>2</sub></span>|]. right. apply <span class="d">pe_domain</span> <span class="k">with</span> <span class="v">n<sub>2</sub></span>. auto.<br />
+  inversion <span class="v">H</span>. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="53"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_unique</span> (l : <span class="t">list</span> <span class="t">string</span>) : <span class="t">list</span> <span class="t">string</span> :=<br />
+  <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+  | [] ⇒ []<br />
+  | <span class="v">x</span>::<span class="v">l</span> ⇒<br />
+      <span class="v">x</span> :: <span class="d">filter</span> (<span class="k">fun</span> y ⇒ <span class="k">if</span> <span class="d">String.eqb</span> <span class="v">x</span> <span class="v">y</span> <span class="k">then</span> false <span class="k">else</span> true) (<span class="d">pe_unique</span> <span class="v">l</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_unique_correct</span>: <span class="k">∀</span> l x,<br />
+  <span class="d">In</span> <span class="v">x</span> <span class="v">l</span> ↔ <span class="d">In</span> <span class="v">x</span> (<span class="d">pe_unique</span> <span class="v">l</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">l</span> <span class="v">x</span>. induction <span class="v">l</span> <span class="k">as</span> [| <span class="v">h</span> <span class="v">t</span>]. reflexivity.<br />
+  simpl <span class="k">in</span> ×. split.<br />
+  - <span class="comment">(* <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> *)</span><br />
+    intros. inversion <span class="v">H</span>; clear <span class="v">H</span>.<br />
+      left. assumption.<br />
+      destruct (<span class="d">String.eqb_spec</span> <span class="v">h</span> <span class="v">x</span>).<br />
+         left. assumption.<br />
+         right. apply <span class="d">filter_In</span>. split.<br />
+           apply <span class="v">IHt</span>. assumption.<br />
+           rewrite <span class="d">false_eqb_string</span>; auto.<br />
+  - <span class="comment">(* &lt;- *)</span><br />
+    intros. inversion <span class="v">H</span>; clear <span class="v">H</span>.<br />
+       left. assumption.<br />
+       apply <span class="d">filter_In</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>. inversion <span class="v">H<sub>0</sub></span>. right. apply <span class="v">IHt</span>. assumption.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">pe_compare</span> (pe_st<sub>1</sub> pe_st<sub>2</sub> : <span class="d">pe_state</span>) : <span class="t">list</span> <span class="t">string</span> :=<br />
+  <span class="d">pe_unique</span> (<span class="d">filter</span> (<span class="d">pe_disagree_at</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)<br />
+    (<span class="d">map</span> (@<span class="d">fst</span> <span class="v">_</span> <span class="v">_</span>) <span class="v">pe_st<sub>1</sub></span> ++ <span class="d">map</span> (@<span class="d">fst</span> <span class="v">_</span> <span class="v">_</span>) <span class="v">pe_st<sub>2</sub></span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_compare_correct</span>: <span class="k">∀</span> pe_st<sub>1</sub> pe_st<sub>2</sub> V,<br />
+  <span class="d">pe_lookup</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">V</span> = <span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span> ↔<br />
+  ¬ <span class="d">In</span> <span class="v">V</span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>).<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>.<br />
+  unfold <span class="d">pe_compare</span>. rewrite &lt;- <span class="d">pe_unique_correct</span>. rewrite <span class="d">filter_In</span>.<br />
+  split; intros <span class="v">Heq</span>.<br />
+  - <span class="comment">(* <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> *)</span><br />
+    intro. destruct <span class="v">H</span>. unfold <span class="d">pe_disagree_at</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>. rewrite <span class="v">Heq</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>.<br />
+    destruct (<span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>).<br />
+    rewrite → <span class="d">eqb_refl</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>. inversion <span class="v">H<sub>0</sub></span>.<br />
+    inversion <span class="v">H<sub>0</sub></span>.<br />
+  - <span class="comment">(* &lt;- *)</span><br />
+    assert (<span class="v">Hagree</span>: <span class="d">pe_disagree_at</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span> = false).<br />
+    { <span class="comment"><sfseg n="54"></sfseg></span><br />
+      <span class="v">remember</span> (<span class="d">pe_disagree_at</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>) <span class="k">as</span> <span class="v">disagree</span>.<br />
+      destruct <span class="v">disagree</span>; [| reflexivity].<br />
+      apply  <span class="d">pe_disagree_domain</span> <span class="k">in</span> <span class="v">Heqdisagree</span>.<br />
+      <span class="v">exfalso</span>. apply <span class="v">Heq</span>. split. assumption. reflexivity. }<br />
+    unfold <span class="d">pe_disagree_at</span> <span class="k">in</span> <span class="v">Hagree</span>.<br />
+    destruct (<span class="d">pe_lookup</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">V</span>) <span class="k">as</span> [<span class="v">n<sub>1</sub></span>|];<br />
+    destruct (<span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>) <span class="k">as</span> [<span class="v">n<sub>2</sub></span>|];<br />
+      try reflexivity; try <span class="v">solve_by_invert</span>.<br />
+    rewrite <span class="d">negb_false_iff</span> <span class="k">in</span> <span class="v">Hagree</span>.<br />
+    apply <span class="d">eqb_eq</span> <span class="k">in</span> <span class="v">Hagree</span>. subst. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="55"></sfseg></p><p><sfseg n="56"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_removes</span> (pe_st:<span class="d">pe_state</span>) (ids : <span class="t">list</span> <span class="t">string</span>) : <span class="d">pe_state</span> :=<br />
+  <span class="k">match</span> <span class="v">ids</span> <span class="k">with</span><br />
+  | [] ⇒ <span class="v">pe_st</span><br />
+  | <span class="v">V</span>::<span class="v">ids</span> ⇒ <span class="d">pe_remove</span> (<span class="d">pe_removes</span> <span class="v">pe_st</span> <span class="v">ids</span>) <span class="v">V</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_removes_correct</span>: <span class="k">∀</span> pe_st ids V,<br />
+  <span class="d">pe_lookup</span> (<span class="d">pe_removes</span> <span class="v">pe_st</span> <span class="v">ids</span>) <span class="v">V</span> =<br />
+  <span class="k">if</span> <span class="d">inb</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">ids</span> <span class="k">then</span> <span class="c">None</span> <span class="k">else</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">ids</span> <span class="v">V</span>. induction <span class="v">ids</span> <span class="k">as</span> [| <span class="v">V'</span> <span class="v">ids</span>]. reflexivity.<br />
+  simpl. rewrite <span class="d">pe_remove_correct</span>. rewrite <span class="v">IHids</span>.<br />
+  <span class="v">compare</span> <span class="v">V'</span> <span class="v">V</span>.<br />
+  - rewrite <span class="d">String.eqb_refl</span>. reflexivity.<br />
+  - rewrite <span class="d">false_eqb_string</span>; try congruence. reflexivity.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_compare_removes</span>: <span class="k">∀</span> pe_st<sub>1</sub> pe_st<sub>2</sub> V,<br />
+  <span class="d">pe_lookup</span> (<span class="d">pe_removes</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)) <span class="v">V</span> =<br />
+  <span class="d">pe_lookup</span> (<span class="d">pe_removes</span> <span class="v">pe_st<sub>2</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)) <span class="v">V</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>. rewrite !<span class="d">pe_removes_correct</span>.<br />
+  destruct (<span class="d">inbP</span> <span class="v">_</span> <span class="v">_</span> <span class="d">String.eqb_spec</span> <span class="v">V</span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)).<br />
+  - reflexivity.<br />
+  - apply <span class="d">pe_compare_correct</span>. auto. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_compare_update</span>: <span class="k">∀</span> pe_st<sub>1</sub> pe_st<sub>2</sub> st,<br />
+  <span class="d">pe_update</span> <span class="v">st</span> (<span class="d">pe_removes</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)) =<br />
+  <span class="d">pe_update</span> <span class="v">st</span> (<span class="d">pe_removes</span> <span class="v">pe_st<sub>2</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)).<br />
+<span class="k">Proof</span>. intros. apply <span class="d">functional_extensionality</span>. intros <span class="v">V</span>.<br />
+  rewrite !<span class="d">pe_update_correct</span>. rewrite <span class="d">pe_compare_removes</span>. reflexivity.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="57"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">assign</span> (pe_st : <span class="d">pe_state</span>) (ids : <span class="t">list</span> <span class="t">string</span>) : <span class="t">com</span> :=<br />
+  <span class="k">match</span> <span class="v">ids</span> <span class="k">with</span><br />
+  | [] ⇒ &lt;{ skip }&gt;<br />
+  | <span class="v">V</span>::<span class="v">ids</span> ⇒ <span class="k">match</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="k">with</span><br />
+              | <span class="c">Some</span> <span class="v">n</span> ⇒ &lt;{ <span class="d">assign</span> <span class="v">pe_st</span> <span class="v">ids</span>; <span class="v">V</span> := <span class="v">n</span> }&gt;<br />
+              | <span class="c">None</span> ⇒ <span class="d">assign</span> <span class="v">pe_st</span> <span class="v">ids</span><br />
+              <span class="k">end</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="58"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">assigned</span> (pe_st:<span class="d">pe_state</span>) (ids : <span class="t">list</span> <span class="t">string</span>) (st:<span class="d">state</span>) : <span class="d">state</span> :=<br />
+  <span class="k">fun</span> V ⇒ <span class="k">if</span> <span class="d">inb</span> <span class="d">String.eqb</span> <span class="v">V</span> <span class="v">ids</span> <span class="k">then</span><br />
+                <span class="k">match</span> <span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span> <span class="k">with</span><br />
+                | <span class="c">Some</span> <span class="v">n</span> ⇒ <span class="v">n</span><br />
+                | <span class="c">None</span> ⇒ <span class="v">st</span> <span class="v">V</span><br />
+                <span class="k">end</span><br />
+           <span class="k">else</span> <span class="v">st</span> <span class="v">V</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">assign_removes</span>: <span class="k">∀</span> pe_st ids st,<br />
+  <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =<br />
+  <span class="d">pe_update</span> (<span class="d">assigned</span> <span class="v">pe_st</span> <span class="v">ids</span> <span class="v">st</span>) (<span class="d">pe_removes</span> <span class="v">pe_st</span> <span class="v">ids</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">ids</span> <span class="v">st</span>. apply <span class="d">functional_extensionality</span>. intros <span class="v">V</span>.<br />
+  rewrite !<span class="d">pe_update_correct</span>. rewrite <span class="d">pe_removes_correct</span>. unfold <span class="d">assigned</span>.<br />
+  destruct (<span class="d">inbP</span> <span class="v">_</span> <span class="v">_</span> <span class="d">String.eqb_spec</span> <span class="v">V</span> <span class="v">ids</span>); destruct (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span>); reflexivity.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">ceval_extensionality</span>: <span class="k">∀</span> c st st<sub>1</sub> st<sub>2</sub>,<br />
+  <span class="v">st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st<sub>1</sub></span> → (<span class="k">∀</span> V, <span class="v">st<sub>1</sub></span> <span class="v">V</span> = <span class="v">st<sub>2</sub></span> <span class="v">V</span>) → <span class="v">st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st<sub>2</sub></span>.<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">st</span> <span class="v">st<sub>1</sub></span> <span class="v">st<sub>2</sub></span> <span class="v">H</span> <span class="v">Heq</span>.<br />
+  apply <span class="d">functional_extensionality</span> <span class="k">in</span> <span class="v">Heq</span>. rewrite &lt;- <span class="v">Heq</span>. apply <span class="v">H</span>. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">eval_assign</span>: <span class="k">∀</span> pe_st ids st,<br />
+  <span class="v">st</span> =[ <span class="d">assign</span> <span class="v">pe_st</span> <span class="v">ids</span> ]=&gt; <span class="d">assigned</span> <span class="v">pe_st</span> <span class="v">ids</span> <span class="v">st</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st</span> <span class="v">ids</span> <span class="v">st</span>. induction <span class="v">ids</span> <span class="k">as</span> [| <span class="v">V</span> <span class="v">ids</span>]; simpl.<br />
+  - <span class="comment">(* <span class="inlinecode"></span> *)</span> eapply <span class="d">ceval_extensionality</span>. apply <span class="c">E_Skip</span>. reflexivity.<br />
+  - <span class="comment"><sfseg n="59"></sfseg></span><br />
+    <span class="v">remember</span> (<span class="d">pe_lookup</span> <span class="v">pe_st</span> <span class="v">V</span>) <span class="k">as</span> <span class="v">lookup</span>. destruct <span class="v">lookup</span>.<br />
+    + <span class="comment"><sfseg n="25"></sfseg></span> eapply <span class="c">E_Seq</span>. apply <span class="v">IHids</span>. unfold <span class="d">assigned</span>. simpl.<br />
+      eapply <span class="d">ceval_extensionality</span>. apply <span class="c">E_Asgn</span>. simpl. reflexivity.<br />
+      intros <span class="v">V<sub>0</sub></span>. unfold <span class="d">t_update</span>. <span class="v">compare</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>.<br />
+      × <span class="comment"><sfseg n="45"></sfseg></span> rewrite &lt;- <span class="v">Heqlookup</span>. rewrite <span class="d">String.eqb_refl</span>. reflexivity.<br />
+      × <span class="comment"><sfseg n="46"></sfseg></span> rewrite <span class="d">false_eqb_string</span>; simpl; congruence.<br />
+    + <span class="comment"><sfseg n="26"></sfseg></span> eapply <span class="d">ceval_extensionality</span>. apply <span class="v">IHids</span>.<br />
+      unfold <span class="d">assigned</span>. intros <span class="v">V<sub>0</sub></span>. simpl. <span class="v">compare</span> <span class="v">V</span> <span class="v">V<sub>0</sub></span>.<br />
+      × <span class="comment"><sfseg n="45"></sfseg></span> rewrite &lt;- <span class="v">Heqlookup</span>.<br />
+        rewrite <span class="d">String.eqb_refl</span>.<br />
+        destruct (<span class="d">inbP</span> <span class="v">_</span> <span class="v">_</span> <span class="d">String.eqb_spec</span> <span class="v">V</span> <span class="v">ids</span>); reflexivity.<br />
+      × <span class="comment"><sfseg n="46"></sfseg></span> rewrite <span class="d">false_eqb_string</span>; simpl; congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab547"><sfseg n="60"></sfseg></h2><p><sfseg n="61"></sfseg></p></div>
+<div class="code">
+<hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">pe_com</span> : <span class="t">com</span> → <span class="d">pe_state</span> → <span class="t">com</span> → <span class="d">pe_state</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">PE_Skip</span> : <span class="k">∀</span> pe_st,<br />
+      &lt;{skip}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{skip}&gt; / <span class="v">pe_st</span><br />
+  | <span class="c">PE_AsgnStatic</span> : <span class="k">∀</span> pe_st a<sub>1</sub> (n<sub>1</sub> : <span class="t">nat</span>) l,<br />
+      <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span> = &lt;{ <span class="v">n<sub>1</sub></span> }&gt; →<br />
+      &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub></span>}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{skip}&gt; / <span class="d">pe_add</span> <span class="v">pe_st</span> <span class="v">l</span> <span class="v">n<sub>1</sub></span><br />
+  | <span class="c">PE_AsgnDynamic</span> : <span class="k">∀</span> pe_st a<sub>1</sub> a<sub>1</sub>' l,<br />
+      <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span> = <span class="v">a<sub>1</sub>'</span> →<br />
+      (<span class="k">∀</span> n : <span class="t">nat</span> , <span class="v">a<sub>1</sub>'</span> ≠ &lt;{ <span class="v">n</span> }&gt;) →<br />
+      &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub></span>}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub>'</span>}&gt; / <span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">l</span><br />
+  | <span class="c">PE_Seq</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>' c<sub>2</sub>',<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span>  ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st'</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> →<br />
+      &lt;{<span class="v">c<sub>1</sub></span> ; <span class="v">c<sub>2</sub></span>}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{<span class="v">c<sub>1</sub>'</span> ; <span class="v">c<sub>2</sub>'</span>}&gt; / <span class="v">pe_st''</span><br />
+  | <span class="c">PE_IfTrue</span> : <span class="k">∀</span> pe_st pe_st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span><br />
+  | <span class="c">PE_IfFalse</span> : <span class="k">∀</span> pe_st pe_st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>2</sub>',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ false }&gt; →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st'</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st'</span><br />
+  | <span class="c">PE_If</span> : <span class="k">∀</span> pe_st pe_st<sub>1</sub> pe_st<sub>2</sub> b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>' c<sub>2</sub>',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ true }&gt; →<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ false }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st<sub>1</sub></span> →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st<sub>2</sub></span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span><br />
+        ==&gt; &lt;{if <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span><br />
+             then <span class="v">c<sub>1</sub>'</span> ; <span class="d">assign</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)<br />
+             else <span class="v">c<sub>2</sub>'</span> ; <span class="d">assign</span> <span class="v">pe_st<sub>2</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>) end}&gt;<br />
+            / <span class="d">pe_removes</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)<br />
+<br />
+  <span class="k">where</span> "c<sub>1</sub> '/' st '==&gt;' c<sub>1</sub>' '/' st'" := (<span class="t">pe_com</span> <span class="v">c<sub>1</sub></span> <span class="v">st</span> <span class="v">c<sub>1</sub>'</span> <span class="v">st'</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Local Hint Constructors</span> <span class="t">pe_com</span> : <span class="v">core</span>.<br />
+<span class="k">Local Hint Constructors</span> <span class="t">ceval</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab548"><sfseg n="62"></sfseg></h2><p><sfseg n="63"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">pe_example1</span>:<br />
+  &lt;{<span class="d">X</span> := 3 ; <span class="d">Y</span> := <span class="d">Z</span> × (<span class="d">X</span> + <span class="d">X</span>)}&gt;<br />
+  / [] ==&gt; &lt;{skip; <span class="d">Y</span> := <span class="d">Z</span> × 6}&gt; / [(<span class="d">X</span>,3)].<br />
+<span class="k">Proof</span>. eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  eapply <span class="c">PE_AsgnDynamic</span>. reflexivity. intros <span class="v">n</span> <span class="v">H</span>. inversion <span class="v">H</span>. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_example2</span>:<br />
+  &lt;{<span class="d">X</span> := 3 ; if <span class="d">X</span> ≤ 4 then <span class="d">X</span> := 4 else skip end}&gt;<br />
+  / [] ==&gt; &lt;{skip; skip}&gt; / [(<span class="d">X</span>,4)].<br />
+<span class="k">Proof</span>. eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  eapply <span class="c">PE_IfTrue</span>. reflexivity.<br />
+  eapply <span class="c">PE_AsgnStatic</span>. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_example3</span>:<br />
+  &lt;{<span class="d">X</span> := 3;<br />
+   if <span class="d">Y</span> ≤ 4 then<br />
+     <span class="d">Y</span> := 4;<br />
+     if <span class="d">X</span> = <span class="d">Y</span> then <span class="d">Y</span> := 999 else skip end<br />
+   else skip end}&gt; / []<br />
+  ==&gt; &lt;{skip;<br />
+       if <span class="d">Y</span> ≤ 4 then<br />
+         (skip; skip); (skip; <span class="d">Y</span> := 4)<br />
+       else skip; skip end}&gt;<br />
+      / [(<span class="d">X</span>,3)].<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal2</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> c st ⇒ <span class="v">_</span> / <span class="v">_</span> ==&gt; <span class="v">c</span> / <span class="v">st</span>).<br />
+  eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  eapply <span class="c">PE_If</span>; intuition eauto; try <span class="v">solve_by_invert</span>.<br />
+  econstructor. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  eapply <span class="c">PE_IfFalse</span>. reflexivity. econstructor.<br />
+  reflexivity. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab549"><sfseg n="64"></sfseg></h2><p><sfseg n="65"></sfseg></p></div>
+<div class="code">
+<hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">pe_ceval</span><br />
+  (c':<span class="t">com</span>) (pe_st':<span class="d">pe_state</span>) (st:<span class="d">state</span>) (st'':<span class="d">state</span>) : <span class="k">Prop</span> :=<br />
+  | <span class="c">pe_ceval_intro</span> : <span class="k">∀</span> st',<br />
+    <span class="v">st</span> =[ <span class="v">c'</span> ]=&gt; <span class="v">st'</span> →<br />
+    <span class="d">pe_update</span> <span class="v">st'</span> <span class="v">pe_st'</span> = <span class="v">st''</span> →<br />
+    <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span><br />
+  <span class="k">where</span> "c' '/' pe_st' '/' st '==&gt;' st''" := (<span class="t">pe_ceval</span> <span class="v">c'</span> <span class="v">pe_st'</span> <span class="v">st</span> <span class="v">st''</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Local Hint Constructors</span> <span class="t">pe_ceval</span> : <span class="v">core</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_com_complete</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> →<br />
+  <span class="k">∀</span> st st'',<br />
+  (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st''</span>) →<br />
+  (<span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">Hpe</span>.<br />
+  induction <span class="v">Hpe</span>; intros <span class="v">st</span> <span class="v">st''</span> <span class="v">Heval</span>;<br />
+  try (inversion <span class="v">Heval</span>; subst;<br />
+       try (rewrite → <span class="d">pe_bexp_correct</span>, → <span class="v">H</span> <span class="k">in</span> *; <span class="v">solve_by_invert</span>);<br />
+       []);<br />
+  eauto.<br />
+  - <span class="comment">(* PE_AsgnStatic *)</span> econstructor. econstructor.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite &lt;- <span class="d">pe_update_update_add</span>.<br />
+    rewrite → <span class="v">H</span>. reflexivity.<br />
+  - <span class="comment">(* PE_AsgnDynamic *)</span> econstructor. econstructor. reflexivity.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite &lt;- <span class="d">pe_update_update_remove</span>.<br />
+    reflexivity.<br />
+  - <span class="comment">(* PE_Seq *)</span><br />
+    <span class="v">edestruct</span> <span class="v">IHHpe1</span>. <span class="v">eassumption</span>. subst.<br />
+    <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+    eauto.<br />
+  - <span class="comment">(* PE_If *)</span> inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment"><sfseg n="66"></sfseg></span> <span class="v">edestruct</span> <span class="v">IHHpe1</span>. <span class="v">eassumption</span>.<br />
+      econstructor. apply <span class="c">E_IfTrue</span>. rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="c">E_Seq</span>. <span class="v">eassumption</span>. apply <span class="d">eval_assign</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. <span class="v">eassumption</span>.<br />
+    + <span class="comment">(* E_IfFalse *)</span> <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+      econstructor. apply <span class="c">E_IfFalse</span>. rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="c">E_Seq</span>. <span class="v">eassumption</span>. apply <span class="d">eval_assign</span>.<br />
+      rewrite → <span class="d">pe_compare_update</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. <span class="v">eassumption</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_com_sound</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> →<br />
+  <span class="k">∀</span> st st'',<br />
+  (<span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span>) →<br />
+  (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st''</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">Hpe</span>.<br />
+  induction <span class="v">Hpe</span>;<br />
+    intros <span class="v">st</span> <span class="v">st''</span> [<span class="v">st'</span> <span class="v">Heval</span> <span class="v">Heq</span>];<br />
+    try (inversion <span class="v">Heval</span>; []; subst); auto.<br />
+  - <span class="comment">(* PE_AsgnStatic *)</span> rewrite &lt;- <span class="d">pe_update_update_add</span>. apply <span class="c">E_Asgn</span>.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+  - <span class="comment">(* PE_AsgnDynamic *)</span> rewrite &lt;- <span class="d">pe_update_update_remove</span>. apply <span class="c">E_Asgn</span>.<br />
+    rewrite &lt;- <span class="d">pe_aexp_correct</span>. reflexivity.<br />
+  - <span class="comment">(* PE_Seq *)</span> eapply <span class="c">E_Seq</span>; eauto.<br />
+  - <span class="comment">(* PE_IfTrue *)</span> apply <span class="c">E_IfTrue</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity. eauto.<br />
+  - <span class="comment">(* PE_IfFalse *)</span> apply <span class="c">E_IfFalse</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity. eauto.<br />
+  - <span class="comment">(* PE_If *)</span><br />
+    inversion <span class="v">Heval</span>; subst; inversion <span class="v">H<sub>7</sub></span>;<br />
+      (eapply <span class="d">ceval_deterministic</span> <span class="k">in</span> <span class="v">H<sub>8</sub></span>; [| apply <span class="d">eval_assign</span>]); subst.<br />
+    + <span class="comment">(* E_IfTrue *)</span><br />
+      apply <span class="c">E_IfTrue</span>. rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. eauto.<br />
+    + <span class="comment">(* E_IfFalse *)</span><br />
+      rewrite → <span class="d">pe_compare_update</span>.<br />
+      apply <span class="c">E_IfFalse</span>. rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. eauto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="67"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Corollary</span> <span class="d">pe_com_correct</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> →<br />
+  <span class="k">∀</span> st st'',<br />
+  (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st''</span>) ↔<br />
+  (<span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">H</span> <span class="v">st</span> <span class="v">st''</span>. split.<br />
+  - <span class="comment">(* <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> *)</span> apply <span class="d">pe_com_complete</span>. apply <span class="v">H</span>.<br />
+  - <span class="comment">(* &lt;- *)</span> apply <span class="d">pe_com_sound</span>. apply <span class="v">H</span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab550"><sfseg n="68"></sfseg></h1><p><sfseg n="69"></sfseg></p><p><sfseg n="70"></sfseg></p><p><sfseg n="71"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> Loop.<br /><hr class="doublespaceincode" />
+
+<br />
+<span class="k">Inductive</span> <span class="d">pe_com</span> : <span class="t">com</span> → <span class="d">pe_state</span> → <span class="t">com</span> → <span class="d">pe_state</span> → <span class="t">com</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">PE_Skip</span> : <span class="k">∀</span> pe_st,<br />
+      &lt;{ skip }&gt; / <span class="v">pe_st</span> ==&gt; &lt;{ skip }&gt; / <span class="v">pe_st</span> / &lt;{skip}&gt;<br />
+  | <span class="c">PE_AsgnStatic</span> : <span class="k">∀</span> pe_st a<sub>1</sub> (n<sub>1</sub> : <span class="t">nat</span>) l,<br />
+      <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span> = &lt;{ <span class="v">n<sub>1</sub></span> }&gt; →<br />
+      &lt;{ <span class="v">l</span> := <span class="v">a<sub>1</sub></span> }&gt; / <span class="v">pe_st</span> ==&gt; &lt;{ skip }&gt; / <span class="d">pe_add</span> <span class="v">pe_st</span> <span class="v">l</span> <span class="v">n<sub>1</sub></span> / &lt;{skip}&gt;<br />
+  | <span class="c">PE_AsgnDynamic</span> : <span class="k">∀</span> pe_st a<sub>1</sub> a<sub>1</sub>' l,<br />
+      <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a<sub>1</sub></span> = <span class="v">a<sub>1</sub>'</span> →<br />
+      (<span class="k">∀</span> n : <span class="t">nat</span>, <span class="v">a<sub>1</sub>'</span> ≠ &lt;{ <span class="v">n</span> }&gt; ) →<br />
+      &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub></span>}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub>'</span>}&gt; / <span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">l</span> / &lt;{skip}&gt;<br />
+  | <span class="c">PE_Seq</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>' c<sub>2</sub>' c'',<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span>  ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st'</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> / <span class="v">c''</span> →<br />
+      &lt;{<span class="v">c<sub>1</sub></span> ; <span class="v">c<sub>2</sub></span>}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{<span class="v">c<sub>1</sub>'</span> ; <span class="v">c<sub>2</sub>'</span>}&gt; / <span class="v">pe_st''</span> / <span class="v">c''</span><br />
+  | <span class="c">PE_IfTrue</span> : <span class="k">∀</span> pe_st pe_st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>' c'',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span><br />
+  | <span class="c">PE_IfFalse</span> : <span class="k">∀</span> pe_st pe_st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>2</sub>' c'',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ false }&gt; →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span><br />
+  | <span class="c">PE_If</span> : <span class="k">∀</span> pe_st pe_st<sub>1</sub> pe_st<sub>2</sub> b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> c<sub>1</sub>' c<sub>2</sub>' c'',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ true }&gt; →<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ false }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st<sub>1</sub></span> / <span class="v">c''</span> →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st<sub>2</sub></span> / <span class="v">c''</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">pe_st</span><br />
+        ==&gt; &lt;{if <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span><br />
+             then <span class="v">c<sub>1</sub>'</span> ; <span class="d">assign</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)<br />
+             else <span class="v">c<sub>2</sub>'</span> ; <span class="d">assign</span> <span class="v">pe_st<sub>2</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>) end}&gt;<br />
+            / <span class="d">pe_removes</span> <span class="v">pe_st<sub>1</sub></span> (<span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span>)<br />
+            / <span class="v">c''</span><br />
+  | <span class="c">PE_WhileFalse</span> : <span class="k">∀</span> pe_st b<sub>1</sub> c<sub>1</sub>,<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ false }&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{skip}&gt; / <span class="v">pe_st</span> / &lt;{skip}&gt;<br />
+  | <span class="c">PE_WhileTrue</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' b<sub>1</sub> c<sub>1</sub> c<sub>1</sub>' c<sub>2</sub>' c<sub>2</sub>'',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st'</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> / <span class="v">c<sub>2</sub>''</span> →<br />
+      <span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span> ≠ [] →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{<span class="v">c<sub>1</sub>'</span>;<span class="v">c<sub>2</sub>'</span>}&gt; / <span class="v">pe_st''</span> / <span class="v">c<sub>2</sub>''</span><br />
+  | <span class="c">PE_While</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' b<sub>1</sub> c<sub>1</sub> c<sub>1</sub>' c<sub>2</sub>' c<sub>2</sub>'',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ false }&gt; →<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st'</span> ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> / <span class="v">c<sub>2</sub>''</span> →<br />
+      <span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span> ≠ [] →<br />
+      (<span class="v">c<sub>2</sub>''</span> = &lt;{skip}&gt; ∨ <span class="v">c<sub>2</sub>''</span> = &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt;) →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span><br />
+        ==&gt; &lt;{if <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span><br />
+             then <span class="v">c<sub>1</sub>'</span>; <span class="v">c<sub>2</sub>'</span>; <span class="d">assign</span> <span class="v">pe_st''</span> (<span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span>)<br />
+             else <span class="d">assign</span> <span class="v">pe_st</span> (<span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span>) end}&gt;<br />
+            / <span class="d">pe_removes</span> <span class="v">pe_st</span> (<span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span>)<br />
+            / <span class="v">c<sub>2</sub>''</span><br />
+  | <span class="c">PE_WhileFixedEnd</span> : <span class="k">∀</span> pe_st b<sub>1</sub> c<sub>1</sub>,<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ false }&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span> ==&gt; &lt;{skip}&gt; / <span class="v">pe_st</span> / &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt;<br />
+  | <span class="c">PE_WhileFixedLoop</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' b<sub>1</sub> c<sub>1</sub> c<sub>1</sub>' c<sub>2</sub>',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> = &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st'</span><br />
+        ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> / &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt;→<br />
+      <span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span> = [] →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span><br />
+        ==&gt; &lt;{while true do skip end}&gt; / <span class="v">pe_st</span> / &lt;{skip}&gt;<br />
+      <span class="comment"><sfseg n="72"></sfseg></span><br />
+  | <span class="c">PE_WhileFixed</span> : <span class="k">∀</span> pe_st pe_st' pe_st'' b<sub>1</sub> c<sub>1</sub> c<sub>1</sub>' c<sub>2</sub>',<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ false }&gt; →<br />
+      <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> ≠ &lt;{ true }&gt; →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">pe_st</span> ==&gt; <span class="v">c<sub>1</sub>'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st'</span><br />
+        ==&gt; <span class="v">c<sub>2</sub>'</span> / <span class="v">pe_st''</span> / &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; →<br />
+      <span class="d">pe_compare</span> <span class="v">pe_st</span> <span class="v">pe_st''</span> = [] →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">pe_st</span><br />
+        ==&gt; &lt;{while <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub>'</span>; <span class="v">c<sub>2</sub>'</span> end}&gt; / <span class="v">pe_st</span> / &lt;{skip}&gt;<br />
+<br />
+  <span class="k">where</span> "c<sub>1</sub> '/' st '==&gt;' c<sub>1</sub>' '/' st' '/' c''" := (<span class="t">pe_com</span> <span class="v">c<sub>1</sub></span> <span class="v">st</span> <span class="v">c<sub>1</sub>'</span> <span class="v">st'</span> <span class="v">c''</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Local Hint Constructors</span> <span class="t">pe_com</span> : <span class="v">core</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab551"><sfseg n="73"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Ltac</span> <span class="v">step</span> <span class="v">i</span> :=<br />
+  (eapply <span class="v">i</span>; intuition eauto; try <span class="v">solve_by_invert</span>);<br />
+  repeat (try eapply <span class="c">PE_Seq</span>;<br />
+          try (eapply <span class="c">PE_AsgnStatic</span>; simpl; reflexivity);<br />
+          try (eapply <span class="c">PE_AsgnDynamic</span>;<br />
+               [ simpl; reflexivity<br />
+               | intuition eauto; <span class="v">solve_by_invert</span>])).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">square_loop</span>: <span class="t">com</span> :=<br />
+  &lt;{while 1 ≤ <span class="d">X</span> do<br />
+    <span class="d">Y</span> := <span class="d">Y</span> × <span class="d">Y</span>;<br />
+    <span class="d">X</span> := <span class="d">X</span> - 1<br />
+  end}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_loop_example1</span>:<br />
+  <span class="d">square_loop</span> / []<br />
+  ==&gt; &lt;{while 1 ≤ <span class="d">X</span> do<br />
+         (<span class="d">Y</span> := <span class="d">Y</span> × <span class="d">Y</span>;<br />
+          <span class="d">X</span> := <span class="d">X</span> - 1); skip<br />
+       end}&gt; / [] / &lt;{skip}&gt;.<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal2</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> c st ⇒ <span class="v">_</span> / <span class="v">_</span> ==&gt; <span class="v">c</span> / <span class="v">st</span> / &lt;{skip}&gt;).<br />
+  <span class="v">step</span> <span class="c">PE_WhileFixed</span>. <span class="v">step</span> <span class="c">PE_WhileFixedEnd</span>. reflexivity.<br />
+  reflexivity. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_loop_example2</span>:<br />
+  &lt;{<span class="d">X</span> := 3; <span class="d">square_loop</span>}&gt; / []<br />
+  ==&gt; &lt;{skip;<br />
+       (<span class="d">Y</span> := <span class="d">Y</span> × <span class="d">Y</span>; skip);<br />
+       (<span class="d">Y</span> := <span class="d">Y</span> × <span class="d">Y</span>; skip);<br />
+       (<span class="d">Y</span> := <span class="d">Y</span> × <span class="d">Y</span>; skip);<br />
+       skip}&gt; / [(<span class="d">X</span>,0)] / &lt;{skip}&gt;.<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal2</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> c st ⇒ <span class="v">_</span> / <span class="v">_</span> ==&gt; <span class="v">c</span> / <span class="v">st</span> / &lt;{skip}&gt;).<br />
+  eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  <span class="v">step</span> <span class="c">PE_WhileTrue</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileTrue</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileTrue</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileFalse</span>.<br />
+  inversion <span class="v">H</span>. inversion <span class="v">H</span>. inversion <span class="v">H</span>.<br />
+  reflexivity. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_loop_example3</span>:<br />
+  &lt;{<span class="d">Z</span> := 3; <span class="d">subtract_slowly</span>}&gt; / []<br />
+  ==&gt; &lt;{skip;<br />
+       if <span class="d">X</span> ≠ 0 then<br />
+         (skip; <span class="d">X</span> := <span class="d">X</span> - 1);<br />
+         if <span class="d">X</span> ≠ 0 then<br />
+           (skip; <span class="d">X</span> := <span class="d">X</span> - 1);<br />
+           if <span class="d">X</span> ≠ 0 then<br />
+             (skip; <span class="d">X</span> := <span class="d">X</span> - 1);<br />
+             while <span class="d">X</span> ≠ 0 do<br />
+               (skip; <span class="d">X</span> := <span class="d">X</span> - 1); skip<br />
+             end;<br />
+             skip; <span class="d">Z</span> := 0<br />
+           else skip; <span class="d">Z</span> := 1 end; skip<br />
+         else skip; <span class="d">Z</span> := 2 end; skip<br />
+       else skip; <span class="d">Z</span> := 3 end}&gt; / [] / &lt;{skip}&gt;.<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal2</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> c st ⇒ <span class="v">_</span> / <span class="v">_</span> ==&gt; <span class="v">c</span> / <span class="v">st</span> / &lt;{skip}&gt;).<br />
+  eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  <span class="v">step</span> <span class="c">PE_While</span>.<br />
+  <span class="v">step</span> <span class="c">PE_While</span>.<br />
+  <span class="v">step</span> <span class="c">PE_While</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileFixed</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileFixedEnd</span>.<br />
+  reflexivity. inversion <span class="v">H</span>. inversion <span class="v">H</span>. inversion <span class="v">H</span>.<br />
+  reflexivity. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_loop_example4</span>:<br />
+  &lt;{<span class="d">X</span> := 0;<br />
+   while <span class="d">X</span> ≤ 2 do<br />
+     <span class="d">X</span> := 1 - <span class="d">X</span><br />
+   end}&gt; / [] ==&gt; &lt;{skip; while true do skip end}&gt; / [(<span class="d">X</span>,0)] / &lt;{skip}&gt;.<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal2</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> c st ⇒ <span class="v">_</span> / <span class="v">_</span> ==&gt; <span class="v">c</span> / <span class="v">st</span> / &lt;{skip}&gt;).<br />
+  eapply <span class="c">PE_Seq</span>. eapply <span class="c">PE_AsgnStatic</span>. reflexivity.<br />
+  <span class="v">step</span> <span class="c">PE_WhileFixedLoop</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileTrue</span>.<br />
+  <span class="v">step</span> <span class="c">PE_WhileFixedEnd</span>.<br />
+  inversion <span class="v">H</span>. reflexivity. reflexivity. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab552"><sfseg n="74"></sfseg></h2><p><sfseg n="75"></sfseg></p></div>
+<div class="code">
+<hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">ceval_count</span> : <span class="t">com</span> → <span class="d">state</span> → <span class="d">state</span> → <span class="t">nat</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">E'Skip</span> : <span class="k">∀</span> st,<br />
+      &lt;{skip}&gt; / <span class="v">st</span> ==&gt; <span class="v">st</span> # 0<br />
+  | <span class="c">E'Asgn</span>  : <span class="k">∀</span> st a<sub>1</sub> n l,<br />
+      <span class="d">aeval</span> <span class="v">st</span> <span class="v">a<sub>1</sub></span> = <span class="v">n</span> →<br />
+      &lt;{<span class="v">l</span> := <span class="v">a<sub>1</sub></span>}&gt; / <span class="v">st</span> ==&gt; (<span class="d">t_update</span> <span class="v">st</span> <span class="v">l</span> <span class="v">n</span>) # 0<br />
+  | <span class="c">E'Seq</span> : <span class="k">∀</span> c<sub>1</sub> c<sub>2</sub> st st' st'' n<sub>1</sub> n<sub>2</sub>,<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">st</span>  ==&gt; <span class="v">st'</span>  # <span class="v">n<sub>1</sub></span> →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">st'</span> ==&gt; <span class="v">st''</span> # <span class="v">n<sub>2</sub></span> →<br />
+      &lt;{<span class="v">c<sub>1</sub></span> ; <span class="v">c<sub>2</sub></span>}&gt; / <span class="v">st</span> ==&gt; <span class="v">st''</span> # (<span class="v">n<sub>1</sub></span> + <span class="v">n<sub>2</sub></span>)<br />
+  | <span class="c">E'IfTrue</span> : <span class="k">∀</span> st st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> n,<br />
+      <span class="d">beval</span> <span class="v">st</span> <span class="v">b<sub>1</sub></span> = true →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span><br />
+  | <span class="c">E'IfFalse</span> : <span class="k">∀</span> st st' b<sub>1</sub> c<sub>1</sub> c<sub>2</sub> n,<br />
+      <span class="d">beval</span> <span class="v">st</span> <span class="v">b<sub>1</sub></span> = false →<br />
+      <span class="v">c<sub>2</sub></span> / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span> →<br />
+      &lt;{if <span class="v">b<sub>1</sub></span> then <span class="v">c<sub>1</sub></span> else <span class="v">c<sub>2</sub></span> end}&gt; / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span><br />
+  | <span class="c">E'WhileFalse</span> : <span class="k">∀</span> b<sub>1</sub> st c<sub>1</sub>,<br />
+      <span class="d">beval</span> <span class="v">st</span> <span class="v">b<sub>1</sub></span> = false →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">st</span> ==&gt; <span class="v">st</span> # 0<br />
+  | <span class="c">E'WhileTrue</span> : <span class="k">∀</span> st st' st'' b<sub>1</sub> c<sub>1</sub> n<sub>1</sub> n<sub>2</sub>,<br />
+      <span class="d">beval</span> <span class="v">st</span> <span class="v">b<sub>1</sub></span> = true →<br />
+      <span class="v">c<sub>1</sub></span> / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n<sub>1</sub></span> →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">st'</span> ==&gt; <span class="v">st''</span> # <span class="v">n<sub>2</sub></span> →<br />
+      &lt;{while <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub></span> end}&gt; / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="c">S</span> (<span class="v">n<sub>1</sub></span> + <span class="v">n<sub>2</sub></span>)<br />
+<br />
+  <span class="k">where</span> "c<sub>1</sub> '/' st '==&gt;' st' # n" := (<span class="t">ceval_count</span> <span class="v">c<sub>1</sub></span> <span class="v">st</span> <span class="v">st'</span> <span class="v">n</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Local Hint Constructors</span> <span class="t">ceval_count</span> : <span class="v">core</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">ceval_count_complete</span>: <span class="k">∀</span> c st st',<br />
+  <span class="v">st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st'</span> → ∃ n, <span class="v">c</span> / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">st</span> <span class="v">st'</span> <span class="v">Heval</span>.<br />
+  induction <span class="v">Heval</span>;<br />
+    try inversion <span class="v">IHHeval1</span>;<br />
+    try inversion <span class="v">IHHeval2</span>;<br />
+    try inversion <span class="v">IHHeval</span>;<br />
+    eauto. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">ceval_count_sound</span>: <span class="k">∀</span> c st st' n,<br />
+  <span class="v">c</span> / <span class="v">st</span> ==&gt; <span class="v">st'</span> # <span class="v">n</span> → <span class="v">st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st'</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">st</span> <span class="v">st'</span> <span class="v">n</span> <span class="v">Heval</span>. induction <span class="v">Heval</span>; eauto. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_compare_nil_lookup</span>: <span class="k">∀</span> pe_st<sub>1</sub> pe_st<sub>2</sub>,<br />
+  <span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> = [] →<br />
+  <span class="k">∀</span> V, <span class="d">pe_lookup</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">V</span> = <span class="d">pe_lookup</span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">H</span> <span class="v">V</span>.<br />
+  apply (<span class="d">pe_compare_correct</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">V</span>).<br />
+  rewrite <span class="v">H</span>. intro. inversion <span class="v">H<sub>0</sub></span>. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_compare_nil_update</span>: <span class="k">∀</span> pe_st<sub>1</sub> pe_st<sub>2</sub>,<br />
+  <span class="d">pe_compare</span> <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> = [] →<br />
+  <span class="k">∀</span> st, <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st<sub>1</sub></span> = <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st<sub>2</sub></span>.<br />
+<span class="k">Proof</span>. intros <span class="v">pe_st<sub>1</sub></span> <span class="v">pe_st<sub>2</sub></span> <span class="v">H</span> <span class="v">st</span>.<br />
+  apply <span class="d">functional_extensionality</span>. intros <span class="v">V</span>.<br />
+  rewrite !<span class="d">pe_update_correct</span>.<br />
+  apply <span class="d">pe_compare_nil_lookup</span> <span class="k">with</span> (<span class="v">V</span>:=<span class="v">V</span>) <span class="k">in</span> <span class="v">H</span>.<br />
+  rewrite <span class="v">H</span>. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+
+<br />
+<span class="k">Inductive</span> <span class="d">pe_ceval_count</span> (c':<span class="t">com</span>) (pe_st':<span class="d">pe_state</span>) (c'':<span class="t">com</span>)<br />
+                         (st:<span class="d">state</span>) (st'':<span class="d">state</span>) (n:<span class="t">nat</span>) : <span class="k">Prop</span> :=<br />
+  | <span class="c">pe_ceval_count_intro</span> : <span class="k">∀</span> st' n',<br />
+    <span class="v">st</span> =[ <span class="v">c'</span> ]=&gt; <span class="v">st'</span> →<br />
+    <span class="v">c''</span> / <span class="d">pe_update</span> <span class="v">st'</span> <span class="v">pe_st'</span> ==&gt; <span class="v">st''</span> # <span class="v">n'</span> →<br />
+    <span class="v">n'</span> ≤ <span class="v">n</span> →<br />
+    <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="v">n</span><br />
+  <span class="k">where</span> "c' '/' pe_st' '/' c'' '/' st '==&gt;' st'' '#' n" :=<br />
+        (<span class="t">pe_ceval_count</span> <span class="v">c'</span> <span class="v">pe_st'</span> <span class="v">c''</span> <span class="v">st</span> <span class="v">st''</span> <span class="v">n</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Local Hint Constructors</span> <span class="t">pe_ceval_count</span> : <span class="v">core</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">pe_ceval_count_le</span>: <span class="k">∀</span> c' pe_st' c'' st st'' n n',<br />
+  <span class="v">n'</span> ≤ <span class="v">n</span> →<br />
+  <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="v">n'</span> →<br />
+  <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="v">n</span>.<br />
+<span class="k">Proof</span>. intros <span class="v">c'</span> <span class="v">pe_st'</span> <span class="v">c''</span> <span class="v">st</span> <span class="v">st''</span> <span class="v">n</span> <span class="v">n'</span> <span class="v">Hle</span> <span class="v">H</span>. inversion <span class="v">H</span>.<br />
+  econstructor; try <span class="v">eassumption</span>. <span class="v">lia</span>. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_com_complete</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c' c'', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> →<br />
+  <span class="k">∀</span> st st'' n,<br />
+  (<span class="v">c</span> / <span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> ==&gt; <span class="v">st''</span> # <span class="v">n</span>) →<br />
+  (<span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="v">n</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">c''</span> <span class="v">Hpe</span>.<br />
+  induction <span class="v">Hpe</span>; intros <span class="v">st</span> <span class="v">st''</span> <span class="v">n</span> <span class="v">Heval</span>;<br />
+  try (inversion <span class="v">Heval</span>; subst;<br />
+       try (rewrite → <span class="d">pe_bexp_correct</span>, → <span class="v">H</span> <span class="k">in</span> *; <span class="v">solve_by_invert</span>);<br />
+       []);<br />
+  eauto.<br />
+  - <span class="comment">(* PE_AsgnStatic *)</span> econstructor. econstructor.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite &lt;- <span class="d">pe_update_update_add</span>.<br />
+    rewrite → <span class="v">H</span>. apply <span class="c">E'Skip</span>. auto.<br />
+  - <span class="comment">(* PE_AsgnDynamic *)</span> econstructor. econstructor. reflexivity.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite &lt;- <span class="d">pe_update_update_remove</span>.<br />
+    apply <span class="c">E'Skip</span>. auto.<br />
+  - <span class="comment">(* PE_Seq *)</span><br />
+    <span class="v">edestruct</span> <span class="v">IHHpe1</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. <span class="v">eassumption</span>.<br />
+    inversion <span class="v">Hskip</span>. subst.<br />
+    <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+    econstructor; eauto. <span class="v">lia</span>.<br />
+  - <span class="comment">(* PE_If *)</span> inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment"><sfseg n="66"></sfseg></span> <span class="v">edestruct</span> <span class="v">IHHpe1</span>. <span class="v">eassumption</span>.<br />
+      econstructor. apply <span class="c">E_IfTrue</span>. rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="c">E_Seq</span>. <span class="v">eassumption</span>. apply <span class="d">eval_assign</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. <span class="v">eassumption</span>. <span class="v">eassumption</span>.<br />
+    + <span class="comment">(* E_IfFalse *)</span> <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+      econstructor. apply <span class="c">E_IfFalse</span>. rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="c">E_Seq</span>. <span class="v">eassumption</span>. apply <span class="d">eval_assign</span>.<br />
+      rewrite → <span class="d">pe_compare_update</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. <span class="v">eassumption</span>. <span class="v">eassumption</span>.<br />
+  - <span class="comment">(* PE_WhileTrue *)</span><br />
+    <span class="v">edestruct</span> <span class="v">IHHpe1</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. <span class="v">eassumption</span>.<br />
+    inversion <span class="v">Hskip</span>. subst.<br />
+    <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+    econstructor; eauto. <span class="v">lia</span>.<br />
+  - <span class="comment">(* PE_While *)</span> inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment">(* E_WhileFalse *)</span> econstructor. apply <span class="c">E_IfFalse</span>.<br />
+      rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      apply <span class="d">eval_assign</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span>. inversion <span class="v">H<sub>2</sub></span>; subst; auto.<br />
+      auto.<br />
+    + <span class="comment">(* E_WhileTrue *)</span><br />
+      <span class="v">edestruct</span> <span class="v">IHHpe1</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. <span class="v">eassumption</span>.<br />
+      inversion <span class="v">Hskip</span>. subst.<br />
+      <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+      econstructor. apply <span class="c">E_IfTrue</span>.<br />
+      rewrite &lt;- <span class="d">pe_bexp_correct</span>. assumption.<br />
+      repeat eapply <span class="c">E_Seq</span>; eauto. apply <span class="d">eval_assign</span>.<br />
+      rewrite → <span class="d">pe_compare_update</span>, &lt;- <span class="d">assign_removes</span>. <span class="v">eassumption</span>.<br />
+      <span class="v">lia</span>.<br />
+  - <span class="comment">(* PE_WhileFixedLoop *)</span> <span class="v">exfalso</span>.<br />
+    generalize dependent (<span class="c">S</span> (<span class="v">n<sub>1</sub></span> + <span class="v">n<sub>2</sub></span>)). intros <span class="v">n</span>.<br />
+    clear - <span class="v">H</span> <span class="v">H<sub>0</sub></span> <span class="v">IHHpe1</span> <span class="v">IHHpe2</span>. generalize dependent <span class="v">st</span>.<br />
+    induction <span class="v">n</span> <span class="k">using</span> <span class="d">lt_wf_ind</span>; intros <span class="v">st</span> <span class="v">Heval</span>. inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment"><sfseg n="76"></sfseg></span> rewrite <span class="d">pe_bexp_correct</span>, <span class="v">H</span> <span class="k">in</span> <span class="v">H<sub>7</sub></span>. inversion <span class="v">H<sub>7</sub></span>.<br />
+    + <span class="comment"><sfseg n="77"></sfseg></span><br />
+      <span class="v">edestruct</span> <span class="v">IHHpe1</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. <span class="v">eassumption</span>.<br />
+      inversion <span class="v">Hskip</span>. subst.<br />
+      <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+      rewrite &lt;- (<span class="d">pe_compare_nil_update</span> <span class="v">_</span> <span class="v">_</span> <span class="v">H<sub>0</sub></span>) <span class="k">in</span> <span class="v">H<sub>7</sub></span>.<br />
+      apply <span class="v">H<sub>1</sub></span> <span class="k">in</span> <span class="v">H<sub>7</sub></span>; [| <span class="v">lia</span>]. inversion <span class="v">H<sub>7</sub></span>.<br />
+  - <span class="comment">(* PE_WhileFixed *)</span> generalize dependent <span class="v">st</span>.<br />
+    induction <span class="v">n</span> <span class="k">using</span> <span class="d">lt_wf_ind</span>; intros <span class="v">st</span> <span class="v">Heval</span>. inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment"><sfseg n="76"></sfseg></span> rewrite <span class="d">pe_bexp_correct</span> <span class="k">in</span> <span class="v">H<sub>8</sub></span>. eauto.<br />
+    + <span class="comment"><sfseg n="77"></sfseg></span> rewrite <span class="d">pe_bexp_correct</span> <span class="k">in</span> <span class="v">H<sub>5</sub></span>.<br />
+      <span class="v">edestruct</span> <span class="v">IHHpe1</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. <span class="v">eassumption</span>.<br />
+      inversion <span class="v">Hskip</span>. subst.<br />
+      <span class="v">edestruct</span> <span class="v">IHHpe2</span>. <span class="v">eassumption</span>.<br />
+      rewrite &lt;- (<span class="d">pe_compare_nil_update</span> <span class="v">_</span> <span class="v">_</span> <span class="v">H<sub>1</sub></span>) <span class="k">in</span> <span class="v">H<sub>8</sub></span>.<br />
+      apply <span class="v">H<sub>2</sub></span> <span class="k">in</span> <span class="v">H<sub>8</sub></span>; [| <span class="v">lia</span>]. inversion <span class="v">H<sub>8</sub></span>.<br />
+      econstructor; [ eapply <span class="c">E_WhileTrue</span>; eauto | <span class="v">eassumption</span> | <span class="v">lia</span>].<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_com_sound</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c' c'', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> →<br />
+  <span class="k">∀</span> st st'' n,<br />
+  (<span class="v">c'</span> / <span class="v">pe_st'</span> / <span class="v">c''</span> / <span class="v">st</span> ==&gt; <span class="v">st''</span> # <span class="v">n</span>) →<br />
+  (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st''</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">c''</span> <span class="v">Hpe</span>.<br />
+  induction <span class="v">Hpe</span>;<br />
+    intros <span class="v">st</span> <span class="v">st''</span> <span class="v">n</span> [<span class="v">st'</span> <span class="v">n'</span> <span class="v">Heval</span> <span class="v">Heval'</span> <span class="v">Hle</span>];<br />
+    try (inversion <span class="v">Heval</span>; []; subst);<br />
+    try (inversion <span class="v">Heval'</span>; []; subst); eauto.<br />
+  - <span class="comment">(* PE_AsgnStatic *)</span> rewrite &lt;- <span class="d">pe_update_update_add</span>. apply <span class="c">E_Asgn</span>.<br />
+    rewrite → <span class="d">pe_aexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+  - <span class="comment">(* PE_AsgnDynamic *)</span> rewrite &lt;- <span class="d">pe_update_update_remove</span>. apply <span class="c">E_Asgn</span>.<br />
+    rewrite &lt;- <span class="d">pe_aexp_correct</span>. reflexivity.<br />
+  - <span class="comment">(* PE_Seq *)</span> eapply <span class="c">E_Seq</span>; eauto.<br />
+  - <span class="comment">(* PE_IfTrue *)</span> apply <span class="c">E_IfTrue</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+    eapply <span class="v">IHHpe</span>. eauto.<br />
+  - <span class="comment">(* PE_IfFalse *)</span> apply <span class="c">E_IfFalse</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+    eapply <span class="v">IHHpe</span>. eauto.<br />
+  - <span class="comment">(* PE_If *)</span> inversion <span class="v">Heval</span>; subst; inversion <span class="v">H<sub>7</sub></span>; subst; clear <span class="v">H<sub>7</sub></span>.<br />
+    + <span class="comment">(* E_IfTrue *)</span><br />
+      eapply <span class="d">ceval_deterministic</span> <span class="k">in</span> <span class="v">H<sub>8</sub></span>; [| apply <span class="d">eval_assign</span>]. subst.<br />
+      rewrite &lt;- <span class="d">assign_removes</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      apply <span class="c">E_IfTrue</span>. rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="v">IHHpe1</span>. eauto.<br />
+    + <span class="comment">(* E_IfFalse *)</span><br />
+      eapply <span class="d">ceval_deterministic</span> <span class="k">in</span> <span class="v">H<sub>8</sub></span>; [| apply <span class="d">eval_assign</span>]. subst.<br />
+      rewrite → <span class="d">pe_compare_update</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      apply <span class="c">E_IfFalse</span>. rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="v">IHHpe2</span>. eauto.<br />
+  - <span class="comment">(* PE_WhileFalse *)</span> apply <span class="c">E_WhileFalse</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+  - <span class="comment">(* PE_WhileTrue *)</span> eapply <span class="c">E_WhileTrue</span>.<br />
+    rewrite → <span class="d">pe_bexp_correct</span>. rewrite → <span class="v">H</span>. reflexivity.<br />
+    eapply <span class="v">IHHpe1</span>. eauto. eapply <span class="v">IHHpe2</span>. eauto.<br />
+  - <span class="comment">(* PE_While *)</span> inversion <span class="v">Heval</span>; subst.<br />
+    + <span class="comment">(* E_IfTrue *)</span><br />
+      inversion <span class="v">H<sub>9</sub></span>. subst. clear <span class="v">H<sub>9</sub></span>.<br />
+      inversion <span class="v">H<sub>10</sub></span>. subst. clear <span class="v">H<sub>10</sub></span>.<br />
+      eapply <span class="d">ceval_deterministic</span> <span class="k">in</span> <span class="v">H<sub>11</sub></span>; [| apply <span class="d">eval_assign</span>]. subst.<br />
+      rewrite → <span class="d">pe_compare_update</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      rewrite &lt;- <span class="d">assign_removes</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      eapply <span class="c">E_WhileTrue</span>. rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      eapply <span class="v">IHHpe1</span>. eauto.<br />
+      eapply <span class="v">IHHpe2</span>. eauto.<br />
+    + <span class="comment">(* E_IfFalse *)</span> apply <span class="d">ceval_count_sound</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      eapply <span class="d">ceval_deterministic</span> <span class="k">in</span> <span class="v">H<sub>9</sub></span>; [| apply <span class="d">eval_assign</span>]. subst.<br />
+      rewrite &lt;- <span class="d">assign_removes</span> <span class="k">in</span> <span class="v">Heval'</span>.<br />
+      inversion <span class="v">H<sub>2</sub></span>; subst.<br />
+      × <span class="comment"><sfseg n="78"></sfseg></span> inversion <span class="v">Heval'</span>. subst. apply <span class="c">E_WhileFalse</span>.<br />
+        rewrite → <span class="d">pe_bexp_correct</span>. assumption.<br />
+      × <span class="comment"><sfseg n="79"></sfseg></span> assumption.<br />
+  - <span class="comment">(* PE_WhileFixedEnd *)</span> eapply <span class="d">ceval_count_sound</span>. apply <span class="v">Heval'</span>.<br />
+  - <span class="comment">(* PE_WhileFixedLoop *)</span><br />
+    apply loop_never_stops <span class="k">in</span> <span class="v">Heval</span>. inversion <span class="v">Heval</span>.<br />
+  - <span class="comment">(* PE_WhileFixed *)</span><br />
+    clear - <span class="v">H<sub>1</sub></span> <span class="v">IHHpe1</span> <span class="v">IHHpe2</span> <span class="v">Heval</span>.<br />
+    <span class="v">remember</span> &lt;{while <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b<sub>1</sub></span> do <span class="v">c<sub>1</sub>'</span>; <span class="v">c<sub>2</sub>'</span> end}&gt; <span class="k">as</span> <span class="v">c'</span>.<br />
+    induction <span class="v">Heval</span>;<br />
+      inversion <span class="v">Heqc'</span>; subst; clear <span class="v">Heqc'</span>.<br />
+    + <span class="comment">(* E_WhileFalse *)</span> apply <span class="c">E_WhileFalse</span>.<br />
+      rewrite <span class="d">pe_bexp_correct</span>. assumption.<br />
+    + <span class="comment">(* E_WhileTrue *)</span><br />
+      assert (<span class="v">IHHeval2'</span> := <span class="v">IHHeval2</span> (<span class="d">refl_equal</span> <span class="v">_</span>)).<br />
+      apply <span class="d">ceval_count_complete</span> <span class="k">in</span> <span class="v">IHHeval2'</span>. inversion <span class="v">IHHeval2'</span>.<br />
+      clear <span class="v">IHHeval1</span> <span class="v">IHHeval2</span> <span class="v">IHHeval2'</span>.<br />
+      inversion <span class="v">Heval1</span>. subst.<br />
+      eapply <span class="c">E_WhileTrue</span>. rewrite <span class="d">pe_bexp_correct</span>. assumption. eauto.<br />
+      eapply <span class="v">IHHpe2</span>. econstructor. <span class="v">eassumption</span>.<br />
+      rewrite &lt;- (<span class="d">pe_compare_nil_update</span> <span class="v">_</span> <span class="v">_</span> <span class="v">H<sub>1</sub></span>). <span class="v">eassumption</span>. apply <span class="c">le_n</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Corollary</span> <span class="d">pe_com_correct</span>:<br />
+  <span class="k">∀</span> c pe_st pe_st' c', <span class="v">c</span> / <span class="v">pe_st</span> ==&gt; <span class="v">c'</span> / <span class="v">pe_st'</span> / &lt;{skip}&gt; →<br />
+  <span class="k">∀</span> st st'',<br />
+  (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span> =[ <span class="v">c</span> ]=&gt; <span class="v">st''</span>) ↔<br />
+  (∃ st', <span class="v">st</span> =[ <span class="v">c'</span> ]=&gt; <span class="v">st'</span> ∧ <span class="d">pe_update</span> <span class="v">st'</span> <span class="v">pe_st'</span> = <span class="v">st''</span>).<br />
+<span class="k">Proof</span>. intros <span class="v">c</span> <span class="v">pe_st</span> <span class="v">pe_st'</span> <span class="v">c'</span> <span class="v">H</span> <span class="v">st</span> <span class="v">st''</span>. split.<br />
+  - <span class="comment">(* <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> *)</span> intros <span class="v">Heval</span>.<br />
+    apply <span class="d">ceval_count_complete</span> <span class="k">in</span> <span class="v">Heval</span>. inversion <span class="v">Heval</span> <span class="k">as</span> [<span class="v">n</span> <span class="v">Heval'</span>].<br />
+    apply <span class="d">pe_com_complete</span> <span class="k">with</span> (<span class="v">st</span>:=<span class="v">st</span>) (<span class="v">st''</span>:=<span class="v">st''</span>) (<span class="v">n</span>:=<span class="v">n</span>) <span class="k">in</span> <span class="v">H</span>.<br />
+    inversion <span class="v">H</span> <span class="k">as</span> [? ? ? <span class="v">Hskip</span> ?]. inversion <span class="v">Hskip</span>. subst. eauto.<br />
+    assumption.<br />
+  - <span class="comment">(* &lt;- *)</span> intros [<span class="v">st'</span> [<span class="v">Heval</span> <span class="v">Heq</span>] ]. subst <span class="v">st''</span>.<br />
+    eapply <span class="d">pe_com_sound</span> <span class="k">in</span> <span class="v">H</span>. apply <span class="v">H</span>.<br />
+    econstructor. apply <span class="v">Heval</span>. apply <span class="c">E'Skip</span>. apply <span class="c">le_n</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">End</span> Loop.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab553"><sfseg n="80"></sfseg></h1><p><sfseg n="81"></sfseg></p><h2 class="section" id="lab554"><sfseg n="82"></sfseg></h2><p><sfseg n="83"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">block</span> (Label:<span class="k">Type</span>) : <span class="k">Type</span> :=<br />
+  | <span class="c">Goto</span> : <span class="v">Label</span> → <span class="t">block</span> <span class="v">Label</span><br />
+  | <span class="c">If</span> : <span class="t">bexp</span> → <span class="v">Label</span> → <span class="v">Label</span> → <span class="t">block</span> <span class="v">Label</span><br />
+  | <span class="c">Assign</span> : <span class="t">string</span> → <span class="t">aexp</span> → <span class="t">block</span> <span class="v">Label</span> → <span class="t">block</span> <span class="v">Label</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="c">Goto</span> {<span class="v">Label</span>} <span class="v">_</span>.<br />
+<span class="k">Arguments</span> <span class="c">If</span>   {<span class="v">Label</span>} <span class="v">_</span> <span class="v">_</span> <span class="v">_</span>.<br />
+<span class="k">Arguments</span> <span class="c">Assign</span> {<span class="v">Label</span>} <span class="v">_</span> <span class="v">_</span> <span class="v">_</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="84"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">parity_label</span> : <span class="k">Type</span> :=<br />
+  | <span class="c">entry</span> : <span class="t">parity_label</span><br />
+  | <span class="c">loop</span>  : <span class="t">parity_label</span><br />
+  | <span class="c">body</span>  : <span class="t">parity_label</span><br />
+  | <span class="c">done</span>  : <span class="t">parity_label</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="85"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">parity_body</span> : <span class="t">block</span> <span class="t">parity_label</span> :=<br />
+  <span class="c">Assign</span> <span class="d">Y</span> &lt;{<span class="d">Y</span> - 1}&gt;<br />
+   (<span class="c">Assign</span> <span class="d">X</span> &lt;{1 - <span class="d">X</span>}&gt;<br />
+     (<span class="c">Goto</span> <span class="c">loop</span>)).<br />
+</div>
+
+<div class="doc"><p><sfseg n="86"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">keval</span> {L:<span class="k">Type</span>} (st:<span class="d">state</span>) (k : <span class="t">block</span> <span class="v">L</span>) : <span class="d">state</span> × <span class="v">L</span> :=<br />
+  <span class="k">match</span> <span class="v">k</span> <span class="k">with</span><br />
+  | <span class="c">Goto</span> <span class="v">l</span> ⇒ (<span class="v">st</span>, <span class="v">l</span>)<br />
+  | <span class="c">If</span> <span class="v">b</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span> ⇒ (<span class="v">st</span>, <span class="k">if</span> <span class="d">beval</span> <span class="v">st</span> <span class="v">b</span> <span class="k">then</span> <span class="v">l<sub>1</sub></span> <span class="k">else</span> <span class="v">l<sub>2</sub></span>)<br />
+  | <span class="c">Assign</span> <span class="v">i</span> <span class="v">a</span> <span class="v">k</span> ⇒ <span class="d">keval</span> (<span class="d">t_update</span> <span class="v">st</span> <span class="v">i</span> (<span class="d">aeval</span> <span class="v">st</span> <span class="v">a</span>)) <span class="v">k</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">keval_example</span>:<br />
+  <span class="d">keval</span> <span class="d">empty_st</span> <span class="d">parity_body</span><br />
+  = ((<span class="d">X</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 1 ; <span class="d">Y</span> !<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> 0), <span class="c">loop</span>).<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h2 class="section" id="lab555"><sfseg n="87"></sfseg></h2><p><sfseg n="88"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">program</span> (L:<span class="k">Type</span>) : <span class="k">Type</span> := <span class="v">L</span> → <span class="t">option</span> (<span class="t">block</span> <span class="v">L</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">parity</span> : <span class="d">program</span> <span class="t">parity_label</span> := <span class="k">fun</span> l ⇒<br />
+  <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+  | <span class="c">entry</span> ⇒ <span class="c">Some</span> (<span class="c">Assign</span> <span class="d">X</span> 0 (<span class="c">Goto</span> <span class="c">loop</span>))<br />
+  | <span class="c">loop</span> ⇒ <span class="c">Some</span> (<span class="c">If</span> &lt;{1 ≤ <span class="d">Y</span>}&gt; <span class="c">body</span> <span class="c">done</span>)<br />
+  | <span class="c">body</span> ⇒ <span class="c">Some</span> <span class="d">parity_body</span><br />
+  | <span class="c">done</span> ⇒ <span class="c">None</span> <span class="comment"><sfseg n="89"></sfseg></span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="90"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">peval</span> {L:<span class="k">Type</span>} (p : <span class="d">program</span> <span class="v">L</span>)<br />
+  : <span class="d">state</span> → <span class="v">L</span> → <span class="d">state</span> → <span class="v">L</span> → <span class="k">Prop</span> :=<br />
+  | <span class="c">E_None</span>: <span class="k">∀</span> st l,<br />
+    <span class="v">p</span> <span class="v">l</span> = <span class="c">None</span> →<br />
+    <span class="t">peval</span> <span class="v">p</span> <span class="v">st</span> <span class="v">l</span> <span class="v">st</span> <span class="v">l</span><br />
+  | <span class="c">E_Some</span>: <span class="k">∀</span> st l k st' l' st'' l'',<br />
+    <span class="v">p</span> <span class="v">l</span> = <span class="c">Some</span> <span class="v">k</span> →<br />
+    <span class="d">keval</span> <span class="v">st</span> <span class="v">k</span> = (<span class="v">st'</span>, <span class="v">l'</span>) →<br />
+    <span class="t">peval</span> <span class="v">p</span> <span class="v">st'</span> <span class="v">l'</span> <span class="v">st''</span> <span class="v">l''</span> →<br />
+    <span class="t">peval</span> <span class="v">p</span> <span class="v">st</span> <span class="v">l</span> <span class="v">st''</span> <span class="v">l''</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">parity_eval</span>: <span class="t">peval</span> <span class="d">parity</span> <span class="d">empty_st</span> <span class="c">entry</span>  <span class="d">empty_st</span> <span class="c">done</span>.<br />
+<span class="k">Proof</span>. <span class="v">erewrite</span> <span class="d">f_equal</span> <span class="k">with</span> (<span class="v">f</span> := <span class="k">fun</span> st ⇒ <span class="t">peval</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">st</span> <span class="v">_</span>).<br />
+  eapply <span class="c">E_Some</span>. reflexivity. reflexivity.<br />
+  eapply <span class="c">E_Some</span>. reflexivity. reflexivity.<br />
+  apply <span class="c">E_None</span>. reflexivity.<br />
+  apply <span class="d">functional_extensionality</span>. intros <span class="v">i</span>. rewrite t_update_same; auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab556"><sfseg n="91"></sfseg></h2><p><sfseg n="92"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">pe_block</span> {L:<span class="k">Type</span>} (pe_st:<span class="d">pe_state</span>) (k : <span class="t">block</span> <span class="v">L</span>)<br />
+  : <span class="t">block</span> (<span class="d">pe_state</span> × <span class="v">L</span>) :=<br />
+  <span class="k">match</span> <span class="v">k</span> <span class="k">with</span><br />
+  | <span class="c">Goto</span> <span class="v">l</span> ⇒ <span class="c">Goto</span> (<span class="v">pe_st</span>, <span class="v">l</span>)<br />
+  | <span class="c">If</span> <span class="v">b</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span> ⇒<br />
+    <span class="k">match</span> <span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span> <span class="k">with</span><br />
+    | <span class="c">BTrue</span>  ⇒ <span class="c">Goto</span> (<span class="v">pe_st</span>, <span class="v">l<sub>1</sub></span>)<br />
+    | <span class="c">BFalse</span> ⇒ <span class="c">Goto</span> (<span class="v">pe_st</span>, <span class="v">l<sub>2</sub></span>)<br />
+    | <span class="v">b'</span>     ⇒ <span class="c">If</span> <span class="v">b'</span> (<span class="v">pe_st</span>, <span class="v">l<sub>1</sub></span>) (<span class="v">pe_st</span>, <span class="v">l<sub>2</sub></span>)<br />
+    <span class="k">end</span><br />
+  | <span class="c">Assign</span> <span class="v">i</span> <span class="v">a</span> <span class="v">k</span> ⇒<br />
+    <span class="k">match</span> <span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a</span> <span class="k">with</span><br />
+    | <span class="c">ANum</span> <span class="v">n</span> ⇒ <span class="d">pe_block</span> (<span class="d">pe_add</span> <span class="v">pe_st</span> <span class="v">i</span> <span class="v">n</span>) <span class="v">k</span><br />
+    | <span class="v">a'</span> ⇒ <span class="c">Assign</span> <span class="v">i</span> <span class="v">a'</span> (<span class="d">pe_block</span> (<span class="d">pe_remove</span> <span class="v">pe_st</span> <span class="v">i</span>) <span class="v">k</span>)<br />
+    <span class="k">end</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">pe_block_example</span>:<br />
+  <span class="d">pe_block</span> [(<span class="d">X</span>,0)] <span class="d">parity_body</span><br />
+  = <span class="c">Assign</span> <span class="d">Y</span> &lt;{<span class="d">Y</span> - 1}&gt; (<span class="c">Goto</span> ([(<span class="d">X</span>,1)], <span class="c">loop</span>)).<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+
+<br />
+<span class="k">Theorem</span> <span class="d">pe_block_correct</span>: <span class="k">∀</span> (L:<span class="k">Type</span>) st pe_st k st' pe_st' (l':<span class="v">L</span>),<br />
+  <span class="d">keval</span> <span class="v">st</span> (<span class="d">pe_block</span> <span class="v">pe_st</span> <span class="v">k</span>) = (<span class="v">st'</span>, (<span class="v">pe_st'</span>, <span class="v">l'</span>)) →<br />
+  <span class="d">keval</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">k</span> = (<span class="d">pe_update</span> <span class="v">st'</span> <span class="v">pe_st'</span>, <span class="v">l'</span>).<br />
+<span class="k">Proof</span>. intros. generalize dependent <span class="v">pe_st</span>. generalize dependent <span class="v">st</span>.<br />
+  induction <span class="v">k</span> <span class="k">as</span> [<span class="v">l</span> | <span class="v">b</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span> | <span class="v">i</span> <span class="v">a</span> <span class="v">k</span>];<br />
+    intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">H</span>.<br />
+  - <span class="comment"><sfseg n="93"></sfseg></span> inversion <span class="v">H</span>; reflexivity.<br />
+  - <span class="comment"><sfseg n="94"></sfseg></span><br />
+    replace (<span class="d">keval</span> <span class="v">st</span> (<span class="d">pe_block</span> <span class="v">pe_st</span> (<span class="c">If</span> <span class="v">b</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span>)))<br />
+       <span class="k">with</span> (<span class="d">keval</span> <span class="v">st</span> (<span class="c">If</span> (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span>) (<span class="v">pe_st</span>, <span class="v">l<sub>1</sub></span>) (<span class="v">pe_st</span>, <span class="v">l<sub>2</sub></span>)))<br />
+       <span class="k">in</span> <span class="v">H</span> by (simpl; destruct (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span>); reflexivity).<br />
+    simpl <span class="k">in</span> ×. rewrite <span class="d">pe_bexp_correct</span>.<br />
+    destruct (<span class="d">beval</span> <span class="v">st</span> (<span class="d">pe_bexp</span> <span class="v">pe_st</span> <span class="v">b</span>)); inversion <span class="v">H</span>; reflexivity.<br />
+  - <span class="comment"><sfseg n="95"></sfseg></span><br />
+    simpl <span class="k">in</span> ×. rewrite <span class="d">pe_aexp_correct</span>.<br />
+    destruct (<span class="d">pe_aexp</span> <span class="v">pe_st</span> <span class="v">a</span>); simpl;<br />
+      try solve [rewrite <span class="d">pe_update_update_add</span>; apply <span class="v">IHk</span>; apply <span class="v">H</span>];<br />
+      solve [rewrite <span class="d">pe_update_update_remove</span>; apply <span class="v">IHk</span>; apply <span class="v">H</span>].<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">pe_program</span> {L:<span class="k">Type</span>} (p : <span class="d">program</span> <span class="v">L</span>)<br />
+  : <span class="d">program</span> (<span class="d">pe_state</span> × <span class="v">L</span>) :=<br />
+  <span class="k">fun</span> pe_l ⇒ <span class="k">match</span> <span class="v">pe_l</span> <span class="k">with</span> | (<span class="v">pe_st</span>, <span class="v">l</span>) ⇒<br />
+                <span class="d">option_map</span> (<span class="d">pe_block</span> <span class="v">pe_st</span>) (<span class="v">p</span> <span class="v">l</span>)<br />
+              <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">pe_peval</span> {L:<span class="k">Type</span>} (p : <span class="d">program</span> <span class="v">L</span>)<br />
+  (st:<span class="d">state</span>) (pe_st:<span class="d">pe_state</span>) (l:<span class="v">L</span>) (st'o:<span class="d">state</span>) (l':<span class="v">L</span>) : <span class="k">Prop</span> :=<br />
+  | <span class="c">pe_peval_intro</span> : <span class="k">∀</span> st' pe_st',<br />
+    <span class="t">peval</span> (<span class="d">pe_program</span> <span class="v">p</span>) <span class="v">st</span> (<span class="v">pe_st</span>, <span class="v">l</span>) <span class="v">st'</span> (<span class="v">pe_st'</span>, <span class="v">l'</span>) →<br />
+    <span class="d">pe_update</span> <span class="v">st'</span> <span class="v">pe_st'</span> = <span class="v">st'o</span> →<br />
+    <span class="t">pe_peval</span> <span class="v">p</span> <span class="v">st</span> <span class="v">pe_st</span> <span class="v">l</span> <span class="v">st'o</span> <span class="v">l'</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">pe_program_correct</span>:<br />
+  <span class="k">∀</span> (L:<span class="k">Type</span>) (p : <span class="d">program</span> <span class="v">L</span>) st pe_st l st'o l',<br />
+  <span class="t">peval</span> <span class="v">p</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="v">l</span> <span class="v">st'o</span> <span class="v">l'</span> ↔<br />
+  <span class="t">pe_peval</span> <span class="v">p</span> <span class="v">st</span> <span class="v">pe_st</span> <span class="v">l</span> <span class="v">st'o</span> <span class="v">l'</span>.<br />
+<span class="k">Proof</span>. intros.<br />
+  split.<br />
+  - <span class="comment">(* <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> *)</span> intros <span class="v">Heval</span>.<br />
+    <span class="v">remember</span> (<span class="d">pe_update</span> <span class="v">st</span> <span class="v">pe_st</span>) <span class="k">as</span> <span class="v">sto</span>.<br />
+    generalize dependent <span class="v">pe_st</span>. generalize dependent <span class="v">st</span>.<br />
+    induction <span class="v">Heval</span> <span class="k">as</span><br />
+      [ <span class="v">sto</span> <span class="v">l</span> <span class="v">Hlookup</span> | <span class="v">sto</span> <span class="v">l</span> <span class="v">k</span> <span class="v">st'o</span> <span class="v">l'</span> <span class="v">st''o</span> <span class="v">l''</span> <span class="v">Hlookup</span> <span class="v">Hkeval</span> <span class="v">Heval</span> ];<br />
+      intros <span class="v">st</span> <span class="v">pe_st</span> <span class="v">Heqsto</span>; subst <span class="v">sto</span>.<br />
+    + <span class="comment">(* E_None *)</span> eapply <span class="c">pe_peval_intro</span>. apply <span class="c">E_None</span>.<br />
+      simpl. rewrite <span class="v">Hlookup</span>. reflexivity. reflexivity.<br />
+    + <span class="comment">(* E_Some *)</span><br />
+      <span class="v">remember</span> (<span class="d">keval</span> <span class="v">st</span> (<span class="d">pe_block</span> <span class="v">pe_st</span> <span class="v">k</span>)) <span class="k">as</span> <span class="v">x</span>.<br />
+      destruct <span class="v">x</span> <span class="k">as</span> [<span class="v">st'</span> [<span class="v">pe_st'</span> <span class="v">l'_</span>] ].<br />
+      symmetry <span class="k">in</span> <span class="v">Heqx</span>. <span class="v">erewrite</span> <span class="d">pe_block_correct</span> <span class="k">in</span> <span class="v">Hkeval</span> by apply <span class="v">Heqx</span>.<br />
+      inversion <span class="v">Hkeval</span>. subst <span class="v">st'o</span> <span class="v">l'_</span>. clear <span class="v">Hkeval</span>.<br />
+      <span class="v">edestruct</span> <span class="v">IHHeval</span>. reflexivity. subst <span class="v">st''o</span>. clear <span class="v">IHHeval</span>.<br />
+      eapply <span class="c">pe_peval_intro</span>; [| reflexivity]. eapply <span class="c">E_Some</span>; eauto.<br />
+      simpl. rewrite <span class="v">Hlookup</span>. reflexivity.<br />
+  - <span class="comment">(* &lt;- *)</span> intros [<span class="v">st'</span> <span class="v">pe_st'</span> <span class="v">Heval</span> <span class="v">Heqst'o</span>].<br />
+    <span class="v">remember</span> (<span class="v">pe_st</span>, <span class="v">l</span>) <span class="k">as</span> <span class="v">pe_st_l</span>.<br />
+    <span class="v">remember</span> (<span class="v">pe_st'</span>, <span class="v">l'</span>) <span class="k">as</span> <span class="v">pe_st'_l'</span>.<br />
+    generalize dependent <span class="v">pe_st</span>. generalize dependent <span class="v">l</span>.<br />
+    induction <span class="v">Heval</span> <span class="k">as</span><br />
+      [ <span class="v">st</span> [<span class="v">pe_st_</span> <span class="v">l_</span>] <span class="v">Hlookup</span><br />
+      | <span class="v">st</span> [<span class="v">pe_st_</span> <span class="v">l_</span>] <span class="v">pe_k</span> <span class="v">st'</span> [<span class="v">pe_st'_</span> <span class="v">l'_</span>] <span class="v">st''</span> [<span class="v">pe_st''</span> <span class="v">l''</span>]<br />
+        <span class="v">Hlookup</span> <span class="v">Hkeval</span> <span class="v">Heval</span> ];<br />
+      intros <span class="v">l</span> <span class="v">pe_st</span> <span class="v">Heqpe_st_l</span>;<br />
+      inversion <span class="v">Heqpe_st_l</span>; inversion <span class="v">Heqpe_st'_l'</span>; repeat subst.<br />
+    + <span class="comment">(* E_None *)</span> apply <span class="c">E_None</span>. simpl <span class="k">in</span> <span class="v">Hlookup</span>.<br />
+      destruct (<span class="v">p</span> <span class="v">l'</span>); [ solve [ inversion <span class="v">Hlookup</span> ] | reflexivity ].<br />
+    + <span class="comment">(* E_Some *)</span><br />
+      simpl <span class="k">in</span> <span class="v">Hlookup</span>. <span class="v">remember</span> (<span class="v">p</span> <span class="v">l</span>) <span class="k">as</span> <span class="v">k</span>.<br />
+      destruct <span class="v">k</span> <span class="k">as</span> [<span class="v">k</span>|]; inversion <span class="v">Hlookup</span>; subst.<br />
+      eapply <span class="c">E_Some</span>; eauto. apply <span class="d">pe_block_correct</span>. apply <span class="v">Hkeval</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 09:57 *)</span><br />
+</div>
+</main>

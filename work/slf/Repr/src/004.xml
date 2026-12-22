@@ -1,0 +1,319 @@
+<chunk chapter="slf/Repr" n="4" of="7">
+<seg id="94" kind="h2">A Stack Represented as a List and a Size</seg>
+<code-context>
+Module SizedStack.
+</code-context>
+<seg id="95" kind="p">In this section, we consider the implementation of a mutable stack featuring a constant-time access to the size of the stack. This stack structure consists of a 2-field record storing a pointer to a mutable linked list plus an integer recording the length of that list. The implementation includes a function <c1>create</c1> to allocate an empty stack, a function <c2>sizeof</c2> for reading the size, and functions <c3>push</c3>, <c4>top</c4>, and <c5>pop</c5> for manipulating the top of the stack.</seg>
+<seg id="96" kind="p">The constants <c1>data</c1> and <c2>size</c2> are introduced as identifiers for the record fields of the type <c3>'a stack</c3>.</seg>
+<code-context>
+Definition data : field := 0%nat.
+
+Definition size : field := 1%nat.
+</code-context>
+<seg id="97" kind="p">The representation predicate for the stack takes the form <c1>Stack L s</c1>, where <c2>s</c2> denotes the location of the record describing the stack and <c3>L</c3> denotes the list of items stored in the stack. The underlying mutable list is described as <c4>MList L p</c4>, where <c5>p</c5> is the location <c6>p</c6> stored in the first field of the record. The definition of <c7>Stack</c7> is as follows.</seg>
+<code-context>
+Definition Stack (L:list val) (s:loc) : hprop :=
+
+  \∃ p, s ~~~&gt;`{ data := p; size := length L } \* (MList L p).
+</code-context>
+<seg id="98" kind="p">Observe that the predicate <c1>Stack</c1> does not expose the location of the mutable list; this location is existentially quantified in the definition. It also does not expose the size of the stack, as this value can be obtained from <c2>length L</c2>. Let's start with the specification and verification of <c3>create</c3> and <c4>sizeof</c4>.</seg>
+<code-context>
+Definition create : val :=
+
+  &lt;{ fun 'u ⇒
+
+      `{ data := null; size := 0 } }&gt;.
+
+Lemma triple_create :
+
+  triple (create ())
+
+    \[]
+
+    (funloc s ⇒ Stack nil s).
+
+Proof using.
+
+  xwp. xapp triple_new_hrecord_2; auto. intros s.
+
+  unfold Stack. xsimpl*. xchange* &lt;- (MList_nil null).
+
+Qed.
+</code-context>
+<seg id="99" kind="p">The <c1>sizeof</c1> operation returns the contents of the <c2>size</c2> field of a stack.</seg>
+<code-context>
+Definition sizeof : val :=
+
+  &lt;{ fun 'p ⇒
+
+      'p`.size }&gt;.
+
+Lemma triple_sizeof : ∀ L s,
+
+  triple (sizeof s)
+
+    (Stack L s)
+
+    (fun r ⇒ \[r = length L] \* Stack L s).
+
+Proof using.
+
+  xwp. unfold Stack. xpull. intros p. xapp. xsimpl*.
+
+Qed.
+</code-context>
+<seg id="100" kind="p">The <c1>push</c1> operation extends the head of the list and increments the size field.</seg>
+<code-context>
+Definition push : val :=
+
+  &lt;{ fun 's 'x ⇒
+
+       let 'p = 's`.data in
+
+       let 'p2 = mcons 'x 'p in
+
+       's`.data := 'p2;
+
+       let 'n = 's`.size in
+
+       let 'n2 = 'n + 1 in
+
+       's`.size := 'n2 }&gt;.
+</code-context>
+<seg id="102" kind="p">Prove the following specification for the <c1>push</c1> operation.</seg>
+<code-context>
+Lemma triple_push : ∀ L s x,
+
+  triple (push s x)
+
+    (Stack L s)
+
+    (fun u ⇒ Stack (x::L) s).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="103" kind="p">The <c1>pop</c1> operation extracts the element at the head of the list, updates the <c2>data</c2> field to the tail of the list and decrements the size field.</seg>
+<code-context>
+Definition pop : val :=
+
+  &lt;{ fun 's ⇒
+
+       let 'p = 's`.data in
+
+       let 'x = 'p`.head in
+
+       let 'p2 = 'p`.tail in
+
+       delete 'p;
+
+       's`.data := 'p2;
+
+       let 'n = 's`.size in
+
+       let 'n2 = 'n - 1 in
+
+       's`.size := 'n2;
+
+       'x }&gt;.
+</code-context>
+<seg id="105" kind="p">Prove the following specification for the <c1>pop</c1> operation. Hint: You'll need to unfold the definition of <c2>Stack</c2> as in the proofs above, and at some point you'll want to destruct <c3>L</c3>.</seg>
+<code-context>
+Lemma triple_pop : ∀ L s,
+
+  L ≠ nil →
+
+  triple (pop s)
+
+    (Stack L s)
+
+    (fun x ⇒ \∃ L', \[L = x::L'] \* Stack L' s).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="106" kind="p">The <c1>top</c1> operation extracts the element at the head of the list.</seg>
+<code-context>
+Definition top : val :=
+
+  &lt;{ fun 's ⇒
+
+       let 'p = 's`.data in
+
+       'p`.head }&gt;.
+</code-context>
+<seg id="108" kind="p">Prove the following specification for the <c1>top</c1> operation.</seg>
+<code-context>
+Lemma triple_top : ∀ L s,
+
+  L ≠ nil →
+
+  triple (top s)
+
+    (Stack L s)
+
+    (fun x ⇒ \∃ L', \[L = x::L'] \* Stack L s).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End SizedStack.
+</code-context>
+<seg id="109" kind="h2">Formalization of the Tree Representation Predicate <c1>MTree</c1></seg>
+<seg id="110" kind="p">In this section, we generalize the ideas presented for linked lists to binary trees that store integer values in their nodes. Just as mutable lists are specified with respect to Rocq's purely functional lists, mutable binary trees are specified with respect to Rocq trees.</seg>
+<seg id="111" kind="p">Consider the following inductive definition of the type <c1>tree</c1>. A leaf is represented by the constructor <c2>Leaf</c2>, and a node takes the form <c3>Node n T1 T2</c3>, where <c4>n</c4> is an integer and <c5>T1</c5> and <c6>T2</c6> are its two subtrees.</seg>
+<code-context>
+Inductive tree : Type :=
+
+  | Leaf : tree
+
+  | Node : int → tree → tree → tree.
+
+Implicit Types T : tree.
+</code-context>
+<seg id="112" kind="p">In a program manipulating a mutable tree, an empty tree is represented using the <c1>null</c1> pointer, and a node is represented in memory using a three-cell record. The first field, "item", stores an integer. The other two fields, "left" and "right", store pointers to the left and right subtrees, respectively.</seg>
+<code-context>
+Definition item : field := 0%nat.
+
+Definition left : field := 1%nat.
+
+Definition right : field := 2%nat.
+</code-context>
+<seg id="113" kind="p">The heap predicate <c1>p ~~~&gt;`{ item := n; left := p1; right := p2 }</c1> describes a record allocated at location <c2>p</c2>, storing the integer <c3>n</c3> and the two pointers <c4>p1</c4> and <c5>p2</c5>.</seg>
+<seg id="114" kind="p">The representation predicate <c1>MTree T p</c1>, of type <c2>hprop</c2>, asserts that the mutable tree structure with root at location <c3>p</c3> describes the logical tree <c4>T</c4>. The predicate is defined recursively on the structure of <c5>T</c5>.</seg>
+<seg id="115" kind="p">If <c1>T</c1> is a <c2>Leaf</c2>, then <c3>p</c3> is the null pointer.</seg>
+<seg id="116" kind="p">If <c1>T</c1> is a node <c2>Node n T1 T2</c2>, then <c3>p</c3> is not null and at location <c4>p</c4> one finds a record with field contents <c5>n</c5>, <c6>p1</c6> and <c7>p2</c7>, with <c8>MTree T1 p1</c8> and <c9>MTree T2 p2</c9> describing the two subtrees.</seg>
+<code-context>
+Fixpoint MTree (T:tree) (p:loc) : hprop :=
+
+  match T with
+
+  | Leaf ⇒ \[p = null]
+
+  | Node n T1 T2 ⇒ \∃ p1 p2,
+
+         (p ~~~&gt;`{ item := n; left := p1; right := p2 })
+
+      \* (MTree T1 p1)
+
+      \* (MTree T2 p2)
+
+  end.
+</code-context>
+<seg id="117" kind="h2">Alternative Characterization of <c1>MTree</c1></seg>
+<seg id="118" kind="p">As for <c1>MList</c1>, it is very useful for proofs to state three lemmas that paraphrase the definition of <c2>MTree</c2>. The first two lemmas correspond to the folding/unfolding rules for leaves and nodes.</seg>
+<code-context>
+Lemma MTree_Leaf : ∀ p,
+
+  (MTree Leaf p) = \[p = null].
+
+Proof using. auto. Qed.
+
+Lemma MTree_Node : ∀ p n T1 T2,
+
+  (MTree (Node n T1 T2) p) =
+
+  \∃ p1 p2,
+
+       (p ~~~&gt;`{ item := n; left := p1; right := p2 })
+
+    \* (MTree T1 p1) \* (MTree T2 p2).
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="119" kind="p">The third lemma reformulates <c1>MTree T p</c1> using a case analysis on whether <c2>p</c2> is the null pointer. This formulation matches the case analysis typically performed in the code of functions that operates on trees.</seg>
+<code-context>
+Lemma MTree_if : ∀ (p:loc) (T:tree),
+
+      (MTree T p)
+
+  ==&gt; (If p = null
+
+        then \[T = Leaf]
+
+        else \∃ n p1 p2 T1 T2, \[T = Node n T1 T2]
+
+             \* (p ~~~&gt;`{ item := n; left := p1; right := p2 })
+
+             \* (MTree T1 p1) \* (MTree T2 p2)).
+
+Proof using.
+
+  intros. destruct T as [|n T1 T2].
+
+  { xchange MTree_Leaf. intros M. case_if. xsimpl*. }
+
+  { xchange MTree_Node. intros p1 p2.
+
+    xchange hrecord_not_null. intros N. case_if. xsimpl*. }
+
+Qed.
+</code-context>
+<seg id="120" kind="p">Beyond this point, the definition of <c1>Mtree</c1> not longer needs to be unfolded: we make it opaque.</seg>
+<code-context>
+Opaque MTree.
+</code-context>
+<seg id="121" kind="h2">Additional Tooling for <c1>MTree</c1></seg>
+<seg id="122" kind="p">For reasoning about recursive functions over trees, it is useful to exploit the well-founded order associated with "immediate subtrees". Concretely, <c1>tree_sub T1 T</c1> asserts that the tree <c2>T1</c2> is either the left or the right subtree of the tree <c3>T</c3>. This order may be exploited for verifying recursive functions over trees using the tactic <c4>induction_wf IH: tree_sub T</c4>. The relation <c5>tree_sub</c5> is defined as follows.</seg>
+<code-context>
+Inductive tree_sub : binary (tree) :=
+
+  | tree_sub_1 : ∀ n T1 T2,
+
+      tree_sub T1 (Node n T1 T2)
+
+  | tree_sub_2 : ∀ n T1 T2,
+
+      tree_sub T2 (Node n T1 T2).
+
+Lemma tree_sub_wf : wf tree_sub.
+
+Proof using.
+
+  intros T. induction T; constructor; intros t' H; inversions¬H.
+
+Qed.
+
+#[global] Hint Resolve tree_sub_wf : wf.
+</code-context>
+<seg id="123" kind="p">For allocating fresh tree nodes as a 3-field record, we introduce the operation <c1>mnode n p1 p2</c1>, defined and specified as follows.</seg>
+<code-context>
+Definition mnode : val :=
+
+  val_new_hrecord_3 item left right.
+</code-context>
+<seg id="124" kind="p">A first specification of <c1>mnode</c1> describes the allocation of a record.</seg>
+<code-context>
+Lemma triple_mnode : ∀ n p1 p2,
+
+  triple (mnode n p1 p2)
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ item := n ; left := p1 ; right := p2 }).
+
+Proof using. intros. apply triple_new_hrecord_3; auto. Qed.
+</code-context>
+<seg id="125" kind="p">A second specification, derived from the first, asserts that, when provided two subtrees <c1>T1</c1> and <c2>T2</c2> at locations <c3>p1</c3> and <c4>p2</c4>, the operation <c5>mnode n p1 p2</c5> builds, at a fresh location <c6>p</c6>, a tree described by <c7>Mtree [Node n T1 T2] p</c7>. Compared with the first specification, this second specification is said to "transfer ownership" of the two subtrees.</seg>
+<seg id="127" kind="p">Prove the specification <c1>triple_mnode'</c1> for node allocation. Because this specification refines the previous specification <c2>triple_mnode</c2>, the proof should begin with <c3>xapp triple_mnode</c3>.</seg>
+<code-context>
+Lemma triple_mnode' : ∀ T1 T2 n p1 p2,
+
+  triple (mnode n p1 p2)
+
+    (MTree T1 p1 \* MTree T2 p2)
+
+    (funloc p ⇒ MTree (Node n T1 T2) p).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+#[global] Hint Resolve triple_mnode' : triple.
+
+☐
+</code-context>
+<seg id="128" kind="p">Similarly to what we had done for <c1>mnil</c1>, we could implement a function <c2>mleaf</c2> that returns the <c3>null</c3> pointer and derive a specification for it in terms of <c4>MTree</c4>. Instead, we will see through the next examples how one may directly reason about occurrences of <c5>null</c5> appearing in tree- manipulating code, using <c6>xchange &lt;- (MTree_Leaf null)</c6> directly.</seg>
+</chunk>

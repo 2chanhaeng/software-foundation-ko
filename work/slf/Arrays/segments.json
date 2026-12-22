@@ -1,0 +1,1554 @@
+{
+ "volume": "slf",
+ "chapter": "Arrays",
+ "title_name": "Arrays",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Reasoning about Arrays",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h1",
+   "src": "First Pass",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "This chapter explains how to specify operations on ML-style arrays in Separation Logic. In ML-like languages, an array of size <c1>n</c1> is an allocated block of size <c2>n+1</c2> with a header field that stores the length of the array. To perform a <c3>get</c3> or a <c4>set</c4> operation on an array, the programmer provides the pointer to the array object -- that is, the address of the header cell as well as the index on which to operate.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n+1</span>",
+    "c3": "<span class=\"inlinecode\">get</span>",
+    "c4": "<span class=\"inlinecode\">set</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "The chapter starts with a presentation of <i>large-footprint</i> operations for arrays, expressed with respect to a representation predicate of the form <c1>harray L p</c1>. Then it presents <i>small-footprint</i> specifications for the same operations, involving a representation predicate of the form <c2>hcell v p i</c2> for representing each cell, as well as a predicate, written <c3>hheader p n</c3> for representing the header field. Interestingly, the header cell predicate alone suffices for reading the length of an array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "We will illustrate the benefits of small-footprint specifications for reasoning about the recursive function <c1>quicksort</c1>, which operates on array segments. Segments are described using the heap predicate <c2>harray_seg L p i</c2> . Array segments allow \"framing\" the parts of arrays that are not involved in a recursive call.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">harray_seg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "The \"More Details\" part of the chapter explains how to define the predicates <c1>hheader</c1>, <c2>hcell</c2>, <c3>hseg</c3>, and <c4>harray</c4> with respect to the representation of heaps as a finite map from locations to values. The \"optional material\" part of the chapter shows how to implement and verify <c5>make</c5>, <c6>length</c6>, <c7>get</c7>, and <c8>set</c8> in terms of block allocation and pointer arithmetic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>",
+    "c3": "<span class=\"inlinecode\">hseg</span>",
+    "c4": "<span class=\"inlinecode\">harray</span>",
+    "c5": "<span class=\"inlinecode\">make</span>",
+    "c6": "<span class=\"inlinecode\">length</span>",
+    "c7": "<span class=\"inlinecode\">get</span>",
+    "c8": "<span class=\"inlinecode\">set</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h2",
+   "src": "Large-Footprint Specifications for Array Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "The heap predicate <c1>harray L p</c1> asserts that an array is allocated at address <c2>p</c2> and that its elements are described by the list <c3>L</c3>. At this stage, let us axiomatize this predicate.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "The primitive operation <c1>val_array_make n v</c1> allocates a fresh array of length <c2>n</c2>, with each of its cells containing the value <c3>v</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "The specification of <c1>val_array_make</c1> requires the length <c2>n</c2> to be nonnegative. The output array is described as a list made of <c3>n</c3> copies of the value <c4>v</c4>. This list is built by the utility function <c5>LibList.make (abs n) v</c5>, where <c6>abs</c6> converts the integer <c7>n</c7> into a natural number.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_make</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">LibList.make</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">n)</span> <span class=\"inlinecode\">v</span>",
+    "c6": "<span class=\"inlinecode\">abs</span>",
+    "c7": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "Alternatively, the array produced by <c1>make n v</c1> can be described extensionally, as a list <c2>L</c2> of length <c3>n</c3> such that all its elements are equal to <c4>v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "We'll come back shortly afterwards on the benefits of using the first presentation, expressed using <c1>LibList.make</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibList.make</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "The operation <c1>val_array_length p</c1> returns the length of the array allocated at location <c2>p</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_length</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "The specification for <c1>val_array_length</c1> expects a heap predicate of the form <c2>harray L p</c2> and asserts that the return value is the length of the logical list <c3>L</c3>. The postcondition repeats <c4>harray L p</c4> to capture the fact that the array is not modified during the operation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_length</span>",
+    "c2": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">L</span>",
+    "c4": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "The operation <c1>val_array_get p i</c1> returns the contents of the <c2>i</c2>-th cell of the array at location <c3>p</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_get</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "The specification of <c1>val_array_get</c1> is as follows. The precondition describes the array in the form <c2>harray L p</c2>, with a premise that requires the index <c3>i</c3> to be in the valid range, that is, between zero (inclusive) and the length of <c4>L</c4> (exclusive). The postcondition asserts that the result value is the <c5>i</c5>-th element of the list <c6>L</c6>, written <c7>nth (abs i) L</c7>. The postcondition again repeats <c8>harray L p</c8> because the array is unchanged.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_get</span>",
+    "c2": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">L</span>",
+    "c5": "<span class=\"inlinecode\">i</span>",
+    "c6": "<span class=\"inlinecode\">L</span>",
+    "c7": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">L</span>",
+    "c8": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "The operation <c1>val_array_set p i v</c1> updates the contents of the <c2>i</c2>-th cell of the array at location <c3>p</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_set</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "The specification of <c1>val_array_set</c1> admits the same precondition as <c2>val_array_get</c2>, with <c3>harray L p</c3> and the constraint <c4>0 ≤ i &lt; length L</c4>. Its postcondition describes the updated array using a predicate of the form <c5>harray L' p</c5>, where <c6>L'</c6> corresponds to the update of the <c7>i</c7>-th item of the list <c8>L</c8> with the value <c9>v</c9>, written <c10>update (abs i) v L</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_set</span>",
+    "c2": "<span class=\"inlinecode\">val_array_get</span>",
+    "c3": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">length</span> <span class=\"inlinecode\">L</span>",
+    "c5": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L'</span> <span class=\"inlinecode\">p</span>",
+    "c6": "<span class=\"inlinecode\">L'</span>",
+    "c7": "<span class=\"inlinecode\">i</span>",
+    "c8": "<span class=\"inlinecode\">L</span>",
+    "c9": "<span class=\"inlinecode\">v</span>",
+    "c10": "<span class=\"inlinecode\">update</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "Above, we saw two ways of stating the postcondition of the <c1>array_make</c1> operation: either describing the result using a corresponding logical operation, like in <c2>triple_array_make</c2>; or describing the result extensionally by specifying the value of each cell, as in <c3>triple_array_make'</c3>. A question of this kind appears not only here for <c4>array_make</c4>, but for numerous other operations involving arrays. There is no definite rule, but the following considerations motivate our preference for the first style.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">array_make</span>",
+    "c2": "<span class=\"inlinecode\">triple_array_make</span>",
+    "c3": "<span class=\"inlinecode\">triple_array_make'</span>",
+    "c4": "<span class=\"inlinecode\">array_make</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "A first aspect to take into account is that expressing the postcondition in terms of a logical operation like in <c1>triple_array_make</c1> leads to a more concise specification.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_array_make</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "A second aspect to consider is how to reason about a sequence of operations involving arrays. For example, consider the following program fragment.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "When using logical operations, the resulting array may be described as <c1>nth (abs j) (update (abs i) w (make n v))</c1>. If <c2>i ≠ j</c2>, this expression can be simplified by rewriting into <c3>v</c3>. In other words, all the reasoning is carried out by in-place rewriting without involving any hypothesis.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">j)</span> <span class=\"inlinecode\">(update</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">w</span> <span class=\"inlinecode\">(make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v))</span>",
+    "c2": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">j</span>",
+    "c3": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "When using extensional characterization, the operation <c1>Array.make n v</c1> is described as an array <c2>L</c2> such that <c3>nth (abs k) L = v</c3> holds for any valid index <c4>k</c4>. In that same style, the operation <c5>Array.set t i w</c5> would be described as returning an array <c6>L'</c6> such that <c7>nth (abs i) L' = w</c7> and <c8>nth (abs k) L' = nth (abs k) L</c8> for any valid index <c9>k</c9> such that <c10>k ≠ i</c10>. Then, the final value is described as <c11>nth (abs j) L'</c11>. To prove this value equal to <c12>v</c12> under the assumption <c13>i ≠ j</c13>, we would need to perform two rewriting steps using each of the two hypotheses: <c14>nth (abs j) L'</c14> is equal to <c15>nth (abs j) L</c15>, hence equal to <c16>v</c16>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Array.make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">k)</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">Array.set</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">w</span>",
+    "c6": "<span class=\"inlinecode\">L'</span>",
+    "c7": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">L'</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">w</span>",
+    "c8": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">k)</span> <span class=\"inlinecode\">L'</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">k)</span> <span class=\"inlinecode\">L</span>",
+    "c9": "<span class=\"inlinecode\">k</span>",
+    "c10": "<span class=\"inlinecode\">k</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">i</span>",
+    "c11": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">j)</span> <span class=\"inlinecode\">L'</span>",
+    "c12": "<span class=\"inlinecode\">v</span>",
+    "c13": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">j</span>",
+    "c14": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">j)</span> <span class=\"inlinecode\">L'</span>",
+    "c15": "<span class=\"inlinecode\">nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">j)</span> <span class=\"inlinecode\">L</span>",
+    "c16": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "In summary, both approach work. But when a logical function corresponding to the program function can be used, hypotheses are more concise and tend to be better suited for automated simplification by rewriting. Of course, there might be overheads to defining this logical function, but if it already exists in the library of our theorem prover, then the overhead is null.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "h2",
+   "src": "Small-Footprint Specifications for Array Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The large-footprint specifications presented above are sufficently expressive for verifying sequential programs manipulating arrays, but they are too limited for verifying a parallel program that concurrently updates two independent segments of an array. Indeed, even the verification of certain sequential programs can benefit from the use of smaller-footprint specifications, which require the ownership not of the whole array but only of a specific subset of the array cells.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "For example, the divide-and-conquer <c1>quicksort</c1> function sorts the elements in a given range of cells. Even though <c2>quicksort</c2> is not a concurrent function, using a small-footprint specification avoids the need to explicitly state the fact that cells of the array outside of the segment targeted by a recursive call remain unmodified.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">quicksort</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "In what follows, we present small-footprint specifications for operating on individual cells and for operating on array segments, then present the proof of quicksort.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Small-footprint specifications are expressed using heap predicates for individual array and header cells.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "The heap predicate <c1>hcell v p i</c1> asserts that the cell at index <c2>i</c2> in the array <c3>p</c3> stores the value <c4>v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "Internally, as explained below, <c1>hcell v p i</c1> can be defined as <c2>(p+1+i) ~~&gt; v</c2>, with the <c3>+1</c3> corresponding to the header cell.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">(p+1+i)</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The heap predicate <c1>hheader n p</c1> asserts that the header cell of the array at address <c2>p</c2> stores the length <c3>n</c3>. Internally, <c4>hheader n p</c4> can be defined as <c5>p ~~&gt; n</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "To read the length of an array, it is sufficient to provide the heap predicate associated with the header field of that array. In other words, there is no need to have the ownership of any cell of an array for reading its length.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "To read or write in a given array cell, it is sufficient to provide the <c1>hcell</c1> predicate associated with that cell. There is no need to own the header cell or other cells of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hcell</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "Note: technically, an ML runtime performs bound checks on <c1>get</c1> and <c2>set</c2> operations, to ensure that the indices provided fall within the array. These bound-checks operations do involve a read to the header field. Thus, it may appear that the header cell ought to be involved in the specification of <c3>get</c3> and <c4>set</c4>. However, providing the <c5>hheader</c5> predicate is not actually required for verifying the correctness a program. If one wanted to formally verify a <i>runtime system</i>, on the other hand, one would argue instead that headers are read-only cells, and that the access permissions over such cells can be \"divided\" among the client code and the runtime system. The realization of this \"division\" mechanism is based on the use of \"fractional permissions\", a Separation Logic concept that is just beyond the scope of the present course.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">get</span>",
+    "c2": "<span class=\"inlinecode\">set</span>",
+    "c3": "<span class=\"inlinecode\">get</span>",
+    "c4": "<span class=\"inlinecode\">set</span>",
+    "c5": "<span class=\"inlinecode\">hheader</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "h2",
+   "src": "Heap Predicate for Array Segments",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "So far, we have presented small-footprint specifications expressed in terms of <c1>hheader</c1> and <c2>hcell</c2>. But the creation of an array via <c3>val_array_make n v</c3> produces a heap predicate of the form <c4>harray L p</c4>. Thus, it remains to explain how to convert an <c5>harray</c5> predicate into the separating conjunction of an <c6>hheader</c6> predicate and a set of <c7>hcell</c7> predicates.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>",
+    "c3": "<span class=\"inlinecode\">val_array_make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">harray</span>",
+    "c6": "<span class=\"inlinecode\">hheader</span>",
+    "c7": "<span class=\"inlinecode\">hcell</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "The auxiliary predicate <c1>hseg L p j</c1> describes an \"array segment\": it describes the iterated separating conjunction of the predicate <c2>hcell</c2> over a set of consecutive cells starting at index <c3>j</c3>, with elements described by the list <c4>L</c4>. For example, <c5>hseg (x0::x1::x2::nil) p j</c5> corresponds to <c6>hcell x0 p (j+0) \\* hcell x1 p (j+1) \\* hcell x2 p (j+2)</c6>. Internally, this corresponds to the cells at address <c7>p+1+j</c7>, <c8>p+2+j</c8>, and <c9>p+3+j</c9>, skipping the header cell located at address <c10>p+j</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>",
+    "c3": "<span class=\"inlinecode\">j</span>",
+    "c4": "<span class=\"inlinecode\">L</span>",
+    "c5": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">(x<sub>0</sub>::x<sub>1</sub>::x<sub>2</sub>::nil)</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>",
+    "c6": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">x<sub>0</sub></span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">(j+0)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">x<sub>1</sub></span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">(j+1)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">x<sub>2</sub></span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">(j+2)</span>",
+    "c7": "<span class=\"inlinecode\">p+1+j</span>",
+    "c8": "<span class=\"inlinecode\">p+2+j</span>",
+    "c9": "<span class=\"inlinecode\">p+3+j</span>",
+    "c10": "<span class=\"inlinecode\">p+j</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "If the list <c1>L</c1> is empty, then <c2>hseg nil p j</c2> is equivalent to the empty heap predicate. In particular, it does not assert that <c3>j</c3> is a valid index in the array. (The proofs of this lemma and the following one appear further in the file.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">nil</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>",
+    "c3": "<span class=\"inlinecode\">j</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "If the list <c1>L</c1> is a singleton, then <c2>hseg (v::nil) p j</c2> is equivalent to <c3>hcell v p j</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">(v::nil)</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>",
+    "c3": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "A key result captures how a range of consecutive cells may be split in two parts. Concretely, a heap predicate describing a segment with elements <c1>(L1++L2)</c1> can be split into a predicate describing a first segment with elements <c2>L1</c2> and another predicate describing a second segment with elements <c3>L2</c3>. The two parts can be merged back into the original form at any time, as captured by the equality symbol in the statement below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(L<sub>1</sub>++L<sub>2</sub>)</span>",
+    "c2": "<span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">L<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "For verifying programs, two corollaries are convenient. The lemma <c1>hseg_cons</c1> isolates the first cell of a segment, whereas the lemma <c2>hseg_last</c2> isolates the last cell of a segment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg_cons</span>",
+    "c2": "<span class=\"inlinecode\">hseg_last</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "These two corollaries themselves admit additional reformulations that help merge back the isolated head and tail cells.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "Their statements do not constraint the offsets to be syntactically of the form <c1>j + 1</c1> or <c2>j + length L1</c2>, but instead introduce arithmetic equalities that the tactic <c3>math</c3> can generally handle.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">j</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span>",
+    "c2": "<span class=\"inlinecode\">j</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">length</span> <span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">math</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h2",
+   "src": "Derived Segment-Based Specifications for Array Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "For reasoning about programs that operate over array segments, such as <c1>quicksort</c1>, it is convenient to specify the functions <c2>make</c2>, <c3>length</c3>, <c4>get</c4> and <c5>set</c5> exclusively in terms of <c6>hheader</c6> and <c7>hseg</c7>. The lemma <c8>triple_array_length_header</c8>, already stated earlier, specifies <c9>length</c9> in terms of <c10>hheader</c10>. For the other operations, we consider the following derived specifications.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">make</span>",
+    "c3": "<span class=\"inlinecode\">length</span>",
+    "c4": "<span class=\"inlinecode\">get</span>",
+    "c5": "<span class=\"inlinecode\">set</span>",
+    "c6": "<span class=\"inlinecode\">hheader</span>",
+    "c7": "<span class=\"inlinecode\">hseg</span>",
+    "c8": "<span class=\"inlinecode\">triple_array_length_header</span>",
+    "c9": "<span class=\"inlinecode\">length</span>",
+    "c10": "<span class=\"inlinecode\">hheader</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "h2",
+   "src": "Verification of the Safety of QuickSort",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Let us illustrate the benefits of these segment-based specifications by reasoning about the divide-and-conquer <c1>quicksort</c1> function. For simplicity, let us consider an array that stores integer values. The implementation of quicksort is standard, using an auxiliary <c2>pivot</c2> function. The operation <c3>pivot p i n</c3> processes the segment of array <c4>p</c4> that starts at index <c5>i</c5> and is made of <c6>n</c6> elements. It first chooses an arbitrary element from that segment as pivot. It then reorders the elements from the segment, separating the values less than or equal to the pivot value from the values greater than the pivot value. It returns the index at which the pivot value ends up being stored in the segment. <c7>let pivot p i n = ... (* pivot modifies an array p, and returns the index j of a pivot value x, with j in the range i ≤ j &lt; i+n, such that elements in the range i .. j-1 are smaller than or equal to x, and elements in the range j+1 .. i+n-1 are greater than x. *) (* quicksort sorts an array p on the range of indices i .. i+n-1. *) let rec quicksort p i n = if n &gt; 1 then begin let j = pivot p i n in let n1 = j - i in quicksort p i n1; quicksort p (j+1) (n-n1-1) end</c7>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">pivot</span>",
+    "c3": "<span class=\"inlinecode\">pivot</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">i</span>",
+    "c6": "<span class=\"inlinecode\">n</span>",
+    "c7": "<span class=\"inlinecode-ocaml\">  let pivot p i n = ...<br />\n    <span class=\"comment\">(* <span class=\"inlinecode\">pivot</span> modifies an array <span class=\"inlinecode\">p</span>, and returns the index <span class=\"inlinecode\">j</span> of a pivot<br />\n       value <span class=\"inlinecode\">x</span>, with <span class=\"inlinecode\">j</span> in the range <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">j</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">i+n</span>, such that elements<br />\n       in the range <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">j-1</span> are smaller than or equal to <span class=\"inlinecode\">x</span>, and elements<br />\n       in the range <span class=\"inlinecode\">j+1</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">i+n-1</span> are greater than <span class=\"inlinecode\">x</span>. *)</span><br />\n<br />\n  <span class=\"comment\">(* <span class=\"inlinecode\">quicksort</span> sorts an array <span class=\"inlinecode\">p</span> on the range of indices <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">i+n-1</span>. *)</span><br />\n  let rec quicksort p i n =<br />\n    if n &gt; 1 then begin<br />\n      let j = pivot p i n in<br />\n      let n<sub>1</sub> = j - i in<br />\n      quicksort p i n<sub>1</sub>;<br />\n      quicksort p (j+1) (n-n<sub>1</sub>-1)<br />\n    end\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "As a warm-up before establishing the full functional correctness of <c1>quicksort</c1>, we begin by establishing its safety and termination. The core of this argument is proving that every array access is valid, through the use of array-segment specifications. The safety proof captures the essence of the ownership reasoning at play, including the framing process over recursive calls. In the \"More Details\" section, we generalize the proof to show that <c2>quicksort</c2> also correctly sorts its input array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">quicksort</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "First, <c1>pivot</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pivot</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "Its safety specification asserts that <c1>pivot p i n</c1> operates on a range of size <c2>n</c2>, starting at index <c3>i</c3> of the array <c4>p</c4>. This range is described in the precondition by a list <c5>L</c5>, and in the postcondition by a list <c6>L'</c6>. This list <c7>L'</c7> decomposes as <c8>L1 ++ x :: L2</c8>, where <c9>x</c9> denotes the pivot value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pivot</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">L</span>",
+    "c6": "<span class=\"inlinecode\">L'</span>",
+    "c7": "<span class=\"inlinecode\">L'</span>",
+    "c8": "<span class=\"inlinecode\">L<sub>1</sub></span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">L<sub>2</sub></span>",
+    "c9": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "In the full correctness proof, we will further assert that <c1>L1</c1> contains only values smaller than <c2>x</c2> and <c3>L2</c3> only values at least as large as <c4>x</c4>, but for establishing safety these assertions are not needed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">L<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Now, the recursive function <c1>quicksort p i n</c1> sorts an segment of length <c2>n</c2>, starting at index <c3>i</c3>, in the array <c4>p</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, especially useful (triple_quicksort_safety)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 특히 유용 (triple_quicksort_safety)"
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "Prove that <c1>quicksort</c1> operates on the targeted array segment without interfering with the other cells of the array. This property is captured by the specification shown below. Hint: use <c2>xapp triple_pivot_safety</c2> to reason about the call to <c3>pivot</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">triple_pivot_safety</span>",
+    "c3": "<span class=\"inlinecode\">pivot</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 57,
+   "kind": "h1",
+   "src": "More Details",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "h2",
+   "src": "Formalization of Sorted Lists",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "To refine the above safety proof into a functional correctness proof, we first need to formalize the notations of permutation and sortedness.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "The predicate <c1>permut L L'</c1> asserts that <c2>L'</c2> is a permutation of <c3>L</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">permut</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">L'</span>",
+    "c2": "<span class=\"inlinecode\">L'</span>",
+    "c3": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "The predicate <c1>permut</c1> is reflexive and symmetric.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">permut</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "If <c1>L'</c1> is a permutation of <c2>L</c2>, then it has the same length as <c3>L</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L'</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "If <c1>L1'</c1> is a permutation of <c2>L1</c2> and <c3>L2'</c3> is a permutation of <c4>L2</c4>, then <c5>L1' ++ L2'</c5> is a permutation of <c6>L1 ++ L2</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L<sub>1</sub>'</span>",
+    "c2": "<span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">L<sub>2</sub>'</span>",
+    "c4": "<span class=\"inlinecode\">L<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">L<sub>1</sub>'</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">L<sub>2</sub>'</span>",
+    "c6": "<span class=\"inlinecode\">L<sub>1</sub></span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">L<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "Useful corollaries for <c1>cons</c1> and <c2>last</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cons</span>",
+    "c2": "<span class=\"inlinecode\">last</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Swapping of consecutive elements or moving the first element to the last position yield valid permutations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "If a property <c1>P</c1> holds for all elements of a list <c2>L</c2>, it also holds for all the elements of any permutation of <c3>L</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "The predicate <c1>sorted L</c1> asserts that <c2>L</c2> is a sorted list of integers.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sorted</span> <span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "The proposition <c1>list_of_gt x L</c1> asserts that all elements in <c2>L</c2> are greater than <c3>x</c3>. Symmetrically, the proposition <c4>list_of_le x L</c4> asserts that all elements in <c5>L</c5> is no greater than <c6>x</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">list_of_gt</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">list_of_le</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">L</span>",
+    "c5": "<span class=\"inlinecode\">L</span>",
+    "c6": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Two key lemmas for verifying sorting algorithms are stated below.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "First, if <c1>L</c1> is sorted, then adding an element <c2>x</c2> no greater than elements in <c3>L</c3> to the front of <c4>L</c4> yields a sorted list.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">L</span>",
+    "c4": "<span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "Second, if <c1>L1</c1> is a sorted list, <c2>x</c2> is no less than the elements in <c3>L1</c3>, and <c4>x::L2</c4> is a sorted list, then <c5>L1 ++ x :: L2</c5> is sorted.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">x::L<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">L<sub>1</sub></span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">L<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "h2",
+   "src": "Formalization of Arrays of Integer Values",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "To specify <c1>quicksort</c1> and other functions manipulating lists of integers, it is useful to introduce a conversion function <c2>vals_int</c2>, which converts a list of integers (type <c3>list int</c3>) into a list of values (type <c4>list val</c4>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">vals_int</span>",
+    "c3": "<span class=\"inlinecode\">list</span> <span class=\"inlinecode\">int</span>",
+    "c4": "<span class=\"inlinecode\">list</span> <span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "In particular, <c1>hseg (vals_int L) p i</c1> describes an array segment containing integer values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">(vals_int</span> <span class=\"inlinecode\">L)</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "To ease the reasoning about <c1>vals_int</c1>, we add the rewriting rules, stated below, to the tactics <c2>rew_list</c2> and <c3>rew_listx</c3>. These tactics perform normalization by means of Rocq's <c4>autorewrite</c4> tactic. In an ideal world, we would use a single tactic <c5>rew_list</c5> to handle all rewriting rules related to lists. Unfortunately, <c6>autorewrite</c6> is undesirably slow when handling a large the data base of rewriting rules. The TLC library therefore relies on a 2-layer design: the tactic <c7>rew_list</c7> covers only the most frequently used rewriting rules, whereas the tactic <c8>rew_listx</c8> is slower but covers all rewriting rules.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vals_int</span>",
+    "c2": "<span class=\"inlinecode\">rew_list</span>",
+    "c3": "<span class=\"inlinecode\">rew_listx</span>",
+    "c4": "<span class=\"inlinecode\">autorewrite</span>",
+    "c5": "<span class=\"inlinecode\">rew_list</span>",
+    "c6": "<span class=\"inlinecode\">autorewrite</span>",
+    "c7": "<span class=\"inlinecode\">rew_list</span>",
+    "c8": "<span class=\"inlinecode\">rew_listx</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "h2",
+   "src": "Functional Correctness of Quicksort",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "In order to verify <c1>quicksort</c1>, we need to refine the specification of the <c2>pivot</c2> function to include functional correctness properties.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">pivot</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "The postcondition of the pivot operation describes the elements in the segment as the list <c1>L'</c1>. This list decomposes as <c2>L1 ++ x :: L2</c2>, where <c3>x</c3> corresponds to the pivot. This time, the assertions <c4>list_of_le x L1</c4> and <c5>list_of_gt x L2</c5> are included.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L'</span>",
+    "c2": "<span class=\"inlinecode\">L<sub>1</sub></span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">L<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">list_of_le</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">L<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">list_of_gt</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">L<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "h4",
+   "src": "Exercise: 5 stars, standard, optional (triple_quicksort)",
+   "table": {},
+   "auto": "연습문제: 별 5개, 표준, 선택 (triple_quicksort)"
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "Prove that <c1>quicksort</c1> sorts the array segment targeted by its arguments. Hint: use <c2>xapp triple_pivot</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">triple_pivot</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "The function <c1>quicksort_full p</c1> sorts all the elements stored in the array at address <c2>p</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">quicksort_full</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "The predicate <c1>harray L p</c1> is defined as the conjunction of <c2>hheader (length L) p</c2>, which captures the fact that the header stores the length of the list <c3>L</c3>, and of <c4>hseg L p 0</c4>, which describes \"full\" array segment, ranging from the first to the last cell of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">(length</span> <span class=\"inlinecode\">L)</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">L</span>",
+    "c4": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (triple_quicksort_full)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (triple_quicksort_full)"
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "Prove that <c1>val_quicksort_full</c1> sorts an array. Hint: use <c2>xchange</c2> and <c3>xchange &lt;-</c3> on <c4>harray_eq</c4> to convert between <c5>harray</c5> and <c6>hseg</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_quicksort_full</span>",
+    "c2": "<span class=\"inlinecode\">xchange</span>",
+    "c3": "<span class=\"inlinecode\">xchange</span> <span class=\"inlinecode\">&lt;-</span>",
+    "c4": "<span class=\"inlinecode\">harray_eq</span>",
+    "c5": "<span class=\"inlinecode\">harray</span>",
+    "c6": "<span class=\"inlinecode\">hseg</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h2",
+   "src": "Realization of <c1>hheader</c1> and <c2>hcell</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "So far, the predicates <c1>hheader</c1> and <c2>hcell</c2> were axiomatized. Let us show how they can be realized with respect to the concrete representation of the memory state, of type <c3>heap</c3>. The predicates <c4>hseg</c4> and <c5>harray</c5> can then be defined on top of <c6>hheader</c6> and <c7>hcell</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>",
+    "c3": "<span class=\"inlinecode\">heap</span>",
+    "c4": "<span class=\"inlinecode\">hseg</span>",
+    "c5": "<span class=\"inlinecode\">harray</span>",
+    "c6": "<span class=\"inlinecode\">hheader</span>",
+    "c7": "<span class=\"inlinecode\">hcell</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "Following the standard memory layout of allocated blocks in ML programs, we represent ML-style array of size <c1>n</c1> as a memory block of size <c2>n+1</c2>. The first cell, called the \"header cell\", stores the length of the array. The remaining cells store the elements from the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "The heap predicate <c1>hheader n p</c1> describes a cell at location <c2>p</c2> with contents <c3>n</c3>. Recall that the definition of <c4>hheader</c4> is opaque when reasoning about array-using programs, so there is no risk that the programmer attempts to reason about code that modifies header fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">hheader</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "Because Rocq's <c1>fold</c1> operation rarely applys as the user expects, we state a lemma that reformulates the definition of <c2>hheader</c2> as an equality. Performing a <c3>rewrite</c3> using this lemma corresponds either to an <c4>unfold</c4> or to a <c5>fold</c5> operation, depending on the direction. More generally, reformulating a definition as an equality is strongly recommended for every representation predicate.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fold</span>",
+    "c2": "<span class=\"inlinecode\">hheader</span>",
+    "c3": "<span class=\"inlinecode\">rewrite</span>",
+    "c4": "<span class=\"inlinecode\">unfold</span>",
+    "c5": "<span class=\"inlinecode\">fold</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "The predicate <c1>hcell v p i</c1> asserts that the cell at index <c2>i</c2> from the array at address <c3>p</c3> stores the value <c4>p</c4>. We defined this predicate informally by asserting that the cell in memory at address <c5>p+1+i</c5> stores the value <c6>v</c6>. Thus, as first approximation, the predicate <c7>hcell v p i</c7> could be defined as <c8>(p + 1 + abs i) ~~&gt; v</c8>. The actual definition also embeds the assertion <c9>i ≥ 0</c9> to guarantee that <c10>i</c10> refers to a valid index and <c11>p + 1 + abs i</c11> computes the expected offset.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">p+1+i</span>",
+    "c6": "<span class=\"inlinecode\">v</span>",
+    "c7": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c8": "<span class=\"inlinecode\">(p</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c9": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≥</span> <span class=\"inlinecode\">0</span>",
+    "c10": "<span class=\"inlinecode\">i</span>",
+    "c11": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">abs</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "The following lemma is useful for folding or unfolding the definition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "This one extracts the property <c1>i ≥ 0</c1> from <c2>hcell v p i</c2> .",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≥</span> <span class=\"inlinecode\">0</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h2",
+   "src": "Realization of <c1>hseg</c1> and <c2>harray</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span>",
+    "c2": "<span class=\"inlinecode\">harray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "The heap predicate <c1>hseg</c1> for array segments can be defined in terms of <c2>hcell</c2> as suggested earlier.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "The predicate for full arrays, <c1>harray</c1>, can be defined as the pair of an <c2>hheader</c2> predicate describing the header cell and a <c3>hseg</c3> covering the full contents of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span>",
+    "c2": "<span class=\"inlinecode\">hheader</span>",
+    "c3": "<span class=\"inlinecode\">hseg</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "The lemma <c1>harray_eq</c1> can be used for folding or unfolding <c2>harray</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray_eq</span>",
+    "c2": "<span class=\"inlinecode\">harray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "When proving properties about <c1>hseg L p j</c1>, one frequently faces a mismatch between <c2>hseg L p j1</c2> and <c3>hseg L p j2</c3>, where <c4>j1</c4> and <c5>j2</c5> are provably equal yet do not unify. To avoid cluttering proofs, the following lemma and associated hint are very useful.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j</span>",
+    "c2": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">hseg</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">j<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">j<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">j<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "We now prove the lemmas <c1>hseg_nil</c1> and <c2>hseg_one</c2> and <c3>hseg_cons</c3>, which we presented and used earlier in the chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg_nil</span>",
+    "c2": "<span class=\"inlinecode\">hseg_one</span>",
+    "c3": "<span class=\"inlinecode\">hseg_cons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, especially useful (hseg_app)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 특히 유용 (hseg_app)"
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "Prove the splitting lemma for array segments. Hint: <c1>rew_list</c1> is helpful for simplifying list operations. Recall that <c2>xsimpl</c2> helps proving equalities on <c3>hprop</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rew_list</span>",
+    "c2": "<span class=\"inlinecode\">xsimpl</span>",
+    "c3": "<span class=\"inlinecode\">hprop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "h2",
+   "src": "Focus Lemmas for Array Segments",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "With a predicate <c1>harray L p</c1> at hand, it may be useful to isolate the cell at an index <c2>i</c2>, that is, to extract the predicate <c3>hcell v p i</c3>, where <c4>0 ≤ i &lt; length L</c4> and <c5>v = LibList.nth (abs i) L</c5>. By \"giving back\" the predicate <c6>hcell v p i</c6>, we can get back to the original predicate <c7>harray L p</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">length</span> <span class=\"inlinecode\">L</span>",
+    "c5": "<span class=\"inlinecode\">v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">LibList.nth</span> <span class=\"inlinecode\">(abs</span> <span class=\"inlinecode\">i)</span> <span class=\"inlinecode\">L</span>",
+    "c6": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c7": "<span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "The lemma above, called a \"focus\" lemma or \"borrowing\" lemma in Rust's terminology, only supports reading into the \"focused\" cell at index <c1>i</c1>; it does not allow modifying the contents of the cell. Indeed, if <c2>hcell v p i</c2> is updated to <c3>hcell w p i</c3>, then the magic wand <c4>hcell v p i \\−∗ harray L p</c4> can no longer be exploited.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">w</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">hcell</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">harray</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "Fortunately, it is straightforward to generalize the focus lemma into a form that supports updates. The general focus lemma shown below makes use of a universal quantification over the value <c1>w</c1> that the cell <c2>i</c2> may contain after potential update operations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">w</span>",
+    "c2": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "The focus lemmas are critically useful. Without them, we would need to repeat a number of tedious splitting and merging steps.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, especially useful (hseg_focus)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 특히 유용 (hseg_focus)"
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "Prove the following focus lemma for array <i>segments</i>. Hint: although a proof by induction is possible, a simpler proof can be achieved by exploiting <c1>LibList.list_middle_inv</c1>, <c2>LibList.nth_middle</c2> and <c3>LibList.update_middle</c3>. Also, recall that lemma <c4>Inhab_val</c4> proves <c5>Inhab val</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibList.list_middle_inv</span>",
+    "c2": "<span class=\"inlinecode\">LibList.nth_middle</span>",
+    "c3": "<span class=\"inlinecode\">LibList.update_middle</span>",
+    "c4": "<span class=\"inlinecode\">Inhab_val</span>",
+    "c5": "<span class=\"inlinecode\">Inhab</span> <span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "In the statement above, <c1>k</c1> is an index relative to the start of the segment. The focus lemma can also be expressed in terms of absolute indices. Below, <c2>i</c2> denotes a valid array index within the targeted segment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">k</span>",
+    "c2": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "We can derive the final focus lemma for <c1>harray</c1> from the one for <c2>hseg</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span>",
+    "c2": "<span class=\"inlinecode\">hseg</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (harray_focus_read)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (harray_focus_read)"
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "Prove that the \"focus-read\" lemma is a direct consequence of the general version of the focus lemma <c1>harray_focus</c1>. Hint: use <c2>LibList.update_nth_same</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray_focus</span>",
+    "c2": "<span class=\"inlinecode\">LibList.update_nth_same</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "h1",
+   "src": "Optional Material",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "In this section, we show how to implement array operations in terms of lower-level primitive operations such as block allocation and pointer arithmetic.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "h2",
+   "src": "Semantics of Pointer Arithmetic",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "The operation <c1>val_ptr_add p n</c1> applies to a pointer <c2>p</c2> and an integer <c3>n</c3>, and returns the address <c4>p+n</c4>. In other words, it computes the address of the <c5>n</c5>-th cell past the cell at location <c6>p</c6>. We assume <c7>val_ptr_add</c7> to be a primitive of the language.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_ptr_add</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">p+n</span>",
+    "c5": "<span class=\"inlinecode\">n</span>",
+    "c6": "<span class=\"inlinecode\">p</span>",
+    "c7": "<span class=\"inlinecode\">val_ptr_add</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "The evaluation rule and the general specification for pointer addition are shown below. They both require <c1>p+n</c1> to be a nonnegative integer.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p+n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "For the <c1>math</c1> tactic provided by the TLC library to behave well on goals involving expressions of the form <c2>p+n</c2> involved in calls to <c3>val_ptr_add</c3>, we need a small tweak. We instantiate a hook of the <c4>math</c4> tactic to registier <c5>loc</c5> as transparent type for this tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">math</span>",
+    "c2": "<span class=\"inlinecode\">p+n</span>",
+    "c3": "<span class=\"inlinecode\">val_ptr_add</span>",
+    "c4": "<span class=\"inlinecode\">math</span>",
+    "c5": "<span class=\"inlinecode\">loc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "For the purpose of this course, we only need to shift pointers by a nonnegative number of cells. We show below a simplified specification featuring the premise <c1>n ≥ 0</c1> instead of <c2>p+n ≥ 0</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span> <span class=\"inlinecode\">≥</span> <span class=\"inlinecode\">0</span>",
+    "c2": "<span class=\"inlinecode\">p+n</span> <span class=\"inlinecode\">≥</span> <span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "h2",
+   "src": "Semantics of Low-Level Block Allocation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "The operation <c1>val_alloc n</c1> allocates a block of <c2>n</c2> consecutive cells. Starting from a state <c3>sa</c3>, it produces a state described as the union of <c4>sb</c4> and <c5>sa</c5>, where <c6>sb</c6> consists of consecutive of <c7>n</c7> consecutive cells. In the evaluation rule shown below, <c8>Fmap.conseq ... p</c8> builds a state with a range of cells starting a location <c9>p</c9> and with contents described by the list <c10>L</c10>. Each of these cells is specified as having the special value <c11>val_uninit</c11> as contents.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">sa</span>",
+    "c4": "<span class=\"inlinecode\">sb</span>",
+    "c5": "<span class=\"inlinecode\">sa</span>",
+    "c6": "<span class=\"inlinecode\">sb</span>",
+    "c7": "<span class=\"inlinecode\">n</span>",
+    "c8": "<span class=\"inlinecode\">Fmap.conseq</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">p</span>",
+    "c9": "<span class=\"inlinecode\">p</span>",
+    "c10": "<span class=\"inlinecode\">L</span>",
+    "c11": "<span class=\"inlinecode\">val_uninit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "The specification of <c1>val_alloc</c1> is expressed using the heap predicate <c2>hrange L p</c2> to describe a range of consecutive cells -- a heap produced by <c3>Fmap.conseq L p</c3>. The structure of the recursive definition of <c4>hrange</c4> resembles that of <c5>hseg</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc</span>",
+    "c2": "<span class=\"inlinecode\">hrange</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">Fmap.conseq</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">hrange</span>",
+    "c5": "<span class=\"inlinecode\">hseg</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "The allocation operation <c1>val_alloc</c1> is then specified as producing a heap described using <c2>hrange</c2> for a list of uninitialized values. Note: in ML, uninitialized values are never exposed to the programmer; <c3>val_alloc</c3> is only meant to be invoked internally by the runtime system.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc</span>",
+    "c2": "<span class=\"inlinecode\">hrange</span>",
+    "c3": "<span class=\"inlinecode\">val_alloc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "h2",
+   "src": "Low-Level Implementation of Arrays",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "We are now ready to explain how a runtime system could implement the operations <c1>length</c1>, <c2>get</c2>, <c3>set</c3>, and <c4>make</c4> on arrays, in terms of <c5>val_alloc</c5> and <c6>val_ptr_add</c6> for allocating memory blocks and computing pointer offsets, as well as <c7>val_get</c7> and <c8>val_set</c8> for reading and writing into individual memory cells.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">length</span>",
+    "c2": "<span class=\"inlinecode\">get</span>",
+    "c3": "<span class=\"inlinecode\">set</span>",
+    "c4": "<span class=\"inlinecode\">make</span>",
+    "c5": "<span class=\"inlinecode\">val_alloc</span>",
+    "c6": "<span class=\"inlinecode\">val_ptr_add</span>",
+    "c7": "<span class=\"inlinecode\">val_get</span>",
+    "c8": "<span class=\"inlinecode\">val_set</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "The operation that obtains the <c1>length</c1> of an array is implemented by reading the integer stored into the header field of that array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">length</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "The operation that reads into an array cell, written <c1>val_array_get p i</c1>, is implemented as a read at the location <c2>p + 1 + abs i</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_get</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">abs</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "The operation that reads into an array cell, written <c1>val_array_set p i v</c1>, is implemented as a write of <c2>v</c2> at the location <c3>p + 1 + abs i</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_set</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">abs</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "The auxiliary function <c1>fill</c1> is used to implement <c2>make</c2>. The operation <c3>fill p i n v</c3> fills the range of the array <c4>p</c4>, starting at index <c5>i</c5>, with <c6>n</c6> copies of the value <c7>v</c7>. The code below provides a naive recursive implementation of <c8>fill</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fill</span>",
+    "c2": "<span class=\"inlinecode\">make</span>",
+    "c3": "<span class=\"inlinecode\">fill</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">i</span>",
+    "c6": "<span class=\"inlinecode\">n</span>",
+    "c7": "<span class=\"inlinecode\">v</span>",
+    "c8": "<span class=\"inlinecode\">fill</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "The operation <c1>val_array_make n v</c1> creates an array of length <c2>n</c2> filled with copies of the value <c3>v</c3>. It is implemented as the allocation of a block of length <c4>n+1</c4> at a fresh address <c5>p</c5>, followed by the write of the value <c6>n</c6> in the header, and with a call to <c7>fill p 0 n v</c7> for filling the <c8>n</c8> cells of the array <c9>p</c9> with copies of the value <c10>v</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_array_make</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">n+1</span>",
+    "c5": "<span class=\"inlinecode\">p</span>",
+    "c6": "<span class=\"inlinecode\">n</span>",
+    "c7": "<span class=\"inlinecode\">fill</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">0</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">v</span>",
+    "c8": "<span class=\"inlinecode\">n</span>",
+    "c9": "<span class=\"inlinecode\">p</span>",
+    "c10": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "h2",
+   "src": "Verification of Low-Level Operations for Arrays",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "Now we can prove that the implementations presented above for <c1>length</c1>, <c2>get</c2>, <c3>set</c3>, and <c4>make</c4> indeed satisfy the specifications axiomatized for them earlier in this chapter. For these proofs, we need to set the definition of <c5>hheader</c5> as transparent.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">length</span>",
+    "c2": "<span class=\"inlinecode\">get</span>",
+    "c3": "<span class=\"inlinecode\">set</span>",
+    "c4": "<span class=\"inlinecode\">make</span>",
+    "c5": "<span class=\"inlinecode\">hheader</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "We also add a hint for <c1>xapp</c1>, to automatically handle the arithmetic preconditions arising from calls to <c2>val_ptr_add</c2> and <c3>val_alloc</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">val_ptr_add</span>",
+    "c3": "<span class=\"inlinecode\">val_alloc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "Moreover, we customize the behavior of the \"*\" suffix that appears in next to Rocq tactics, for this symbol to trigger not a call to <c1>eauto</c1> but instead a call to <c2>eauto with maths</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eauto</span>",
+    "c2": "<span class=\"inlinecode\">eauto</span> <span class=\"inlinecode\">with</span> <span class=\"inlinecode\">maths</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "Here are the proofs for the small-footprint specifications.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "Then, the proofs of specifications operating on array segments (<c1>hseg</c1>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hseg</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "Finally, the proofs of specifications expressed in terms of <c1>harray</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">harray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "h1",
+   "src": "Appendix",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "h2",
+   "src": "Verification of the Pivot Function",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "For completeness, we include the formal verification of the <c1>pivot</c1> function. The proof is unfortunately rather cluttered with reasoning about the <c2>vals_int</c2> conversion function. The need for it stems from the fact that we are reasoning on untyped code. The actual CFML tool provides reasoning rule for well-typed code, and is thereby avoids all this kind of clutter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pivot</span>",
+    "c2": "<span class=\"inlinecode\">vals_int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "We consider a simple, unoptimized implementation of the <c1>pivot</c1> function. This implementation is recursive and performs a series of <c2>swap</c2> operations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pivot</span>",
+    "c2": "<span class=\"inlinecode\">swap</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "We first state a specialized version of <c1>array_get</c1> for array segments storing integer values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">array_get</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "Next, we verify the <c1>swap</c1> function, which permutes elements at two indices inside a given array segment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">swap</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "We derive a specification for <c1>swap</c1> specialized for the case where the elements appear in array segments.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">swap</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "We also derive a specification for <c1>swap</c1> specialized for the case where it permutes an element with itself.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">swap</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "We are now ready to prove the <c1>pivot</c1> function. For the recursion, we need to furthermore assert in the postcondition that the pivot value <c2>x</c2> is, at each recursive call, located at the head of the segment on which the recursive call is performed. This property is captured by the additional assertion <c3>x = LibList.nth 0%nat L</c3>. This assertion was not needed for the verification of <c4>quicksort</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pivot</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">LibList.nth</span> <span class=\"inlinecode\">0%nat</span> <span class=\"inlinecode\">L</span>",
+    "c4": "<span class=\"inlinecode\">quicksort</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "As mentioned earlier, the proof is longer than we would like it to be. (It would be much simpler in the CFML tool, where invariants need not mention the <c1>vals_int</c1> conversion function.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vals_int</span>"
+   },
+   "auto": null
+  }
+ ]
+}

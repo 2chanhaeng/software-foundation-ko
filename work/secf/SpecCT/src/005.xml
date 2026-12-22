@@ -1,0 +1,433 @@
+<chunk chapter="secf/SpecCT" n="5" of="8">
+<seg id="155" kind="h2">Speculative semantics</seg>
+<seg id="156" kind="p">To reason about security against such Spectre v<sub>1</sub> attacks we will introduce a speculative semantics. This semantics models leakage using the same CCT observations as above (<c1>OBranch</c1>, <c2>OALoad</c2>, and <c3>OAStore</c3>).</seg>
+<seg id="157" kind="p">More interestingly, to model speculative execution we add to the semantics adversary-provided <i>directions</i>, which control the speculation behavior:</seg>
+<code-context>
+Inductive direction :=
+
+| DStep  (* adversary chooses the correct branch *)
+
+| DForce (* adversary forces us to take the wrong branch *)
+
+| DLoad (a : string) (i : nat)   (* for speculative OOB array accesses *)
+
+| DStore (a : string) (i : nat). (* adversary chooses array and index *)
+
+Definition dirs := list direction.
+</code-context>
+<seg id="158" kind="comment">(* adversary chooses the correct branch *)</seg>
+<seg id="159" kind="comment">(* adversary forces us to take the wrong branch *)</seg>
+<seg id="160" kind="comment">(* for speculative OOB array accesses *)</seg>
+<seg id="161" kind="comment">(* adversary chooses array and index *)</seg>
+<seg id="162" kind="p">This gives us a very high-level model of speculation that abstracts away low-level details such as the compiler, branch predictors, memory layout, speculation window, rollbacks, etc. We do this in a way that tries to overapproximate the adversary's power.</seg>
+<seg id="163" kind="p">This is the kind of speculation model used by the Jasmin language.</seg>
+<seg id="164" kind="p">Compared to the CCT semantics with observations as output, we now add the directions as input to the evaluation judgement and we also track a misspeculation bit <c1>b</c1>.</seg>
+<seg id="165" kind="p">If the attacker issues the <c1>DStep</c1> directive we execute the correct if branch, as before:</seg>
+<seg id="166" kind="p">If the attacker issues <c1>DForce</c1> we execute the wrong if branch:</seg>
+<seg id="167" kind="p">In case of such misspeculation we also set <c1>b</c1> to <c2>true</c2>.</seg>
+<seg id="168" kind="p">If the attacker issues <c1>DStep</c1> we load from the correct index (<c2>i</c2>) in the correct array (<c3>a</c3>), as before:</seg>
+<seg id="169" kind="p">If we have already misspeculated (<c1>b=true</c1>) and the load is out of bounds the attacker can also issue <c2>DLoad a' i'</c2> and then we load from the array <c3>a'</c3> at location <c4>i'</c4>:</seg>
+<seg id="170" kind="p">The rules for store are very similar to the ones for load:</seg>
+<seg id="171" kind="p">These array access rules abstract away from the actual layout of the arrays in memory at a lower level, while overapproximating the attacker's power.</seg>
+<seg id="172" kind="p">Out of bounds stores allow the attacker to put secrets into public arrays, so that later even in bounds public loads can load secrets.</seg>
+<code-context>
+Definition spec_insecure_store_then_load :=
+
+  &lt;{{ if Y &lt; 2 then (* &lt;- this check can misspeculate for Y &gt;= 2! *)
+
+        AS[Y] &lt;- W; (* &lt;- speculative out-of-bounds store can write
+
+                          the secret W to index 0 of public array AP *)
+
+        X &lt;- AP[0]; (* &lt;- this in-bounds public load then loads
+
+                          the secret into X *)
+
+        if X ≤ 5 then X := 5 else skip end (* &lt;- speculatively leak X *)
+
+      else skip end }}&gt;.
+</code-context>
+<seg id="173" kind="comment">(* &lt;- this check can misspeculate for Y &gt;= 2! *)</seg>
+<seg id="174" kind="comment">(* &lt;- speculative out-of-bounds store can write
+
+                          the secret W to index 0 of public array AP *)</seg>
+<seg id="175" kind="comment">(* &lt;- this in-bounds public load then loads
+
+                          the secret into X *)</seg>
+<seg id="176" kind="p">Formally the speculative semantics definition looks as follows:</seg>
+<code-context>
+Reserved Notation
+
+  "'&lt;(' s , m , b , ds ')&gt;' '=[' c ']=&gt;' '&lt;(' s' , m' , bb , os ')&gt;'"
+
+  (at level 40, c custom com at level 99,
+
+   s constr, m constr, s' constr, m' constr at next level).
+
+Inductive spec_eval : com → state → mem → bool → dirs →
+
+                             state → mem → bool → obs → Prop :=
+
+  | Spec_Skip : ∀ s m b,
+
+      &lt;(s, m, b, [])&gt; =[ skip ]=&gt; &lt;(s, m, b, [])&gt;
+
+  | Spec_Asgn  : ∀ s m b e n x,
+
+      eval s e = n →
+
+      &lt;(s, m, b, [])&gt; =[ x := e ]=&gt; &lt;(x !-&gt; n; s, m, b, [])&gt;
+
+  | Spec_Seq : ∀ c1 c2 s m b s' m' b' s'' m'' b'' os1 os2 ds1 ds2,
+
+      &lt;(s, m, b, ds1)&gt; =[ c1 ]=&gt; &lt;(s', m', b', os1)&gt;  →
+
+      &lt;(s', m', b', ds2)&gt; =[ c2 ]=&gt; &lt;(s'', m'', b'', os2)&gt; →
+
+      &lt;(s, m, b, ds1++ds2)&gt;  =[ c1 ; c2 ]=&gt; &lt;(s'', m'', b'', os1++os2)&gt;
+
+  | Spec_If : ∀ s m b s' m' b' be c1 c2 os1 ds,
+
+      let c := (if (not_zero (eval s be)) then c1 else c2) in
+
+      &lt;(s, m, b, ds)&gt; =[ c ]=&gt; &lt;(s', m', b', os1)&gt; →
+
+      &lt;(s, m, b, DStep :: ds)&gt; =[ if be then c1 else c2 end ]=&gt;
+
+      &lt;(s', m', b', [OBranch (not_zero (eval s be))] ++ os1)&gt;
+
+  | Spec_If_F : ∀ s m b s' m' be c1 c2 os1 ds,
+
+      let c := (if (not_zero (eval s be)) then c2 else c1) in
+
+… (생략: 코드 1474자)
+</code-context>
+<seg id="177" kind="comment">(* ^- branches swapped *)</seg>
+<seg id="178" kind="h2">Structural properties of speculative semantics</seg>
+<seg id="179" kind="p">As a warm-up we formalize some structural properties of our speculative semantics:</seg>
+<seg id="181" kind="p">As mentioned above, our speculative semantics is very high-level, and doesn't have to deal with detecting misspeculation and rolling back. So in our semantics once the misspeculation bit is set to true, it will stay set:</seg>
+<code-context>
+Lemma speculation_bit_monotonic :
+
+  ∀ c s a b ds s' a' b' os,
+
+  &lt;(s, a, b, ds)&gt; =[ c ]=&gt; &lt;(s', a', b', os)&gt; →
+
+  b = true →
+
+  b' = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="182" kind="p">Conversely, misspeculation cannot start on its own: if an execution starts with the misspeculation bit unset but ends with it set, then the attacker must have passed a <c1>DForce</c1> direction.</seg>
+<code-context>
+Lemma speculation_needs_force :
+
+  ∀ c s a b ds s' a' b' os,
+
+  &lt;(s, a, b, ds)&gt; =[ c ]=&gt; &lt;(s', a', b', os)&gt; →
+
+  b = false →
+
+  b' = true →
+
+  In DForce ds.
+
+
+
+Proof.
+
+  intros c s a b ds s' a' b' os Heval Hb Hb'.
+
+  induction Heval; subst; simpl; eauto; try discriminate.
+
+  apply in_or_app. destruct b'; eauto.
+
+Qed.
+</code-context>
+<seg id="183" kind="p">We can recover sequential execution from <c1>spec_eval</c1> if there is no speculation, so all directives are <c2>DStep</c2> and misspeculation flag starts set to <c3>false</c3>.</seg>
+<code-context>
+Definition seq_spec_eval (c :com) (s :state) (m :mem)
+
+    (s' :state) (m' :mem) (os :obs) : Prop :=
+
+  ∃ ds, (∀ d, In d ds → d = DStep) ∧
+
+    &lt;(s, m, false, ds)&gt; =[ c ]=&gt; &lt;(s', m', false, os)&gt;.
+</code-context>
+<seg id="184" kind="p">We prove that this new definition for sequential execution is equivalent to the old one, i.e. <c1>cteval</c1>.</seg>
+<code-context>
+Lemma cteval_equiv_seq_spec_eval : ∀ c s m s' m' os,
+
+  seq_spec_eval c s m s' m' os ↔ &lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os)&gt;.
+
+
+
+Proof.
+
+  intros c s m s' m' os. unfold seq_spec_eval. split; intros H.
+
+  - (* -&gt; *)
+
+    destruct H as [ds [Hstep Heval]].
+
+    induction Heval; try (now econstructor; eauto).
+
+    + (* Spec_Seq *)
+
+      eapply CTE_Seq.
+
+      × eapply IHHeval1. intros d HdIn.
+
+        assert (L: In d ds1 ∨ In d ds2) by (left; assumption).
+
+        eapply in_or_app in L. eapply Hstep in L. assumption.
+
+      × eapply IHHeval2. intros d HdIn.
+
+        assert (L: In d ds1 ∨ In d ds2) by (right; assumption).
+
+        eapply in_or_app in L. eapply Hstep in L. assumption.
+
+    + (* Spec_If *)
+
+      eapply CTE_If. destruct (eval s be) eqn:Eqbe.
+
+      × eapply IHHeval. intros d HdIn.
+
+        apply (in_cons DStep d) in HdIn.
+
+        apply Hstep in HdIn. assumption.
+
+      × eapply IHHeval. intros d HdIn.
+
+        apply (in_cons DStep d) in HdIn.
+
+        apply Hstep in HdIn. assumption.
+
+    + (* Spec_IF_F; contra *)
+
+      exfalso.
+
+      assert (L: ~(DForce = DStep)) by discriminate.
+
+      apply L. apply (Hstep DForce). apply in_eq.
+
+    + (* Spec_ALoad_U; contra *)
+
+… (생략: 코드 1782자)
+</code-context>
+<seg id="185" kind="comment">(* Spec_IF_F; contra *)</seg>
+<seg id="186" kind="comment">(* Spec_ALoad_U; contra *)</seg>
+<seg id="187" kind="comment">(* Spec_AStore_U; contra *)</seg>
+<seg id="189" kind="p">Use this equivalence to transfer our earlier security theorem to the speculative semantics: CCT well-typed programs produce the same observations in any two sequential executions that start in publicly equivalent states and memories. Note that this statement is precisely <c1>cct_secure</c1>, just using sequential executions of the new speculative semantics. Hint: this corollary is a direct consequence of the results we already proved above.</seg>
+<code-context>
+Corollary ct_well_typed_seq_spec_eval_ct_secure :
+
+  ∀ L LA c s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+  L ;; LA ⊢ct- c →
+
+  pub_equiv L s1 s2 →
+
+  pub_equiv LA m1 m2 →
+
+  seq_spec_eval c s1 m1 s1' m1' os1 →
+
+  seq_spec_eval c s2 m2 s2' m2' os2 →
+
+  os1 = os2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="190" kind="h2">Speculative constant-time security definition</seg>
+<seg id="191" kind="p">The definition of speculative constant-time security is very similar to CCT security, but applied to the speculative semantics, where the two executions receive the same directions <c1>ds</c1>:</seg>
+<code-context>
+Definition spec_ct_secure L LA c :=
+
+  ∀ s1 s2 m1 m2 s1' s2' m1' m2' b1' b2' os1 os2 ds,
+
+    pub_equiv L s1 s2 →
+
+    pub_equiv LA m1 m2 →
+
+    &lt;(s1, m1, false, ds)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; →
+
+    &lt;(s2, m2, false, ds)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; →
+
+    os1 = os2.
+</code-context>
+<seg id="192" kind="p">We can use this definition to show that our first example is speculatively insecure:</seg>
+<code-context>
+Print spec_insecure_prog. (* 
+
+= &lt;{{ if Y &lt; 3 then
+
+        X &lt;- AP[Y];
+
+        if X ≤ 5 then X := 5 else skip end
+
+      else skip end }}&gt; 
+*)
+</code-context>
+<seg id="193" kind="comment">(* 
+
+= &lt;{{ if Y &lt; 3 then
+
+        X &lt;- AP[Y];
+
+        if X ≤ 5 then X := 5 else skip end
+
+      else skip end }}&gt; 
+*)</seg>
+<seg id="194" kind="p">For this we build a counterexample where the attacker chooses an out-of-bounds index <c1>Y = 3</c1> and then passes the directions: <c2>[DForce; DLoad AS 0; DStep]</c2>. This causes the two executions to load different values for <c3>X</c3> from index <c4>0</c4> of secret array <c5>AS</c5>. If the different values loaded from <c6>AS[0]</c6> are well chosen (e.g., <c7>4 ≤ 5</c7> in the first execution and <c8>7 &gt; 5</c8> in the second) this causes two different observations:</seg>
+<seg id="195" kind="p"><c1>[OBranch false; OALoad AP 3; OBranch true]</c1> and</seg>
+<code-context>
+Example spec_insecure_prog_is_spec_insecure :
+
+  ~(spec_ct_secure LXYZpub LAPpub spec_insecure_prog).
+
+
+
+Proof.
+
+  unfold spec_insecure_prog. intros Hcs.
+
+  remember (Y!-&gt; 3; __ !-&gt; 0) as s.
+
+  remember (AP!-&gt; [0;1;2]; AS!-&gt; [4;1]; __ !-&gt; []) as m1.
+
+  remember (AP!-&gt; [0;1;2]; AS!-&gt; [7;1]; __ !-&gt; []) as m2.
+
+  remember (DForce :: [DLoad AS 0] ++ [DStep]) as ds.
+
+  assert (Heval1:
+
+            &lt;(s, m1, false, ds )&gt; =[ spec_insecure_prog ]=&gt;
+
+            &lt;( X!-&gt; 5; X!-&gt; 4; s, m1, true,
+
+               [OBranch false] ++ [OALoad AP 3] ++ [OBranch true] ++ [])&gt;).
+
+  { unfold spec_insecure_prog; subst.
+
+    eapply Spec_If_F. eapply Spec_Seq.
+
+    - eapply Spec_ALoad_U; simpl; eauto.
+
+    - eapply Spec_If; simpl; auto. }
+
+  assert (Heval2:
+
+            &lt;(s, m2, false, ds )&gt; =[ spec_insecure_prog ]=&gt;
+
+            &lt;( X!-&gt; 7; s, m2, true,
+
+               [OBranch false] ++ [OALoad AP 3] ++ [OBranch false] ++ [])&gt;).
+
+  { unfold spec_insecure_prog; subst.
+
+    eapply Spec_If_F. eapply Spec_Seq.
+
+    - eapply Spec_ALoad_U; simpl; eauto.
+
+    - eapply Spec_If; simpl; auto. }
+
+  subst. eapply Hcs in Heval1.
+
+  + eapply Heval1 in Heval2. discriminate.
+
+  + eapply pub_equiv_refl.
+
+… (생략: 코드 116자)
+</code-context>
+<seg id="196" kind="p">A similar counterexample can be used to show that <c1>spec_insecure_store_then_load</c1> is speculatively insecure.</seg>
+<code-context>
+Print spec_insecure_store_then_load. (* 
+
+= &lt;{{ if Y &lt; 2 then
+
+        AS[Y] &lt;- W;
+
+        X &lt;- AP[0];
+
+        if X ≤ 5 then X := 5 else skip end
+
+      else skip end }}&gt; 
+*)
+</code-context>
+<seg id="197" kind="comment">(* 
+
+= &lt;{{ if Y &lt; 2 then
+
+        AS[Y] &lt;- W;
+
+        X &lt;- AP[0];
+
+        if X ≤ 5 then X := 5 else skip end
+
+      else skip end }}&gt; 
+*)</seg>
+<seg id="198" kind="p">This time the attacker chooses the out-of-bounds index <c1>Y = 2</c1> (recall that <c2>AS</c2> has size 2) and passes the directions: <c3>[DForce; DStore AP 0; DStep; DStep]</c3>. The <c4>DStore AP 0</c4> direction redirects the out-of-bounds store, putting the secret value of <c5>W</c5> into <c6>AP[0]</c6>, from where the subsequent in-bounds load reads it, so the final branch observation again leaks the secret.</seg>
+<code-context>
+Example spec_insecure_store_then_load_is_spec_insecure :
+
+  ~(spec_ct_secure LXYZpub LAPpub spec_insecure_store_then_load).
+
+
+
+Proof.
+
+  unfold spec_insecure_store_then_load. intros Hcs.
+
+  remember (W!-&gt; 4; Y!-&gt; 2; __ !-&gt; 0) as s1.
+
+  remember (W!-&gt; 7; Y!-&gt; 2; __ !-&gt; 0) as s2.
+
+  remember (AP!-&gt; [0;1;2]; AS!-&gt; [4;1]; __ !-&gt; []) as m.
+
+  remember (DForce :: [DStore AP 0] ++ [DStep] ++ [DStep]) as ds.
+
+  assert (Heval1:
+
+            &lt;(s1, m, false, ds )&gt; =[ spec_insecure_store_then_load ]=&gt;
+
+            &lt;( X!-&gt; 5; X!-&gt; 4; s1, AP!-&gt; [4;1;2]; m, true,
+
+               [OBranch false] ++ [OAStore AS 2] ++ [OALoad AP 0]
+
+                 ++ [OBranch true] ++ [])&gt;).
+
+  { unfold spec_insecure_store_then_load; subst.
+
+    eapply Spec_If_F. eapply Spec_Seq.
+
+    - eapply Spec_AStore_U; simpl; eauto.
+
+    - eapply Spec_Seq.
+
+      + eapply Spec_ALoad; simpl; eauto.
+
+      + eapply Spec_If; simpl; auto. }
+
+  assert (Heval2:
+
+            &lt;(s2, m, false, ds )&gt; =[ spec_insecure_store_then_load ]=&gt;
+
+            &lt;( X!-&gt; 7; s2, AP!-&gt; [7;1;2]; m, true,
+
+               [OBranch false] ++ [OAStore AS 2] ++ [OALoad AP 0]
+
+                 ++ [OBranch false] ++ [])&gt;).
+
+… (생략: 코드 411자)
+</code-context>
+</chunk>

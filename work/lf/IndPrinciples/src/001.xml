@@ -1,0 +1,201 @@
+<chunk chapter="lf/IndPrinciples" n="1" of="4">
+<seg id="1" kind="subtitle">Induction Principles</seg>
+<seg id="2" kind="p">Every time we declare a new <c1>Inductive</c1> datatype, Rocq automatically generates an <i>induction principle</i> for this type. This induction principle is a theorem like any other: If <c2>t</c2> is defined inductively, the corresponding induction principle is called <c3>t_ind</c3>.</seg>
+<seg id="3" kind="h1">Basics</seg>
+<seg id="4" kind="p">Here is the induction principle for natural numbers:</seg>
+<code-context>
+Check nat_ind :
+
+  ∀ P : nat → Prop,
+
+    P 0 →
+
+    (∀ n : nat, P n → P (S n)) →
+
+    ∀ n : nat, P n.
+</code-context>
+<seg id="5" kind="p">In English: Suppose <c1>P</c1> is a property of natural numbers (that is, <c2>P n</c2> is a <c3>Prop</c3> for every <c4>n</c4>). To show that <c5>P n</c5> holds of all <c6>n</c6>, it suffices to show:</seg>
+<seg id="6" kind="p"><c1>P</c1> holds of <c2>0</c2></seg>
+<seg id="7" kind="p">for any <c1>n</c1>, if <c2>P</c2> holds of <c3>n</c3>, then <c4>P</c4> holds of <c5>S n</c5>.</seg>
+<seg id="8" kind="p">The <c1>induction</c1> tactic is a straightforward wrapper that, at its core, simply performs <c2>apply t_ind</c2>. To see this more clearly, let's experiment with directly using <c3>apply nat_ind</c3>, instead of the <c4>induction</c4> tactic, to carry out some proofs. Here, for example, is an alternate proof of a theorem that we saw in the <c5>Induction</c5> chapter.</seg>
+<code-context>
+Theorem mul_0_r' : ∀ n:nat,
+
+  n × 0 = 0.
+
+Proof.
+
+  apply nat_ind.
+
+  - (* n = O *) reflexivity.
+
+  - (* n = S n' *) simpl. intros n' IHn'. rewrite → IHn'.
+
+    reflexivity. Qed.
+</code-context>
+<seg id="9" kind="p">This proof is basically the same as the earlier one, but a few minor differences are worth noting.</seg>
+<seg id="10" kind="p">First, in the induction step of the proof (the <c1>S</c1> case), we have to do a little bookkeeping manually (the <c2>intros</c2>) that <c3>induction</c3> does automatically.</seg>
+<seg id="11" kind="p">Second, we do not introduce <c1>n</c1> into the context before applying <c2>nat_ind</c2> -- the conclusion of <c3>nat_ind</c3> is a quantified formula, and <c4>apply</c4> needs this conclusion to exactly match the shape of the goal state, including the quantifier. By contrast, the <c5>induction</c5> tactic works either with a variable in the context or a quantified variable in the goal.</seg>
+<seg id="12" kind="p">Third, we had to manually supply the name of the induction principle with <c1>apply</c1>, but <c2>induction</c2> figures that out itself.</seg>
+<seg id="13" kind="p">These conveniences make <c1>induction</c1> nicer to use in practice than applying induction principles like <c2>nat_ind</c2> directly. But it is important to realize that, modulo these bits of bookkeeping, applying <c3>nat_ind</c3> is what we are really doing.</seg>
+<seg id="15" kind="p">Complete this proof without using the <c1>induction</c1> tactic.</seg>
+<code-context>
+Theorem plus_one_r' : ∀ n:nat,
+
+  n + 1 = S n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="17" kind="p">Rocq generates induction principles for every datatype defined with <c1>Inductive</c1>, including those that aren't recursive. Although of course we don't need the proof technique of induction to prove properties of non-recursive datatypes, the idea of an induction principle still makes sense for them: it gives a way to prove that a property holds for all values of the type.</seg>
+<seg id="18" kind="p">These generated principles follow a similar pattern. If we define a type <c1>t</c1> with constructors <c2>c1</c2> ... <c3>cn</c3>, Rocq generates a theorem with this shape: <br/> <c4>t_ind : ∀ P : t → Prop, ... case for c1 ... → ... case for c2 ... → ... ... case for cn ... → ∀ n : t, P n</c4> The specific shape of each case depends on the arguments to the corresponding constructor.</seg>
+<seg id="19" kind="p">Before trying to write down a general rule, let's look at some more examples. First, an example where the constructors take no arguments:</seg>
+<code-context>
+Inductive time : Type :=
+
+  | day
+
+  | night.
+
+Check time_ind :
+
+  ∀ P : time → Prop,
+
+    P day →
+
+    P night →
+
+    ∀ t : time, P t.
+</code-context>
+<seg id="21" kind="p">Write out the induction principle that Rocq will generate for the following datatype. Write down your answer on paper or type it into a comment, and then compare it with what Rocq prints.</seg>
+<code-context>
+Inductive rgb : Type :=
+
+  | red
+
+  | green
+
+  | blue.
+
+Check rgb_ind.
+
+☐
+</code-context>
+<seg id="22" kind="p">Here's another example, this time with one of the constructors taking some arguments.</seg>
+<code-context>
+Inductive natlist : Type :=
+
+  | nnil
+
+  | ncons (n : nat) (l : natlist).
+
+Check natlist_ind :
+
+  ∀ P : natlist → Prop,
+
+    P nnil  →
+
+    (∀ (n : nat) (l : natlist),
+
+        P l → P (ncons n l)) →
+
+    ∀ l : natlist, P l.
+</code-context>
+<seg id="23" kind="p">In general, the automatically generated induction principle for inductive type <c1>t</c1> is formed as follows:</seg>
+<seg id="24" kind="p">Each constructor <c1>c</c1> generates one case of the principle.</seg>
+<seg id="25" kind="p">If <c1>c</c1> takes no arguments, that case is: <br/> <c2>"P holds of c"</c2></seg>
+<seg id="26" kind="p">If <c1>c</c1> takes arguments <c2>x1:a1</c2> ... <c3>xn:an</c3>, that case is: <br/> <c4>"For all x1:a1 ... xn:an, if [P] holds of each of the arguments of type [t], then [P] holds of [c x1 ... xn]"</c4> But that oversimplifies a little. An assumption about <c5>P</c5> holding of an argument <c6>x</c6> of type <c7>t</c7> actually occurs immediately after the quantification of <c8>x</c8>.</seg>
+<seg id="27" kind="p">For example, suppose we had written the definition of <c1>natlist</c1> a little differently:</seg>
+<code-context>
+Inductive natlist' : Type :=
+
+  | nnil'
+
+  | nsnoc (l : natlist') (n : nat).
+</code-context>
+<seg id="28" kind="p">Now the induction principle case for <c1>nsnoc</c1> is a bit different than the earlier case for <c2>ncons</c2>:</seg>
+<code-context>
+Check natlist'_ind :
+
+  ∀ P : natlist' → Prop,
+
+    P nnil' →
+
+    (∀ l : natlist', P l → ∀ n : nat, P (nsnoc l n)) →
+
+    ∀ n : natlist', P n.
+</code-context>
+<seg id="30" kind="p">Here is a type for trees that contain a boolean value at each leaf and branch.</seg>
+<code-context>
+Inductive booltree : Type :=
+
+  | bt_empty
+
+  | bt_leaf (b : bool)
+
+  | bt_branch (b : bool) (t1 t2 : booltree).
+</code-context>
+<seg id="31" kind="p">What is the induction principle for <c1>booltree</c1>? Of course you could ask Rocq, but try not to do that. Instead, write it down yourself on paper. Then look at the definition of <c2>booltree_ind_type</c2>, below. It has three missing pieces, which are provided by the definitions in between here and there. Fill in those definitions based on what you wrote on paper.</seg>
+<code-context>
+Definition booltree_property_type : Type := booltree → Prop.
+
+Definition base_case (P : booltree_property_type) : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition leaf_case (P : booltree_property_type) : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition branch_case (P : booltree_property_type) : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition booltree_ind_type :=
+
+  ∀ (P : booltree_property_type),
+
+    base_case P →
+
+    leaf_case P →
+
+    branch_case P →
+
+    ∀ (b : booltree), P b.
+</code-context>
+<seg id="33" kind="p">Now check the correctness of your answers by proving the following theorem. If you have them right, you can complete the proof with just one tactic: <c1>exact booltree_ind</c1>. That will work because the automatically generated induction principle <c2>booltree_ind</c2> has the same type as what you just defined.</seg>
+<code-context>
+Theorem booltree_ind_type_correct : booltree_ind_type.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="35" kind="p">Here is an induction principle for a toy type: <br/> <c1>∀ P : Toy → Prop, (∀ b : bool, P (con1 b)) → (∀ (n : nat) (t : Toy), P t → P (con2 n t)) → ∀ t : Toy, P t</c1> Give an <c2>Inductive</c2> definition of <c3>Toy</c3>, such that the induction principle Rocq generates is that given above:</seg>
+<code-context>
+Inductive Toy : Type :=
+
+  (* FILL IN HERE *)
+
+.
+</code-context>
+<seg id="36" kind="p">Show that your definition is correct by proving the following theorem. You should be able to instantiate <c1>f</c1> and <c2>g</c2> with your two constructors, then immediately finish the proof with <c3>exact Toy_ind</c3>. As in the previous exercise, that will work because the automatically generated induction principle <c4>Toy_ind</c4> will have the same type.</seg>
+<code-context>
+Theorem Toy_correct : ∃ f g,
+
+  ∀ P : Toy → Prop,
+
+    (∀ b : bool, P (f b)) →
+
+    (∀ (n : nat) (t : Toy), P t → P (g n t)) →
+
+    ∀ t : Toy, P t.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

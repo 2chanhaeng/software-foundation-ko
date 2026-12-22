@@ -1,0 +1,437 @@
+<chunk chapter="slf/LibSepSimpl" n="3" of="3">
+<seg id="110" kind="p">it does not force the LHS to be exactly of the form <c1>H1 \* H2</c1></seg>
+<seg id="111" kind="p">it takes as argument any lemma, whose instantiation result in a heap entailment of the form <c1>H1 ==&gt; H1'</c1>.</seg>
+<seg id="112" kind="p">Concretely, the tactic is just a wrapper around an application of the lemma called <c1>xchange_lemma</c1>, which appears below.</seg>
+<seg id="113" kind="p"><c1>xchanges</c1> combines a call to <c2>xchange</c2> with calls to <c3>xsimpl</c3> on the subgoals.</seg>
+<code-context>
+Lemma xchange_lemma : ∀ H1 H2 H3 H4,
+
+  H1 ==&gt; H2 →
+
+  H3 ==&gt; H1 \* (H2 \−∗ protect H4) →
+
+  H3 ==&gt; H4.
+
+Proof using.
+
+  introv M1 M2. applys himpl_trans (rm M2).
+
+  applys himpl_hstar_trans_l (rm M1). applys hwand_cancel.
+
+Qed.
+
+Ltac xchange_apply L :=
+
+  eapply xchange_lemma; [ eapply L | ].
+
+(* Below, the modifier is either __ or himpl_of_eq
+
+   or himpl_of_eq_sym *)
+
+Ltac xchange_build_entailment modifier K :=
+
+  match modifier with
+
+  | __ ⇒
+
+     match type of K with
+
+     | _ = _ ⇒ constr:(@himpl_of_eq _ _ K)
+
+     | _ ⇒ constr:(K)
+
+     end
+
+  | _ ⇒ constr:(@modifier _ _ K)
+
+  end.
+
+Ltac xchange_perform L modifier cont :=
+
+  forwards_nounfold_then L ltac:(fun K ⇒
+
+    let X := fresh "TEMP" in
+
+    set (X := K); (* intermediate set seems necessary *)
+
+    let M := xchange_build_entailment modifier K in
+
+    clear X;
+
+    xchange_apply M;
+
+    cont tt).
+
+Ltac xchange_core L modifier cont :=
+
+  pose ltac_mark;
+
+  intros;
+
+  match goal with
+
+  | ⊢ _ ==&gt; _ ⇒ idtac
+
+  | ⊢ _ ===&gt; _ ⇒ let x := fresh "r" in intros x
+
+  end;
+
+  xchange_perform L modifier cont;
+
+  gen_until_mark.
+</code-context>
+<seg id="114" kind="comment">(* Below, the modifier is either __ or himpl_of_eq
+
+   or himpl_of_eq_sym *)</seg>
+<seg id="115" kind="comment">(* intermediate set seems necessary *)</seg>
+<seg id="116" kind="p">Error reporting support for <c1>xchange</c1> (not for <c2>xchanges</c2>)</seg>
+<code-context>
+Definition xchange_hidden (P:Type) (e:P) := e.
+
+Notation "'__XCHANGE_FAILED_TO_MATCH_PRECONDITION__'" :=
+
+  (@xchange_hidden _ _).
+
+Ltac xchange_report_error tt :=
+
+  match goal with ⊢ context [?H1 \−∗ protect ?H2] ⇒
+
+    change (H1 \−∗ protect H2) with (@xchange_hidden _ (H1 \−∗ protect H2)) end.
+
+Ltac xchange_xpull_cont tt :=
+
+  xsimpl; first
+
+  [ xchange_report_error tt
+
+  | unfold protect; try solve [ apply himpl_refl ] ].
+
+Ltac xchange_xpull_cont_basic tt := (* version without error reporting *)
+
+  xsimpl; unfold protect; try solve [ apply himpl_refl ].
+
+Ltac xchange_xsimpl_cont tt :=
+
+  unfold protect; xsimpl; try solve [ apply himpl_refl ].
+
+Ltac xchange_nosimpl_base E modifier :=
+
+  xchange_core E modifier ltac:(idcont).
+
+Tactic Notation "xchange_nosimpl" constr(E) :=
+
+  xchange_nosimpl_base E __.
+
+Tactic Notation "xchange_nosimpl" "-&gt;" constr(E) :=
+
+  xchange_nosimpl_base E himpl_of_eq.
+
+Tactic Notation "xchange_nosimpl" "&lt;-" constr(E) :=
+
+  xchange_nosimpl_base himpl_of_eq_sym.
+
+Ltac xchange_base E modif :=
+
+  xchange_core E modif ltac:(xchange_xpull_cont).
+
+Tactic Notation "xchange" constr(E) :=
+
+  xchange_base E __.
+
+Tactic Notation "xchange" "~" constr(E) :=
+
+… (생략: 코드 1680자)
+</code-context>
+<seg id="117" kind="comment">(* version without error reporting *)</seg>
+<seg id="118" kind="h1">Demos</seg>
+<seg id="119" kind="h3"><c1>rew_heap</c1> demos</seg>
+<code-context>
+Lemma rew_heap_demo_with_evar : ∀ H1 H2 H3,
+
+  (∀ H, H1 \* (H \* H2) \* \[] = H3 → True) → True.
+
+Proof using.
+
+  introv M. dup 3.
+
+  { eapply M. rewrite hstar_assoc. rewrite hstar_assoc. demo. }
+
+  { eapply M. rew_heap_assoc. demo. }
+
+  { eapply M. rew_heap. demo. }
+
+Abort.
+</code-context>
+<seg id="120" kind="h3"><c1>hstars</c1> demos</seg>
+<code-context>
+Lemma hstars_flip_demo : ∀ H1 H2 H3 H4,
+
+  (∀ H, H1 \* H2 \* H3 \* H4 \* \[] = H → H = H → True) → True.
+
+Proof using.
+
+  introv M. eapply M. hstars_flip tt.
+
+Abort.
+
+Lemma hstars_flip_demo_0 :
+
+  (∀ H, \[] = H → H = H → True) → True.
+
+Proof using.
+
+  introv M. eapply M. hstars_flip tt.
+
+Abort.
+</code-context>
+<seg id="121" kind="h3"><c1>xsimpl_hint</c1> demos</seg>
+<code-context>
+Lemma xsimpl_demo_hints : ∃ n, n = 3.
+
+Proof using.
+
+  xsimpl_hint_put (&gt;&gt; 3 true).
+
+  xsimpl_hint_next ltac:(fun x ⇒ ∃ x).
+
+  xsimpl_hint_remove tt.
+
+Abort.
+</code-context>
+<seg id="122" kind="h3"><c1>hstars_pick</c1> demos</seg>
+<code-context>
+Lemma demo_hstars_pick_1 : ∀ H1 H2 H3 H4 Hresult,
+
+  (∀ H, H1 \* H2 \* H3 \* H4 = H → H = Hresult → True) → True.
+
+Proof using.
+
+  introv M. dup 2.
+
+  { eapply M. let L := hstars_pick_lemma 3 in eapply L. demo. }
+
+  { eapply M. let L := hstars_pick_lemma (hstars_last 4) in eapply L. demo. }
+
+Qed.
+</code-context>
+<seg id="123" kind="h3"><c1>hstars_simpl</c1> demos</seg>
+<code-context>
+Lemma demo_hstars_simpl_1 : ∀ H1 H2 H3 H4 H5,
+
+  H2 ==&gt; H5 →
+
+  H1 \* H2 \* H3 \* H4 ==&gt; H4 \* H5 \* H3 \* H1.
+
+Proof using.
+
+  intros. dup.
+
+  { hstars_simpl_start tt.
+
+    hstars_simpl_step tt.
+
+    hstars_simpl_step tt.
+
+    hstars_simpl_step tt.
+
+    hstars_simpl_step tt.
+
+    hstars_simpl_post tt. auto. }
+
+  { hstars_simpl. auto. }
+
+Qed.
+
+Lemma demo_hstars_simpl_2 : ∀ H1 H2 H3 H4 H5,
+
+  (∀ H, H \* H2 \* H3 \* H4 ==&gt; H4 \* H5 \* H3 \* H1 → True) → True.
+
+Proof using.
+
+  introv M. eapply M. hstars_simpl.
+
+Abort.
+</code-context>
+<seg id="124" kind="h3"><c1>xsimpl_pick</c1> demos</seg>
+<code-context>
+Lemma xsimpl_pick_demo : ∀ (Q:bool→hprop) (P:Prop) H1 H2 H3 Hlw Hlt Hra Hrg Hrt,
+
+  (∀ HX HY,
+
+    Xsimpl ((H1 \* H2 \* H3 \* Q true \* (\[P] \−∗ HX) \* HY \* \[]), Hlw, Hlt)
+
+           (Hra, Hrg, Hrt)
+
+  → True) → True.
+
+Proof using.
+
+  introv M. applys (rm M).
+
+  let L := hstars_pick_lemma 2%nat in set (X:=L).
+
+  eapply xsimpl_pick_lemma. apply X.
+
+  xsimpl_pick 2%nat.
+
+  xsimpl_pick_same H3.
+
+  xsimpl_pick_applied Q.
+
+  xsimpl_pick_same H2.
+
+  xsimpl_pick_unifiable H3.
+
+  xsimpl_pick_unifiable \[True].
+
+  xsimpl_pick_unifiable (\[P] \−∗ H1).
+
+Abort.
+</code-context>
+<seg id="125" kind="h3"><c1>xpull</c1> and <c2>xsimpl</c2> demos</seg>
+<code-context>
+Tactic Notation "xpull0" := xpull_start tt.
+
+Tactic Notation "xsimpl0" := xsimpl_start tt.
+
+Tactic Notation "xsimpl1" := xsimpl_step tt.
+
+Tactic Notation "xsimpl2" := xsimpl_post tt.
+
+Tactic Notation "xsimpll" := xsimpl_step_l tt.
+
+Tactic Notation "xsimplr" := xsimpl_step_r tt.
+
+Tactic Notation "xsimpllr" := xsimpl_step_lr tt.
+
+Declare Scope xsimpl_scope.
+
+Notation "'HSIMPL' Hla Hlw Hlt =====&gt; Hra Hrg Hrt" := (Xsimpl (Hla, Hlw, Hlt) (Hra, Hrg, Hrt))
+
+  (at level 69, Hla, Hlw, Hlt, Hra, Hrg, Hrt at level 0,
+
+   format "'[v' 'HSIMPL' '/' Hla  '/' Hlw  '/' Hlt  '/' =====&gt; '/' Hra  '/' Hrg  '/' Hrt ']'")
+
+  : xsimpl_scope.
+
+Local Open Scope xsimpl_scope.
+
+Lemma xpull_demo : ∀ H1 H2 H3 H,
+
+  (H1 \* \[] \* (H2 \* \∃ (y:int) z (n:nat), \[y = y + z + n]) \* H3) ==&gt; H.
+
+Proof using.
+
+  dup.
+
+  { intros. xpull0. xsimpl1. xsimpl1. xsimpl1. xsimpl1. xsimpl1. xsimpl1.
+
+    xsimpl1. xsimpl1. xsimpl2. demo. }
+
+  { xpull. intros. demo. }
+
+Abort.
+
+Lemma xsimpl_demo_stars : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H2 \* H3 \* H4 ==&gt; H4 \* H3 \* H5 \* H2.
+
+Proof using.
+
+  dup 3.
+
+  { xpull. demo. }
+
+  { intros. xsimpl0. xsimpl1. xsimpl1. xsimpl1. xsimpl1. xsimpl1.
+
+    xsimpl1. xsimpl1. xsimpl1. xsimpl1. demo. }
+
+… (생략: 코드 5624자)
+</code-context>
+<seg id="126" kind="comment">(* xsimpl does not simplify inner \[] \−∗ H1, known limitation. *)</seg>
+<seg id="127" kind="comment">(* Note that no attempt to collapse \Top or \GC on the RHS is performed,
+
+     they are dealt with only by cancellation from the LHS *)</seg>
+<seg id="128" kind="h3"><c1>xchange</c1> demos</seg>
+<code-context>
+Lemma xchange_demo_1 : ∀ H1 H2 H3 H4 H5 H6,
+
+  H1 ==&gt; H2 \* H3 →
+
+  H1 \* H4 ==&gt; (H5 \−∗ H6).
+
+Proof using.
+
+  introv M. dup 3.
+
+  { xchange_nosimpl M. xsimpl. demo. }
+
+  { xchange M. xsimpl. demo. }
+
+  { xchanges M. demo. }
+
+Qed.
+
+Lemma xchange_demo_2 : ∀ A (Q:A→hprop) H1 H2 H3,
+
+  H1 ==&gt; \∃ x, Q x \* (H2 \−∗ H3) →
+
+  H1 \* H2 ==&gt; \∃ x, Q x \* H3.
+
+Proof using.
+
+  introv M. dup 3.
+
+  { xchange_nosimpl M. xsimpl. unfold protect. xsimpl. }
+
+  { xchange M. xsimpl. }
+
+  { xchanges M. }
+
+Qed.
+
+Lemma xchange_demo_4 : ∀ A (Q1 Q2:A→hprop) H,
+
+  Q1 ===&gt; Q2 →
+
+  Q1 \*+ H ===&gt; Q2 \*+ H.
+
+Proof using. introv M. xchanges M. Qed.
+
+Lemma xsimpl_demo_hfalse : ∀ H1 H2,
+
+  H1 ==&gt; \[False] →
+
+  H1 \* H2 ==&gt; \[False].
+
+Proof using.
+
+  introv M. dup.
+
+  { xchange_nosimpl M. xsimpl0. xsimpl1. xsimpl1. xsimpl1.
+
+    xsimpl1. xsimpl1. xsimpl1. xsimpl1. }
+
+  { xchange M. }
+
+Qed.
+
+Lemma xchange_demo_hforall_l :
+
+ ∀ (hforall_specialize : ∀ A (x:A) (J:A→hprop), (hforall J) ==&gt; (J x)),
+
+ ∀ (Q:int→hprop) H1,
+
+  (\∀ x, Q x) \* H1 ==&gt; Q 2 \* \Top.
+
+Proof using.
+
+  intros. xchange (&gt;&gt; hforall_specialize 2). xsimpl.
+
+Qed.
+
+End XsimplSetup.
+
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

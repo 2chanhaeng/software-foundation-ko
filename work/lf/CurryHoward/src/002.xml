@@ -1,0 +1,249 @@
+<chunk chapter="lf/CurryHoward" n="2" of="5">
+<seg id="40" kind="h1">Programs</seg>
+<seg id="41" kind="p">Much like we just embedded logic in Rocq, we now need to embed a programming language in Rocq. That is, we model the syntax of programs with inductive types, and we model type checking with an inductively-defined proposition.</seg>
+<seg id="42" kind="p">The language we formalize is the <i>simply-typed pure lambda calculus</i>. It is a small but expressive core of functional programming: programs consist of variables, functions, and function application. At this level of detail, the correspondence between programs and proofs can be stated cleanly and proved precisely. Moreover, this calculus already captures the essential structure underlying typed functional languages, so the results we obtain here generalize well beyond this minimal setting.</seg>
+<seg id="43" kind="h2">Syntax</seg>
+<seg id="44" kind="p">We start by modeling the types of programs.</seg>
+<seg id="45" kind="p">A <i>type variable</i> stands for an unknown type, much like the <c1>X</c1> in <c2>X : Type</c2> that we have used when defining polymorphic lists in Rocq. We again use Rocq <c3>string</c3>s as identifiers.</seg>
+<seg id="46" kind="p">An <i>arrow</i> represents a function type, like <c1>t1 → t2</c1> in Rocq.</seg>
+<code-context>
+Inductive type :=
+
+  | tvar (id : string)
+
+  | arrow (t1 t2 : type).
+</code-context>
+<seg id="47" kind="p">Next, we model program <i>expressions</i> (aka <i>terms</i>).</seg>
+<seg id="48" kind="p">As usual we have <i>variables</i>.</seg>
+<seg id="49" kind="p">A function aka <i>abstraction</i> is like <c1>fun (x : t) ⇒ e</c1> in Rocq. It binds a variable, explicitly states the type of that variable, and has an expression as its body.</seg>
+<seg id="50" kind="p">An <i>application</i> applies a function to an argument, like <c1>e1 e2</c1> in Rocq.</seg>
+<code-context>
+Inductive expr :=
+
+  | var (id : string)
+
+  | abs (id : string) (t : type) (e : expr)
+
+  | app (e1 e2 : expr).
+</code-context>
+<seg id="51" kind="p">Here are some examples of programs.</seg>
+<code-context>
+Definition e_I : expr :=
+
+  (* fun (x:T) =&gt; x *)
+
+  abs "x" (tvar "T") (var "x").
+
+Definition e_K : expr :=
+
+  (* fun (x:T) (y:U) =&gt; x *)
+
+  abs "x" (tvar "T") (abs "y" (tvar "U") (var "x")).
+
+Definition e_S : expr :=
+
+  (* fun (x:T-&gt;U-&gt;V) (y:T-&gt;U) (z:T) =&gt; x z (y z) *)
+
+  abs "x" (arrow (tvar "T") (arrow (tvar "U") (tvar "V")))
+
+    (abs "y" (arrow (tvar "T") (tvar "U"))
+
+      (abs "z" (tvar "T")
+
+        (app (app (var "x") (var "z"))
+
+             (app (var "y") (var "z"))))).
+</code-context>
+<seg id="52" kind="comment">(* fun (x:T) =&gt; x *)</seg>
+<seg id="53" kind="comment">(* fun (x:T) (y:U) =&gt; x *)</seg>
+<seg id="54" kind="comment">(* fun (x:T-&gt;U-&gt;V) (y:T-&gt;U) (z:T) =&gt; x z (y z) *)</seg>
+<seg id="55" kind="h2">Type Checking</seg>
+<seg id="56" kind="p">A <i>type system</i> is a collection of axioms and inference rules for determining whether a program is well-typed. Because our little programming language explicitly states the type of each variable as part of the <c1>abs</c1> syntax, it is quite easy to build a type system for the language. In particular, we do not need to infer any types.</seg>
+<seg id="57" kind="p">The basis for our type system is a <i>typing</i> relation written <c1>E ⊢ e : t</c1>, where <c2>e</c2> is an expression, <c3>t</c3> is a type, <c4>E</c4> is a <i>typing environment</i> that records the types of variables, and as usual the colon is pronounced "has type".</seg>
+<seg id="58" kind="p">The typing environment can be thought of as a <i>partial map</i> that binds identifiers to types. We write <c1>E, x:t</c1> to denote the map that contains all the bindings of <c2>E</c2> as well as a binding from <c3>x</c3> to <c4>t</c4>. We assume (without loss of generality -- variables can be renamed as needed) in that notation that <c5>x</c5> was not already bound in <c6>E</c6>.</seg>
+<seg id="59" kind="p">The typing relation is defined with the following inference rules:</seg>
+<seg id="60" kind="p">The rules can be interpreted as follows:</seg>
+<seg id="61" kind="p">T-Var: if the typing environment binds <c1>x</c1> to <c2>t</c2>, then <c3>x</c3> has type <c4>t</c4> in that environment.</seg>
+<seg id="62" kind="p">T-Abs: if <c1>e</c1> has type <c2>t2</c2> in a typing environment that binds <c3>x</c3> to <c4>t1</c4>, then the function <c5>fun (x : t1) ⇒ e</c5>, created by abstracting <c6>x</c6>, has type <c7>t1 → t2</c7>.</seg>
+<seg id="63" kind="p">T-App: if <c1>e1</c1> is a function with type <c2>t1 → t2</c2> and <c3>e2</c3> has type <c4>t1</c4>, then applying <c5>e1</c5> to input <c6>e2</c6> yields an output of type <c7>t2</c7>.</seg>
+<seg id="64" kind="p">As a simple representation of partial maps, we use an <i>association list</i>, that is, a list of pairs, where the first component of the pair is a <i>key</i> and the second component is the value to which that key is bound. For simplicity, we omit any checking to prohibit duplicate keys.</seg>
+<code-context>
+Definition tenv := list (string × type).
+</code-context>
+<seg id="65" kind="p">The type system inference rules are straightforward to formalize in Rocq.</seg>
+<code-context>
+Inductive hastype : tenv → expr → type → Prop :=
+
+  | t_var : ∀ E x t,
+
+      In (x, t) E →
+
+      hastype E (var x) t
+
+  | t_abs : ∀ E x t1 e t2,
+
+      hastype ((x, t1) :: E) e t2 →
+
+      hastype E (abs x t1 e) (arrow t1 t2)
+
+  | t_app : ∀ E e1 t1 t2 e2,
+
+      hastype E e1 (arrow t1 t2) →
+
+      hastype E e2 t1 →
+
+      hastype E (app e1 e2) t2.
+</code-context>
+<seg id="66" kind="p">The example programs given above are all well-typed. Our <c1>by_assumption</c1> tactic continues to work equally well for association lists.</seg>
+<code-context>
+Example e_I_typable :
+
+  hastype [] e_I (arrow (tvar "T") (tvar "T")).
+
+(*
+
+        ---------------------------- (t-var)
+
+               x : T ⊢ x : T
+
+        ---------------------------- (t-abs)
+
+        ⊢ fun (x : T) =&gt; x : T -&gt; T
+
+*)
+
+Proof.
+
+  unfold e_I. apply t_abs. by_assumption.
+
+Qed.
+
+Example e_K_typable :
+
+  hastype [] e_K (arrow (tvar "T") (arrow (tvar "U") (tvar "T"))).
+
+(*
+
+      ------------------------------------------------ (t-var)
+
+                   x : T, y : U ⊢ x : T
+
+      ------------------------------------------------ (t-abs)
+
+            x : T ⊢ fun (y : U) =&gt; x : U -&gt; T
+
+      ------------------------------------------------ (t-abs)
+
+      ⊢ fun (x : T) =&gt; fun (y : U) =&gt; x : T -&gt; U -&gt; T
+
+*)
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  unfold e_K. apply t_abs. apply t_abs. by_assumption.
+
+Qed.
+</code-context>
+<seg id="67" kind="comment">(*
+
+        ---------------------------- (t-var)
+
+               x : T ⊢ x : T
+
+        ---------------------------- (t-abs)
+
+        ⊢ fun (x : T) =&gt; x : T -&gt; T
+
+*)</seg>
+<seg id="68" kind="comment">(*
+
+      ------------------------------------------------ (t-var)
+
+                   x : T, y : U ⊢ x : T
+
+      ------------------------------------------------ (t-abs)
+
+            x : T ⊢ fun (y : U) =&gt; x : U -&gt; T
+
+      ------------------------------------------------ (t-abs)
+
+      ⊢ fun (x : T) =&gt; fun (y : U) =&gt; x : T -&gt; U -&gt; T
+
+*)</seg>
+<seg id="70" kind="p">Show that the third example program from above is typable. Tip: try drawing out the proof on paper first.</seg>
+<code-context>
+Theorem e_S_typable :
+
+  hastype [] e_S
+
+    (arrow (arrow (tvar "T") (arrow (tvar "U") (tvar "V")))
+
+           (arrow (arrow (tvar "T") (tvar "U"))
+
+                  (arrow (tvar "T") (tvar "V")))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition prog_B :=
+
+  (abs "g" (arrow (tvar "Y") (tvar "Z"))
+
+    (abs "f" (arrow (tvar "X") (tvar "Y"))
+
+      (abs "x" (tvar "X")
+
+        (app (var "g") (app (var "f") (var "x")))))).
+
+Theorem prog_B_typable : ∃ (T : type),
+
+  hastype [] prog_B T.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Definition prog_C :=
+
+  (abs "f" (arrow (tvar "X") (arrow (tvar "Y") (tvar "Z" )))
+
+    (abs "y" (tvar "Y")
+
+      (abs "x" (tvar "X")
+
+        (app (app (var "f") (var "x")) (var "y"))))).
+
+Theorem prog_C_typable : ∃ (T : type),
+
+  hastype [] prog_C T.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Definition prog_W_type :=
+
+  arrow (arrow (tvar "X") (arrow (tvar "X") (tvar "Y")))
+
+        (arrow (tvar "X") (tvar "Y")).
+
+Theorem prog_W_typable : ∃ (e : expr),
+
+  hastype [] e prog_W_type.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="72" kind="h1">The Correspondence</seg>
+<seg id="73" kind="p">Using the formalizations of provability and typability, we can now make the Curry-Howard correspondence precise. Rather than treating it as an informal analogy, we will compare the inference rules of the proof system with those of the type system.</seg>
+<seg id="74" kind="p">The key idea is that each logical rule has a corresponding typing rule, and that typing derivations can be viewed as proof derivations with additional computational content. To see this, we examine the rules side by side and observe how they express the same underlying structure.</seg>
+</chunk>

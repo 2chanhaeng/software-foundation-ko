@@ -1,0 +1,364 @@
+<chunk chapter="plf/Hoare2" n="6" of="7">
+<seg id="170" kind="h2">Example: Squaring</seg>
+<seg id="171" kind="p">Here is a program that squares <c1>X</c1> by repeated addition: <br/> <c2>{{ X = m }} Y := 0; Z := 0; while Y ≠ X do Z := Z + X; Y := Y + 1 end {{ Z = m×m }}</c2></seg>
+<seg id="172" kind="p">The first thing to note is that the loop reads <c1>X</c1> but doesn't change its value. As we saw in the previous example, it can be a good idea in such cases to add <c2>X = m</c2> to the loop invariant. The other thing that we know is often useful in the loop invariant is the postcondition, so let's add that too, leading to the candidate loop invariant <c3>Z = m × m ∧ X = m</c3>. <br/> <c4>{{ X = m }} -&gt;&gt; (a - WRONG) {{ 0 = m×m ∧ X = m }} Y := 0 {{ 0 = m×m ∧ X = m }}; Z := 0 {{ Z = m×m ∧ X = m }}; while Y ≠ X do {{ Z = m×m ∧ X = m ∧ Y ≠ X }} -&gt;&gt; (c - WRONG) {{ Z+X = m×m ∧ X = m }} Z := Z + X {{ Z = m×m ∧ X = m }}; Y := Y + 1 {{ Z = m×m ∧ X = m }} end {{ Z = m×m ∧ X = m ∧ ~(Y ≠ X) }} -&gt;&gt; (b - OK) {{ Z = m×m }}</c4></seg>
+<seg id="173" kind="p">Conditions (a) and (c) fail because of the <c1>Z = m×m</c1> part. While <c2>Z</c2> starts at <c3>0</c3> and works itself up to <c4>m×m</c4>, we can't expect <c5>Z</c5> to be <c6>m×m</c6> from the start. If we look at how <c7>Z</c7> progresses in the loop, after the 1st iteration <c8>Z = m</c8>, after the 2nd iteration <c9>Z = 2*m</c9>, and at the end <c10>Z = m×m</c10>. Since the variable <c11>Y</c11> tracks how many times we go through the loop, this leads us to derive a new loop invariant candidate: <c12>Z = Y×m ∧ X = m</c12>. <br/> <c13>{{ X = m }} -&gt;&gt; (a - OK) {{ 0 = 0*m ∧ X = m }} Y := 0 {{ 0 = Y×m ∧ X = m }}; Z := 0 {{ Z = Y×m ∧ X = m }}; while Y ≠ X do {{ Z = Y×m ∧ X = m ∧ Y ≠ X }} -&gt;&gt; (c - OK) {{ Z+X = (Y+1)*m ∧ X = m }} Z := Z + X {{ Z = (Y+1)*m ∧ X = m }}; Y := Y + 1 {{ Z = Y×m ∧ X = m }} end {{ Z = Y×m ∧ X = m ∧ ~(Y ≠ X) }} -&gt;&gt; (b - OK) {{ Z = m×m }}</c13></seg>
+<seg id="174" kind="p">This new loop invariant makes the proof go through: all three conditions are easy to check.</seg>
+<seg id="175" kind="p">It is worth comparing the postcondition <c1>Z = m×m</c1> and the <c2>Z = Y×m</c2> conjunct of the loop invariant. It is often the case that one has to replace parameters with variables -- or with expressions involving both variables and parameters, like <c3>m - Y</c3> -- when going from postconditions to loop invariants.</seg>
+<seg id="176" kind="h2">Exercise: Factorial</seg>
+<seg id="178" kind="p">Recall that <c1>n!</c1> denotes the factorial of <c2>n</c2> (i.e., <c3>n! = 1*2*...*n</c3>). Formally, the factorial function is defined recursively in the Rocq standard library in a way that is equivalent to the following: <br/> <c4>Fixpoint fact (n : nat) : nat := match n with | O ⇒ 1 | S n' ⇒ n × (fact n') end.</c4></seg>
+<code-context>
+Compute fact 5. (* ==&gt; 120 *)
+</code-context>
+<seg id="179" kind="p">First, write the Imp program <c1>factorial</c1> that calculates the factorial of the number initially stored in the variable <c2>X</c2> and puts it in the variable <c3>Y</c3>.</seg>
+<seg id="180" kind="p">Using your definition <c1>factorial</c1> and <c2>slow_assignment_dec</c2> as a guide, write a formal decorated program <c3>factorial_dec</c3> that implements the factorial function. Hint: recall the use of <c4>#</c4> in assertions to apply a function to an Imp variable.</seg>
+<seg id="181" kind="p">Fill in the blanks and finish the proof of correctness. Bear in mind that we are working with natural numbers, for which both division and subtraction can behave differently than with real numbers. Excluding both operations from your loop invariant is advisable!</seg>
+<seg id="182" kind="p">Then state a theorem named <c1>factorial_correct</c1> that says <c2>factorial_dec</c2> is correct, and prove the theorem. If all goes well, <c3>verify</c3> will leave you with just two subgoals, each of which requires establishing some mathematical property of <c4>fact</c4>, rather than proving anything about your program.</seg>
+<seg id="183" kind="p">Hint: if those two subgoals become tedious to prove, give some thought to how you could restate your assertions such that the mathematical operations are more amenable to manipulation in Rocq. For example, recall that <c1>1 + ...</c1> is easier to work with than <c2>... + 1</c2>.</seg>
+<code-context>
+Example factorial_dec (m:nat) : decorated
+
+(* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+(* FILL IN HERE *)
+
+Theorem factorial_correct: ∀ m,
+
+  outer_triple_valid (factorial_dec m).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="185" kind="h2">Exercise: Minimum</seg>
+<seg id="187" kind="p">Fill in decorations for the following program and prove them correct. As with <c1>factorial</c1>, be careful about mathematical reasoning involving natural numbers, especially subtraction.</seg>
+<seg id="188" kind="p">Also, remember that applications of Rocq functions in assertions need an <c1>ap</c1> or <c2>ap2</c2> to be parsed correctly. E.g., <c3>min a b</c3> needs to be written <c4>ap2 min a b</c4> in an assertion.</seg>
+<seg id="189" kind="p">You may find <c1>andb_true_eq</c1> useful (perhaps after using symmetry to get an equality the right way around).</seg>
+<code-context>
+Definition minimum_dec (a b : nat) : decorated :=
+
+  &lt;{
+
+    {{ True }} -&gt;&gt;
+
+    {{ FILL_IN_HERE }}
+
+      X := a
+
+             {{ FILL_IN_HERE }};
+
+      Y := b
+
+             {{ FILL_IN_HERE }};
+
+      Z := 0
+
+             {{ FILL_IN_HERE }};
+
+      while X ≠ 0 &amp;&amp; Y ≠ 0 do
+
+             {{ FILL_IN_HERE }} -&gt;&gt;
+
+             {{ FILL_IN_HERE }}
+
+        X := X - 1
+
+             {{ FILL_IN_HERE }};
+
+        Y := Y - 1
+
+             {{ FILL_IN_HERE }};
+
+        Z := Z + 1
+
+             {{ FILL_IN_HERE }}
+
+      end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Z = #min a b }}
+
+  }&gt;.
+
+Theorem minimum_correct : ∀ a b,
+
+  outer_triple_valid (minimum_dec a b).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="190" kind="h2">Exercise: Two Loops</seg>
+<seg id="192" kind="p">Here is a pretty inefficient way of adding 3 numbers: <br/> <c1>X := 0; Y := 0; Z := c; while X ≠ a do X := X + 1; Z := Z + 1 end; while Y ≠ b do Y := Y + 1; Z := Z + 1 end</c1> Show that it does what it should by completing the following decorated program.</seg>
+<code-context>
+Definition two_loops_dec (a b c : nat) : decorated :=
+
+  &lt;{
+
+    {{ True }} -&gt;&gt;
+
+    {{ FILL_IN_HERE }}
+
+      X := 0
+
+                   {{ FILL_IN_HERE }};
+
+      Y := 0
+
+                   {{ FILL_IN_HERE }};
+
+      Z := c
+
+                   {{ FILL_IN_HERE }};
+
+      while X ≠ a do
+
+                   {{ FILL_IN_HERE }} -&gt;&gt;
+
+                   {{ FILL_IN_HERE }}
+
+        X := X + 1
+
+                   {{ FILL_IN_HERE }};
+
+        Z := Z + 1
+
+                   {{ FILL_IN_HERE }}
+
+      end
+
+                   {{ FILL_IN_HERE }} -&gt;&gt;
+
+                   {{ FILL_IN_HERE }};
+
+      while Y ≠ b do
+
+                   {{ FILL_IN_HERE }} -&gt;&gt;
+
+                   {{ FILL_IN_HERE }}
+
+        Y := Y + 1
+
+                   {{ FILL_IN_HERE }};
+
+        Z := Z + 1
+
+                   {{ FILL_IN_HERE }}
+
+      end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Z = a + b + c }}
+
+  }&gt;.
+
+Theorem two_loops : ∀ a b c,
+
+  outer_triple_valid (two_loops_dec a b c).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="193" kind="h2">Exercise: Power Series</seg>
+<seg id="195" kind="p">Here is a program that computes the series: <c1>1 + 2 + 2^2 + ... + 2^m = 2^(m+1) - 1</c1> <br/> <c2>X := 0; Y := 1; Z := 1; while X ≠ m do Z := 2 × Z; Y := Y + Z; X := X + 1 end</c2> Turn this into a decorated program and prove it correct.</seg>
+<code-context>
+Fixpoint pow2 n :=
+
+  match n with
+
+  | 0 ⇒ 1
+
+  | S n' ⇒ 2 × (pow2 n')
+
+  end.
+
+Definition dpow2_dec (n : nat) :=
+
+  &lt;{
+
+    {{ True }} -&gt;&gt;
+
+    {{ FILL_IN_HERE }}
+
+      X := 0
+
+               {{ FILL_IN_HERE }};
+
+      Y := 1
+
+               {{ FILL_IN_HERE }};
+
+      Z := 1
+
+               {{ FILL_IN_HERE }};
+
+      while X ≠ n do
+
+               {{ FILL_IN_HERE }} -&gt;&gt;
+
+               {{ FILL_IN_HERE }}
+
+        Z := 2 × Z
+
+               {{ FILL_IN_HERE }};
+
+        Y := Y + Z
+
+               {{ FILL_IN_HERE }};
+
+        X := X + 1
+
+               {{ FILL_IN_HERE }}
+
+      end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Y = #pow2 (n+1) - 1 }}
+
+  }&gt;.
+</code-context>
+<seg id="196" kind="p">Some lemmas that you may find useful...</seg>
+<code-context>
+Lemma pow2_plus_1 : ∀ n,
+
+  pow2 (n+1) = pow2 n + pow2 n.
+
+Proof.
+
+  induction n; simpl.
+
+  - reflexivity.
+
+  - lia.
+
+Qed.
+
+Lemma pow2_le_1 : ∀ n, pow2 n ≥ 1.
+
+Proof.
+
+  induction n; simpl; [constructor | lia].
+
+Qed.
+</code-context>
+<seg id="197" kind="p">The main correctness theorem:</seg>
+<code-context>
+Theorem dpow2_down_correct : ∀ n,
+
+  outer_triple_valid (dpow2_dec n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="199" kind="p">The Fibonacci function is usually written like this: <br/> <c1>Fixpoint fib n := match n with | 0 ⇒ 1 | 1 ⇒ 1 | _ ⇒ fib (pred n) + fib (pred (pred n)) end.</c1> This doesn't pass Rocq's termination checker, but here is a slightly clunkier definition that does:</seg>
+<code-context>
+Fixpoint fib n :=
+
+  match n with
+
+  | 0 ⇒ 1
+
+  | S n' ⇒ match n' with
+
+            | 0 ⇒ 1
+
+            | S n'' ⇒ fib n' + fib n''
+
+            end
+
+  end.
+</code-context>
+<seg id="200" kind="p">Prove that <c1>fib</c1> satisfies the following equation. You will need this as a lemma in the next exercise.</seg>
+<code-context>
+Lemma fib_eqn : ∀ n,
+
+  n &gt; 0 →
+
+  fib n + fib (pred n) = fib (1 + n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="202" kind="p">The following Imp program leaves the value of <c1>fib n</c1> in the variable <c2>Y</c2> when it terminates: <br/> <c3>X := 1; Y := 1; Z := 1; while X ≠ 1 + n do T := Z; Z := Z + Y; Y := T; X := 1 + X end</c3> Fill in the following definition of <c4>dfib</c4> and prove that it satisfies this specification: <br/> <c5>{{ True }} dfib {{ Y = fib n }}</c5> You will need many uses of <c6>ap</c6> in your assertions. If all goes well, your proof will be very brief.</seg>
+<code-context>
+Definition T : string := "T".
+
+Definition dfib (n : nat) : decorated :=
+
+  &lt;{
+
+    {{ True }} -&gt;&gt;
+
+    {{ FILL_IN_HERE }}
+
+    X := 1
+
+                {{ FILL_IN_HERE }} ;
+
+    Y := 1
+
+                {{ FILL_IN_HERE }} ;
+
+    Z := 1
+
+                {{ FILL_IN_HERE }} ;
+
+    while X ≠ 1 + n do
+
+                  {{ FILL_IN_HERE }} -&gt;&gt;
+
+                  {{ FILL_IN_HERE }}
+
+      T := Z
+
+                  {{ FILL_IN_HERE }};
+
+      Z := Z + Y
+
+                  {{ FILL_IN_HERE }};
+
+      Y := T
+
+                  {{ FILL_IN_HERE }};
+
+      X := 1 + X
+
+                  {{ FILL_IN_HERE }}
+
+    end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Y = #fib n }}
+
+   }&gt;.
+
+Theorem dfib_correct : ∀ n,
+
+  outer_triple_valid (dfib n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="204" kind="p">The formal decorated programs defined above are intended to look as similar as possible to the informal ones defined earlier. If we drop this requirement, we can eliminate almost all annotations, just requiring final postconditions and loop invariants to be provided explicitly. Do this -- i.e., define a new version of dcom with as few annotations as possible and adapt the rest of the formal development leading up to the <c1>verification_correct</c1> theorem.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

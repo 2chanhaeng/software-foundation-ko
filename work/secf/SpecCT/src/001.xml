@@ -1,0 +1,193 @@
+<chunk chapter="secf/SpecCT" n="1" of="8">
+<seg id="1" kind="subtitle">Cryptographic Constant-Time and Speculative Constant-Time</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Strings.String.
+
+From SECF Require Import Maps.
+
+From Stdlib Require Import Bool.Bool.
+
+From Stdlib Require Import Arith.Arith.
+
+From Stdlib Require Import Arith.EqNat.
+
+From Stdlib Require Import Arith.PeanoNat. Import Nat.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import List. Import ListNotations.
+
+Set Default Goal Selector "!".
+
+Ltac invert H := inversion H; subst; clear H.
+</code-context>
+<seg id="2" kind="p">This chapter starts by presenting the cryptographic constant-time (CCT) discipline, which we statically enforce using a simple type system. This static discipline is, however, not enough to protect cryptographic programs against speculative execution attacks, like Spectre <c1>[Kocher et al 2019]</c1>. To secure CCT programs against this more powerful attacker model we additionally use a program transformation called <i>Speculative Load Hardening</i> (SLH). We prove formally that CCT programs protected by SLH achieve speculative constant-time security.</seg>
+<seg id="3" kind="h1">Cryptographic constant-time</seg>
+<seg id="4" kind="p">Cryptographic constant-time (CCT) is a software countermeasure against timing side-channel attacks that is widely deployed for cryptographic implementations, for instance to prevent leakage of crypto keys <c1>[Barthe et al 2019]</c1>.</seg>
+<seg id="5" kind="p">In the CCT discipline, each program input has to be identified as public or secret, and intuitively the execution time of the program should not depend on secret inputs, even on processors with instruction and data caches.</seg>
+<seg id="6" kind="p">We, however, do not want to explicitly model execution time or caches, since</seg>
+<seg id="7" kind="p">it would be very hard to do right, and</seg>
+<seg id="8" kind="p">it would bring in too many extremely low-level details of the concrete compiler (Clang/LLVM 20.1.6) and hardware microarchitecture (Intel Core i<sub>7</sub>-8650U).</seg>
+<seg id="9" kind="p">Instead CCT works with a <i>more abstract leakage model</i>, which simply assumes that:</seg>
+<seg id="10" kind="p"><i>all branches the program takes are leaked</i>;</seg>
+<seg id="11" kind="p">since the path the program takes can greatly influence how long execution takes</seg>
+<seg id="12" kind="p">this is exactly like in the Control Flow (CF) security model from <c1>StaticIFC</c1></seg>
+<seg id="13" kind="p"><i>all accessed memory addresses are leaked</i>;</seg>
+<seg id="14" kind="p">since timing attacks can also exploit the latency difference between hits and misses in the data cache</seg>
+<seg id="15" kind="p"><i>the operands that influence the timing of variable-time operations are leaked</i>;</seg>
+<seg id="16" kind="p">as an exercise we will add a division operation that leaks both operands.</seg>
+<seg id="17" kind="p">To ensure security against this leakage model, the CCT programming discipline requires that:</seg>
+<seg id="18" kind="p"><i>the control flow of the program does not depend on secrets</i>;</seg>
+<seg id="19" kind="p">intuitively this prevents the execution time of different program paths from directly depending on secrets: <br/> <c1>if Wsecret then ... slow computation ... else skip</c1></seg>
+<seg id="20" kind="p"><i>the accessed memory addresses do not depend on secrets</i>;</seg>
+<seg id="21" kind="p">intuitively this prevents secret addresses from leaking into the data cache: <br/> <c1>Vsecret &lt;- AP[Wsecret]</c1></seg>
+<seg id="22" kind="p"><i>the operands leaked by variable-time operations do not depend on secrets</i>.</seg>
+<seg id="23" kind="p">this prevents leaking information about secrets e.g., via division: <br/> <c1>Usecret := div Vsecret Wsecret</c1></seg>
+<seg id="24" kind="p">To model memory accesses that depend on secrets we will make the Imp language more realistic by adding arrays.</seg>
+<seg id="25" kind="p">We need such an extension, since otherwise variable accesses in the original Imp map to memory operations at constant locations, which thus cannot depend on secrets, so in Imp CCT trivially holds for all CF well-typed programs. Array indices on the other hand are computed at runtime, which leads to accessing memory addresses that can depend on secrets, making CCT non-trivial for Imp with arrays.</seg>
+<seg id="26" kind="p">Above we already saw a simple program that is CF secure (since it does no branches), but not CCT secure (since it accesses memory based on secret information): <br/> <c1>Vsecret &lt;- AP[Wsecret]</c1></seg>
+<seg id="27" kind="h2">Adding constant-time conditional and refactoring expressions</seg>
+<seg id="28" kind="p">But first, we add a conditional expression <c1>b ? e1 : e2</c1> that executes in constant time (for instance by being compiled to a special constant-time conditional move instruction). This constant-time conditional can be used to fix some CCT insecure programs as we will see in the exercises. It will also be used in our SLH countermeasure later in the chapter.</seg>
+<seg id="29" kind="p">Technically, adding such conditionals to Imp arithmetic expressions would make them dependent on boolean expressions. But boolean expressions are already dependent on arithmetic expressions.</seg>
+<seg id="30" kind="p">To avoid making the definitions of arithmetic and boolean expressions mutually inductive, we drop boolean expressions altogether and encode them using arithmetic expressions. Our encoding of bools in terms of nats is similar to that of C, where zero means false, and non-zero means true.</seg>
+<seg id="31" kind="p">We also refactor the semantics of binary operators in terms of the <c1>binop</c1> enumeration below, to avoid the duplication and redundancy in Imp:</seg>
+<code-context>
+Inductive binop : Type :=
+
+  | BinPlus | BinMinus | BinMult | BinEq | BinLe | BinAnd | BinImpl.
+</code-context>
+<seg id="32" kind="p">We define the semantics of <c1>binop</c1>s directly on nats. We are careful to allow other representations of true (any non-zero number).</seg>
+<code-context>
+Definition not_zero (n : nat) : bool := negb (n =? 0).
+
+Definition bool_to_nat (b : bool) : nat := if b then 1 else 0.
+
+Definition eval_binop (o:binop) (n1 n2 : nat) : nat :=
+
+  match o with
+
+  | BinPlus ⇒ n1 + n2
+
+  | BinMinus ⇒ n1 - n2
+
+  | BinMult ⇒ n1 × n2
+
+  | BinEq ⇒ bool_to_nat (n1 =? n2)
+
+  | BinLe ⇒ bool_to_nat (n1 &lt;=? n2)
+
+  | BinAnd ⇒ bool_to_nat (not_zero n1 &amp;&amp; not_zero n2)
+
+  | BinImpl ⇒ bool_to_nat (negb (not_zero n1) || not_zero n2)
+
+  end.
+
+Inductive exp : Type :=
+
+  | ANum (n : nat)
+
+  | AId (x : string)
+
+  | ABin (o : binop) (e1 e2 : exp) (* &lt;--- REFACTORED *)
+
+  | ACTIf (b : exp) (e1 e2 : exp). (* &lt;--- NEW *)
+</code-context>
+<seg id="33" kind="comment">(* &lt;--- REFACTORED *)</seg>
+<seg id="34" kind="comment">(* &lt;--- NEW *)</seg>
+<seg id="35" kind="p">The most important fact about constant-time conditionals is that they are expressions, so they will not cause any observations.</seg>
+<seg id="36" kind="p">We encode all the previous arithmetic and boolean operations:</seg>
+<code-context>
+Definition APlus := ABin BinPlus.
+
+Definition AMinus := ABin BinMinus.
+
+Definition AMult := ABin BinMult.
+
+Definition BTrue := ANum 1.
+
+Definition BFalse := ANum 0.
+
+Definition BAnd := ABin BinAnd.
+
+Definition BImpl := ABin BinImpl.
+
+Definition BNot b := BImpl b BFalse.
+
+Definition BOr e1 e2 := BImpl (BNot e1) e2.
+
+Definition BEq := ABin BinEq.
+
+Definition BNeq e1 e2 := BNot (BEq e1 e2).
+
+Definition BLe := ABin BinLe.
+
+Definition BGt e1 e2 := BNot (BLe e1 e2).
+
+Definition BLt e1 e2 := BGt e2 e1.
+
+Hint Unfold eval_binop : core.
+
+Hint Unfold APlus AMinus AMult : core.
+
+Hint Unfold BTrue BFalse : core.
+
+Hint Unfold BAnd BImpl BNot BOr BEq BNeq BLe BGt BLt : core.
+</code-context>
+<seg id="37" kind="p">The notations we use for expressions are the same as in Imp, except the notation <c1>be ? e1 : e2</c1> which is new:</seg>
+<code-context>
+Definition U : string := "U".
+
+Definition V : string := "V".
+
+Definition W : string := "W".
+
+Definition X : string := "X".
+
+Definition Y : string := "Y".
+
+Definition Z : string := "Z".
+
+Definition AP : string := "AP".
+
+Definition AS : string := "AS".
+
+Coercion AId : string &gt;-&gt; exp.
+
+Coercion ANum : nat &gt;-&gt; exp.
+
+Declare Custom Entry com.
+
+Declare Scope com_scope.
+
+Notation "&lt;{ e }&gt;" := e (at level 0, e custom com at level 99) : com_scope.
+
+Notation "( x )" := x (in custom com, x at level 99) : com_scope.
+
+Notation "x" := x (in custom com at level 0, x constr at level 0) : com_scope.
+
+Notation "f x .. y" := (.. (f x) .. y)
+
+                  (in custom com at level 0, only parsing,
+
+                  f constr at level 0, x constr at level 9,
+
+                  y constr at level 9) : com_scope.
+
+Notation "x + y"   := (APlus x y) (in custom com at level 50, left associativity).
+
+Notation "x - y"   := (AMinus x y) (in custom com at level 50, left associativity).
+
+Notation "x * y"   := (AMult x y) (in custom com at level 40, left associativity).
+
+Notation "'true'"  := true (at level 1).
+
+Notation "'true'"  := BTrue (in custom com at level 0).
+
+Notation "'false'" := false (at level 1).
+
+… (생략: 코드 775자)
+</code-context>
+<seg id="38" kind="comment">(* &lt;-- NEW *)</seg>
+</chunk>

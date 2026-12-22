@@ -1,0 +1,263 @@
+<chunk chapter="slf/Himpl" n="2" of="4">
+<seg id="44" kind="h2">Extracting Information from Heap Predicates</seg>
+<seg id="45" kind="p">We next present an example showing how entailments can be used to state lemmas allowing that extract information from particular heap predicates. Concretely, we show that, from a heap predicate of the form <c1>(p ~~&gt; v1) \* (p ~~&gt; v2)</c1>, describing two "disjoint" cells that are both "at location <c2>p</c2>", one can extract a contradiction. Indeed, such a state cannot exist.</seg>
+<code-context>
+Lemma hstar_hsingle_same_loc : ∀ (p:loc) (v1 v2:val),
+
+  (p ~~&gt; v1) \* (p ~~&gt; v2) ==&gt; \[False].
+</code-context>
+<seg id="46" kind="p">The proof of this result exploits a result on finite maps. Essentially, the domain of a single singleton map that binds a location <c1>p</c1> to some value is the singleton set <c2>\{p}</c2>, so such a singleton map cannot be disjoint from another singleton map that binds the same location <c3>p</c3>. <br/> <c4>Check disjoint_single_single_same_inv : ∀ (p:loc) (v1 v2:val), Fmap.disjoint (Fmap.single p v1) (Fmap.single p v2) → False.</c4></seg>
+<seg id="47" kind="p">Using this lemma, we can prove <c1>hstar_hsingle_same_loc</c1> by unfolding the definition of <c2>hstar</c2> to reveal the contradiction on the disjointness assumption.</seg>
+<code-context>
+Proof using.
+
+  intros. unfold hsingle. intros h (h1&amp;h2&amp;E1&amp;E2&amp;D&amp;E). false.
+
+  subst. eapply Fmap.disjoint_single_single_same_inv. eapply D.
+
+Qed.
+</code-context>
+<seg id="48" kind="p">More generally, a heap predicate of the form <c1>H \* H</c1> is usually suspicious in Separation Logic. In the simple variant of Separation Logic that we consider in this course, there are only three typical situations where <c2>H \* H</c2> makes sense:</seg>
+<seg id="49" kind="p">(1) if <c1>H</c1> is the empty heap predicate <c2>\[]</c2>,</seg>
+<seg id="50" kind="p">(2) if <c1>H</c1> is a pure heap predicate of the form <c2>\[P]</c2>, or</seg>
+<seg id="51" kind="p">(3) if <c1>H</c1> has the form <c2>\∃ (H0:hprop), H0</c2>, which will be written <c3>\GC</c3> in chapter <c4>Affine</c4>.</seg>
+<seg id="52" kind="h3">Rules for Naming Heaps</seg>
+<seg id="53" kind="p">We write <c1>= h</c1> as a shorthand for <c2>fun h' ⇒ h' = h</c2>, that is, the heap predicate that only accepts heaps exactly equal to <c3>h</c3>.</seg>
+<seg id="55" kind="p">Prove that a heap predicate <c1>H</c1> is equivalent to <c2>\∃ h, \[H h] \* (= h))</c2>.</seg>
+<seg id="56" kind="p">Hint: In one direction, use <c1>hexists_intro</c1> and <c2>hstar_hpure_l</c2>. In the other, use the extraction rules <c3>himpl_hexists_l</c3> and <c4>himpl_hstar_hpure_l</c4>.</seg>
+<code-context>
+Lemma hexists_named_eq : ∀ H,
+
+  H = (\∃ h, \[H h] \* (= h)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="57" kind="h2">The <c1>xsimpl</c1> Tactic</seg>
+<seg id="58" kind="p">Simplifying entailments by hand is extremely tedious. Fortunately, it can be automated using a specialized Rocq tactic. This tactic, called <c1>xsimpl</c1>, applies to an entailment and implements a 3-step process:</seg>
+<seg id="59" kind="p">extract pure facts and existential quantifiers from the LHS;</seg>
+<seg id="60" kind="p">instantial existential quantifiers from the RHS, using either Rocq unification variables or user-provided hints (details are explained further on);</seg>
+<seg id="61" kind="p">cancel out predicates that occur on both the LHS and RHS; certain Rocq unification variables may be instantiated during that process.</seg>
+<seg id="62" kind="p">These steps are detailed and illustrated in the subsections that follow.</seg>
+<seg id="63" kind="p">To make the <c1>xsimpl</c1> tactic available, we import the <c2>LibSepReference</c2>, over a scope delimited by the module named <c3>XsimplTactic</c3>. When doing so, the Separation Logic operators and entailments refer to the definitions from <c4>LibSepReference</c4>. These definitions are essentially the same as those presented in <c5>Hprop</c5> and earlier in the present chapter.</seg>
+<code-context>
+Module XsimplTactic.
+
+Import LibSepReference.
+</code-context>
+<seg id="64" kind="h3"><c1>xsimpl</c1> Extracts Pure Facts and Quantifiers in LHS</seg>
+<seg id="65" kind="p">The first feature of <c1>xsimpl</c1> is its ability to extract the pure facts and existential quantifiers from the left-hand side out into the Rocq context.</seg>
+<seg id="66" kind="p">In the example below, the pure fact <c1>n &gt; 0</c1> appears in the LHS. After calling <c2>xsimpl</c2>, this pure fact is turned into a hypothesis, which may be introduced with a name into the Rocq context.</seg>
+<code-context>
+Lemma xsimpl_demo_lhs_hpure : ∀ H1 H2 H3 H4 (n:int),
+
+  H1 \* H2 \* \[n &gt; 0] \* H3 ==&gt; H4.
+
+Proof using.
+
+  intros. xsimpl. intros Hn.
+
+Abort.
+</code-context>
+<seg id="67" kind="p">In case the LHS includes a contradiction, such as the pure fact <c1>False</c1>, the goal gets solved immediately by <c2>xsimpl</c2>.</seg>
+<code-context>
+Lemma xsimpl_demo_lhs_hpure : ∀ H1 H2 H3 H4,
+
+  H1 \* H2 \* \[False] \* H3 ==&gt; H4.
+
+Proof using.
+
+  intros. xsimpl.
+
+Qed.
+</code-context>
+<seg id="68" kind="p">The <c1>xsimpl</c1> tactic also extracts existential quantifiers from the LHS. It turns them into universally quantified variables outside of the entailment relation.</seg>
+<code-context>
+Lemma xsimpl_demo_lhs_hexists : ∀ H1 H2 H3 H4 (p:loc),
+
+  H1 \* \∃ (n:int), (p ~~&gt; n \* H2) \* H3 ==&gt; H4.
+
+Proof using.
+
+  intros. xsimpl. intros n.
+
+Abort.
+</code-context>
+<seg id="69" kind="p">A single call to <c1>xsimpl</c1> extracts <i>all</i> the pure facts and quantifiers from the LHS.</seg>
+<code-context>
+Lemma xsimpl_demo_lhs_several : ∀ H1 H2 H3 H4 (p q:loc),
+
+  H1 \* \∃ (n:int), (p ~~&gt; n \* \[n &gt; 0] \* H2) \* \[p ≠ q] \* H3 ==&gt; H4.
+
+Proof using.
+
+  intros. xsimpl. intros n Hn Hp.
+
+Abort.
+</code-context>
+<seg id="70" kind="h3"><c1>xsimpl</c1> Cancels Out Heap Predicates from LHS and RHS</seg>
+<seg id="71" kind="p">The second feature of <c1>xsimpl</c1> is its ability to cancel out similar heap predicates that occur on both sides of an entailment.</seg>
+<seg id="72" kind="p">In the example below, <c1>H2</c1> occurs on both sides, so it is canceled out by <c2>xsimpl</c2>.</seg>
+<code-context>
+Lemma xsimpl_demo_cancel_one : ∀ H1 H2 H3 H4 H5 H6 H7,
+
+  H1 \* H2 \* H3 \* H4 ==&gt; H5 \* H6 \* H2 \* H7.
+
+Proof using.
+
+  intros. xsimpl.
+
+Abort.
+</code-context>
+<seg id="73" kind="p"><c1>xsimpl</c1> actually cancels out <i>all</i> the heap predicates that it can spot appearing on both sides. In the example below, <c2>H2</c2>, <c3>H3</c3>, and <c4>H4</c4> are canceled out.</seg>
+<code-context>
+Lemma xsimpl_demo_cancel_many : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H2 \* H3 \* H4 ==&gt; H4 \* H3 \* H5 \* H2.
+
+Proof using.
+
+  intros. xsimpl.
+
+Abort.
+</code-context>
+<seg id="74" kind="p">If all the pieces of heap predicate get canceled out, the remaining proof obligation is <c1>\[] ==&gt; \[]</c1>. In this case, <c2>xsimpl</c2> automatically solves the goal by invoking the reflexivity of entailment.</seg>
+<code-context>
+Lemma xsimpl_demo_cancel_all : ∀ H1 H2 H3 H4,
+
+  H1 \* H2 \* H3 \* H4 ==&gt; H4 \* H3 \* H1 \* H2.
+
+Proof using.
+
+  intros. xsimpl.
+
+Qed.
+</code-context>
+<seg id="75" kind="h3"><c1>xsimpl</c1> Instantiates Pure Facts and Quantifiers in the RHS</seg>
+<seg id="76" kind="p">The third feature of <c1>xsimpl</c1> is its ability to extract pure facts from the RHS as separate subgoals and to instantiate existential quantifiers from the RHS.</seg>
+<seg id="77" kind="p">Let us first illustrate how it deals with pure facts. In the example below, the fact <c1>n &gt; 0</c1> gets spawned in a separated subgoal.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hpure : ∀ H1 H2 H3 (n:int),
+
+  H1 ==&gt; H2 \* \[n &gt; 0] \* H3.
+
+Proof using.
+
+  intros. xsimpl.
+
+Abort.
+</code-context>
+<seg id="78" kind="p">When it encounters an existential quantifier in the RHS, the <c1>xsimpl</c1> tactic introduces a unification variable denoted by a question mark, that is, an "evar", in Rocq terminology. Here, <c2>xsimpl</c2> turns <c3>\∃ n, .. p ~~&gt; n ..</c3> into <c4>.. p ~~&gt; ?Goal ..</c4>, where <c5>?Goal</c5> is the evar.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hexists : ∀ H1 H2 H3 H4 (p:loc),
+
+  H1 ==&gt; H2 \* \∃ (n:int), (p ~~&gt; n \* H3) \* H4.
+
+Proof using.
+
+  intros. xsimpl.
+</code-context>
+<seg id="79" kind="p">The output of the command <c1>Show Existentials</c1> shows <c2>Existential 1</c2>, named <c3>?Goal</c3>, of type <c4>int</c4>. This "evar" corresponds to the value assigned to the existentially quantified variable <c5>n</c5>.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="80" kind="p">The "evar" often gets subsequently instantiated as a result of a cancellation step. For example, in the example below, <c1>xsimpl</c1> instantiates the existentially quantified variable <c2>n</c2> as <c3>?Goal</c3>, then cancels out <c4>p ~~&gt; ?Goal</c4> from the LHS against <c5>p ~~&gt; 3</c5> on the right-hand-side, thereby unifying <c6>?Goal</c6> with <c7>3</c7>. As a result, the "evar" <c8>?Goal</c8> is never visible.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hexists_unify : ∀ H1 H2 H3 H4 (p:loc),
+
+  H1 \* (p ~~&gt; 3) ==&gt; H2 \* \∃ (n:int), (p ~~&gt; n \* H3) \* H4.
+
+Proof using.
+
+  intros. xsimpl.
+
+Abort.
+</code-context>
+<seg id="81" kind="p">The instantiation of "evars" can only be observed if there is another occurrence of the same variable in the entailment. In the next example, which refines the previous one, observe how the assertion <c1>n &gt; 0</c1> that appears in the LHS gets turned into the proof obligation <c2>3 &gt; 0</c2>. This results from <c3>n</c3> being unified with <c4>3</c4> when <c5>p ~~&gt; n</c5> is cancelled against <c6>p ~~&gt; 3</c6>.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hexists_unify_view : ∀ H1 H2 H4 (p:loc),
+
+  H1 \* (p ~~&gt; 3) ==&gt; H2 \* \∃ (n:int), (p ~~&gt; n \* \[n &gt; 0]) \* H4.
+
+Proof using.
+
+  intros. xsimpl.
+
+Abort.
+</code-context>
+<seg id="82" kind="p">In practice, in most cases, <c1>xsimpl</c1> would instantiate existentials on the left-hand side, then discharge what remains of the entailment. Here are two typical examples.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_exists_solved_1 : ∀ (p:loc),
+
+  p ~~&gt; 3 ==&gt;
+
+  \∃ (n:int), p ~~&gt; n.
+
+Proof using. xsimpl. Qed.
+
+Lemma xsimpl_demo_rhs_exists_solved_2 : ∀ (p q:loc),
+
+  p ~~&gt; 3 \* q ~~&gt; 3 ==&gt;
+
+  \∃ (n:int), p ~~&gt; n \* q ~~&gt; n.
+
+Proof using. xsimpl. Qed.
+</code-context>
+<seg id="83" kind="p">In certain situations, it may be desirable to provide an explicit value for instantiating an existential quantifier that occurs in the RHS. The <c1>xsimpl</c1> tactic accepts arguments, which will be used to instantiate the existentials (on a first-match basis). The syntax is <c2>xsimpl v1 .. vn</c2>.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hints : ∀ H1 (p q:loc),
+
+  H1 ==&gt; \∃ (n m:int), (p ~~&gt; n \* q ~~&gt; m).
+
+Proof using.
+
+  intros. xsimpl 8 9.
+
+Abort.
+</code-context>
+<seg id="84" kind="p">If two existential quantifiers quantify variables of the same type, it is possible to provide a value for only the second quantifier by passing as first argument to <c1>xsimpl</c1> the special value <c2>__</c2>. The following example shows how, on LHS of the form <c3>\∃ n m, ...</c3>, the tactic <c4>xsimpl __ 9</c4> instantiates <c5>m</c5> with <c6>9</c6> while leaving <c7>n</c7> as an unresolved evar.</seg>
+<code-context>
+Lemma xsimpl_demo_rhs_hints_evar : ∀ H1 (p q:loc),
+
+  H1 ==&gt; \∃ (n m:int), (p ~~&gt; n \* q ~~&gt; m).
+
+Proof using.
+
+  intros. xsimpl __ 9.
+
+Abort.
+</code-context>
+<seg id="85" kind="h3"><c1>xsimpl</c1> on Entailments Between Postconditions</seg>
+<seg id="86" kind="p">The tactic <c1>xsimpl</c1> also applies on goals of the form <c2>Q1 ===&gt; Q2</c2>.</seg>
+<seg id="87" kind="p">For such goals, it unfolds the definition of <c1>===&gt;</c1> to reveal an entailment of the form <c2>==&gt;</c2>, then invokes the <c3>xsimpl</c3> tactic.</seg>
+<code-context>
+Lemma qimpl_example_1 : ∀ (Q1 Q2:val→hprop) (H2 H3:hprop),
+
+  Q1 \*+ H2 ===&gt; Q2 \*+ H2 \*+ H3.
+
+Proof using. intros. xsimpl. intros r. Abort.
+</code-context>
+<seg id="88" kind="h3">Example: Entailment Proofs using <c1>xpull</c1> and <c2>xsimpl</c2></seg>
+<seg id="89" kind="p">The <c1>xpull</c1> tactic is a restricted version of <c2>xsimpl</c2>: it operates on the left-hand side of the entailment, but leaves the right-hand side untouched. In other words, <c3>xpull</c3> performs only the first half of the work that <c4>xsimpl</c4> would do.</seg>
+<code-context>
+Lemma xpull_example_1 : ∀ (p:loc),
+
+  \∃ (n:int), p ~~&gt; n ==&gt;
+
+  \∃ (m:int), p ~~&gt; (m + 1).
+
+Proof using.
+
+  intros. xpull.
+
+Abort.
+
+Lemma xpull_example_2 : ∀ (H:hprop),
+
+  \[False] ==&gt; H.
+
+Proof using. xpull. Qed.
+</code-context>
+<seg id="90" kind="p">The next example illustrates an interesting situation where <c1>xpull</c1> is required because a plain call to <c2>xsimpl</c2> leads to an awkward goal. This examples involves a nontrivial instantiation of an existential quantifier on the right-hand side of the entailment. However, we cannot provide an explicit hint to <c3>xsimpl</c3> before extracting an existential quantifier that appears on the left-hand side of the entailment. Here is the example.</seg>
+</chunk>

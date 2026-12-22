@@ -1,0 +1,94 @@
+<seg id="1">연결 리스트로 구현한 스택 ADT</seg>
+<seg id="2">다음은 작은 C 프로그램 <c1>stack.c</c1>입니다.</seg>
+<seg id="3">    #include &lt;stddef.h&gt;
+
+    extern void * malloc (size_t n);
+    extern void free (void *p);
+    extern void exit(int n);
+
+    struct cons {
+      int value;
+      struct cons *next;
+    };
+
+    struct stack {
+      struct cons *top;
+    };
+
+    struct stack *newstack(void) {
+      struct stack *p;
+      p = (struct stack * ) malloc (sizeof (struct stack));
+      if (!p) exit(1);
+      p-&gt;top = NULL;
+      return p;
+    }
+
+    void push (struct stack *p, int i) {
+      struct cons *q;
+      q = (struct cons * ) malloc (sizeof (struct cons));
+      if (!q) exit(1);
+      q-&gt;value = i;
+      q-&gt;next = p-&gt;top;
+      p-&gt;top = q;
+    }
+
+    int pop (struct stack *p) {
+      struct cons *q;
+      int i;
+      q = p-&gt;top;
+      p-&gt;top = q-&gt;next;
+      i = q-&gt;value;
+      free(q);
+      return i;
+    }</seg>
+<seg id="4">이 프로그램은 스택 ADT(추상 데이터 타입)를 구현합니다.</seg>
+<seg id="5">새 스택을 만들려면 이렇게 합니다: <c1>st = newstack();</c1></seg>
+<seg id="6">정수 <c1>i</c1>를 스택에 푸시하려면 이렇게 합니다: <c2>push(st,i);</c2></seg>
+<seg id="7">스택에서 팝하려면 이렇게 합니다: <c1>i=pop(st);</c1></seg>
+<seg id="8">이 스택은 cons 셀(<c2>struct cons</c2>)로 이루어진 연결 리스트를 가리키는 헤더 노드(<c1>struct stack</c1>)로 구현되어 있습니다.</seg>
+<seg id="9">검증해 봅시다!</seg>
+<seg id="10">(* 올바른 버전의 VST인지 확인합니다 *)</seg>
+<seg id="11">(* 이 튜토리얼을 위한 특별한 힌트를 가져옵니다. *)</seg>
+<seg id="12">malloc과 free</seg>
+<seg id="13">C의 malloc/free 라이브러리를 쓸 때는 <c1>p=malloc(n);</c1>이라고 써서 <c3>n</c3>바이트짜리 블록을 가리키는 포인터 <c2>p</c2>를 얻고, 그 블록을 다 쓰고 나면 <c4>free(p)</c4>를 호출해 블록을 해제합니다. 그런데 <c5>free</c5> 함수는 몇 바이트를 해제해야 하는지 어떻게 알까요?</seg>
+<seg id="14">답은 이렇습니다. malloc/free 라이브러리는 주소 <c1>p</c1> 바로 앞에 "헤더" 필드를 하나 더 두기 때문에, 실제로 얻는 것은 다음과 같습니다.</seg>
+<seg id="15">      +-----------+
+      | header    |
+      +-----------+
+  p--&gt;|  zero     |
+      +-----------+
+      |  one      |
+      +-----------+
+      |  two      |
+      +-----------+</seg>
+<seg id="16">여기서는 <c1>header=3</c1>입니다.</seg>
+<seg id="17">분리 논리에서는 이것을 다음과 같이 기술할 수 있습니다.</seg>
+<seg id="18">여기서 <c1>malloc_token Ews p</c1>는 다음 그림을 나타냅니다.</seg>
+<seg id="19">      +-----------+
+      | header    |
+      +-----------+
+  p--&gt;</seg>
+<seg id="20">물론 malloc/free 라이브러리는 <c1>p</c1>가 가리키는 블록의 크기를 "기억하는" 방법이 이와 다를 수도 있으므로, <c2>malloc_token</c2>의 표현이 <i>반드시</i> 오프셋 -1 위치의 워드라고 할 수는 없습니다. 그래서 malloc/free 라이브러리의 클라이언트는 <c3>malloc_token</c3>을 추상 술어로 취급합니다. 이제 malloc과 free의 함수 명세는 대략 다음과 같습니다.</seg>
+<seg id="21">소스 프로그램에 <c1>malloc(sizeof(t))</c1>라고 적혀 있다면, <c2>forward_call</c2>에는 (WITH 증인으로) C 타입 <c3>t</c3>를 넘겨야 합니다. malloc은 NULL을 반환할 수도 있는데, 그 경우 사후 조건의 SEP 부분은 <c4>emp</c4>입니다. 아니면 포인터를 반환할 수도 있는데, 그 경우에는 <c5>data_at_ Ews t p</c5>를 얻고, 덤으로 <c6>malloc_token Ews t p</c6>도 공짜로 얻습니다. 하지만 그 <c7>malloc_token</c7>을 잃어버리면 안 됩니다! 나중에 객체를 해제할 때 그것을 <c8>free</c8> 함수에 넘겨 주어야 하기 때문입니다.</seg>
+<seg id="22">SEP 술어 <c1>data_at_ Ews t p</c1>는 타입 <c2>t</c2>의 <i>초기화되지 않은</i> 구조체입니다. 이는 <c3>data_at Ews t (default_val t) p</c3>와 동치입니다. <c4>default_val</c4>은 기본적으로 <c5>Vundef</c5> 값으로 가득 찬 구조체나 배열입니다.</seg>
+<seg id="23">연결 리스트의 명세</seg>
+<seg id="24"><c1>Verif_reverse</c1>의 연결 리스트와 매우 비슷합니다.</seg>
+<seg id="25">사용자가 정의한 분리 술어에 대한 증명 자동화는 다음과 같이 자동 단순화를 꺼 두면 더 잘 동작합니다.</seg>
+<seg id="26">늘 그렇듯이 힌트 데이터베이스 <c1>saturate_local</c1>과 <c2>valid_pointer</c2>를 채워 넣어야 합니다.</seg>
+<seg id="28">이것을 어떻게 증명했는지 기억해 낼 수 있는지 시도해 보세요. 아니면 <c1>Verif_reverse</c1>를 다시 보고 어떻게 했는지 확인해 보세요.</seg>
+<seg id="30">이것을 어떻게 증명했는지 기억해 낼 수 있는지 시도해 보세요. 아니면 <c1>Verif_reverse</c1>를 다시 보고 어떻게 했는지 확인해 보세요.</seg>
+<seg id="31">스택 자료 구조의 명세</seg>
+<seg id="32">우리의 스택 자료 구조는 다음과 같이 생겼습니다.</seg>
+<seg id="33">      +-----------+
+      | token     |
+      +-----------+       +---------
+  p--&gt;|  top------+---q--&gt;| linked list...
+      +-----------+       +---------</seg>
+<seg id="34">스택 객체 <c1>p</c1>는 필드 <c2>top</c2> 하나(와 malloc 토큰)를 가진 헤더 노드를 가리킵니다. <c3>top</c3> 필드의 <i>내용</i>은 연결 리스트를 가리키는 어떤 포인터 <c4>q</c4>입니다.</seg>
+<seg id="36">스택 연산의 함수 명세</seg>
+<seg id="37">모든 함수 명세를 한데 모으면 다음과 같습니다.</seg>
+<seg id="38">함수 본문의 증명</seg>
+<seg id="39"><i>추상 데이터 타입</i>(ADT)은 <i>표현</i>과 <i>연산</i>들의 집합이 함께 제공되는 타입입니다. ADT의 클라이언트는 표현을 결코 보지 못하고, 연산을 호출할 뿐입니다. 반면 연산의 구현은 표현을 직접 다뤄야 합니다.</seg>
+<seg id="40">여기서는 <c1>stack</c1>이 우리의 ADT입니다. 연산은 <c2>newstack</c2>, <c3>push</c3>, <c4>pop</c4>입니다. 이 연산들의 클라이언트는 <c5>stack il p</c5>만 봅니다. 여기서 <c6>il</c6>은 클라이언트가 스택에 푸시한 값들의 리스트이고, <c7>p</c7>는 클라이언트의 "핸들", 즉 스택 표현의 주소입니다. 클라이언트는 추상 리스트 <c8>il</c8>이 C 자료 구조에서 단일 연결 리스트로 표현되는지, 이중 연결 리스트로 표현되는지, 배열로 표현되는지, 아니면 다른 어떤 자료 구조로 표현되는지 알지 못합니다. 클라이언트는 정의 <c9>stack</c9>을 <i>결코 펼치지 않습니다</i>.</seg>
+<seg id="41">연산 <c1>newstack, push, pop</c1>은 C로 구현되어 있고, (이 경우에는) 단일 연결 리스트를 직접 다룹니다. <c2>newstack, push, pop</c2>의 정확성을 증명할 때는 표현을 알아야 합니다. 따라서,</seg>
+<seg id="42">힌트: <c1>body_pop</c1>, <c2>body_push</c2>, <c3>body_newstack</c3>을 시작할 때 가장 먼저 해야 할 일은 <c4>unfold stack in ×</c4>입니다.</seg>

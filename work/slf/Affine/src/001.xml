@@ -1,0 +1,132 @@
+<chunk chapter="slf/Affine" n="1" of="5">
+<seg id="1" kind="subtitle">Affine Separation Logic</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Rules.
+
+From SLF Require Export LibSepReference.
+
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types v : val.
+
+Implicit Types h : heap.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">The Separation Logic framework that we have constructed is well suited for a language with explicit deallocation, but cannot be used as-is for a language equipped with a garbage collector. As pointed out in chapter <c1>Basic</c1>, there is no rule in our basic Separation Logic that allows discarding a heap predicate from the precondition or the postcondition. From a theoretical perspective, discarding predicates from the postcondition is sufficient. From a practical perspective, however, the user may wish to clarify the proof obligations by discarding predicates appearing in the precondition as soon as they are no longer useful.</seg>
+<seg id="4" kind="p">In this chapter, we explain how to generalize the Separation Logic framework to support a "discard rule", which one may invoke to discard heap predicates from the precondition or postcondition.</seg>
+<seg id="5" kind="p">The framework extended with the discard rule corresponds to an "affine" logic, where heap predicates may be freely discarded, as opposed to a "linear" logic, where heap predicates cannot be thrown away. As we argue, it may be interesting for a program logic to accomodate both "affine" predicates and "linear" predicates. We will explain how to fine tune which heap predicates may be freely discarded.</seg>
+<seg id="6" kind="p">For example, even in a programming language featuring a garbage collector, it may be useful to ensure that every file handle opened eventually gets closed, or that every lock acquired is eventually released. File handles and locks are example of resources that may be described in Separation Logic, yet that one should not be allowed to discard freely.</seg>
+<seg id="7" kind="p">Regarding garbage-collected data, another possible approach is to require the programmer to integrate "free" operations defined as no-ops, to materialize the places where memory cells can and should be discarded. This approach, however, is cumbersome for freeing recursive data structures. For example, to free a mutable list, the programmer would need to iterate over the list to free its cells one by one. In contrast, with a "discard rule" in the program logic, the user can discard at once the representation predicate for the full list, without involving any form of iteration.</seg>
+<seg id="8" kind="p">The chapter is organized as follows:</seg>
+<seg id="9" kind="p">first, we recall the example illustrating the limitation of a logic without a discard rule for a garbage-collected language;</seg>
+<seg id="10" kind="p">second, we present several versions of the "discard rule";</seg>
+<seg id="11" kind="p">third, we show how to refine the definition of Separation Logic triples in such a way that the discard rules are satisfied for certain classes of heap predicates.</seg>
+<seg id="12" kind="h2">Motivation for the Discard Rule</seg>
+<code-context>
+Module MotivatingExample.
+
+Export DemoPrograms.
+</code-context>
+<seg id="13" kind="p">Recall the example of the function <c1>succ_using_incr_attempt</c1> from chapter <c2>Basic</c2>. This function allocates a reference with contents <c3>n</c3>, then increments that reference, and finally returning its contents, that is, <c4>n+1</c4>. Let us revisit this example, this time with the intention of establishing for it a postcondition that does not leak the existence of a left-over reference cell.</seg>
+<code-context>
+Definition succ_using_incr :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'p = ref 'n in
+
+       incr 'p;
+
+       ! 'p }&gt;.
+</code-context>
+<seg id="14" kind="p">In the framework developed so far, the heap predicate describing the reference cell allocated by the function cannot be discarded, because the code does not include a deallocation operation. Thus, we are forced to include in the postcondition the description of a left-over reference with a heap predicate, e.g., <c1>\∃ p, p ~~&gt; (n+1)</c1>, or <c2>\∃ p m, p ~~&gt; m</c2>.</seg>
+<code-context>
+Lemma triple_succ_using_incr : ∀ (n:int),
+
+  triple (succ_using_incr n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1] \* \∃ p, (p ~~&gt; (n+1))).
+
+Proof using.
+
+  xwp. xapp. intros p. xapp. xapp. xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="15" kind="p">If we try to prove a specification that does not mention the left-over reference, then we get stuck with a proof obligation of the form <c1>p ~~&gt; (n+1) ==&gt; \[]</c1>.</seg>
+<code-context>
+Lemma triple_succ_using_incr' : ∀ (n:int),
+
+  triple (succ_using_incr n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1]).
+
+Proof using.
+
+  xwp. xapp. intros p. xapp. xapp. xsimpl. { auto. } (* stuck here *)
+
+Abort.
+</code-context>
+<seg id="16" kind="comment">(* stuck here *)</seg>
+<seg id="17" kind="p">In what follows, we extend our Separation Logic with a "discard rule" that allows proving the above specification for <c1>succ_using_incr</c1>.</seg>
+<code-context>
+End MotivatingExample.
+</code-context>
+<seg id="18" kind="h2">Statement of The Discard Rule</seg>
+<seg id="19" kind="p">There are several ways to state the "discard rule". Let us begin with two variants: one that discards a heap predicate <c1>H'</c1> from the postcondition, and one that discards a heap predicate <c2>H'</c2> from the precondition.</seg>
+<seg id="20" kind="p">The first rule, named <c1>triple_hany_post</c1>, asserts that an arbitrary heap predicate <c2>H'</c2> can be dropped from the postcondition, simplifying it from <c3>Q \*+ H'</c3> to <c4>Q</c4>.</seg>
+<code-context>
+Parameter triple_hany_post : ∀ t H H' Q,
+
+  triple t H (Q \*+ H') →
+
+  triple t H Q.
+</code-context>
+<seg id="21" kind="p">Let us show that, using the rule <c1>triple_hany_post</c1>, we can derive the desired specification for the motivating example from the specification that mentions the left-over postcondition.</seg>
+<code-context>
+Module MotivatingExampleSolved.
+
+Export MotivatingExample.
+
+Lemma triple_succ_using_incr' : ∀ (n:int),
+
+  triple (succ_using_incr n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1]).
+
+Proof using.
+
+  intros. applys triple_hany_post. applys triple_succ_using_incr.
+
+Qed.
+
+End MotivatingExampleSolved.
+</code-context>
+<seg id="22" kind="p">A symmetric rule, named <c1>triple_hany_pre</c1>, asserts that an arbitrary heap predicate <c2>H'</c2> can be dropped from the precondition, simplifying it from <c3>H \* H'</c3> to <c4>H</c4>.</seg>
+<code-context>
+Parameter triple_hany_pre : ∀ t H H' Q,
+
+  triple t H Q →
+
+  triple t (H \* H') Q.
+</code-context>
+<seg id="23" kind="p">Observe the difference between the two rules. In <c1>triple_hany_post</c1>, the discarded predicate <c2>H'</c2> appears in the premise, reflecting the fact that we discard it after the evaluation of the term <c3>t</c3>.</seg>
+<seg id="24" kind="p">Conversely, in <c1>triple_hany_pre</c1>, the discarded predicate <c2>H'</c2> appears in the conclusion, reflecting the fact that we discard it before the evaluation of <c3>t</c3>.</seg>
+<seg id="25" kind="p">The rules <c1>triple_hany_pre</c1> and <c2>triple_hany_post</c2> can be derived from each other. As we will establish further on, <c3>triple_hany_pre</c3> is derivable from <c4>triple_hany_post</c4> by a simple application of the frame rule. Reciprocally, <c5>triple_hany_post</c5> is derivable from <c6>triple_hany_pre</c6>, though the proof is slightly more involved. This proof appears in lemma <c7>triple_hgc_post_from_hgc_pre</c7> in the "optional material" section.</seg>
+</chunk>

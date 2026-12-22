@@ -1,0 +1,402 @@
+<chunk chapter="qc/TImp" n="5" of="6">
+<seg id="133" kind="h2">Back to Soundness</seg>
+<seg id="134" kind="p">To lift the shrinker to optional expressions, QuickChick provides the following function.</seg>
+<code-context>
+Definition lift_shrink {A}
+
+              (shr : A → list A) (m : option A)
+
+           : list (option A) :=
+
+  match m with
+
+  | Some x ⇒ List.map Some (shr x)
+
+  | _ ⇒ []
+
+  end.
+</code-context>
+<seg id="135" kind="p">Armed with shrinking, we can pinpoint the bug in the <c1>EAnd</c1> branch of the evaluator.</seg>
+<code-context>
+Definition expression_soundness_exec' :=
+
+  let num_vars := 4 in
+
+  let top_level_size := 3 in
+
+  forAll (gen_context num_vars)  (fun Gamma ⇒
+
+  forAll (gen_well_typed_state Gamma) (fun st ⇒
+
+  forAll arbitrary (fun T ⇒
+
+  forAllShrink (gen_exp_typed_sized 3 Gamma T)
+
+               (lift_shrink (shrink_exp_typed T))
+
+               (fun me ⇒
+
+  match me with
+
+  | Some e ⇒ negb (isNone (eval st e))
+
+  | _ ⇒ true
+
+  end)))).
+
+(* QuickChick expression_soundness_exec'. *)
+</code-context>
+<seg id="136" kind="comment">(* QuickChick expression_soundness_exec'. *)</seg>
+<seg id="137" kind="pre">     ===&gt;
+        QuickChecking expression_soundness_exec'
+        [(1,TNat), (2,TNat), (3,TNat), (4,TBool)]
+        [(1,VNat 0), (2,VNat 0), (3,VNat 0), (4,VBool false)]
+        TBool
+        Some EAnd ETrue ETrue
+        *** Failed after 8 tests and 1 shrinks. (0 discards)</seg>
+<seg id="138" kind="h1">Well-Typed Programs</seg>
+<seg id="139" kind="p">Now we're ready to introduce TImp commands; they are just like the ones in Imp.</seg>
+<code-context>
+Inductive com : Type :=
+
+  | CSkip  : com
+
+  | CAsgn   : id  → exp → com
+
+  | CSeq   : com → com → com
+
+  | CIf    : exp → com → com → com
+
+  | CWhile : exp → com → com.
+
+Notation "'SKIP'" :=
+
+  CSkip.
+
+Notation "x '::=' a" :=
+
+  (CAsgn x a) (at level 60).
+
+Notation "c1 ;;; c2" :=
+
+  (CSeq c1 c2) (at level 80, right associativity).
+
+Notation "'WHILE' b 'DO' c 'END'" :=
+
+  (CWhile b c) (at level 80, right associativity).
+
+Notation "'TEST' c1 'THEN' c2 'ELSE' c3 'FI'" :=
+
+  (CIf c1 c2 c3) (at level 80, right associativity).
+
+QCDerive Show for com.
+</code-context>
+<seg id="140" kind="p">(Of course, the derived <c1>Show</c1> instance is not going to use these notations!)</seg>
+<seg id="141" kind="p">We can now define what it means for a command to be well typed for a given context. The interesting cases are <c1>TAsgn</c1> and <c2>TIf</c2>/<c3>TWhile</c3>. The first one, ensures that the type of the variable we are assigning to is the same as that of the expression. The latter, requires that the conditional is indeed a boolean expression.</seg>
+<code-context>
+Inductive well_typed_com : context → com → Prop :=
+
+  | TSkip : ∀ Gamma, well_typed_com Gamma CSkip
+
+  | TAsgn  : ∀ Gamma x e T,
+
+      bound_to Gamma x T →
+
+      Gamma |⊢ e \IN T →
+
+      well_typed_com Gamma (CAsgn x e)
+
+  | TSeq  : ∀ Gamma c1 c2,
+
+      well_typed_com Gamma c1 → well_typed_com Gamma c2 →
+
+      well_typed_com Gamma (CSeq c1 c2)
+
+  | TIf : ∀ Gamma b c1 c2,
+
+      Gamma |⊢ b \IN TBool →
+
+      well_typed_com Gamma c1 → well_typed_com Gamma c2 →
+
+      well_typed_com Gamma (CIf b c1 c2)
+
+  | TWhile : ∀ Gamma b c,
+
+      Gamma |⊢ b \IN TBool → well_typed_com Gamma c →
+
+      well_typed_com Gamma (CWhile b c).
+</code-context>
+<seg id="142" kind="h2">Decidable instance for well-typed.</seg>
+<seg id="143" kind="p">A couple of lemmas and a custom tactic will help the decidability proof...</seg>
+<code-context>
+Lemma bind_deterministic Gamma x (T1 T2 : ty) :
+
+  bound_to Gamma x T1 → bound_to Gamma x T2 →
+
+  T1 = T2.
+
+
+
+Proof.
+
+  destruct T1; destruct T2; intros H1 H2; eauto;
+
+    inversion H1; inversion H2; congruence.
+
+Qed.
+
+
+
+
+
+Lemma has_type_deterministic Gamma e (T1 T2 : ty) :
+
+  has_type e Gamma T1 → has_type e Gamma T2 →
+
+  T1 = T2.
+
+
+
+Proof.
+
+  destruct T1; destruct T2; intros H1 H2; eauto;
+
+    inversion H1; inversion H2; subst; eauto; try congruence;
+
+  inversion H7; subst;
+
+    eapply bind_deterministic; eauto.
+
+Qed.
+
+
+
+
+
+Ltac solve_det :=
+
+  match goal with
+
+  | [ H1 : bound_to _ _ ?T1 ,
+
+      H2 : bound_to _ _ ?T2 ⊢ _ ] ⇒
+
+    assert (T1 = T2) by (eapply bind_deterministic; eauto)
+
+  | [ H1 : has_type _ _ ?T1 ,
+
+      H2 : has_type _ _ ?T2 ⊢ _ ] ⇒
+
+    assert (T1 = T2) by (eapply bind_deterministic; eauto)
+
+  end.
+</code-context>
+<seg id="144" kind="p">Now, here is a brute-force decision procedure for the typing relation (which amounts to a simple typechecker).</seg>
+<code-context>
+#[export] Instance dec_well_typed_com (Gamma : context) (c : com)
+
+  : Dec (well_typed_com Gamma c).
+
+
+
+Proof with eauto.
+
+  constructor. unfold ssrbool.decidable.
+
+  induction c; solve_sum.
+
+  - destruct (dec_bound_to Gamma i TNat); destruct dec;
+
+    destruct (dec_has_type e Gamma TNat); destruct dec;
+
+    destruct (dec_bound_to Gamma i TBool); destruct dec;
+
+    destruct (dec_has_type e Gamma TBool); destruct dec; solve_sum;
+
+    try solve_det; try congruence;
+
+    right; intro Contra; inversion Contra; subst; clear Contra;
+
+    try solve_det; try congruence;
+
+    destruct T; eauto.
+
+  - destruct IHc1; destruct IHc2; subst; eauto; solve_sum.
+
+  - destruct IHc1; destruct IHc2; subst; eauto; solve_sum.
+
+    destruct (dec_has_type e Gamma TBool); destruct dec; solve_sum.
+
+  - destruct IHc;
+
+    destruct (dec_has_type e Gamma TBool); destruct dec; solve_sum.
+
+Qed.
+</code-context>
+<seg id="146" kind="p">Write a generator and a shrinker for well_typed programs given some context <c1>Gamma</c1>. Write some appropriate sanity checks and make sure they give expected results.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="147" kind="p">To complete the tour of testing for TImp, here is a (buggy??) evaluation function for commands given a state. To ensure termination, we've included a "fuel" parameter: if it gets to zero we return <c1>OutOfGas</c1>, signifying that we're not sure if evaluation would have succeeded, failed, or diverged if we'd gone on evaluating.</seg>
+<code-context>
+Inductive result :=
+
+| Success : state → result
+
+| Fail : result
+
+| OutOfGas : result.
+
+Fixpoint ceval (fuel : nat) (st : state) (c : com) : result :=
+
+  match fuel with
+
+  | O ⇒ OutOfGas
+
+  | S fuel' ⇒
+
+    match c with
+
+    | SKIP ⇒
+
+        Success st
+
+    | x ::= e ⇒
+
+        match eval st e with
+
+        | Some v ⇒ Success (map_set st x v)
+
+        | _ ⇒ Fail
+
+        end
+
+    | c1 ;;; c2 ⇒
+
+        match ceval fuel' st c1 with
+
+        | Success st' ⇒  ceval fuel' st' c2
+
+        | _ ⇒ Fail
+
+        end
+
+    | TEST b THEN c1 ELSE c2 FI ⇒
+
+      match eval st b with
+
+      | Some (VBool b) ⇒
+
+        ceval fuel' st (if b then c1 else c2)
+
+      | _ ⇒ Fail
+
+      end
+
+    | WHILE b DO c END ⇒
+
+      match eval st b with
+
+      | Some (VBool b') ⇒
+
+        if b'
+
+          then ceval fuel' st (c ;;; WHILE b DO c END)
+
+          else Success st
+
+      | _ ⇒ Fail
+
+      end
+
+    end
+
+  end.
+
+Definition isFail r :=
+
+  match r with
+
+  | Fail ⇒ true
+
+  | _ ⇒ false
+
+  end.
+</code-context>
+<seg id="148" kind="p"><i>Type soundness</i>: well-typed commands never fail.</seg>
+<code-context>
+Conjecture well_typed_state_never_stuck :
+
+  ∀ Gamma st, well_typed_state Gamma st →
+
+  ∀ c, well_typed_com Gamma c →
+
+  ∀ fuel, isFail (ceval fuel st c) = false.
+</code-context>
+<seg id="150" kind="p">Write a checker for the above property, find any bugs, and fix them.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="152" kind="p">In the <c1>has_type</c1> relation we allowed equality checks between only arithmetic expressions. Introduce an additional typing rule that allows for equality checks between booleans. <br/> <c2>| Ty_Eq : ∀ Gamma e1 e2, Gamma |⊢ e1 \IN TBool → Gamma |⊢ e2 \IN TBool → Gamma |⊢ EEq e1 e2 \IN TBool</c2> Make sure you also update the evaluation relation to compare boolean values. Update the generators and shrinkers accordingly to find counterexamples to the buggy properties above.</seg>
+<seg id="153" kind="p">HINT: When updating the shrinker, you will need to come up with the type of the equated expressions. The <c1>Dec</c1> instance of <c2>has_type</c2> will come in handy.</seg>
+<seg id="154" kind="h1">Automation (Revisited)</seg>
+<seg id="155" kind="p">QuickChick is under very active development. Our vision is that it should automate most of the tedious parts of testing, while retaining full customizability.</seg>
+<seg id="156" kind="p">We close this case study with a brief demo of some things it can do now.</seg>
+<seg id="157" kind="p">Recall the <c1>has_type_value</c1> property and its corresponding generator: <br/> <c2>Inductive has_type_value : value → ty → Prop := | TyVNat : ∀ n, has_type_value (VNat n) TNat | TyVBool : ∀ b, has_type_value (VBool b) TBool. Definition gen_typed_value (T : ty) : G value := match T with | TNat ⇒ n &lt;- arbitrary;; ret (VNat n) | TBool ⇒ b &lt;- arbitrary;; ret (VBool b) end.</c2> QuickChick includes a derivation mechanism that can <i>automatically</i> produce such generators -- i.e., generators for data structures satisfying inductively defined properties!</seg>
+<code-context>
+QCDerive ArbitrarySizedSuchThat for (fun v ⇒ has_type_value v T).
+</code-context>
+<seg id="158" kind="p">===&gt; GenSizedSuchThathas_type_value is defined.</seg>
+<seg id="159" kind="p">Let's take a closer look at what is being generated (after doing some renaming and reformatting).</seg>
+<code-context>
+Print GenSizedSuchThathas_type_value.
+</code-context>
+<seg id="160" kind="pre">     ===&gt;
+       GenSizedSuchThathas_type_value = fun T : ty =&gt;
+       {| arbitrarySizeST :=
+          let fix aux_arb (size0 : nat) (T : ty) {struct size0}
+                : G (option value) :=
+            match size0 with
+            | 0 =&gt; backtrack [(1, match T with
+                                  | TBool =&gt; ret None
+                                  | TNat =&gt; n &lt;- arbitrary;;
+                                            ret (Some (VNat n))
+                                  end)
+                             ;(1, match T with
+                                  | TBool =&gt; b &lt;- arbitrary;;
+                                             ret (Some (VBool b)))
+                                  | TNat =&gt; ret None
+                                  end)]
+            | S _ =&gt; backtrack [(1, match T with
+                                    | TBool =&gt; ret None
+                                    | TNat =&gt; n &lt;- arbitrary;;
+                                              ret (Some (VNat n))
+                                    end)
+                               ;(1, match T with
+                                    | TBool =&gt; b &lt;- arbitrary;;
+                                               ret (Some (VBool b)))
+                                    | TNat =&gt; ret None
+                                    end)]
+            end in
+            fun size0 : nat =&gt; aux_arb size0 T |}
+
+       : forall T : ty,
+           GenSizedSuchThat value
+               (fun v =&gt; has_type_value v T)</seg>
+<seg id="161" kind="p">This is a rather more verbose version of the <c1>gen_typed_value</c1> generator, but the end result is actually exactly the same distribution!</seg>
+<seg id="162" kind="p">Moreover, QuickChick can also derive DecOpt instances automatically, as well as proofs of correctness!</seg>
+<code-context>
+QCDerive DecOpt for (has_type_value v T).
+
+Print DecOpthas_type_value.
+
+(* For more information as to how that's possible, look at the PLDI
+
+'22 paper Computing Correctly with Inductive Relations *)
+</code-context>
+<seg id="163" kind="comment">(* For more information as to how that's possible, look at the PLDI
+
+'22 paper Computing Correctly with Inductive Relations *)</seg>
+</chunk>

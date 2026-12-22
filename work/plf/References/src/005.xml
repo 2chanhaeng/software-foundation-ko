@@ -1,0 +1,150 @@
+<chunk chapter="plf/References" n="5" of="7">
+<seg id="153" kind="p">These problems arise from the fact that our proposed typing rule for locations requires us to recalculate the type of a location every time we mention it in a term. But this, intuitively, should not be necessary. After all, when a location is first created, we know the type of the initial value that we are storing into it. Suppose we are willing to enforce the invariant that the type of the value contained in a given location <i>never changes</i>; that is, although we may later store other values into this location, those other values will always have the same type as the initial one. In other words, we always have in mind a single, definite type for every location in the store, which is fixed when the location is allocated. Then these intended types can be collected together as a <i>store typing</i> -- a finite function mapping locations to types.</seg>
+<seg id="154" kind="p">As with the other type systems we've seen, this conservative typing restriction on allowed updates means that we will rule out as ill-typed some programs that could reduce perfectly well without getting stuck.</seg>
+<seg id="155" kind="p">Just as we did for stores, we will represent a store type simply as a list of types: the type at index <c1>i</c1> records the type of the values that we expect to be stored in cell <c2>i</c2>.</seg>
+<code-context>
+Definition store_ty := list ty.
+</code-context>
+<seg id="156" kind="p">The <c1>store_Tlookup</c1> function retrieves the type at a particular index.</seg>
+<code-context>
+Definition store_Tlookup (n:nat) (ST:store_ty) :=
+
+  nth n ST &lt;{{ Unit }}&gt;.
+</code-context>
+<seg id="157" kind="p">Suppose we are given a store typing <c1>ST</c1> describing the store <c2>st</c2> in which some term <c3>t</c3> will be reduced. Then we can use <c4>ST</c4> to calculate the type of the result of <c5>t</c5> without ever looking directly at <c6>st</c6>. For example, if <c7>ST</c7> is <c8>[Unit, Unit→Unit]</c8>, then we can immediately infer that <c9>!(loc 1)</c9> has type <c10>Unit→Unit</c10>. More generally, the typing rule for locations can be reformulated in terms of store typings like this:</seg>
+<seg id="158" kind="p">That is, as long as <c1>l</c1> is a valid location, we can compute the type of <c2>l</c2> just by looking it up in <c3>ST</c3>. Typing is again a four-place relation, but it is parameterized on a store <i>typing</i> rather than a concrete store. The rest of the typing rules are analogously augmented with store typings.</seg>
+<seg id="159" kind="h2">The Typing Relation</seg>
+<seg id="160" kind="p">We can now formalize the typing relation for the STLC with references. Here, again, are the rules we're adding to the base STLC (with numbers and <c1>Unit</c1>):</seg>
+<code-context>
+Inductive has_type (ST : store_ty) : context → tm → ty → Prop :=
+
+  | T_Var : ∀ Gamma x T1,
+
+      Gamma x = Some T1 →
+
+      &lt;{ Gamma / ST |-- x \in T1 }&gt;
+
+  | T_Abs : ∀ Gamma x T1 T2 t1,
+
+      &lt;{ x ⊢&gt; T2; Gamma  / ST |-- t1 \in T1 }&gt; →
+
+      &lt;{ Gamma / ST |-- \x:T2, t1 \in T2 → T1 }&gt;
+
+  | T_App : ∀ T1 T2 Gamma t1 t2,
+
+      &lt;{ Gamma / ST |-- t1 \in T2 → T1 }&gt; →
+
+      &lt;{ Gamma / ST |-- t2 \in T2 }&gt; →
+
+      &lt;{ Gamma / ST |-- t1 t2 \in T1 }&gt;
+
+  | T_Nat : ∀ Gamma (n : nat),
+
+      &lt;{ Gamma / ST |-- n \in Nat }&gt;
+
+  | T_Succ : ∀ Gamma t1,
+
+      &lt;{ Gamma / ST |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma / ST |-- succ t1 \in Nat }&gt;
+
+  | T_Pred : ∀ Gamma t1,
+
+      &lt;{ Gamma / ST |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma / ST |-- pred t1 \in Nat }&gt;
+
+  | T_Mult : ∀ Gamma t1 t2,
+
+      &lt;{ Gamma / ST |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma / ST |-- t2 \in Nat }&gt; →
+
+      &lt;{ Gamma / ST |-- t1 × t2 \in Nat }&gt;
+
+  | T_If0 : ∀ Gamma t1 t2 t3 T0,
+
+      &lt;{ Gamma / ST |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma / ST |-- t2 \in T0 }&gt; →
+
+      &lt;{ Gamma / ST |-- t3 \in T0 }&gt; →
+
+      &lt;{ Gamma / ST |-- if0 t1 then t2 else t3 \in T0 }&gt;
+
+  | T_Unit : ∀ Gamma,
+
+      &lt;{ Gamma / ST |-- unit \in Unit }&gt;
+
+  | T_Loc : ∀ Gamma l,
+
+… (생략: 코드 594자)
+</code-context>
+<seg id="161" kind="p">Of course, these typing rules will accurately predict the results of reduction only if the concrete store used during reduction actually conforms to the store typing that we assume for purposes of typechecking. This proviso exactly parallels the situation with free variables in the basic STLC: the substitution lemma promises that, if <c1>Gamma |-- t : T</c1>, then we can replace the free variables in <c2>t</c2> with values of the types listed in <c3>Gamma</c3> to obtain a closed term of type <c4>T</c4>, which, by the type preservation theorem will reduce to a final result of type <c5>T</c5> if it yields any result at all. We will see below how to formalize an analogous intuition for stores and store typings.</seg>
+<seg id="162" kind="p">However, for purposes of typechecking the terms that programmers actually write, we do not need to do anything tricky to guess what store typing we should use. Concrete locations arise only in terms that are the intermediate results of reduction; they are not in the language that programmers write. Thus, we can simply typecheck the programmer's terms with respect to the <i>empty</i> store typing. As reduction proceeds and new locations are created, we will always be able to see how to extend the store typing by looking at the type of the initial values being placed in newly allocated cells; this intuition is formalized in the statement of the type preservation theorem below.</seg>
+<seg id="163" kind="h1">Properties</seg>
+<seg id="164" kind="p">Our final task is to check that standard type safety properties continue to hold for the STLC with references. The progress theorem ("well-typed terms are not stuck") can be stated and proved almost as for the STLC; we just need to add a few straightforward cases to the proof to deal with the new constructs. The preservation theorem is a bit more interesting, so let's look at it first.</seg>
+<seg id="165" kind="h2">Well-Typed Stores</seg>
+<seg id="166" kind="p">Since we have extended both the reduction relation (with initial and final stores) and the typing relation (with a store typing), we need to change the statement of preservation to include these parameters. But clearly we cannot just add stores and store typings without saying anything about how they are related -- i.e., this is wrong:</seg>
+<code-context>
+Theorem preservation_wrong : ∀ ST T t st t' st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  t / st --&gt; t' / st' →
+
+  &lt;{ empty / ST |-- t' \in T }&gt;.
+
+Abort.
+</code-context>
+<seg id="167" kind="p">If we typecheck with respect to some set of assumptions about the types of the values in the store and then reduce with respect to a store that violates these assumptions, the result will be disaster. We say that a store <c1>st</c1> is <i>well typed</i> with respect a store typing <c2>ST</c2> if the term at each location <c3>l</c3> in <c4>st</c4> has the type at location <c5>l</c5> in <c6>ST</c6>. Since only closed terms ever get stored in locations (why?), it suffices to type them in the empty context. The following definition of <c7>store_well_typed</c7> formalizes this.</seg>
+<code-context>
+Definition store_well_typed (ST:store_ty) (st:store) :=
+
+  length ST = length st ∧
+
+  (∀ l, l &lt; length st →
+
+     &lt;{ empty / ST |-- $(store_lookup l st)
+
+                           \in $(store_Tlookup l ST) }&gt;).
+</code-context>
+<seg id="168" kind="p">Informally, we will write <c1>ST |-- st</c1> for <c2>store_well_typed ST st</c2>.</seg>
+<seg id="169" kind="p">Intuitively, a store <c1>st</c1> is consistent with a store typing <c2>ST</c2> if every value in the store has the type predicted by the store typing. The only subtle point is the fact that, when typing the values in the store, we supply the very same store typing to the typing relation. This allows us to type circular stores like the one we saw above.</seg>
+<seg id="171" kind="p">Can you find a store <c1>st</c1>, and two different store typings <c2>ST1</c2> and <c3>ST2</c3> such that both <c4>ST1 |-- st</c4> and <c5>ST2 |-- st</c5>?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+Theorem store_not_unique:
+
+  ∃ st, ∃ ST1, ∃ ST2,
+
+    store_well_typed ST1 st ∧
+
+    store_well_typed ST2 st ∧
+
+    ST1 ≠ ST2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="172" kind="p">We can now state something closer to the desired preservation property:</seg>
+<code-context>
+Theorem preservation_lesswrong : ∀ ST T t st t' st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  t / st --&gt; t' / st' →
+
+  store_well_typed ST st →
+
+  &lt;{ empty / ST |-- t' \in T }&gt;.
+
+Abort.
+</code-context>
+<seg id="173" kind="p">This statement is fine for all of the reduction rules except the allocation rule <c1>ST_RefValue</c1>. The problem is that this rule yields a store with a larger domain than the initial store, which falsifies the conclusion of the above statement: if <c2>st'</c2> includes a binding for a fresh location <c3>l</c3>, then <c4>l</c4> cannot be in the domain of <c5>ST</c5>, and it will not be the case that <c6>t'</c6> (which definitely mentions <c7>l</c7>) is typable under <c8>ST</c8>.</seg>
+<seg id="174" kind="p">For example, the term <c1>ref 5</c1> is typeable in the empty context and empty store typing, but it steps to <c2>loc 0</c2>, which is not typeable with an empty store typing.</seg>
+</chunk>

@@ -1,0 +1,297 @@
+<chunk chapter="lf/CurryHoward" n="3" of="5">
+<seg id="75" kind="h2">Arrow Elimination</seg>
+<seg id="76" kind="p">First, consider the rules that involve eliminating an arrow, whether it's a function type arrow or an implication arrow:</seg>
+<seg id="77" kind="p">Observe what happens if we erase from <c1>t-app</c1> everything between each turnstile <c2>⊢</c2> (exclusive) and colon (inclusive):</seg>
+<seg id="78" kind="p">The resulting rule (even if it is no longer a well-formed typing rule) looks <i>exactly</i> like <c1>implies elim</c1>. This is no accident!</seg>
+<seg id="79" kind="p">Recall that we can think of implication as a transformation: it takes a proof of <c1>p</c1> and transforms it into a proof of <c2>q</c2>. Likewise, an arrow type is a transformation: it takes an input of type <c3>t1</c3> and transforms it into an output of type <c4>t2</c4>.</seg>
+<seg id="80" kind="p">The typing rule <c1>t-app</c1> thus is expressing the same idea as the provability rule <c2>implies elimination</c2>, but augments it with the code <c3>e1</c3> that accomplishes the transformation.</seg>
+<seg id="81" kind="h2">Arrow Introduction</seg>
+<seg id="82" kind="p">Second, consider the rules that involve introducing an arrow:</seg>
+<seg id="83" kind="p">As before, if we erase the programs from <c1>t-abs</c1>, we obtain a rule that looks exactly like <c2>implies introduction</c2>:</seg>
+<seg id="84" kind="p">Again, this is no accident. Both express the idea of how to create a transformer, whether that is an implication or a function. The typing rule <c1>t-abs</c1> is just more explicit by providing the code <c2>fun (x : t1) ⇒ e</c2> that implements the transformation.</seg>
+<seg id="85" kind="h2">Assumptions</seg>
+<seg id="86" kind="p">Third and finally, consider the rules that involve assumptions, and the erasure of the typing rule:</seg>
+<seg id="87" kind="p">Again, <c1>t-var-erased</c1> looks exactly like its logical companion <c2>axiom</c2>. The rules are expressing the same basic principle of reasoning "by assumption."</seg>
+<seg id="88" kind="h2">Proving the Correspondence</seg>
+<seg id="89" kind="p">We saw above that by erasing programs from typability rules, we are left essentially with provability rules. Thus, any derivation of the type of a program also establishes a derivation of the provability of a corresponding proposition.</seg>
+<seg id="90" kind="p">For example, here is a derivation of the type <c1>X → (Y → X)</c1> of a program:</seg>
+<seg id="91" kind="pre">        ------------------------------------------------- (t-var)
+                         x:X, y:Y ⊢ x : X
+        ------------------------------------------------- (t-abs)
+                  x:X ⊢ fun (y:Y) =&gt; x : Y -&gt; X
+        ------------------------------------------------- (t-abs)
+        ⊢ fun (x:X) =&gt; (fun (y:Y) =&gt; x)) : X -&gt; (Y -&gt; X)</seg>
+<seg id="92" kind="p">And by erasing the code from that derivation we are left with a derivation of the provability of <c1>X → (Y → X)</c1>:</seg>
+<seg id="93" kind="pre">        ---------------- (axiom)
+            X, Y ⊢ X
+        ---------------- (implies introduction)
+          X ⊢ Y -&gt; X
+        ---------------- (implies introduction)
+        ⊢ X -&gt; (Y -&gt; X)</seg>
+<seg id="94" kind="p">Therefore, our logical proof system rules are in a correspondence with our type system rules:</seg>
+<seg id="95" kind="p"><c1>axiom</c1> corresponds to <c2>t_var</c2>.</seg>
+<seg id="96" kind="p"><c1>implies_intro</c1> corresponds to <c2>t_abs</c2>.</seg>
+<seg id="97" kind="p"><c1>implies_elim</c1> corresponds to <c2>t_app</c2>.</seg>
+<seg id="98" kind="p">And therefore there is a correspondence between logical connectives and programming language features:</seg>
+<seg id="99" kind="p"><i>Propositional variables</i> correspond to <i>program variables</i>.</seg>
+<seg id="100" kind="p"><i>Implication</i> corresponds to <i>functions and application</i>.</seg>
+<seg id="101" kind="p">There is a small mismatch, however, between our data structures for types and propositions. We can use the following function to convert a type to a proposition:</seg>
+<code-context>
+Fixpoint proposition_of_type (t : type) : proposition :=
+
+  match t with
+
+  | tvar x ⇒ atom x
+
+  | arrow t1 t2 ⇒
+
+    implies (proposition_of_type t1) (proposition_of_type t2)
+
+  end.
+
+Example pot_XY :
+
+  proposition_of_type
+
+    (arrow (tvar "X") (arrow (tvar "Y") (tvar "X")))
+
+  =
+
+    (implies (atom "X") (implies (atom "Y") (atom "X"))).
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="102" kind="p">With the help of that function, we can convert a type environment into a list of assumptions:</seg>
+<code-context>
+Definition assumptions_of_tenv (E : tenv) : list proposition :=
+
+  map proposition_of_type (map snd E).
+
+Example aot_XY :
+
+  assumptions_of_tenv
+
+    [("x"%string, tvar "X"); ("y"%string, tvar "Y")]
+
+  =
+
+    [atom "X"; atom "Y"].
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="104" kind="p">The following lemma should be useful in the main theorem below. Hint: proceed by induction on <c1>l</c1>.</seg>
+<code-context>
+Lemma in_snd : ∀ (X Y Z : Type) (x : X) (y : Y) (f : Y → Z) (l : list (X×Y)),
+
+  In (x, y) l → In (f y) (map f (map snd l)).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="106" kind="p">At last we can state the first of two main theorems of the Curry-Howard correspondence: if <c1>E ⊢ e : t</c1> then <c2>E ⊢ t</c2> after applying appropriate conversion functions to <c3>E</c3> and <c4>t</c4>. That is, a derivation of typability for a program also yields a derivation of provability for a proposition. (We return to the second of the two main theorems at the end of the chapter.)</seg>
+<seg id="107" kind="p">Hint: proceed by induction on the evidence for <c1>hastype</c1>.</seg>
+<code-context>
+Theorem curry_howard : ∀ E e t,
+
+  hastype E e t →
+
+  provable (assumptions_of_tenv E) (proposition_of_type t).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Implicational.
+</code-context>
+<seg id="108" kind="h1">Extending the Correspondence to Larger Systems</seg>
+<code-context>
+Module Propositional.
+</code-context>
+<seg id="109" kind="h2">Logic: Adding Conjunction and Disjunction</seg>
+<seg id="110" kind="p">Now we extend the development to a full propositional logic with conjunction and disjunction.</seg>
+<code-context>
+Inductive proposition :=
+
+  | atom (id : string)
+
+  | implies (p q : proposition)
+
+  | and (p q : proposition)
+
+  | or (p q : proposition)
+
+  | false.
+
+Definition not (f : proposition) : proposition :=
+
+  implies f false.
+
+Definition true : proposition :=
+
+  implies false false.
+
+Definition iff (p q : proposition) :=
+
+  and (implies p q) (implies q p).
+</code-context>
+<seg id="111" kind="p">The new proof system rules are as follows:</seg>
+<seg id="112" kind="p">The new rules can be interpreted as follows:</seg>
+<seg id="113" kind="p">And introduction: if it is possible to prove both <c1>p</c1> and <c2>q</c2> from <c3>A</c3>, then it follows that <c4>p ∧ q</c4> is provable from <c5>A</c5>. That is, a proof of a conjunction consists of a proof of each component.</seg>
+<seg id="114" kind="p">And elimination (left): if it is possible to prove <c1>p ∧ q</c1> from <c2>A</c2>, then it follows that <c3>p</c3> is provable from <c4>A</c4>. That is, from a proof of a conjunction, we can extract its first component.</seg>
+<seg id="115" kind="p">And elimination (right): if it is possible to prove <c1>p ∧ q</c1> from <c2>A</c2>, then it follows that <c3>q</c3> is provable from <c4>A</c4>.</seg>
+<seg id="116" kind="p">Or introduction (left): if it is possible to prove <c1>p</c1> from <c2>A</c2>, then it follows that <c3>p ∨ q</c3> is provable from <c4>A</c4>. That is, to prove a disjunction, it suffices to prove one of its components and identify which component we proved (by choosing the left vs. right rule).</seg>
+<seg id="117" kind="p">Or introduction (right): if it is possible to prove <c1>q</c1> from <c2>A</c2>, then it follows that <c3>p ∨ q</c3> is provable from <c4>A</c4>.</seg>
+<seg id="118" kind="p">Or elimination: if from <c1>A, p</c1> we can prove <c2>r</c2>, and from <c3>A, q</c3> we can prove <c4>r</c4>, and we also have a proof of <c5>p ∨ q</c5> from <c6>A</c6>, then it follows that <c7>r</c7> is provable from <c8>A</c8>. That is, to use a proof of a disjunction, we must consider both cases -- assuming <c9>p</c9> and assuming <c10>q</c10> -- and show that the same conclusion <c11>r</c11> follows in each case.</seg>
+<seg id="119" kind="p">We formalize those as follows.</seg>
+<code-context>
+Inductive provable : list proposition → proposition → Prop :=
+
+  (* The first four rules were part of our previous development. *)
+
+  | axiom : ∀ A p,
+
+      In p A →
+
+      provable A p
+
+  | implies_intro : ∀ A p q,
+
+      provable (p :: A) q →
+
+      provable A (implies p q)
+
+  | implies_elim : ∀ A p q,
+
+      provable A (implies p q) →
+
+      provable A p →
+
+      provable A q
+
+  | false_elim : ∀ A p,
+
+      provable A false →
+
+      provable A p
+
+  (* The next six rules are new. *)
+
+  | and_intro : ∀ A p q,
+
+      provable A p →
+
+      provable A q →
+
+      provable A (and p q)
+
+  | and_elim_L : ∀ A p q,
+
+      provable A (and p q) →
+
+      provable A p
+
+  | and_elim_R : ∀ A p q,
+
+      provable A (and p q) →
+
+      provable A q
+
+  | or_intro_L : ∀ A p q,
+
+      provable A p →
+
+      provable A (or p q)
+
+  | or_intro_R : ∀ A p q,
+
+      provable A q →
+
+      provable A (or p q)
+
+  | or_elim : ∀ A p q r,
+
+      provable (p :: A) r →
+
+      provable (q :: A) r →
+
+      provable A (or p q) →
+
+      provable A r.
+
+Ltac by_assumption :=
+
+  constructor;
+
+  repeat match goal with
+
+  | ⊢ In ?p (?h :: ?t) ⇒ simpl
+
+  | ⊢ (?x = ?y) ∨ ?p ⇒ first [left; reflexivity | right]
+
+… (생략: 코드 77자)
+</code-context>
+<seg id="120" kind="comment">(* The first four rules were part of our previous development. *)</seg>
+<seg id="121" kind="comment">(* The next six rules are new. *)</seg>
+<seg id="123" kind="p">Prove that <c1>false</c1> is equivalent to an inconsistency.</seg>
+<code-context>
+Theorem false_iff_inconsistency : ∀ (p : proposition),
+
+  provable [] (iff false (and p (not p))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="125" kind="p">Prove that <c1>and</c1> is commutative.</seg>
+<code-context>
+Theorem and_comm : ∀ (p q : proposition),
+
+  provable [] (iff (and p q) (and q p)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="127" kind="p">Prove that <c1>or</c1> is commutative.</seg>
+<code-context>
+Theorem or_comm : ∀ (p q : proposition),
+
+  provable [] (iff (or p q) (or q p)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="129" kind="p">Prove that <c1>and</c1> distributes over <c2>or</c2>.</seg>
+<code-context>
+Theorem and_distr_or : ∀ (p q r : proposition),
+
+  provable [] (iff (and p (or q r)) (or (and p q) (and p r))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="131" kind="p">Prove that <c1>or</c1> distributes over <c2>and</c2>.</seg>
+<code-context>
+Theorem or_distr_and : ∀ (p q r : proposition),
+
+  provable [] (iff (or p (and q r)) (and (or p q) (or p r))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

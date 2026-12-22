@@ -1,0 +1,109 @@
+<chunk chapter="slf/Basic" n="1" of="7">
+<seg id="1" kind="subtitle">Basic Proofs in Separation Logic</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibSepReference.
+
+Import ProgramSyntax DemoPrograms.
+
+Implicit Types n m : int.
+
+Implicit Types p q : loc.
+</code-context>
+<seg id="2" kind="h1">A First Taste</seg>
+<seg id="3" kind="p">This chapter gives an overview of the basic features of Separation Logic, by means of examples. Example programs are specified and verified using a Separation Logic framework whose construction is explained throughout the course.</seg>
+<seg id="4" kind="h2">Parsing of Programs</seg>
+<seg id="5" kind="p">The programs we consider are written within Rocq, using a "custom grammar" that allows writing code that reads almost like OCaml code. For example, consider the function <c1>incr</c1>, which increments the contents of a mutable cell that stores an integer. In OCaml syntax, this function could be defined as:</seg>
+<seg id="6" kind="p">In Rocq, the corresponding program is described as shown below. The function defined, named <c1>incr</c1>, admits the type <c2>val</c2>. This type is defined by the framework. Observe that all variable names are prefixed with a quote symbol. This presentation avoids conflict between program variables and Rocq constants.</seg>
+<code-context>
+Definition incr : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = !'p in
+
+       let 'm = 'n + 1 in
+
+       'p := 'm }&gt;.
+</code-context>
+<seg id="7" kind="p">There is no need to learn how to write programs in this custom syntax: source code is provided for all the programs involved in this course.</seg>
+<seg id="8" kind="p">To simplify the implementation of the framework and the reasoning about programs, we make throughout the course the simplifying assumption that programs are written in "A-normal form": all intermediate expressions must be named using a let-binding.</seg>
+<seg id="9" kind="h2">Specification of the Increment Function</seg>
+<seg id="10" kind="p">The specification of <c1>incr p</c1> is expressed using a "Separation Logic triple", that is, a predicate of the form <c2>triple t H Q</c2>. The term <c3>t</c3> here corresponds to the application of the function <c4>incr</c4> to the argument <c5>p</c5>. We could write this application in the form <c6>&lt;{ incr p }&gt;</c6>, using the custom syntax for parsing programs.</seg>
+<seg id="11" kind="p">The components <c1>H</c1> and <c2>Q</c2> correspond to the precondition and to the postcondition, which are explained next. To improve readability, we follow the convention of writing both the precondition and the postcondition on separate lines.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple &lt;{ incr p }&gt;
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ (p ~~&gt; (n+1))).
+</code-context>
+<seg id="12" kind="p">In the specification above, <c1>p</c1> denotes the "location" -- that is, the address in memory of the reference cell provided as argument to the increment function. Locations have type <c2>loc</c2> in the framework.</seg>
+<seg id="13" kind="p">The precondition is written <c1>p ~~&gt; n</c1>. This Separation Logic predicate describes a memory state in which the contents of the location <c2>p</c2> is the value <c3>n</c3>. In the present example, <c4>n</c4> stands for an integer value.</seg>
+<seg id="14" kind="p">The behavior of the operation <c1>incr p</c1> consists of updating the memory state by incrementing the contents of the cell at location <c2>p</c2>, updating its contents to <c3>n+1</c3>. Thus, the memory state posterior to the increment operation is described by the predicate <c4>p ~~&gt; (n+1)</c4>.</seg>
+<seg id="15" kind="p">The result value returned by <c1>incr p</c1> is the unit value, which does not carry any useful information. In the specification of <c2>incr</c2>, the postcondition is of the form <c3>fun _ ⇒ ...</c3>, indicating that there is no need to bind a name for the unit result value.</seg>
+<seg id="16" kind="p">The general pattern of a specification admits the following scheme.</seg>
+<seg id="17" kind="p">Quantification of the arguments of the functions---here, the variable <c1>p</c1>.</seg>
+<seg id="18" kind="p">Quantification of the "ghost variables" used to describe the input state---here, the variable <c1>n</c1>.</seg>
+<seg id="19" kind="p">The application of the predicate <c1>triple</c1> to the function application <c2>incr p</c2>---here, the term being specified by the triple.</seg>
+<seg id="20" kind="p">The precondition describing the input state---here, the predicate <c1>p ~~&gt; n</c1>.</seg>
+<seg id="21" kind="p">The postcondition describing both the output value and the output state. The general pattern is <c1>fun r ⇒ H'</c1>, where <c2>r</c2> names the result and <c3>H'</c3> describes the final state. Here, <c4>r</c4> is just an underscore symbol, and the final state is described by <c5>p ~~&gt; (n+1)</c5>.</seg>
+<seg id="22" kind="p">Note that we have to write <c1>p ~~&gt; (n+1)</c1> using parentheses around <c2>n+1</c2>, because otherwise <c3>p ~~&gt; n+1</c3> would get parsed as <c4>(p ~~&gt; n) + 1</c4>.</seg>
+<seg id="23" kind="h2">Verification of the Increment Function</seg>
+<seg id="24" kind="p">Our next step is to prove the specification lemma <c1>triple_incr</c1> which specifies the behavior of the function <c2>incr</c2>. We conduct the proof using tactics provided by the frameworks, collectively called "x-tactics" because their names all start with the letter "x". These tactics include <c3>xwp</c3> for starting a proof, <c4>xapp</c4> for reasoning about a function call, and <c5>xsimpl</c5> for proving that a description of a state entails another one.</seg>
+<code-context>
+Proof.
+</code-context>
+<seg id="25" kind="p"><c1>xwp</c1> begins the verification proof.</seg>
+<code-context>
+  xwp.
+</code-context>
+<seg id="26" kind="p">The proof obligation is displayed using a custom notation of the form <c1>PRE H CODE F POST Q</c1>. In the <c2>CODE</c2> section, one should be able to somewhat recognize the body of <c3>incr</c3>. Indeed, if we ignore the back-ticks and perform the alpha-renaming from <c4>v</c4> to <c5>n</c5> and <c6>v0</c6> to <c7>m</c7>, the <c8>CODE</c8> section reads like: <br/> <c9>&lt;[ Let n := App val_get p in Let m := App val_add n 1 in App val_set p ) ]&gt;</c9> which is somewhat similar to the original source code, but displayed using a special syntax whose meaning will be explained in chapter <c10>WPgen</c10>.</seg>
+<seg id="27" kind="p">The remainder of the proof performs essentially a symbolic execution of the code. At each step, one should not attempt to read the full proof obligation, but instead only look at the current state, described by the <c1>PRE</c1> part (here, <c2>p ~~&gt; n</c2>), and at the first line only of the <c3>CODE</c3> part, which corresponds to the next operation to reason about. Each of the operations involved here is handled using the tactic <c4>xapp</c4>.</seg>
+<seg id="28" kind="p">First, we reason about the operation <c1>!p</c1> that reads into <c2>p</c2>; this read operation returns the value <c3>n</c3>.</seg>
+<code-context>
+  xapp.
+</code-context>
+<seg id="29" kind="p">Second, we reason about the addition operation <c1>n+1</c1>.</seg>
+<code-context>
+  xapp.
+</code-context>
+<seg id="30" kind="p">Third, we reason about the update operation <c1>p := n+1</c1>, thereby updating the state to <c2>p ~~&gt; (n+1)</c2>.</seg>
+<code-context>
+  xapp.
+</code-context>
+<seg id="31" kind="p">At this stage, the proof obligation takes the form <c1>H1 ==&gt; H2</c1>. It requires us to check that the final state matches what is claimed in the postcondition. We discharge it using the tactic <c2>xsimpl</c2>.</seg>
+<code-context>
+  xsimpl.
+
+Qed.
+</code-context>
+<seg id="32" kind="p">This completes the verification of the lemma <c1>triple_incr</c1>, which establishes a formal specification for the increment function. Before moving on to another function, we add the lemma <c2>triple_incr</c2> to a hint database called <c3>triple</c3>, using the command shown below. If at some point we verify a function that includes a call to <c4>incr</c4>, the <c5>xapp</c5> tactic will be able to automatically invoke the lemma <c6>triple_incr</c6>.</seg>
+<code-context>
+#[global] Hint Resolve triple_incr : triple.
+</code-context>
+<seg id="33" kind="p">To minimize the amount of syntactic noise in specifications, we leverage an advanced feature of Rocq's coercion mechanism. Concretely, instead of writing the specification in the form <c1>triple &lt;{ incr p }&gt; ...</c1>, we write it in the form <c2>triple (incr p) ...</c2>, that is, with just parentheses. Thanks to the coercion mecanism, explained in more detail in chapter <c3>Rules</c3>, when Rocq sees a "program value" <c4>incr</c4> being applied to an argument <c5>p</c5>, it automatically interprets this as a "program function call" of <c6>incr</c6> to <c7>p</c7>. Thus, the specification of the increment function can be written as follows.</seg>
+<code-context>
+Lemma triple_incr' : ∀ (p:loc) (n:int),
+
+  triple (incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ (p ~~&gt; (n+1))).
+
+Proof.
+
+  (* Here, to view coercions, use Set Printing Coercions. *)
+
+  xwp. xapp. xapp. xapp. xsimpl.
+
+Qed.
+</code-context>
+<seg id="34" kind="comment">(* Here, to view coercions, use Set Printing Coercions. *)</seg>
+<seg id="35" kind="p">The existence of implicit coercions might be a little confusing at times, but coercions make specifications so much more readable that it would be a pity to not exploit them.</seg>
+<seg id="36" kind="p">The reader may be curious to know what the notation <c1>PRE H CODE F POST Q</c1> stands for, and what the x-tactics are doing. Everything will be explained as we move through the course. This chapter and the next avoid such explanations to focus on surveying the features of Separation Logic and showing how x-tactics can be used to verify programs.</seg>
+</chunk>

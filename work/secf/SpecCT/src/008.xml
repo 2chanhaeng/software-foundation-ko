@@ -1,0 +1,434 @@
+<chunk chapter="secf/SpecCT" n="8" of="8">
+<seg id="281" kind="comment">(* speculative; analog to non_speculative *)</seg>
+<seg id="282" kind="comment">(* Spec_ALoad; public *)</seg>
+<seg id="283" kind="comment">(* Spec_ALoad; secret*)</seg>
+<seg id="284" kind="h2">Speculative constant-time security for Selective SLH</seg>
+<seg id="285" kind="p">Finally, we use compiler correctness and <c1>spec_ct_secure</c1> for the ideal semantics to prove <c2>spec_ct_secure</c2> for <c3>sel_slh</c3>.</seg>
+<code-context>
+Theorem sel_slh_spec_ct_secure :
+
+  ∀ L LA c s1 s2 m1 m2 s1' s2' m1' m2' b1' b2' os1 os2 ds,
+
+  L ;; LA ⊢ct- c →
+
+  unused msf c →
+
+  s1 msf = 0 →
+
+  s2 msf = 0 →
+
+  pub_equiv L s1 s2 →
+
+  pub_equiv LA m1 m2 →
+
+  &lt;(s1, m1, false, ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s1', m1', b1', os1)&gt; →
+
+  &lt;(s2, m2, false, ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s2', m2', b2', os2)&gt; →
+
+  os1 = os2.
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 s1' s2' m1' m2' b1' b2' os1 os2 ds
+
+    Hwt Hunused Hs1b Hs2b Hequiv Haequiv Heval1 Heval2.
+
+  eapply sel_slh_compiler_correctness in Heval1; try assumption.
+
+  eapply sel_slh_compiler_correctness in Heval2; try assumption.
+
+  eapply ideal_spec_ct_secure; eauto.
+
+Qed.
+</code-context>
+<seg id="286" kind="h2">This Selective SLH formalization is already research-level</seg>
+<seg id="287" kind="p">What we did above was to use ideas from this course to mechanize the core of a research paper: Spectre Declassified <c1>[Shivakumar et al 2023a]</c1>.</seg>
+<seg id="288" kind="p">This mechanization served as the base for two more recent papers that use stronger SLH variants to improve security of <i>arbitrary</i> programs (no CCT):</seg>
+<seg id="289" kind="p">Formalized a stronger SLH variant <c1>[Zhang et al 2023]</c1> and proved relative security: any hardened program running with speculation must not leak more than what the source program leaks sequentially. Pervasive hardening can make things slow though, so being selective still helps <c2>[Baumann et al 2025]</c2>.</seg>
+<seg id="290" kind="p">Also used SLH as a base for protection against speculative control-flow hijacking attacks (Spectre BTB and RSB) <c1>[Baumann et al 2026]</c1>.</seg>
+<seg id="291" kind="h1">Monadic interpreter for speculative semantics (optional; text missing)</seg>
+<code-context>
+Module SpecCTInterpreter.
+</code-context>
+<seg id="292" kind="p">Since manually constructing evaluation derivations for the proofs of examples is very time consuming, we introduce a sound monadic interpreter, which can be used to simplify the proofs of the examples.</seg>
+<seg id="293" kind="p">The Rocq development below is complete, but the text about it is missing. Readers not familiar with monadic interpreters can safely skip this section.</seg>
+<code-context>
+Definition prog_st : Type :=  state × mem × bool × dirs × obs.
+
+Inductive output_st (A : Type): Type :=
+
+| OST_Error : output_st A
+
+| OST_OutOfFuel : output_st A
+
+| OST_Finished : A → prog_st → output_st A.
+
+Definition evaluator (A : Type): Type := prog_st → (output_st A).
+
+Definition interpreter : Type := evaluator unit.
+
+Definition ret {A : Type} (value : A) : evaluator A :=
+
+  fun (pst: prog_st) ⇒ OST_Finished A value pst.
+
+Definition bind {A : Type} {B : Type}
+
+    (e : evaluator A) (f : A → evaluator B): evaluator B :=
+
+  fun (pst: prog_st) ⇒
+
+    match e pst with
+
+    | OST_Finished _ value (s', m', b', ds', os1)  ⇒
+
+        match (f value) (s', m', b', ds', os1) with
+
+        | OST_Finished _ value (s'', m'', b'', ds'', os2) ⇒
+
+            OST_Finished B value (s'', m'', b'', ds'', os2)
+
+        | ret ⇒ ret
+
+        end
+
+    | OST_Error _ ⇒ OST_Error B
+
+    | OST_OutOfFuel _ ⇒ OST_OutOfFuel B
+
+    end.
+
+Notation "e &gt;&gt;= f" := (bind e f) (at level 58, left associativity).
+
+Notation "e &gt;&gt; f" := (bind e (fun _ ⇒ f)) (at level 58, left associativity).
+</code-context>
+<seg id="294" kind="h2">Helper functions for individual instructions</seg>
+<code-context>
+Definition finish : interpreter := ret tt.
+
+Definition get_var (name : string): evaluator nat :=
+
+  fun (pst : prog_st) ⇒
+
+    let
+
+      '(s, _, _, _, _) := pst
+
+    in
+
+      ret (s name) pst.
+
+Definition set_var (name : string) (value : nat) : interpreter :=
+
+  fun (pst: prog_st) ⇒
+
+    let
+
+      '(s, m, b, ds, os) := pst
+
+    in
+
+      let
+
+        new_st := (name !-&gt; value; s)
+
+      in
+
+        finish (new_st, m, b, ds, os).
+
+Definition get_arr (name : string): evaluator (list nat) :=
+
+  fun (pst: prog_st) ⇒
+
+    let
+
+      '(_, m, _, _, _) := pst
+
+    in
+
+      ret (m name) pst.
+
+Definition set_arr (name : string) (value : list nat) : interpreter :=
+
+  fun (pst : prog_st) ⇒
+
+    let '(s, m, b, ds, os) := pst in
+
+    let new_m := (name !-&gt; value ; m) in
+
+    finish (s, new_m, b, ds, os).
+
+Definition start_speculating : interpreter :=
+
+  fun (pst : prog_st) ⇒
+
+    let '(s, m, _, ds, os) := pst in
+
+    finish (s, m, true, ds, os).
+
+Definition is_speculating : evaluator bool :=
+
+  fun (pst : prog_st) ⇒
+
+    let '(_, _, b, _, _) := pst in
+
+    ret b pst.
+
+Definition eval_exp (a : exp) : evaluator nat :=
+
+  fun (pst: prog_st) ⇒
+
+    let '(s, _, _, _, _) := pst in
+
+… (생략: 코드 536자)
+</code-context>
+<seg id="295" kind="h2">The actual speculative interpreter</seg>
+<code-context>
+Fixpoint spec_eval_engine_aux (fuel : nat) (c : com) : interpreter :=
+
+  match fuel with
+
+  | O ⇒ fun _ ⇒ OST_OutOfFuel unit
+
+  | S fuel ⇒
+
+    match c with
+
+    | &lt;{ skip }&gt; ⇒ finish
+
+    | &lt;{ x := e }&gt; ⇒ eval_exp e &gt;&gt;= fun v ⇒ set_var x v
+
+    | &lt;{ c1 ; c2 }&gt; ⇒
+
+        spec_eval_engine_aux fuel c1 &gt;&gt;
+
+        spec_eval_engine_aux fuel c2
+
+    | &lt;{ if be then ct else cf end }&gt; ⇒
+
+        eval_exp be &gt;&gt;= fun bool_value ⇒
+
+          observe (OBranch (not_zero bool_value)) &gt;&gt; fetch_direction &gt;&gt;=
+
+        fun dop ⇒
+
+          match dop with
+
+          | Some DStep ⇒
+
+              if not_zero bool_value then spec_eval_engine_aux fuel ct
+
+              else spec_eval_engine_aux fuel cf
+
+          | Some DForce ⇒
+
+              start_speculating &gt;&gt;
+
+              if not_zero bool_value then spec_eval_engine_aux fuel cf
+
+              else spec_eval_engine_aux fuel ct
+
+          | _ ⇒ raise_error
+
+          end
+
+    | &lt;{ while be do c end }&gt; ⇒
+
+        spec_eval_engine_aux fuel &lt;{if be then (c; while be do c end) else skip end}&gt;
+
+    | &lt;{ x &lt;- a[ie] }&gt; ⇒
+
+        eval_exp ie &gt;&gt;= fun i ⇒ observe (OALoad a i) &gt;&gt; get_arr a &gt;&gt;=
+
+… (생략: 코드 1788자)
+</code-context>
+<seg id="296" kind="h2">Soundness of the interpreter</seg>
+<code-context>
+Lemma ltb_reflect : ∀ n m :nat,
+
+  reflect (n &lt; m) (n &lt;? m)%nat.
+
+
+
+Proof.
+
+  intros n m. apply iff_reflect. rewrite ltb_lt. reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma eqb_reflect: ∀ n m :nat,
+
+  reflect (n = m ) (n =? m)%nat.
+
+
+
+Proof.
+
+  intros n m. apply iff_reflect. rewrite eqb_eq. reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma spec_eval_engine_aux_sound : ∀ n c s m b ds os s' m' b' ds' os' u,
+
+  spec_eval_engine_aux n c (s, m, b, ds, os)
+
+    = OST_Finished unit u (s', m', b', ds', os') →
+
+  (∃ dsn osn,
+
+  (dsn++ds')%list = ds ∧ (os++osn)%list = os' ∧
+
+      &lt;(s, m, b, dsn)&gt; =[ c ]=&gt; &lt;(s', m', b', osn)&gt; ).
+
+
+
+Proof.
+
+  induction n as [| n' IH]; intros c s m b ds os s' m' b' ds' os' u Haux;
+
+  simpl in Haux; [discriminate |].
+
+  destruct c as [| X e | c1 c2 | be ct cf | be cw | X a ie | a ie e ] eqn:Eqnc;
+
+  unfold "&gt;&gt;=" in Haux; simpl in Haux.
+
+  - (* Skip *)
+
+    inversion Haux; subst.
+
+    ∃ []; ∃ []; split;[| split].
+
+    + reflexivity.
+
+    + rewrite app_nil_r. reflexivity.
+
+    + apply Spec_Skip.
+
+  - (* Asgn *)
+
+    simpl in Haux. inversion Haux; subst.
+
+    ∃ []; ∃ []; split;[| split].
+
+    + reflexivity.
+
+    + rewrite app_nil_r. reflexivity.
+
+    + apply Spec_Asgn. reflexivity.
+
+… (생략: 코드 7632자)
+</code-context>
+<seg id="297" kind="comment">(* DStep *)</seg>
+<seg id="298" kind="comment">(* DForce *)</seg>
+<seg id="299" kind="h2">Back to showing that our example is not speculative constant-time</seg>
+<seg id="300" kind="p">For exploiting <c1>spec_insecure_prog_2</c1>, the attacker uses <c2>DForce</c2> to enter a fourth loop iteration, whose out-of-bounds load <c3>Z &lt;- AP[3]</c3> is steered by the <c4>DLoad AS 3</c4> direction into reading the secret <c5>AS.[3]</c5>. This value flows into <c6>X</c6>, so the observation traces of the two executions below differ in the final branch on <c7>X ≤ 5</c7>.</seg>
+<code-context>
+Print spec_insecure_prog_2. (* 
+
+= &lt;{{ X := 0;
+
+      Y := 0;
+
+      while Y &lt; 3 do
+
+        Z &lt;- AP[Y];
+
+        X := X + Z;
+
+        Y := Y + 1
+
+      end;
+
+      if X ≤ 5 then X := 5 else skip end }}&gt; 
+*)
+
+Example spec_insecure_prog_2_is_spec_insecure :
+
+  ~(spec_ct_secure LXYZpub LAPpub spec_insecure_prog_2).
+
+Proof.
+
+  unfold spec_insecure_prog_2.
+
+  remember (__ !-&gt; 0) as s.
+
+  remember (AP!-&gt; [0;1;2]; AS !-&gt; [0;0;0;0]; __ !-&gt; []) as m1.
+
+  remember (AP!-&gt; [0;1;2]; AS !-&gt; [4;5;6;7]; __ !-&gt; []) as m2.
+
+  remember ([DStep; DStep; DStep; DStep; DStep; DStep; DForce;
+
+             DLoad AS 3; DStep; DStep]) as ds.
+
+  (* the two traces differ only in the last branch observation: *)
+
+  remember ([OBranch true; OALoad AP 0; OBranch true; OALoad AP 1;
+
+             OBranch true; OALoad AP 2; OBranch false; OALoad AP 3;
+
+             OBranch false; OBranch true]) as os1.
+
+  remember ([OBranch true; OALoad AP 0; OBranch true; OALoad AP 1;
+
+             OBranch true; OALoad AP 2; OBranch false; OALoad AP 3;
+
+             OBranch false; OBranch false]) as os2.
+
+  intros Hsecure.
+
+  (* this time we compute the two executions using the interpreter *)
+
+  assert (Heval1 : ∃ s1' m1' bt1,
+
+… (생략: 코드 812자)
+</code-context>
+<seg id="301" kind="comment">(* 
+
+= &lt;{{ X := 0;
+
+      Y := 0;
+
+      while Y &lt; 3 do
+
+        Z &lt;- AP[Y];
+
+        X := X + Z;
+
+        Y := Y + 1
+
+      end;
+
+      if X ≤ 5 then X := 5 else skip end }}&gt; 
+*)</seg>
+<seg id="302" kind="comment">(* the two traces differ only in the last branch observation: *)</seg>
+<seg id="303" kind="comment">(* this time we compute the two executions using the interpreter *)</seg>
+<seg id="304" kind="p">How did we come up with the two observation traces used in this proof? We did not have to guess: we simply asked the interpreter, using the <c1>Compute</c1> command (here keeping only the observations from the result):</seg>
+<code-context>
+Compute (match spec_eval_engine spec_insecure_prog_2
+
+    (__ !-&gt; 0) (AP!-&gt; [0;1;2]; AS !-&gt; [4;5;6;7]; __ !-&gt; []) false
+
+    [DStep; DStep; DStep; DStep; DStep; DStep; DForce;
+
+     DLoad AS 3; DStep; DStep]
+
+  with Some (_, _, _, os) ⇒ os | None ⇒ [] end).
+</code-context>
+<seg id="305" kind="p">As a result we get:</seg>
+<seg id="306" kind="pre">    [OBranch true; OALoad AP 0; OBranch true; OALoad AP 1;
+    OBranch true; OALoad AP 2; OBranch false; OALoad AP 3;
+    OBranch false; OBranch false]</seg>
+<seg id="307" kind="p">In fact, spelling out the two observation traces is not needed for the proof to go through; it just makes the proof more explicit for the reader. We could instead have kept the two traces existentially quantified, like the final states, and let the interpreter compute them inside the proof, concluding from the computed results that they are different. That proof would be shorter, but it would no longer show the reader what the attacker observes, and where that differs between the two executions.</seg>
+<code-context>
+End SpecCTInterpreter.
+
+(* 2026-08-24 10:13 *)
+</code-context>
+</chunk>

@@ -1,0 +1,461 @@
+<chunk chapter="lf/Auto" n="1" of="4">
+<seg id="1" kind="subtitle">More Automation</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From Stdlib Require Import Arith List.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import Strings.String.
+
+From LF Require Import Maps.
+
+From LF Require Import Imp.
+
+Set Default Goal Selector "!".
+</code-context>
+<seg id="2" kind="p">Up to now, we've used the manual part of Rocq's tactic facilities. In this chapter, we'll learn more about some of Rocq's powerful automation features: proof search via the <c1>auto</c1> tactic, automated forward reasoning via the <c2>Ltac</c2> hypothesis matching machinery, and deferred instantiation of existential variables using <c3>eapply</c3> and <c4>eauto</c4>. Using these features together with Ltac's scripting facilities will enable us to make some of our proofs startlingly short! Used properly, they can also make proofs more maintainable and robust to changes in underlying definitions. A deeper treatment of <c5>auto</c5> and <c6>eauto</c6> can be found in the <c7>UseAuto</c7> chapter in <i>Programming Language Foundations</i>.</seg>
+<seg id="3" kind="p">There's one other major category of automation we haven't discussed much yet, namely built-in decision procedures for specific kinds of problems: <c1>lia</c1> is one example, and at the end of the chapter we will introduce one more called <c2>congruence</c2>.</seg>
+<seg id="4" kind="p">We start with the <c1>auto</c1> tactic, though, and our motivating example will be the following proof, repeated with just a few small changes from the <c2>Imp</c2> chapter. We will simplify this proof in several stages.</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1  →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  intros c st st1 st2 E1 E2;
+
+  generalize dependent st2;
+
+  induction E1; intros st2 E2; inversion E2; subst.
+
+  - (* E_Skip *) reflexivity.
+
+  - (* E_Asgn *) reflexivity.
+
+  - (* E_Seq *)
+
+    rewrite (IHE1_1 st'0 H1) in ×.
+
+    apply IHE1_2. assumption.
+
+  (* E_IfTrue *)
+
+  - (* b evaluates to true *)
+
+    apply IHE1. assumption.
+
+  - (* b evaluates to false (contradiction) *)
+
+    rewrite H in H5. discriminate.
+
+  (* E_IfFalse *)
+
+  - (* b evaluates to true (contradiction) *)
+
+    rewrite H in H5. discriminate.
+
+  - (* b evaluates to false *)
+
+    apply IHE1. assumption.
+
+  (* E_WhileFalse *)
+
+  - (* b evaluates to false *)
+
+    reflexivity.
+
+  - (* b evaluates to true (contradiction) *)
+
+    rewrite H in H2. discriminate.
+
+  (* E_WhileTrue *)
+
+  - (* b evaluates to false (contradiction) *)
+
+    rewrite H in H4. discriminate.
+
+  - (* b evaluates to true *)
+
+    rewrite (IHE1_1 st'0 H3) in ×.
+
+    apply IHE1_2. assumption. Qed.
+</code-context>
+<seg id="5" kind="comment">(* b evaluates to true *)</seg>
+<seg id="6" kind="comment">(* b evaluates to false (contradiction) *)</seg>
+<seg id="7" kind="comment">(* b evaluates to true (contradiction) *)</seg>
+<seg id="8" kind="comment">(* b evaluates to false *)</seg>
+<seg id="9" kind="h1">The <c1>auto</c1> Tactic</seg>
+<seg id="10" kind="p">Thus far, our proof scripts mostly work backward by applying relevant hypotheses or lemmas to the goal by name, one at a time.</seg>
+<code-context>
+Example auto_example_1 : ∀ (P Q R: Prop),
+
+  (P → Q) → (Q → R) → P → R.
+
+Proof.
+
+  intros P Q R HPQ HQR HP.
+
+  apply HQR. apply HPQ. assumption.
+
+Qed.
+</code-context>
+<seg id="11" kind="p">The <c1>auto</c1> tactic tries to free us from this drudgery by <i>searching</i> for a sequence of applications to the goal that will finally prove it:</seg>
+<code-context>
+Example auto_example_1' : ∀ (P Q R: Prop),
+
+  (P → Q) → (Q → R) → P → R.
+
+Proof.
+
+  auto.
+
+Qed.
+</code-context>
+<seg id="12" kind="p">The <c1>auto</c1> tactic solves goals that are solvable by any combination of <c2>intros</c2> and <c3>apply</c3>.</seg>
+<seg id="13" kind="p">Using <c1>auto</c1> is always "safe" in the sense that it will never fail and will never change the proof state: either it completely solves the current goal, or it does nothing.</seg>
+<seg id="14" kind="p">Here is a larger example showing <c1>auto</c1>'s power:</seg>
+<code-context>
+Example auto_example_2 : ∀ P Q R S T U : Prop,
+
+  (P → Q) →
+
+  (P → R) →
+
+  (T → R) →
+
+  (S → T → U) →
+
+  ((P → Q) → (P → S)) →
+
+  T →
+
+  P →
+
+  U.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="15" kind="p">Intuitively, we can understand the <c1>auto</c1> tactic as recursively performing the following backward search steps:</seg>
+<seg id="16" kind="p">If <c1>assumption</c1> closes the goal, we are done.</seg>
+<seg id="17" kind="p">If the goal is an implication (<c1>→</c1>) or an universal quantifier (<c2>∀</c2>), call the <c3>intro</c3> tactic (the unary version of <c4>intros</c4>) and continue with the new goal.</seg>
+<seg id="18" kind="p">Otherwise, apply a hypothesis whose conclusion unifies with the goal, and recurse on the new subgoals. If some subgoal cannot be closed, backtrack and try any other hypothesis unifying with the goal.</seg>
+<seg id="19" kind="p">If no candidate path leads to a complete proof, <c1>auto</c1> does nothing, leaving the goal unchanged.</seg>
+<seg id="20" kind="p">If <c1>auto</c1> does not solve our goal as expected we can use <c2>debug auto</c2> to see a trace. In fact, <c3>debug auto</c3> prints the whole search trace even when <c4>auto</c4> <i>succeeds</i>, so we can also use it to watch <c5>auto</c5> backtrack:</seg>
+<code-context>
+Example auto_algorithm : ∀ (P Q R: Prop),
+
+  (Q → R) → (* HQR : requires Q -- dead end *)
+
+  ((P → P) → R) → (* HPPR : requires P → P -- proved by intro
+
+                                                    and assumption *)
+
+  R.
+
+Proof. intros P Q R HQR HPPR. debug auto. Qed.
+</code-context>
+<seg id="21" kind="comment">(* HQR : requires Q -- dead end *)</seg>
+<seg id="22" kind="comment">(* HPPR : requires P → P -- proved by intro
+
+                                                    and assumption *)</seg>
+<seg id="23" kind="p">Proof search could, in principle, take an arbitrarily long time, so there is a limit to how deep <c1>auto</c1> will search (by default 5).</seg>
+<code-context>
+Example auto_example_3 : ∀ (P Q R S T U: Prop),
+
+  (P → Q) →
+
+  (Q → R) →
+
+  (R → S) →
+
+  (S → T) →
+
+  (T → U) →
+
+  P →
+
+  U.
+
+Proof.
+
+  intros P Q R S T U HPQ HQR HRS HST HTU HP.
+
+  (* auto does nothing for this goal, even if it seems solvable *)
+
+  auto.
+
+  (* Let's see what auto does with the default search depth
+
+     of 5 by adding the debug keyword: *)
+
+  debug auto.
+
+  (* What it did is this: *)
+
+  (* apply HTU. *)
+
+  (* apply HST. *)
+
+  (* apply HRS. *)
+
+  (* apply HQR. *)
+
+  (* apply HPQ. *)
+
+  (* But then it couldn't prove P
+
+     even though it had P as a hypothesis *)
+
+  (* With an optional argument to auto we can change the maximum
+
+     search depth; in this case a depth of 6 does the trick: *)
+
+  auto 6.
+
+Qed.
+</code-context>
+<seg id="24" kind="comment">(* auto does nothing for this goal, even if it seems solvable *)</seg>
+<seg id="25" kind="comment">(* Let's see what auto does with the default search depth
+
+     of 5 by adding the debug keyword: *)</seg>
+<seg id="26" kind="comment">(* What it did is this: *)</seg>
+<seg id="27" kind="comment">(* apply HTU. *)</seg>
+<seg id="28" kind="comment">(* apply HST. *)</seg>
+<seg id="29" kind="comment">(* apply HRS. *)</seg>
+<seg id="30" kind="comment">(* apply HQR. *)</seg>
+<seg id="31" kind="comment">(* apply HPQ. *)</seg>
+<seg id="32" kind="comment">(* But then it couldn't prove P
+
+     even though it had P as a hypothesis *)</seg>
+<seg id="33" kind="comment">(* With an optional argument to auto we can change the maximum
+
+     search depth; in this case a depth of 6 does the trick: *)</seg>
+<seg id="34" kind="p">When searching for potential proofs of the current goal, <c1>auto</c1> considers the hypotheses in the current context together with a <i>hint database</i> of other lemmas and constructors. Some common lemmas about equality and logical operators are installed in this hint database by default.</seg>
+<code-context>
+Example auto_example_4 : ∀ P Q R : Prop,
+
+  Q →
+
+  (Q → R) →
+
+  P ∨ (Q ∧ R).
+
+Proof. auto. Qed.
+</code-context>
+<seg id="35" kind="p">If we want to see which facts <c1>auto</c1> is using, we can use <c2>info_auto</c2> instead. As opposed to <c3>debug auto</c3> which also prints failed paths, <c4>info_auto</c4> only displays the successful proof path.</seg>
+<code-context>
+Example auto_example_4' : ∀ P Q R : Prop,
+
+  Q →
+
+  (Q → R) →
+
+  P ∨ (Q ∧ R).
+
+Proof.
+
+  info_auto.
+
+Qed.
+</code-context>
+<seg id="36" kind="p"><c1>auto</c1> used the following facts from the default hint database:</seg>
+<code-context>
+Check or_intror : ∀ A B : Prop, B → A ∨ B.
+
+Check conj : ∀ A B : Prop, A → B → A ∧ B.
+
+Example auto_example_5: 2 = 2.
+
+Proof.
+
+  info_auto.
+
+Qed.
+</code-context>
+<seg id="37" kind="p"><c1>auto</c1> subsumes reflexivity because <c2>eq_refl</c2> is a fact in the default hint database:</seg>
+<code-context>
+Check @eq_refl : ∀ A (x:A), x = x.
+</code-context>
+<seg id="38" kind="p">We can extend the hint database just for the purposes of one application of <c1>auto</c1> by writing "<c2>auto using ...</c2>".</seg>
+<code-context>
+Lemma le_antisym : ∀ n m: nat, (n ≤ m ∧ m ≤ n) → n = m.
+
+Proof. lia. Qed.
+
+Example auto_example_6 : ∀ n m p q : nat,
+
+  (p = q → (n ≤ m ∧ m ≤ n)) →
+
+  p = q →
+
+  n = m.
+
+Proof.
+
+  auto using le_antisym.
+
+Qed.
+</code-context>
+<seg id="39" kind="p">Of course, in any given development there will probably be some specific constructors and lemmas that are used very often in proofs. We can add these to the global hint database by writing <br/> <c1>Hint Resolve T : core.</c1> at the top level, where <c2>T</c2> is a top-level theorem or a constructor of an inductively defined proposition (i.e., anything whose type is an implication). As a shorthand, we can write <br/> <c3>Hint Constructors c : core.</c3> to tell Rocq to do a <c4>Hint Resolve</c4> for <i>all</i> of the constructors from the inductive definition of <c5>c</c5>.</seg>
+<seg id="40" kind="p">It is also sometimes necessary to add <br/> <c1>Hint Unfold d : core.</c1> where <c2>d</c2> is a defined symbol, so that <c3>auto</c3> knows to unfold uses of <c4>d</c4>, thus enabling further possibilities for applying lemmas that it knows about.</seg>
+<seg id="41" kind="p">It is also possible to define specialized hint databases (besides <c1>core</c1>) that can be activated only when needed; indeed, it is good style to create your own hint databases instead of polluting <c2>core</c2>.</seg>
+<seg id="42" kind="p">See the Rocq reference manual for details.</seg>
+<code-context>
+Hint Resolve le_antisym : core.
+
+Example auto_example_6' : ∀ n m p q : nat,
+
+  (p = q → (n ≤ m ∧ m ≤ n)) →
+
+  p = q →
+
+  n = m.
+
+Proof.
+
+  auto. (* picks up hint from database *)
+
+Qed.
+
+Definition is_fortytwo x := (x = 42).
+
+Example auto_example_7: ∀ x,
+
+  (x ≤ 42 ∧ 42 ≤ x) → is_fortytwo x.
+
+Proof.
+
+  auto. (* does nothing *)
+
+Abort.
+
+Hint Unfold is_fortytwo : core.
+
+Example auto_example_7' : ∀ x,
+
+  (x ≤ 42 ∧ 42 ≤ x) → is_fortytwo x.
+
+Proof.
+
+  auto. (* try also: info_auto. *)
+
+Qed.
+</code-context>
+<seg id="43" kind="comment">(* picks up hint from database *)</seg>
+<seg id="44" kind="comment">(* does nothing *)</seg>
+<seg id="45" kind="comment">(* try also: info_auto. *)</seg>
+<seg id="46" kind="p">Note that the <c1>Hint Unfold is_fortytwo</c1> command above the example is needed because, unlike the normal <c2>apply</c2> tactic, the <c3>simple apply</c3> steps that are performed by <c4>auto</c4> do not do any automatic unfolding.</seg>
+<seg id="47" kind="p">Let's take a first pass over <c1>ceval_deterministic</c1>, using <c2>auto</c2> to simplify the proof script.</seg>
+<code-context>
+Theorem ceval_deterministic': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1  →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  intros c st st1 st2 E1 E2.
+
+  generalize dependent st2.
+
+  induction E1; intros st2 E2;
+
+    inversion E2; subst; (* &lt;- ends with ; *)
+
+    auto. (* &lt;---- here's one good place to try auto *)
+
+  - (* E_Seq *)
+
+    rewrite (IHE1_1 st'0 H1) in ×.
+
+    auto. (* &lt;---- here's another *)
+
+  - (* E_IfTrue *)
+
+    rewrite H in H5. discriminate.
+
+  - (* E_IfFalse *)
+
+    rewrite H in H5. discriminate.
+
+  - (* E_WhileFalse *)
+
+    rewrite H in H2. discriminate.
+
+  - (* E_WhileTrue, with b false *)
+
+    rewrite H in H4. discriminate.
+
+  - (* E_WhileTrue, with b true *)
+
+    rewrite (IHE1_1 st'0 H3) in ×.
+
+    auto. (* &lt;---- and another *)
+
+Qed.
+</code-context>
+<seg id="48" kind="comment">(* &lt;- ends with ; *)</seg>
+<seg id="49" kind="comment">(* &lt;---- here's one good place to try auto *)</seg>
+<seg id="50" kind="comment">(* &lt;---- here's another *)</seg>
+<seg id="51" kind="comment">(* E_WhileTrue, with b false *)</seg>
+<seg id="52" kind="comment">(* E_WhileTrue, with b true *)</seg>
+<seg id="53" kind="comment">(* &lt;---- and another *)</seg>
+<seg id="54" kind="p">When we are using a particular tactic many times in a proof, we can use a variant of the <c1>Proof</c1> command to make that tactic into a default within the proof. Saying <c2>Proof with t</c2> (where <c3>t</c3> is an arbitrary tactic) allows us to use <c4>t1...</c4> as a shorthand for <c5>t1;t</c5> within the proof. As an illustration, here is an alternate version of the previous proof, using <c6>Proof with auto</c6>.</seg>
+<code-context>
+Theorem ceval_deterministic'_alt: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+
+
+Proof with auto.
+
+  intros c st st1 st2 E1 E2.
+
+  generalize dependent st2.
+
+  induction E1; intros st2 E2;
+
+    inversion E2; subst...
+
+  - (* E_Seq *)
+
+    rewrite (IHE1_1 st'0 H1) in ×...
+
+  - (* E_IfTrue *)
+
+    rewrite H in H5. discriminate.
+
+  - (* E_IfFalse *)
+
+    rewrite H in H5. discriminate.
+
+  - (* E_WhileFalse *)
+
+    rewrite H in H2. discriminate.
+
+  - (* E_WhileTrue, with b false *)
+
+    rewrite H in H4. discriminate.
+
+  - (* E_WhileTrue, with b true *)
+
+    rewrite (IHE1_1 st'0 H3) in ×...
+
+Qed.
+</code-context>
+</chunk>

@@ -1,0 +1,183 @@
+<chunk chapter="lf/Tactics" n="4" of="5">
+<seg id="151" kind="h1">Using <c1>destruct</c1> on Compound Expressions</seg>
+<seg id="152" kind="p">We have seen many examples where <c1>destruct</c1> is used to perform case analysis of the value of some variable. Sometimes we need to reason by cases on the result of some <i>expression</i>. We can also do this with <c2>destruct</c2>.</seg>
+<seg id="153" kind="p">Here are some examples:</seg>
+<code-context>
+Definition sillyfun (n : nat) : bool :=
+
+  if n =? 3 then false
+
+  else if n =? 5 then false
+
+  else false.
+
+Theorem sillyfun_false : ∀ (n : nat),
+
+  sillyfun n = false.
+
+Proof.
+
+  intros n. unfold sillyfun.
+
+  destruct (n =? 3) eqn:E1.
+
+    - (* n =? 3 = true *) reflexivity.
+
+    - (* n =? 3 = false *) destruct (n =? 5) eqn:E2.
+
+      + (* n =? 5 = true *) reflexivity.
+
+      + (* n =? 5 = false *) reflexivity. Qed.
+</code-context>
+<seg id="154" kind="comment">(* n =? 3 = true *)</seg>
+<seg id="155" kind="comment">(* n =? 3 = false *)</seg>
+<seg id="156" kind="comment">(* n =? 5 = true *)</seg>
+<seg id="157" kind="comment">(* n =? 5 = false *)</seg>
+<seg id="158" kind="p">After unfolding <c1>sillyfun</c1> in the above proof, we find that we are stuck on <c2>if (n =? 3) then ... else ...</c2>. But either <c3>n</c3> is equal to <c4>3</c4> or it isn't, so we can use <c5>destruct (eqb n 3)</c5> to let us reason about the two cases.</seg>
+<seg id="159" kind="p">In general, the <c1>destruct</c1> tactic can be used to perform case analysis of the results of arbitrary computations. If <c2>e</c2> is an expression whose type is some inductively defined type <c3>T</c3>, then, for each constructor <c4>c</c4> of <c5>T</c5>, <c6>destruct e</c6> generates a subgoal in which all occurrences of <c7>e</c7> (in the goal and in the context) are replaced by <c8>c</c8>.</seg>
+<seg id="161" kind="p">Here is an implementation of the <c1>split</c1> function mentioned in chapter <c2>Poly</c2>:</seg>
+<code-context>
+Fixpoint split {X Y : Type} (l : list (X×Y))
+
+               : (list X) × (list Y) :=
+
+  match l with
+
+  | [] ⇒ ([], [])
+
+  | (x, y) :: t ⇒
+
+      match split t with
+
+      | (lx, ly) ⇒ (x :: lx, y :: ly)
+
+      end
+
+  end.
+</code-context>
+<seg id="162" kind="p">Prove that <c1>split</c1> and <c2>combine</c2> are inverses in the following sense:</seg>
+<code-context>
+Theorem combine_split : ∀ X Y (l : list (X × Y)) l1 l2,
+
+  split l = (l1, l2) →
+
+  combine l1 l2 = l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="163" kind="p">The <c1>eqn:</c1> part of the <c2>destruct</c2> tactic is optional; although we've chosen to include it most of the time, for the sake of documentation, it can often be omitted without harm.</seg>
+<seg id="164" kind="p">One example where it <i>cannot</i> be omitted is when we are <c1>destruct</c1>ing compound expressions; here, the information recorded by the <c2>eqn:</c2> can actually be critical, and, if we leave it out, then <c3>destruct</c3> can erase information we need to complete a proof. For example, suppose we define a function <c4>sillyfun1</c4> like this:</seg>
+<code-context>
+Definition sillyfun1 (n : nat) : bool :=
+
+  if n =? 3 then true
+
+  else if n =? 5 then true
+
+  else false.
+</code-context>
+<seg id="165" kind="p">Now suppose that we want to convince Rocq that <c1>sillyfun1 n</c1> yields <c2>true</c2> only when <c3>n</c3> is odd. If we start the proof like this (with no <c4>eqn:</c4> on the <c5>destruct</c5>)...</seg>
+<code-context>
+Theorem sillyfun1_odd_FAILED : ∀ (n : nat),
+
+  sillyfun1 n = true →
+
+  odd n = true.
+
+Proof.
+
+  intros n eq. unfold sillyfun1 in eq.
+
+  destruct (n =? 3).
+
+  (* stuck... *)
+
+Abort.
+</code-context>
+<seg id="166" kind="comment">(* stuck... *)</seg>
+<seg id="167" kind="p">... then we are stuck at this point because the context does not contain enough information to prove the goal! The problem is that the substitution performed by <c1>destruct</c1> is quite brutal -- in this case, it throws away every occurrence of <c2>n =? 3</c2>, but we need to keep some memory of this expression and how it was destructed, because we need to be able to reason that, since we are assuming <c3>n =? 3 = true</c3> in this branch of the case analysis, it must be that <c4>n = 3</c4>, from which it follows that <c5>n</c5> is odd.</seg>
+<seg id="168" kind="p">What we want here is to substitute away all existing occurrences of <c1>n =? 3</c1>, but at the same time add an equation to the context that records which case we are in. This is precisely what the <c2>eqn:</c2> qualifier does.</seg>
+<code-context>
+Theorem sillyfun1_odd : ∀ (n : nat),
+
+  sillyfun1 n = true →
+
+  odd n = true.
+
+Proof.
+
+  intros n eq. unfold sillyfun1 in eq.
+
+  destruct (n =? 3) eqn:Heqe3.
+</code-context>
+<seg id="169" kind="p">Now we have the same state as at the point where we got stuck above, except that the context contains an extra equality assumption, which is exactly what we need to make progress.</seg>
+<code-context>
+    - (* e3 = true *) apply eqb_true in Heqe3.
+
+      rewrite → Heqe3. reflexivity.
+
+    - (* e3 = false *)
+
+     
+</code-context>
+<seg id="170" kind="comment">(* e3 = true *)</seg>
+<seg id="171" kind="comment">(* e3 = false *)</seg>
+<seg id="172" kind="p">When we come to the second equality test in the body of the function we are reasoning about, we can use <c1>eqn:</c1> again in the same way, allowing us to finish the proof.</seg>
+<code-context>
+      destruct (n =? 5) eqn:Heqe5.
+
+        + (* e5 = true *)
+
+          apply eqb_true in Heqe5.
+
+          rewrite → Heqe5. reflexivity.
+
+        + (* e5 = false *) discriminate eq. Qed.
+</code-context>
+<seg id="173" kind="comment">(* e5 = true *)</seg>
+<seg id="174" kind="comment">(* e5 = false *)</seg>
+<code-context>
+Theorem bool_fn_applied_thrice :
+
+  ∀ (f : bool → bool) (b : bool),
+
+  f (f (f b)) = f b.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="176" kind="h1">Review</seg>
+<seg id="177" kind="p">We've now talked about many of Rocq's most fundamental tactics. We'll introduce a few more in the coming chapters, and later on we'll see some more powerful <i>automation</i> tactics that make Rocq help us with low-level details. But basically we've got what we need to get work done.</seg>
+<seg id="178" kind="p">Here are the ones we've seen:</seg>
+<seg id="179" kind="p"><c1>intros</c1>: move hypotheses/variables from goal to context</seg>
+<seg id="180" kind="p"><c1>reflexivity</c1>: finish the proof (when the goal looks like <c2>e = e</c2>)</seg>
+<seg id="181" kind="p"><c1>apply</c1>: prove goal using a hypothesis, lemma, or constructor</seg>
+<seg id="182" kind="p"><c1>apply... in H</c1>: apply a hypothesis, lemma, or constructor to a hypothesis in the context (forward reasoning)</seg>
+<seg id="183" kind="p"><c1>apply... with...</c1>: explicitly specify values for variables that cannot be determined by pattern matching</seg>
+<seg id="184" kind="p"><c1>specialize (H ...)</c1>: refine a hypothesis by fixing some of its variables</seg>
+<seg id="185" kind="p"><c1>simpl</c1>: simplify computations in the goal</seg>
+<seg id="186" kind="p"><c1>simpl in H</c1>: ... or a hypothesis</seg>
+<seg id="187" kind="p"><c1>rewrite</c1>: use an equality hypothesis (or lemma) to rewrite the goal</seg>
+<seg id="188" kind="p"><c1>rewrite ... in H</c1>: ... or a hypothesis</seg>
+<seg id="189" kind="p"><c1>symmetry</c1>: changes a goal of the form <c2>t=u</c2> into <c3>u=t</c3></seg>
+<seg id="190" kind="p"><c1>symmetry in H</c1>: changes a hypothesis of the form <c2>t=u</c2> into <c3>u=t</c3></seg>
+<seg id="191" kind="p"><c1>transitivity y</c1>: prove a goal <c2>x=z</c2> by proving two new subgoals, <c3>x=y</c3> and <c4>y=z</c4></seg>
+<seg id="192" kind="p"><c1>unfold</c1>: replace a defined constant by its right-hand side in the goal</seg>
+<seg id="193" kind="p"><c1>unfold... in H</c1>: ... or a hypothesis</seg>
+<seg id="194" kind="p"><c1>destruct... as...</c1>: case analysis on values of inductively defined types</seg>
+<seg id="195" kind="p"><c1>destruct... eqn:...</c1>: specify the name of an equation to be added to the context, recording the result of the case analysis</seg>
+<seg id="196" kind="p"><c1>induction... as...</c1>: induction on values of inductively defined types</seg>
+<seg id="197" kind="p"><c1>injection... as...</c1>: reason by injectivity on equalities between values of inductively defined types</seg>
+<seg id="198" kind="p"><c1>discriminate</c1>: reason by disjointness of constructors on equalities between values of inductively defined types</seg>
+<seg id="199" kind="p"><c1>replace x with y</c1>: replaces <c2>x</c2> with <c3>y</c3> everywhere for the current goal, creating a subgoal that <c4>x = y</c4>.</seg>
+<seg id="200" kind="p"><c1>assert (H: e)</c1> (or <c2>assert (e) as H</c2>): introduce a "local lemma" <c3>e</c3> and call it <c4>H</c4></seg>
+<seg id="201" kind="p"><c1>generalize dependent x</c1>: move the variable <c2>x</c2> (and anything else that depends on it) from the context back to an explicit hypothesis in the goal formula</seg>
+<seg id="202" kind="p"><c1>f_equal</c1>: change a goal of the form <c2>f x = f y</c2> into <c3>x = y</c3></seg>
+</chunk>

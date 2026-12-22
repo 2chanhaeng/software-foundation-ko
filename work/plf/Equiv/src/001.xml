@@ -1,0 +1,333 @@
+<chunk chapter="plf/Equiv" n="1" of="5">
+<seg id="1" kind="subtitle">Program Equivalence</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From PLF Require Import Maps.
+
+From Stdlib Require Import Bool.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import PeanoNat. Import Nat.
+
+From Stdlib Require Import EqNat.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import List. Import ListNotations.
+
+From Stdlib Require Import FunctionalExtensionality.
+
+From PLF Require Export Imp.
+</code-context>
+<seg id="2" kind="h3">Before You Get Started:</seg>
+<seg id="3" kind="p">Create a fresh directory for this volume. Do not try to mix the files from this volume with files from <i>Logical Foundations</i> in the same directory: the result will not make you happy.</seg>
+<seg id="4" kind="p">You can either start with an empty directory and populate it with the files listed below (and others as you go along), or else download the whole PLF zip file and unzip it.</seg>
+<seg id="5" kind="p">The new directory should contain at least the following files:</seg>
+<seg id="6" kind="p"><c1>Imp.v</c1> (make sure it is the one from the PLF distribution, not the one from LF: they are slightly different);</seg>
+<seg id="7" kind="p"><c1>Maps.v</c1> (ditto)</seg>
+<seg id="8" kind="p"><c1>Equiv.v</c1> (this file)</seg>
+<seg id="9" kind="p"><c1>_CoqProject</c1>, containing the following line: <br/> <c2>-Q . PLF</c2></seg>
+<seg id="10" kind="p">If you see errors like this... <br/> <c1>Compiled library PLF.Maps (in file .../plf/Maps.vo) makes inconsistent assumptions over library Rocq.Init.Logic</c1> ... it may mean something went wrong with the above steps. Doing "<c2>make clean</c2>" (or manually removing everything except <c3>.v</c3> and <c4>_CoqProject</c4> files) may help.</seg>
+<seg id="11" kind="p">If you are using VSCode with the VSCoq extension, you'll then want to open a new window in VSCode, click <c1>Open Folder &gt; plf</c1>, and run <c2>make</c2>. If you get an error like "Cannot find a physical path..." error, it may be because you didn't open plf directly (you instead opened a folder containing both lf and plf, for example).</seg>
+<seg id="12" kind="h3">Advice for Working on Exercises:</seg>
+<seg id="13" kind="p">Most of the Rocq proofs we ask you to do in this chapter are similar to proofs that we've provided. Before starting to work on exercises, take the time to work through our proofs (both informally and in Rocq) and make sure you understand them in detail. This will save you a lot of effort.</seg>
+<seg id="14" kind="p">The Rocq proofs we're doing now are sufficiently complicated that it is more or less impossible to complete them by random experimentation or following your nose. You need to start with an idea about why the property is true and how the proof is going to go. The best way to do this is to write out at least a sketch of an informal proof on paper -- one that intuitively convinces you of the truth of the theorem -- before starting to work on the formal one. Alternately, grab a friend and try to convince them that the theorem is true; then try to formalize your explanation.</seg>
+<seg id="15" kind="p">Use automation to save work! The proofs in this chapter can get pretty long if you try to write out all the cases explicitly.</seg>
+<seg id="16" kind="h1">Behavioral Equivalence</seg>
+<seg id="17" kind="p">In an earlier chapter, we investigated the correctness of a very simple program transformation: the <c1>optimize_0plus</c1> function. The programming language we were considering was the first version of the language of arithmetic expressions -- with no variables -- so in that setting it was very easy to define what it means for a program transformation to be correct: it should always yield a program that evaluates to the same number as the original.</seg>
+<seg id="18" kind="p">To talk about the correctness of program transformations for the full Imp language -- in particular, assignment -- we need to consider the role of mutable state and develop a more sophisticated notion of correctness, which we'll call <i>behavioral equivalence</i>.</seg>
+<seg id="19" kind="p">For example:</seg>
+<seg id="20" kind="p"><c1>X + 2</c1> is behaviorally equivalent to <c2>1 + X + 1</c2></seg>
+<seg id="21" kind="p"><c1>X - X</c1> is behaviorally equivalent to <c2>0</c2></seg>
+<seg id="22" kind="p"><c1>(X - 1) + 1</c1> is <i>not</i> behaviorally equivalent to <c2>X</c2></seg>
+<seg id="23" kind="h2">Definitions</seg>
+<seg id="24" kind="p">For <c1>aexp</c1>s and <c2>bexp</c2>s with variables, the definition we want is clear: Two <c3>aexp</c3>s or <c4>bexp</c4>s are "behaviorally equivalent" if they evaluate to the same result in every state.</seg>
+<code-context>
+Definition aequiv (a1 a2 : aexp) : Prop :=
+
+  ∀ (st : state),
+
+    aeval st a1 = aeval st a2.
+
+Definition bequiv (b1 b2 : bexp) : Prop :=
+
+  ∀ (st : state),
+
+    beval st b1 = beval st b2.
+</code-context>
+<seg id="25" kind="p">Here are some simple examples of equivalences of arithmetic and boolean expressions.</seg>
+<code-context>
+Theorem aequiv_example:
+
+  aequiv
+
+    &lt;{ X - X }&gt;
+
+    &lt;{ 0 }&gt;.
+
+
+
+Proof.
+
+  intros st. simpl. lia.
+
+Qed.
+
+
+
+
+
+Theorem bequiv_example:
+
+  bequiv
+
+    &lt;{ X - X = 0 }&gt;
+
+    &lt;{ true }&gt;.
+
+
+
+Proof.
+
+  intros st. unfold beval.
+
+  rewrite aequiv_example. reflexivity.
+
+Qed.
+</code-context>
+<seg id="26" kind="p">For commands, the situation is a little more subtle. We can't simply say "two commands are behaviorally equivalent if they evaluate to the same ending state whenever they are started in the same initial state," because some commands, when run in some starting states, don't terminate in any final state at all!</seg>
+<seg id="27" kind="p">What we need instead is this: two commands are behaviorally equivalent if, for any given starting state, they either (1) both diverge or else (2) both terminate in the same final state. A compact way to express this is "if the first one terminates in a particular state then so does the second, and vice versa."</seg>
+<code-context>
+Definition cequiv (c1 c2 : com) : Prop :=
+
+  ∀ (st st' : state),
+
+    (st =[ c1 ]=&gt; st') ↔ (st =[ c2 ]=&gt; st').
+</code-context>
+<seg id="28" kind="h2">Simple Examples</seg>
+<seg id="29" kind="p">For examples of command equivalence, let's start by looking at a trivial equivalence involving <c1>skip</c1>:</seg>
+<code-context>
+Theorem skip_left : ∀ c,
+
+  cequiv
+
+    &lt;{ skip; c }&gt;
+
+    c.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros c st st'.
+
+  split; intros H.
+
+  - (* -&gt; *)
+
+    inversion H. subst.
+
+    inversion H2. subst.
+
+    assumption.
+
+  - (* &lt;- *)
+
+    apply E_Seq with st.
+
+    + apply E_Skip.
+
+    + assumption.
+
+Qed.
+</code-context>
+<seg id="32" kind="p">Prove that adding a <c1>skip</c1> <i>after</i> a command also results in an equivalent program</seg>
+<code-context>
+Theorem skip_right : ∀ c,
+
+  cequiv
+
+    &lt;{ c; skip }&gt;
+
+    c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="34" kind="p">Similarly, here is a simple equivalence that optimizes <c1>if</c1> commands:</seg>
+<code-context>
+Theorem if_true_simple : ∀ c1 c2,
+
+  cequiv
+
+    &lt;{ if true then c1 else c2 end }&gt;
+
+    c1.
+
+
+
+Proof.
+
+  intros c1 c2.
+
+  split; intros H.
+
+  - (* -&gt; *)
+
+    inversion H; subst.
+
+    + assumption.
+
+    + discriminate.
+
+  - (* &lt;- *)
+
+    apply E_IfTrue.
+
+    + reflexivity.
+
+    + assumption. Qed.
+</code-context>
+<seg id="35" kind="p">Of course, no programmer would write a conditional whose condition is literally <c1>true</c1>. (At least, no human programmer -- compilers and macro preprocessors do this sort of thing internally all the time!) But they might write one whose condition is <i>equivalent</i> to true:</seg>
+<seg id="36" kind="p"><i>Theorem</i>: If <c1>b</c1> is equivalent to <c2>true</c2>, then <c3>if b then c1 else c2 end</c3> is equivalent to <c4>c1</c4>.</seg>
+<seg id="37" kind="p"><i>Proof</i>:</seg>
+<seg id="38" kind="p">(<c1>→</c1>) We must show, for all <c2>st</c2> and <c3>st'</c3>, that if <c4>st =[ if b then c1 else c2 end ]=&gt; st'</c4> then <c5>st =[ c1 ]=&gt; st'</c5>.</seg>
+<seg id="39" kind="p">Proceed by cases on the rules that could possibly have been used to show <c1>st =[ if b then c1 else c2 end ]=&gt; st'</c1>, namely <c2>E_IfTrue</c2> and <c3>E_IfFalse</c3>.</seg>
+<seg id="40" kind="p">Suppose the final rule in the derivation of <c1>st =[ if b then c1 else c2 end ]=&gt; st'</c1> was <c2>E_IfTrue</c2>. We then have, by the premises of <c3>E_IfTrue</c3>, that <c4>st =[ c1 ]=&gt; st'</c4>. This is exactly what we set out to prove.</seg>
+<seg id="41" kind="p">On the other hand, suppose the final rule in the derivation of <c1>st =[ if b then c1 else c2 end ]=&gt; st'</c1> was <c2>E_IfFalse</c2>. We then know that <c3>beval st b = false</c3> and <c4>st =[ c2 ]=&gt; st'</c4>.</seg>
+<seg id="42" kind="p">Recall that <c1>b</c1> is equivalent to <c2>true</c2>, i.e., forall <c3>st</c3>, <c4>beval st b = beval st &lt;{true}&gt;</c4>. In particular, this means that <c5>beval st b = true</c5>, since <c6>beval st &lt;{true}&gt; = true</c6>. But this is a contradiction, since <c7>E_IfFalse</c7> requires that <c8>beval st b = false</c8>. Thus, the final rule could not have been <c9>E_IfFalse</c9>.</seg>
+<seg id="43" kind="p">(<c1>&lt;-</c1>) We must show, for all <c2>st</c2> and <c3>st'</c3>, that if <c4>st =[ c1 ]=&gt; st'</c4> then <c5>st =[ if b then c1 else c2 end ]=&gt; st'</c5>.</seg>
+<seg id="44" kind="p">Since <c1>b</c1> is equivalent to <c2>true</c2>, we know that <c3>beval st b</c3> = <c4>beval st &lt;{true}&gt;</c4> = <c5>true</c5>. Together with the assumption that <c6>st =[ c1 ]=&gt; st'</c6>, we can apply <c7>E_IfTrue</c7> to derive <c8>st =[ if b then c1 else c2 end ]=&gt; st'</c8>. <c9>☐</c9></seg>
+<seg id="45" kind="p">Here is the formal version of this proof:</seg>
+<code-context>
+Theorem if_true: ∀ b c1 c2,
+
+  bequiv b &lt;{true}&gt;  →
+
+  cequiv
+
+    &lt;{ if b then c1 else c2 end }&gt;
+
+    c1.
+
+
+
+Proof.
+
+  intros b c1 c2 Hb.
+
+  split; intros H.
+
+  - (* -&gt; *)
+
+    inversion H; subst.
+
+    + (* b evaluates to true *)
+
+      assumption.
+
+    + (* b evaluates to false (contradiction) *)
+
+      unfold bequiv in Hb. simpl in Hb.
+
+      rewrite Hb in H5.
+
+      discriminate.
+
+  - (* &lt;- *)
+
+    apply E_IfTrue; try assumption.
+
+    unfold bequiv in Hb. simpl in Hb.
+
+    apply Hb. Qed.
+</code-context>
+<seg id="46" kind="comment">(* b evaluates to true *)</seg>
+<seg id="47" kind="comment">(* b evaluates to false (contradiction) *)</seg>
+<code-context>
+Theorem if_false : ∀ b c1 c2,
+
+  bequiv b &lt;{false}&gt; →
+
+  cequiv
+
+    &lt;{ if b then c1 else c2 end }&gt;
+
+    c2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="50" kind="p">Show that we can swap the branches of an <c1>if</c1> if we also negate its condition.</seg>
+<code-context>
+Theorem swap_if_branches : ∀ b c1 c2,
+
+  cequiv
+
+    &lt;{ if b   then c1 else c2 end }&gt;
+
+    &lt;{ if ¬ b then c2 else c1 end }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="51" kind="p">For <c1>while</c1> loops, we can give a similar pair of theorems. A loop whose guard is equivalent to <c2>false</c2> is equivalent to <c3>skip</c3>, while a loop whose guard is equivalent to <c4>true</c4> is equivalent to <c5>while true do skip end</c5> (or any other non-terminating program).</seg>
+<seg id="52" kind="p">The first of these facts is easy.</seg>
+<code-context>
+Theorem while_false : ∀ b c,
+
+  bequiv b &lt;{false}&gt; →
+
+  cequiv
+
+    &lt;{ while b do c end }&gt;
+
+    &lt;{ skip }&gt;.
+
+
+
+Proof.
+
+  intros b c Hb. split; intros H.
+
+  - (* -&gt; *)
+
+    inversion H; subst.
+
+    + (* E_WhileFalse *)
+
+      apply E_Skip.
+
+    + (* E_WhileTrue *)
+
+      rewrite Hb in H2. discriminate.
+
+  - (* &lt;- *)
+
+    inversion H. subst.
+
+    apply E_WhileFalse.
+
+    apply Hb. Qed.
+</code-context>
+<seg id="54" kind="p">Write an informal proof of <c1>while_false</c1>.</seg>
+<seg id="55" kind="p"><g1>(* FILL IN HERE *)</g1><br/> <c2>☐</c2></seg>
+<seg id="56" kind="p">To prove the second fact, we need an auxiliary lemma stating that <c1>while</c1> loops whose guards are equivalent to <c2>true</c2> never terminate.</seg>
+<seg id="57" kind="p"><i>Lemma</i>: If <c1>b</c1> is equivalent to <c2>true</c2>, then it cannot be the case that <c3>st =[ while b do c end ]=&gt; st'</c3>.</seg>
+<seg id="58" kind="p"><i>Proof</i>: Suppose that <c1>st =[ while b do c end ]=&gt; st'</c1>. We show, by induction on a derivation of <c2>st =[ while b do c end ]=&gt; st'</c2>, that this assumption leads to a contradiction. The only two cases to consider are <c3>E_WhileFalse</c3> and <c4>E_WhileTrue</c4>; the others are contradictory.</seg>
+<seg id="59" kind="p">Suppose <c1>st =[ while b do c end ]=&gt; st'</c1> is proved using rule <c2>E_WhileFalse</c2>. Then by assumption <c3>beval st b = false</c3>. But this contradicts the assumption that <c4>b</c4> is equivalent to <c5>true</c5>.</seg>
+<seg id="60" kind="p">Suppose <c1>st =[ while b do c end ]=&gt; st'</c1> is proved using rule <c2>E_WhileTrue</c2>. We must have:</seg>
+</chunk>

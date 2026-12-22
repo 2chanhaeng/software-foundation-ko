@@ -1,0 +1,192 @@
+<chunk chapter="plf/StlcProp" n="3" of="4">
+<seg id="76" kind="h1">Type Soundness</seg>
+<seg id="78" kind="p">Put progress and preservation together and show that a well-typed term can <i>never</i> reach a stuck state.</seg>
+<code-context>
+Definition stuck (t:tm) : Prop :=
+
+  (normal_form step) t ∧ ¬ value t.
+
+Corollary type_soundness : ∀ t t' T,
+
+  &lt;{ empty |-- t \in T }&gt; →
+
+  t --&gt;* t' →
+
+  ~(stuck t').
+
+
+
+Proof.
+
+  intros t t' T Hhas_type Hmulti. unfold stuck.
+
+  intros [Hnf Hnot_val]. unfold normal_form in Hnf.
+
+  induction Hmulti.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="79" kind="h1">Uniqueness of Types</seg>
+<seg id="81" kind="p">Another nice property of the STLC is that types are unique: a given term (in a given context) has at most one type.</seg>
+<code-context>
+Theorem unique_types : ∀ Gamma e T T',
+
+  &lt;{ Gamma |-- e \in T }&gt; →
+
+  &lt;{ Gamma |-- e \in T' }&gt; →
+
+  T = T'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="82" kind="h1">Context Invariance (Optional)</seg>
+<seg id="83" kind="p">Another standard technical lemma associated with typed languages is <i>context invariance</i>. It states that typing is preserved under "inessential changes" to the context <c1>Gamma</c1> -- in particular, changes that do not affect any of the free variables of the term. In this section, we establish this property for our system, introducing some other standard terminology on the way.</seg>
+<seg id="84" kind="p">First, we need to define the <i>free variables</i> in a term -- i.e., variables that are used in the term in positions that are <i>not</i> in the scope of an enclosing function abstraction binding a variable of the same name.</seg>
+<seg id="85" kind="p">More technically, a variable <c1>x</c1> <i>appears free in</i> a term <i>t</i> if <c2>t</c2> contains some occurrence of <c3>x</c3> that is not under an abstraction labeled <c4>x</c4>. For example:</seg>
+<seg id="86" kind="p"><c1>y</c1> appears free, but <c2>x</c2> does not, in <c3>\x:T→U, x y</c3></seg>
+<seg id="87" kind="p">both <c1>x</c1> and <c2>y</c2> appear free in <c3>(\x:T→U, x y) x</c3></seg>
+<seg id="88" kind="p">no variables appear free in <c1>\x:T→U, \y:T, x y</c1></seg>
+<seg id="89" kind="p">Formally:</seg>
+<code-context>
+Inductive appears_free_in (x : string) : tm → Prop :=
+
+  | afi_var : appears_free_in x &lt;{x}&gt;
+
+  | afi_app1 : ∀ t1 t2,
+
+      appears_free_in x t1 →
+
+      appears_free_in x &lt;{t1 t2}&gt;
+
+  | afi_app2 : ∀ t1 t2,
+
+      appears_free_in x t2 →
+
+      appears_free_in x &lt;{t1 t2}&gt;
+
+  | afi_abs : ∀ y T1 t1,
+
+      y ≠ x  →
+
+      appears_free_in x t1 →
+
+      appears_free_in x &lt;{\y:T1, t1}&gt;
+
+  | afi_if1 : ∀ t1 t2 t3,
+
+      appears_free_in x t1 →
+
+      appears_free_in x &lt;{if t1 then t2 else t3}&gt;
+
+  | afi_if2 : ∀ t1 t2 t3,
+
+      appears_free_in x t2 →
+
+      appears_free_in x &lt;{if t1 then t2 else t3}&gt;
+
+  | afi_if3 : ∀ t1 t2 t3,
+
+      appears_free_in x t3 →
+
+      appears_free_in x &lt;{if t1 then t2 else t3}&gt;.
+
+Hint Constructors appears_free_in : core.
+</code-context>
+<seg id="90" kind="p">The <i>free variables</i> of a term are just the variables that appear free in it. This gives us another way to define <i>closed</i> terms -- arguably a better one, since it applies even to ill-typed terms. Indeed, this is the standard definition of the term "closed."</seg>
+<code-context>
+Definition closed (t:tm) :=
+
+  ∀ x, ¬ appears_free_in x t.
+</code-context>
+<seg id="91" kind="p">Conversely, an <i>open</i> term is one that may contain free variables. (I.e., every term is an open term; the closed terms are a subset of the open ones. "Open" precisely means "possibly containing free variables.")</seg>
+<seg id="93" kind="p">(Officially optional, but strongly recommended!) In the space below, write out the rules of the <c1>appears_free_in</c1> relation in informal inference-rule notation. (Use whatever notational conventions you like -- the point of the exercise is just for you to think a bit about the meaning of each rule.) Although this is a rather low-level, technical definition, understanding it is crucial to understanding substitution and its properties, which are really the crux of the lambda-calculus.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_afi : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="94" kind="p">Next, we show that if a variable <c1>x</c1> appears free in a term <c2>t</c2>, and if we know <c3>t</c3> is well typed in context <c4>Gamma</c4>, then it must be the case that <c5>Gamma</c5> assigns a type to <c6>x</c6>.</seg>
+<code-context>
+Lemma free_in_context : ∀ x t T Gamma,
+
+   appears_free_in x t →
+
+   &lt;{ Gamma |-- t \in T }&gt; →
+
+   ∃ T', Gamma x = Some T'.
+</code-context>
+<seg id="95" kind="p"><i>Proof</i>: We show, by induction on the proof that <c1>x</c1> appears free in <c2>t</c2>, that, for all contexts <c3>Gamma</c3>, if <c4>t</c4> is well typed under <c5>Gamma</c5>, then <c6>Gamma</c6> assigns some type to <c7>x</c7>.</seg>
+<seg id="96" kind="p">If the last rule used is <c1>afi_var</c1>, then <c2>t = x</c2>, and from the assumption that <c3>t</c3> is well typed under <c4>Gamma</c4> we have immediately that <c5>Gamma</c5> assigns a type to <c6>x</c6>.</seg>
+<seg id="97" kind="p">If the last rule used is <c1>afi_app1</c1>, then <c2>t = t1 t2</c2> and <c3>x</c3> appears free in <c4>t1</c4>. Since <c5>t</c5> is well typed under <c6>Gamma</c6>, we can see from the typing rules that <c7>t1</c7> must also be, and the IH then tells us that <c8>Gamma</c8> assigns <c9>x</c9> a type.</seg>
+<seg id="98" kind="p">Almost all the other cases are similar: <c1>x</c1> appears free in a subterm of <c2>t</c2>, and since <c3>t</c3> is well typed under <c4>Gamma</c4>, we know the subterm of <c5>t</c5> in which <c6>x</c6> appears is well typed under <c7>Gamma</c7> as well, and the IH gives us exactly the conclusion we want.</seg>
+<seg id="99" kind="p">The only remaining case is <c1>afi_abs</c1>. In this case <c2>t = \y:T1,t1</c2> and <c3>x</c3> appears free in <c4>t1</c4>, and we also know that <c5>x</c5> is different from <c6>y</c6>. The difference from the previous cases is that, whereas <c7>t</c7> is well typed under <c8>Gamma</c8>, its body <c9>t1</c9> is well typed under <c10>y⊢&gt;T1; Gamma</c10>, so the IH allows us to conclude that <c11>x</c11> is assigned some type by the extended context <c12>y⊢&gt;T1; Gamma</c12>. To conclude that <c13>Gamma</c13> assigns a type to <c14>x</c14>, we appeal to lemma <c15>update_neq</c15>, noting that <c16>x</c16> and <c17>y</c17> are different variables.</seg>
+<seg id="101" kind="p">Complete the following proof.</seg>
+<code-context>
+Proof.
+
+  intros x t T Gamma H H0. generalize dependent Gamma.
+
+  generalize dependent T.
+
+  induction H as [| | |y T1 t1 H H0 IHappears_free_in| | |];
+
+         intros; try solve [inversion H0; eauto].
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="102" kind="p">From the <c1>free_in_context</c1> lemma, it immediately follows that any term <c2>t</c2> that is well typed in the empty context is closed (it has no free variables).</seg>
+<code-context>
+Corollary typable_empty__closed : ∀ t T,
+
+    &lt;{ empty |-- t \in T }&gt; →
+
+    closed t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="104" kind="p">Finally, we establish <i>context_invariance</i>. It is useful in cases when we have a proof of some typing relation <c1>Gamma |-- t</c1> ∈ <c2>T</c2>, and we need to replace <c3>Gamma</c3> by a different context <c4>Gamma'</c4>. When is it safe to do this? Intuitively, it must at least be the case that <c5>Gamma'</c5> assigns the same types as <c6>Gamma</c6> to all the variables that appear free in <c7>t</c7>. In fact, this is the only condition that is needed.</seg>
+<code-context>
+Lemma context_invariance : ∀ Gamma Gamma' t T,
+
+     &lt;{ Gamma |-- t \in T }&gt; →
+
+     (∀ x, appears_free_in x t → Gamma x = Gamma' x) →
+
+     &lt;{ Gamma' |-- t \in T }&gt;.
+</code-context>
+<seg id="105" kind="p"><i>Proof</i>: By induction on the derivation of <c1>Gamma |-- t</c1> ∈ <c2>T</c2>.</seg>
+<seg id="106" kind="p">If the last rule in the derivation was <c1>T_Var</c1>, then <c2>t = x</c2> and <c3>Gamma x = T</c3>. By assumption, <c4>Gamma' x = T</c4> as well, and hence <c5>Gamma' |-- t</c5> ∈ <c6>T</c6> by <c7>T_Var</c7>.</seg>
+<seg id="107" kind="p">If the last rule was <c1>T_Abs</c1>, then <c2>t = \y:T2, t1</c2>, with <c3>T = T2 → T1</c3> and <c4>y⊢&gt;T2; Gamma |-- t1</c4> ∈ <c5>T1</c5>. The induction hypothesis states that for any context <c6>Gamma''</c6>, if <c7>y⊢&gt;T2; Gamma</c7> and <c8>Gamma''</c8> assign the same types to all the free variables in <c9>t1</c9>, then <c10>t1</c10> has type <c11>T1</c11> under <c12>Gamma''</c12>. Let <c13>Gamma'</c13> be a context which agrees with <c14>Gamma</c14> on the free variables in <c15>t</c15>; we must show <c16>Gamma' |-- \y:T2, t1</c16> ∈ <c17>T2 → T1</c17>.</seg>
+<seg id="108" kind="p">By <c1>T_Abs</c1>, it suffices to show that <c2>y⊢&gt;T2; Gamma' |-- t1</c2> ∈ <c3>T1</c3>. By the IH (setting <c4>Gamma'' = y⊢&gt;T2;Gamma'</c4>), it suffices to show that <c5>y⊢&gt;T2;Gamma</c5> and <c6>y⊢&gt;T2;Gamma'</c6> agree on all the variables that appear free in <c7>t1</c7>.</seg>
+<seg id="109" kind="p">Any variable occurring free in <c1>t1</c1> must be either <c2>y</c2> or some other variable. <c3>y⊢&gt;T2; Gamma</c3> and <c4>y⊢&gt;T2; Gamma'</c4> clearly agree on <c5>y</c5>. Otherwise, note that any variable other than <c6>y</c6> that occurs free in <c7>t1</c7> also occurs free in <c8>t = \y:T2, t1</c8>, and by assumption <c9>Gamma</c9> and <c10>Gamma'</c10> agree on all such variables; hence so do <c11>y⊢&gt;T2; Gamma</c11> and <c12>y⊢&gt;T2; Gamma'</c12>.</seg>
+<seg id="110" kind="p">If the last rule was <c1>T_App</c1>, then <c2>t = t1 t2</c2>, with <c3>Gamma |-- t1</c3> ∈ <c4>T2 → T</c4> and <c5>Gamma |-- t2</c5> ∈ <c6>T2</c6>. One induction hypothesis states that for all contexts <c7>Gamma'</c7>, if <c8>Gamma'</c8> agrees with <c9>Gamma</c9> on the free variables in <c10>t1</c10>, then <c11>t1</c11> has type <c12>T2 → T</c12> under <c13>Gamma'</c13>; there is a similar IH for <c14>t2</c14>. We must show that <c15>t1 t2</c15> also has type <c16>T</c16> under <c17>Gamma'</c17>, given the assumption that <c18>Gamma'</c18> agrees with <c19>Gamma</c19> on all the free variables in <c20>t1 t2</c20>. By <c21>T_App</c21>, it suffices to show that <c22>t1</c22> and <c23>t2</c23> each have the same type under <c24>Gamma'</c24> as under <c25>Gamma</c25>. But all free variables in <c26>t1</c26> are also free in <c27>t1 t2</c27>, and similarly for <c28>t2</c28>; hence the desired result follows from the induction hypotheses.</seg>
+<seg id="112" kind="p">Complete the following proof.</seg>
+<code-context>
+Proof.
+
+  intros.
+
+  generalize dependent Gamma'.
+
+  induction H as [| ? x0 ????? | | | |]; intros; auto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="113" kind="p">The context invariance lemma can actually be used in place of the weakening lemma to prove the crucial substitution lemma stated earlier.</seg>
+</chunk>

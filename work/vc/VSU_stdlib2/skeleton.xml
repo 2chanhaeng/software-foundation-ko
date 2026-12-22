@@ -1,0 +1,210 @@
+<main>
+
+<h1 class="libtitle">VSU_stdlib2<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p><p><sfseg n="5"></sfseg></p><h1 class="section" id="lab210"><sfseg n="6"></sfseg></h1><p><sfseg n="7"></sfseg></p><pre><sfseg n="8"></sfseg></pre><p><sfseg n="9"></sfseg></p><p><sfseg n="10"></sfseg></p><h1 class="section" id="lab211"><sfseg n="11"></sfseg></h1></div>
+<div class="code">
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.VSU.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.stdlib2.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.Spec_stdlib.<br />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">CompSpecs</span> : <span class="r">compspecs</span>. <span class="v">make_compspecs</span> <span class="d">stdlib2.prog</span>. <span class="k">Defined</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">tcell</span> := <span class="c">Tstruct</span> <span class="d">_cell</span> <span class="d">noattr</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">freelistrep</span> (n: <span class="t">nat</span>) (p: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+ <span class="k">match</span> <span class="v">n</span> <span class="k">with</span><br />
+ | <span class="c">S</span> <span class="v">n'</span> ⇒ EX y: <span class="t">val</span>,<br />
+        !! <span class="d">malloc_compatible</span> (<span class="d">sizeof</span> <span class="d">tcell</span>) <span class="v">p</span> &amp;&amp;<br />
+        <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> (<span class="v">y</span>, (<span class="c">Vundef</span>, (<span class="c">Vundef</span>, <span class="c">Vundef</span>))) <span class="v">p</span> ×<br />
+        <span class="d">freelistrep</span> <span class="v">n'</span> <span class="v">y</span><br />
+ | <span class="c">O</span> ⇒ !! (<span class="v">p</span> = <span class="d">nullval</span>) &amp;&amp; <span class="d">emp</span><br />
+ <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="d">freelistrep</span> <span class="v">n</span> <span class="v">p</span> : simpl <span class="v">never</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">freelistrep_local_prop</span>: <span class="k">∀</span> n p,<br />
+   <span class="d">freelistrep</span> <span class="v">n</span> <span class="v">p</span> <span class="nowrap">|--</span>  !! (<span class="d">is_pointer_or_null</span> <span class="v">p</span> ∧ (<span class="v">n</span>=0↔<span class="v">p</span>=<span class="d">nullval</span>) ∧ (<span class="v">n</span>&gt;0↔<span class="d">isptr</span> <span class="v">p</span>))%<span class="v">nat</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">freelistrep_local_prop</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">freelistrep_valid_pointer</span>:<br />
+  <span class="k">∀</span> n p,<br />
+   <span class="d">freelistrep</span> <span class="v">n</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">freelistrep_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab212"><sfseg n="14"></sfseg></h1><p><sfseg n="15"></sfseg></p><ul class="doclist">
+<li><sfseg n="16"></sfseg></li>
+<li><sfseg n="17"></sfseg></li>
+<li><sfseg n="18"></sfseg></li>
+</ul></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">malloc_token_sz</span> (sh: <span class="d">share</span>) (n: <span class="t">Z</span>) (p: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+  !! (<span class="d">field_compatible</span> <span class="d">tcell</span> [] <span class="v">p</span><br />
+      ∧ <span class="d">malloc_compatible</span> (<span class="d">sizeof</span> <span class="d">tcell</span>) <span class="v">p</span><br />
+      ∧ 0 ≤ <span class="v">n</span> ≤ <span class="d">sizeof</span> <span class="d">tcell</span>)<br />
+ &amp;&amp;  <span class="d">memory_block</span> <span class="d">Ews</span> (<span class="d">sizeof</span> <span class="d">tcell</span> - <span class="v">n</span>) (<span class="d">offset_val</span> <span class="v">n</span> <span class="v">p</span>).<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab213"><sfseg n="19"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">malloc_token_sz_valid_pointer</span>:<br />
+    <span class="k">∀</span> (sh : <span class="d">share</span>) (sz : <span class="t">Z</span>)  (p : <span class="t">val</span>),<br />
+            <span class="v">sz</span> ≤ 0 →<br />
+              <span class="d">malloc_token_sz</span> <span class="v">sh</span> <span class="v">sz</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span>  <span class="d">malloc_token_sz_local_facts</span> :<br />
+   <span class="k">∀</span> (sh : <span class="d">share</span>) (sz : <span class="t">Z</span>) (p : <span class="t">val</span>),<br />
+     <span class="d">malloc_token_sz</span> <span class="v">sh</span> <span class="v">sz</span> <span class="v">p</span> <span class="nowrap">|--</span> !! <span class="d">malloc_compatible</span> <span class="v">sz</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="20"></sfseg></p></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">N</span> : <span class="t">Z</span> := <span class="d">proj1_sig</span> (<span class="d">opaque_constant</span> 80000).<br />
+<span class="k">Definition</span> <span class="d">N_eq</span> : <span class="d">N</span>=<span class="v">_</span> := <span class="d">proj2_sig</span> (<span class="d">opaque_constant</span> <span class="v">_</span>).<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Rewrite</span> <span class="d">N_eq</span> : <span class="v">rep_lia</span>.<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab214"><sfseg n="21"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Module</span> Digression.<br />
+</div>
+
+<div class="doc"><p><sfseg n="22"></sfseg></p><p><sfseg n="23"></sfseg></p></div>
+<div class="code">
+<span class="k">Compute</span> <span class="d">gvar_info</span> (<span class="d">stdlib2.v_pool</span>).<br />
+  <span class="comment"><sfseg n="24"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Compute</span> <span class="k">match</span> <span class="d">gvar_info</span> (<span class="d">stdlib2.v_pool</span>) <span class="k">with</span> <span class="c">Tarray</span> <span class="v">_</span> <span class="v">n</span> <span class="v">_</span> ⇒ <span class="v">n</span> | <span class="v">_</span> ⇒ 0 <span class="k">end</span>.<br />
+  <span class="comment">(*  = 80000: Z *)</span><br />
+</div>
+
+<div class="doc"><p><sfseg n="26"></sfseg></p></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">N'</span> := <span class="k">match</span> <span class="d">gvar_info</span> (<span class="d">stdlib2.v_pool</span>) <span class="k">with</span> <span class="c">Tarray</span> <span class="v">_</span> <span class="v">n</span> <span class="v">_</span> ⇒ <span class="v">n</span> | <span class="v">_</span> ⇒ 0 <span class="k">end</span>.<br />
+<span class="k">Print</span> <span class="v">N'</span>. <span class="comment"><sfseg n="27"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="28"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">N''</span> :=<br />
+  <span class="k">ltac</span>:(<span class="k">let</span> <span class="v">x</span> := <span class="k">constr</span>:(<span class="k">match</span> <span class="d">gvar_info</span> (<span class="d">stdlib2.v_pool</span>) <span class="k">with</span><br />
+                         | <span class="c">Tarray</span> <span class="v">_</span> <span class="v">n</span> <span class="v">_</span> ⇒ <span class="v">n</span><br />
+                         | <span class="v">_</span> ⇒ 0 <span class="k">end</span>)<br />
+        <span class="k">in</span> <span class="k">let</span> <span class="v">x</span> := eval compute <span class="k">in</span> <span class="v">x</span> <span class="k">in</span> exact <span class="v">x</span>).<br />
+<span class="k">Print</span> <span class="v">N''</span>. <span class="comment">(* N'' = 80000 : Z *)</span><br />
+</div>
+
+<div class="doc"><p><sfseg n="29"></sfseg></p><ul class="doclist">
+<li><sfseg n="30"></sfseg></li>
+<li><sfseg n="31"></sfseg></li>
+</ul></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">N</span> := <span class="d">proj1_sig</span> (<span class="d">opaque_constant</span><br />
+                            (<span class="k">ltac</span>:(<span class="k">let</span> <span class="v">x</span> := <span class="k">constr</span>:(<span class="k">match</span> <span class="d">gvar_info</span> (<span class="d">stdlib2.v_pool</span>) <span class="k">with</span><br />
+                                          <span class="c">Tarray</span> <span class="v">_</span> <span class="v">n</span> <span class="v">_</span> ⇒ <span class="v">n</span> | <span class="v">_</span> ⇒ 0 <span class="k">end</span>)<br />
+                                    <span class="k">in</span> <span class="k">let</span> <span class="v">x</span> := eval compute <span class="k">in</span> <span class="v">x</span> <span class="k">in</span> exact <span class="v">x</span>))).<br />
+<span class="k">Definition</span> <span class="d">N_eq</span> : <span class="d">N</span>=<span class="v">_</span> := <span class="d">proj2_sig</span> (<span class="d">opaque_constant</span> <span class="v">_</span>).<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Rewrite</span> <span class="d">N_eq</span> : <span class="v">rep_lia</span>.<br />
+<span class="k">Check</span> <span class="d">N_eq</span>. <span class="comment">(* : N = 80000 *)</span><br /><hr class="doublespaceincode" />
+<span class="k">End</span> Digression.<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab215"><sfseg n="32"></sfseg></h3><h1 class="section" id="lab216"><sfseg n="33"></sfseg></h1><p><sfseg n="34"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">mem_mgr</span> (gv: <span class="d">globals</span>) : <span class="d">mpred</span> :=<br />
+ EX i: <span class="t">Z</span>, EX p: <span class="t">val</span>, EX frees: <span class="t">nat</span>,<br />
+  !! (0 ≤ <span class="v">i</span> ≤ <span class="d">N</span>) &amp;&amp;<br />
+  <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tint</span> (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>)) (<span class="v">gv</span> <span class="d">_pool_index</span>) ×<br />
+  <span class="d">data_at_</span> <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tcell</span> (<span class="d">N</span>-<span class="v">i</span>))<br />
+     (<span class="d">field_address0</span> (<span class="d">tarray</span> <span class="d">tcell</span> <span class="d">N</span>) [<span class="c">ArraySubsc</span> <span class="v">i</span>]  (<span class="v">gv</span> <span class="d">_pool</span>)) ×<br />
+  <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">p</span> (<span class="v">gv</span> <span class="d">_freelist</span>) ×<br />
+  <span class="d">freelistrep</span> <span class="v">frees</span> <span class="v">p</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">M</span> : <span class="r">MallocFreeAPD</span> :=<br />
+    <span class="c">Build_MallocFreeAPD</span> <span class="d">mem_mgr</span> <span class="d">malloc_token_sz</span><br />
+           malloc_token_sz_valid_pointer malloc_token_sz_local_facts.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab217"><sfseg n="35"></sfseg></h1></div>
+<div class="code">
+
+  <span class="k">Definition</span> <span class="d">MF_ASI</span>: <span class="d">funspecs</span> := <span class="d">MallocFreeASI</span> <span class="d">M</span>.<br />
+  <span class="k">Definition</span> <span class="d">MF_imported_specs</span>:<span class="d">funspecs</span> :=  <span class="c">nil</span>.<br />
+  <span class="k">Definition</span> <span class="d">MF_internal_specs</span>: <span class="d">funspecs</span> := <span class="d">MF_ASI</span>.<br />
+  <span class="k">Definition</span> <span class="d">MF_globals</span> gv : <span class="d">mpred</span>:= <span class="d">Spec_stdlib.mem_mgr</span> <span class="d">M</span> <span class="v">gv</span>.<br />
+  <span class="k">Definition</span> <span class="d">MFVprog</span> : <span class="d">varspecs</span>. <span class="v">mk_varspecs</span> <span class="d">stdlib2.prog</span>. <span class="k">Defined</span>.<br />
+  <span class="k">Definition</span> <span class="d">MFGprog</span>: <span class="d">funspecs</span> := <span class="d">MF_imported_specs</span> ++ <span class="d">MF_internal_specs</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab218"><sfseg n="36"></sfseg></h4></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">body_malloc</span>: <span class="d">semax_body</span> <span class="d">MFVprog</span> <span class="d">MFGprog</span> <span class="d">f_malloc</span> (<span class="d">malloc_spec_sz</span> <span class="d">M</span>).<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab219"><sfseg n="37"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_free</span>: <span class="d">semax_body</span> <span class="d">MFVprog</span> <span class="d">MFGprog</span> <span class="d">f_free</span> (<span class="d">free_spec_sz</span> <span class="d">M</span>).<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab220"><sfseg n="38"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_exit</span>: <span class="d">semax_body</span> <span class="d">MFVprog</span> <span class="d">MFGprog</span> <span class="d">f_exit</span> <span class="d">exit_spec</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab221"><sfseg n="39"></sfseg></h1></div>
+<div class="code">
+
+<span class="k">Check</span> @<span class="d">Comp_MkInitPred</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="40"></sfseg></p><h4 class="section" id="lab222"><sfseg n="41"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">initialize</span>: <span class="d">VSU_initializer</span> <span class="d">prog</span> <span class="d">MF_globals</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">InitGPred_tac</span>.<br />
+unfold <span class="d">MF_globals</span>.<br />
+<span class="comment"><sfseg n="13"></sfseg></span> <span class="v">Admitted</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab223"><sfseg n="42"></sfseg></h2><p><sfseg n="43"></sfseg></p><h1 class="section" id="lab224"><sfseg n="44"></sfseg></h1></div>
+<div class="code">
+
+  <span class="k">Definition</span> <span class="d">MF_Externs</span> : <span class="d">funspecs</span> := <span class="c">nil</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">MallocFreeVSU</span>: @<span class="d">VSU</span> <span class="d">NullExtension.Espec</span><br />
+         <span class="d">MF_Externs</span> <span class="d">MF_imported_specs</span> <span class="k">ltac</span>:(<span class="v">QPprog</span> <span class="d">prog</span>) <span class="d">MF_ASI</span> <span class="d">MF_globals</span>.<br />
+  <span class="k">Proof</span>.<br />
+ <span class="v">mkVSU</span> <span class="d">prog</span> <span class="d">MF_internal_specs</span>.<br />
+    - <span class="v">solve_SF_internal</span> body_malloc.<br />
+    - <span class="v">solve_SF_internal</span> body_free.<br />
+    - <span class="v">solve_SF_internal</span> body_exit.<br />
+    - apply initialize; auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab225"><sfseg n="45"></sfseg></h2></div>
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

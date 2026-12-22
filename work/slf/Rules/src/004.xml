@@ -1,0 +1,198 @@
+<chunk chapter="slf/Rules" n="4" of="4">
+<seg id="134" kind="h2">The Combined Let-Frame Rule</seg>
+<code-context>
+Module LetFrame.
+</code-context>
+<seg id="135" kind="p">Recall the Separation Logic let rule.</seg>
+<code-context>
+Parameter triple_let : ∀ x t1 t2 Q1 H Q,
+
+  triple t1 H Q1 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+</code-context>
+<seg id="136" kind="p">At first sight, it seems that, to reason about <c1>let x = t1 in t2</c1> in a state described by precondition <c2>H</c2>, we need to first reason about <c3>t1</c3> in that same state. But <c4>t1</c4> may well require only a subset of the state <c5>H</c5> to evaluate.</seg>
+<seg id="137" kind="p">The "let-frame" rule combines the rule for let-bindings with the frame rule to make it more explicit that the precondition <c1>H</c1> may be decomposed in the form <c2>H1 \* H2</c2>, where <c3>H1</c3> is the part needed by <c4>t1</c4>, and <c5>H2</c5> denotes the rest of the state. The part of the state covered by <c6>H2</c6> remains unmodified during the evaluation of <c7>t1</c7>, and appears as part of the precondition of <c8>t2</c8>. The corresponding statement is as follows.</seg>
+<code-context>
+Lemma triple_let_frame : ∀ x t1 t2 Q1 H H1 H2 Q,
+
+  triple t1 H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1 \* H2) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+</code-context>
+<seg id="139" kind="p">Prove the let-frame rule.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End LetFrame.
+</code-context>
+<seg id="140" kind="h1">Optional Material</seg>
+<seg id="141" kind="h2">Alternative Specification Style for Pure Preconditions</seg>
+<code-context>
+Module DivSpec.
+</code-context>
+<seg id="142" kind="p">Recall the specification for division.</seg>
+<code-context>
+Parameter triple_div : ∀ n1 n2,
+
+  n2 ≠ 0 →
+
+  triple (val_div n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+</code-context>
+<seg id="143" kind="p">Equivalently, we could place the requirement <c1>n2 ≠ 0</c1> in the precondition:</seg>
+<code-context>
+Parameter triple_div' : ∀ n1 n2,
+
+  triple (val_div n1 n2)
+
+    \[n2 ≠ 0]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+</code-context>
+<seg id="144" kind="p">The two presentations are equivalent. First, let us prove <c1>triple_div'</c1> using <c2>triple_div</c2>.</seg>
+<code-context>
+Lemma triple_div'_from_triple_div : ∀ n1 n2,
+
+  triple (val_div n1 n2)
+
+    \[n2 ≠ 0]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+
+Proof using.
+
+  intros. applys triple_hpure'. applys triple_div.
+
+Qed.
+</code-context>
+<seg id="146" kind="p">Prove <c1>triple_div</c1> using <c2>triple_div'</c2>.</seg>
+<code-context>
+Lemma triple_div_from_triple_div' : ∀ n1 n2,
+
+  n2 ≠ 0 →
+
+  triple (val_div n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="147" kind="p">Placing pure preconditions outside of the triples makes it slightly more convenient to exploit specifications. For this reason, we adopt the style that precondition only contain the description of heap-allocated data structures.</seg>
+<code-context>
+End DivSpec.
+</code-context>
+<seg id="148" kind="h2">Alternative Specification Style for Result Values</seg>
+<code-context>
+Module MatchStyle.
+</code-context>
+<seg id="149" kind="p">Recall the specification for the function <c1>ref</c1>.</seg>
+<code-context>
+Parameter triple_ref : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (fun r ⇒ \∃ p, \[r = val_loc p] \* p ~~&gt; v).
+</code-context>
+<seg id="150" kind="p">Its postcondition could be equivalently stated by using, instead of an existential quantifier, a pattern matching construct.</seg>
+<code-context>
+Parameter triple_ref' : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (fun r ⇒ match r with
+
+              | val_loc p ⇒ (p ~~&gt; v)
+
+              | _ ⇒ \[False]
+
+              end).
+</code-context>
+<seg id="151" kind="p">However, the pattern-matching presentation is less readable and would be fairly cumbersome to work with in practice.</seg>
+<code-context>
+End MatchStyle.
+</code-context>
+<seg id="152" kind="h3">Proof of <c1>factorec</c1></seg>
+<seg id="153" kind="p">This section presents a manual proof for a recursive function.</seg>
+<code-context>
+Module ExamplePrograms2.
+
+Export ProgramSyntax.
+
+Import Basic.Facto.
+</code-context>
+<seg id="154" kind="p">In this section, the corollary <c1>triple_hpure'</c1> established in the previous chapter, can be useful.</seg>
+<code-context>
+Parameter triple_hpure' : ∀ t (P:Prop) Q,
+
+  (P → triple t \[] Q) →
+
+  triple t \[P] Q.
+</code-context>
+<seg id="155" kind="p">Recall the function <c1>repeat_incr</c1> from chapter <c2>Basic</c2>.</seg>
+<code-context>
+Definition factorec : val :=
+
+  &lt;{ fix 'f 'n ⇒
+
+       let 'b = ('n ≤ 1) in
+
+       if 'b
+
+         then 1
+
+         else let 'x = 'n - 1 in
+
+              let 'y = 'f 'x in
+
+              'n * 'y }&gt;.
+</code-context>
+<seg id="157" kind="p">Verify the function <c1>factorec</c1>. Hint: exploit <c2>triple_app_fix</c2> for reasoning about the recursive function. Use <c3>triple_hpure'</c3>, the corollary of <c4>triple_hpure</c4>. Exploit <c5>triple_le</c5> and <c6>triple_sub</c6> and <c7>triple_mul</c7> to reason about the behavior of the primitive operations involved. Exploit <c8>applys triple_if. case_if as C.</c8> to reason about the conditional; alternatively, if using <c9>triple_if_case</c9>, you'll need to use the tactic <c10>rew_bool_eq in *</c10> to simplify, e.g., the expression <c11>isTrue (m ≤ 1)) = true</c11>.</seg>
+<code-context>
+Lemma triple_factorec : ∀ n,
+
+  n ≥ 0 →
+
+  triple (factorec n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ExamplePrograms2.
+</code-context>
+<seg id="158" kind="h2">Historical Notes</seg>
+<seg id="159" kind="p"><c1>[Gordon 1989]</c1> gave the first mechanization of Hoare logic in a proof assistant, using the HOL tool. Gordon's pioneering work was followed by numerous formalizations of Hoare logic, targeting various programming languages.</seg>
+<seg id="160" kind="p">The original presentation of Separation Logic (1999-2001) consists of a set of rules written down on paper. These rules were not formally described in a proof assistant. Nevertheless, mechanized presentation of Separation Logic emerged a few years later.</seg>
+<seg id="161" kind="p"><c1>[Yu, Hamid, and Shao 2003]</c1> present the CAP framework for the verification in Rocq of assembly-level code. This framework exploits separation logic style specifications, with predicate for lists and list segments involving the separating conjunction operator.</seg>
+<seg id="162" kind="p">In parallel, <c1>[Weber 2004]</c1>, advised by Nipkow, developed the first mechanization of the rules of Separation Logic for a while language, using the Isabelle/HOL tool. His presentation is quite close from the original, paper presentation.</seg>
+<seg id="163" kind="p">Numerous mechanized presentations of Separation Logic, targeting various languages (assembly, C, core-Java, ML, etc.) and using various tools (Isabelle/HOL, Coq/Rocq, PVS, HOL4, HOL). For a detailed list, see the last chapter of the companion notes, linked from the <c1>Preface</c1>.</seg>
+<code-context>
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

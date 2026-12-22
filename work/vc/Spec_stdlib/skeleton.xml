@@ -1,0 +1,200 @@
+<main>
+
+<h1 class="libtitle">Spec_stdlib<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><h1 class="section" id="lab178"><sfseg n="2"></sfseg></h1></div>
+<div class="code">
+
+<span class="k">Require</span> VC.Preface. <span class="comment"><sfseg n="3"></sfseg></span><br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.stdlib.<br />
+</div>
+
+<div class="doc"><p><sfseg n="4"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Require</span> VST.floyd.library. <span class="comment"><sfseg n="5"></sfseg></span><br />
+<span class="k">About</span> VST.floyd.library.malloc_token.<br />
+<span class="comment"><sfseg n="6"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="7"></sfseg></p><p><sfseg n="8"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Record</span> <span class="r">MallocFreeAPD</span> := {<br />
+   <span class="d">mem_mgr</span>: <span class="d">globals</span> → <span class="d">mpred</span>;<br />
+   <span class="d">malloc_token_sz</span>: <span class="d">share</span> → <span class="t">Z</span> → <span class="t">val</span> → <span class="d">mpred</span>;<br />
+   <span class="d">malloc_token_sz_valid_pointer</span>: <span class="k">∀</span> sh sz p, <br />
+      <span class="v">sz</span> ≤ 0 → <span class="d">malloc_token_sz</span> <span class="v">sh</span> <span class="v">sz</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>;<br />
+   <span class="d">malloc_token_sz_local_facts</span>:  <span class="k">∀</span> sh sz p, <br />
+      <span class="d">malloc_token_sz</span> <span class="v">sh</span> <span class="v">sz</span> <span class="v">p</span> <span class="nowrap">|--</span> !! <span class="d">malloc_compatible</span> <span class="v">sz</span> <span class="v">p</span><br />
+}.<br /><hr class="doublespaceincode" />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">malloc_token_sz_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">malloc_token_sz_local_facts</span> : <span class="v">saturate_local</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab179"><sfseg n="9"></sfseg></h1><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+<span class="k">Section</span> MallocFreeASI.<br />
+<span class="k">Variable</span> <span class="v">M</span>:<span class="r">MallocFreeAPD</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="11"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">malloc_spec_sz</span> :=<br />
+ DECLARE <span class="d">_malloc</span><br />
+   WITH n:<span class="t">Z</span>, gv: <span class="d">globals</span><br />
+   PRE [ <span class="d">size_t</span> ]<br />
+       PROP (0 ≤ <span class="v">n</span> ≤ <span class="d">Ptrofs.max_unsigned</span>)<br />
+       PARAMS (<span class="d">Vptrofs</span> (<span class="d">Ptrofs.repr</span> <span class="v">n</span>)) GLOBALS (<span class="v">gv</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>)<br />
+    POST [ <span class="d">tptr</span> <span class="d">tvoid</span> ] EX p:<span class="v">_</span>,<br />
+       PROP ()<br />
+       LOCAL (<span class="c">temp</span> <span class="d">ret_temp</span> <span class="v">p</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>;<br />
+             <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">p</span> <span class="d">nullval</span> <span class="k">then</span> <span class="d">emp</span><br />
+            <span class="k">else</span> (<span class="d">malloc_token_sz</span> <span class="v">M</span> <span class="d">Ews</span> <span class="v">n</span> <span class="v">p</span> × <span class="d">memory_block</span> <span class="d">Ews</span> <span class="v">n</span> <span class="v">p</span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">free_spec_sz</span> :=<br />
+ DECLARE <span class="d">_free</span><br />
+   WITH n:<span class="t">Z</span>, p:<span class="t">val</span>, gv: <span class="d">globals</span><br />
+   PRE [ <span class="d">tptr</span> <span class="d">tvoid</span> ]<br />
+       PROP ()<br />
+       PARAMS (<span class="v">p</span>) GLOBALS (<span class="v">gv</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>;<br />
+              <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">p</span> <span class="d">nullval</span> <span class="k">then</span> <span class="d">emp</span><br />
+              <span class="k">else</span> (<span class="d">malloc_token_sz</span> <span class="v">M</span> <span class="d">Ews</span> <span class="v">n</span> <span class="v">p</span> × <span class="d">memory_block</span> <span class="d">Ews</span> <span class="v">n</span> <span class="v">p</span>))<br />
+    POST [ <span class="c">Tvoid</span> ]<br />
+       PROP ()<br />
+       LOCAL ()<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">exit_spec</span> :=<br />
+ DECLARE <span class="d">_exit</span><br />
+ WITH i: <span class="t">Z</span><br />
+ PRE [<span class="d">tint</span>]<br />
+   PROP () PARAMS (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>)) GLOBALS () SEP()<br />
+ POST [ <span class="d">tvoid</span> ]<br />
+   PROP(<span class="t">False</span>) LOCAL() SEP().<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">MallocFreeASI</span>:<span class="d">funspecs</span> := [ <span class="d">malloc_spec_sz</span>; <span class="d">free_spec_sz</span>; <span class="d">exit_spec</span>].<br /><hr class="doublespaceincode" />
+<span class="k">End</span> MallocFreeASI.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab180"><sfseg n="14"></sfseg></h1><p><sfseg n="15"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">malloc_token</span> {cs: <span class="r">compspecs</span>} (M:<span class="r">MallocFreeAPD</span>) sh t v := <br />
+   !! <span class="d">field_compatible</span> <span class="v">t</span> [] <span class="v">v</span> &amp;&amp; <br />
+   <span class="d">malloc_token_sz</span> <span class="v">M</span> <span class="v">sh</span> (<span class="d">sizeof</span> <span class="v">t</span>) <span class="v">v</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">malloc_token_valid_pointer</span>: <span class="k">∀</span> {cs: <span class="r">compspecs</span>} M sh t p, <br />
+      <span class="d">sizeof</span> <span class="v">t</span> ≤ 0 → <span class="d">malloc_token</span> <span class="v">M</span> <span class="v">sh</span> <span class="v">t</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>. intros. unfold <span class="d">malloc_token</span>.<br />
+ apply <span class="d">andp_left2</span>. apply <span class="d">malloc_token_sz_valid_pointer</span>; auto.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Ltac</span> <span class="v">malloc_token_data_at_valid_pointer</span> :=<br />
+  <span class="comment"><sfseg n="16"></sfseg></span><br />
+  <span class="k">match</span> <span class="k">goal</span> <span class="k">with</span> ⊢ ?<span class="v">A</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> ?<span class="v">p</span> ⇒<br />
+   <span class="k">match</span> <span class="v">A</span> <span class="k">with</span><br />
+   | <span class="k">context</span> [<span class="d">malloc_token</span> <span class="v">_</span> <span class="v">_</span> ?<span class="v">t</span> <span class="v">p</span>] ⇒<br />
+         try (assert (<span class="d">sizeof</span> <span class="v">t</span> ≤ 0)<br />
+          by (simpl <span class="d">sizeof</span> <span class="k">in</span> *; <span class="v">rep_lia</span>); fail 1);<br />
+         try (assert (<span class="d">sizeof</span> <span class="v">t</span> &gt; 0)<br />
+          by (simpl <span class="d">sizeof</span> <span class="k">in</span> *; <span class="v">rep_lia</span>); fail 1);<br />
+         destruct (<span class="d">zlt</span> 0 (<span class="d">sizeof</span> <span class="v">t</span>));<br />
+         auto <span class="k">with</span> <span class="v">valid_pointer</span><br />
+   | <span class="k">context</span> [<span class="d">malloc_token_sz</span> <span class="v">_</span> <span class="v">_</span> ?<span class="v">n</span> <span class="v">p</span>] ⇒<br />
+         try (assert (<span class="v">n</span> ≤ 0) by <span class="v">rep_lia</span>; fail 1);<br />
+         try (assert (<span class="v">n</span> &gt; 0) by <span class="v">rep_lia</span>; fail 1);<br />
+         destruct (<span class="d">zlt</span> 0 <span class="v">n</span>);<br />
+         auto <span class="k">with</span> <span class="v">valid_pointer</span><br />
+   <span class="k">end</span><br />
+ <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Extern</span> 1 (<span class="d">malloc_token</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">_</span>) ⇒<br />
+  (simple apply <span class="d">malloc_token_valid_pointer</span>; <span class="v">data_at_valid_aux</span>) : <span class="v">valid_pointer</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Extern</span> 4 (<span class="v">_</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">_</span>) ⇒ <span class="v">malloc_token_data_at_valid_pointer</span> : <span class="v">valid_pointer</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">malloc_token_local_facts</span>:  <span class="k">∀</span> {cs: <span class="r">compspecs</span>} M sh t p,<br />
+      <span class="d">malloc_token</span> <span class="v">M</span> <span class="v">sh</span> <span class="v">t</span> <span class="v">p</span> <span class="nowrap">|--</span> !! (<span class="d">field_compatible</span> <span class="v">t</span> [] <span class="v">p</span> ∧ <span class="d">malloc_compatible</span> (<span class="d">sizeof</span> <span class="v">t</span>) <span class="v">p</span>).<br />
+<span class="k">Proof</span>. intros.<br />
+ unfold <span class="d">malloc_token</span>.<br />
+ <span class="v">normalize</span>. rewrite <span class="d">prop_and</span>.<br />
+ apply <span class="d">andp_right</span>. apply <span class="d">prop_right</span>; auto.<br />
+ apply <span class="d">malloc_token_sz_local_facts</span>.<br />
+<span class="k">Qed</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">malloc_token_local_facts</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">malloc_spec</span> (M:<span class="r">MallocFreeAPD</span>) {cs: <span class="r">compspecs</span>} (t: <span class="t">type</span>) :=<br />
+ DECLARE <span class="d">_malloc</span><br />
+   WITH gv: <span class="d">globals</span><br />
+   PRE [ <span class="d">size_t</span> ]<br />
+       PROP (0 ≤ <span class="d">sizeof</span> <span class="v">t</span> ≤ <span class="d">Ptrofs.max_unsigned</span>;<br />
+                <span class="d">complete_legal_cosu_type</span> <span class="v">t</span> = <span class="c">true</span>;<br />
+                <span class="d">natural_aligned</span> <span class="d">natural_alignment</span> <span class="v">t</span> = <span class="c">true</span>)<br />
+       PARAMS (<span class="d">Vptrofs</span> (<span class="d">Ptrofs.repr</span> (<span class="d">sizeof</span> <span class="v">t</span>))) GLOBALS (<span class="v">gv</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>)<br />
+    POST [ <span class="d">tptr</span> <span class="d">tvoid</span> ] EX p:<span class="v">_</span>,<br />
+       PROP ()<br />
+       LOCAL (<span class="c">temp</span> <span class="d">ret_temp</span> <span class="v">p</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>;<br />
+             <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">p</span> <span class="d">nullval</span> <span class="k">then</span> <span class="d">emp</span><br />
+            <span class="k">else</span> (<span class="d">malloc_token</span> <span class="v">M</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span> × <span class="d">data_at_</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">free_spec</span> (M:<span class="r">MallocFreeAPD</span>)  {cs: <span class="r">compspecs</span>} (t: <span class="t">type</span>) :=<br />
+ DECLARE <span class="d">_free</span><br />
+   WITH p: <span class="t">val</span>, gv: <span class="d">globals</span><br />
+   PRE [ <span class="d">tptr</span> <span class="d">tvoid</span> ]<br />
+       PROP ()<br />
+       PARAMS (<span class="v">p</span>) GLOBALS (<span class="v">gv</span>)<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>;<br />
+              <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">p</span> <span class="d">nullval</span> <span class="k">then</span> <span class="d">emp</span><br />
+              <span class="k">else</span> (<span class="d">malloc_token</span> <span class="v">M</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span> × <span class="d">data_at_</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span>))<br />
+    POST [ <span class="c">Tvoid</span> ]<br />
+       PROP ()<br />
+       LOCAL ()<br />
+       SEP (<span class="d">mem_mgr</span> <span class="v">M</span> <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab181"><sfseg n="17"></sfseg></h2><p><sfseg n="18"></sfseg></p><p><sfseg n="19"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">malloc_spec_sub</span>:<br />
+ <span class="k">∀</span>  (M:<span class="r">MallocFreeAPD</span>) {cs: <span class="r">compspecs</span>} (t: <span class="t">type</span>), <br />
+   <span class="d">funspec_sub</span> (<span class="d">snd</span> (<span class="d">malloc_spec_sz</span> <span class="v">M</span>)) (<span class="d">snd</span> (<span class="d">malloc_spec</span> <span class="v">M</span> <span class="v">t</span>)).<br />
+<span class="k">Proof</span>.<br />
+  <span class="v">do_funspec_sub</span>. rename <span class="v">w</span> <span class="v">into</span> <span class="v">gv</span>. clear <span class="v">H</span>.<br />
+  <span class="v">Exists</span> (<span class="d">sizeof</span> <span class="v">t</span>, <span class="v">gv</span>) <span class="d">emp</span>. simpl; <span class="v">entailer</span>!.<br />
+  intros <span class="v">tau</span> ? ?. <span class="v">Exists</span> (<span class="d">eval_id</span> <span class="d">ret_temp</span> <span class="v">tau</span>).<br />
+  <span class="v">entailer</span>!.<br />
+  <span class="v">if_tac</span>; auto.<br />
+  unfold <span class="d">malloc_token</span>.<br />
+  <span class="v">assert_PROP</span> (<span class="d">field_compatible</span> <span class="v">t</span> [] (<span class="d">eval_id</span> <span class="d">ret_temp</span> <span class="v">tau</span>)).<br />
+  { <span class="v">entailer</span>!.<br />
+    apply <span class="d">malloc_compatible_field_compatible</span>; auto. }<br />
+  <span class="v">entailer</span>!.<br />
+  rewrite <span class="d">memory_block_data_at_</span>; auto.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">free_spec_sub</span>:<br />
+ <span class="k">∀</span> (M:<span class="r">MallocFreeAPD</span>) {cs: <span class="r">compspecs</span>} (t: <span class="t">type</span>), <br />
+   <span class="d">funspec_sub</span> (<span class="d">snd</span> (<span class="d">free_spec_sz</span> <span class="v">M</span>)) (<span class="d">snd</span> (<span class="d">free_spec</span> <span class="v">M</span> <span class="v">t</span>)).<br />
+<span class="k">Proof</span>.<br />
+  <span class="v">do_funspec_sub</span>. destruct <span class="v">w</span> <span class="k">as</span> [<span class="v">p</span> <span class="v">gv</span>]. clear <span class="v">H</span>.<br />
+  <span class="v">Exists</span> (<span class="d">sizeof</span> <span class="v">t</span>, <span class="v">p</span>, <span class="v">gv</span>) <span class="d">emp</span>. simpl; <span class="v">entailer</span>!.<br />
+  <span class="v">if_tac</span>; trivial.<br />
+  <span class="v">sep_apply</span> <span class="d">data_at__memory_block_cancel</span>.<br />
+  unfold <span class="d">malloc_token</span>; <span class="v">entailer</span>!.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="20"></sfseg></p><p><span class="inlinecode">forward_call</span> <span class="inlinecode">(malloc_spec_sub</span> <span class="inlinecode">M</span> <span class="inlinecode">t)</span> <span class="inlinecode">gv</span></p><p><span class="inlinecode">forward_call</span> <span class="inlinecode">(free_spec_sub</span> <span class="inlinecode">M</span> <span class="inlinecode">(Tstruct</span> <span class="inlinecode">_cons</span> <span class="inlinecode">noattr))</span> <span class="inlinecode">(q,</span> <span class="inlinecode">gv)</span></p><p><sfseg n="21"></sfseg></p><p><sfseg n="22"></sfseg></p><h2 class="section" id="lab182"><sfseg n="23"></sfseg></h2></div>
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

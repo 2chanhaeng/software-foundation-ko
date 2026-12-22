@@ -1,0 +1,220 @@
+<chunk chapter="vc/Verif_append2" n="2" of="3">
+<seg id="45" kind="h2">Proof of the <c1>append</c1> function by <c2>wlseg</c2></seg>
+<seg id="46" kind="p">Now, we are ready to reprove the correctness for the C program <c1>append</c1>. This time, we will use <c2>wlseg</c2> to write the loop invariant.</seg>
+<seg id="47" kind="h4">Exercise: 3 stars, standard: (body_append_alter2)</seg>
+<code-context>
+Lemma body_append_alter2: semax_body Vprog Gprog f_append append_spec.
+
+Proof.
+
+start_function.
+
+forward_if. (* if (x == NULL) *)
+
+- (* If-then *)
+
+  rewrite (listrep_null _ x) by auto.
+
+  (* FILL IN HERE *) admit.
+
+- (* If-else *)
+
+  rewrite (listrep_nonnull _ x) by auto.
+
+  Intros h r u.
+
+  forward. (* t = x; *)
+
+  forward. (* u = t -&gt; tail; *)
+</code-context>
+<seg id="48" kind="comment">(* if (x == NULL) *)</seg>
+<seg id="49" kind="comment">(* If-then *)</seg>
+<seg id="50" kind="comment">(* If-else *)</seg>
+<seg id="51" kind="comment">(* u = t -&gt; tail; *)</seg>
+<seg id="52" kind="p">Here, we use <c1>wlseg</c1> to represent a list segment.</seg>
+<code-context>
+  forward_while
+
+    (EX s1a: list val, EX b: val, EX s1c: list val, EX t: val, EX u: val,
+
+       PROP (s1 = s1a ++ b :: s1c)
+
+       LOCAL (temp _x x; temp _t t; temp _u u; temp _y y)
+
+       SEP (wlseg s1a x t;
+
+            data_at Tsh t_list (b, u) t;
+
+            listrep s1c u;
+
+            listrep s2 y))%assert.
+
+ + (* current assertion implies loop invariant *)
+
+   
+</code-context>
+<seg id="53" kind="comment">(* current assertion implies loop invariant *)</seg>
+<seg id="54" kind="p">To derive a loop invariant from the current assertion, the key point is to introduce <c1>wlseg</c1>. You may find <c2>emp_wlseg</c2> helpful here.</seg>
+<code-context>
+  (* FILL IN HERE *) admit.
+
+ + (* loop test is safe to execute *)
+
+     entailer!.
+
+ + (* loop body preserves invariant *)
+
+   
+</code-context>
+<seg id="55" kind="comment">(* loop test is safe to execute *)</seg>
+<seg id="56" kind="comment">(* loop body preserves invariant *)</seg>
+<seg id="57" kind="p">Step forward through the loop body; along the way you'll need to do other transformations on the current assertion, to uncover opportunities to step <c1>forward</c1>. At the end of the loop body, you need to prove that a list segment for <c2>s1a</c2> and a singleton cell for <c3>b</c3> forms a longer list segment, whose contents is <c4>s1a ++ b :: nil</c4>. You may find <c5>singleton_wlseg</c5> and <c6>wlseg_wlseg</c6> useful there.</seg>
+<code-context>
+  (* FILL IN HERE *) admit.
+
+ + (* after the loop *)
+
+   
+</code-context>
+<seg id="58" kind="comment">(* after the loop *)</seg>
+<seg id="59" kind="p">After you symbolicly execute the return command, you need to establish one single linked list with contents <c1>s1a ++ b :: s2</c1> from a list segment for <c2>s1a</c2>, a singleton cell for <c3>b</c3> and another linked list for <c4>s2</c4>. You may find <c5>singleton_wlseg</c5> and <c6>wlseg_list</c6> useful there.</seg>
+<code-context>
+  (* FILL IN HERE *) admit.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="60" kind="h2">The general idea: magic wand as frame</seg>
+<seg id="61" kind="p">Let's review the proof script above. Before the loop, we first derive <c1>wlseg [] x x</c1> from <c2>emp</c2>. After every iteration of the loop body, we merge a piece of singleton list segment <c3>wlseg [b] t u</c3> into it. When exiting the loop, we get <c4>wlseg [s1a] x t</c4> where <c5>s1 = s1a ++ [b]</c5>. Eventually, this list segment is merged with a tail <c6>listrep ([b] ++ s2) t</c6>, which results in <c7>listrep (s1 ++ s2) x</c7>.</seg>
+<seg id="62" kind="p">From where the list segment is introduced in the proof, to where the list segment is eliminated by merging, the C program never modifies the submemory described by that <c1>wlseg</c1> predicate. In separation logic, such a separating conjunct is called a "frame". Thus, the general idea here is to use a wand expression to describe a partial data structure and this wand expression will act as a frame in program verification.</seg>
+<seg id="63" kind="p">In the proof of <c1>body_append_alter2</c1>, we only need four of <c2>wlseg</c2>'s properties: <c3>emp_wlseg</c3>, <c4>singleton_wlseg</c4>, <c5>wlseg_wlseg</c5> and <c6>wlseg_list</c6>. They are used to introduce, merge and eliminate <c7>wlseg</c7> predicates. Here are some general patterns beyond these specific rules.</seg>
+<code-context>
+Lemma wandQ_frame_elim_mpred: ∀ {A: Type} (P Q: A → mpred) (a: A),
+
+  (ALL x : A, P x −∗ Q x) × P a |-- Q a.
+
+Proof.
+
+  intros.
+
+  rewrite → wand_sepcon_adjoint.
+
+  apply (allp_left _ a).
+
+  apply derives_refl.
+
+Qed.
+</code-context>
+<seg id="64" kind="p">"ver" in the name of the next lemma stands for "vertical composition" of wand frames. One wand-frame is nested inside another.</seg>
+<code-context>
+Lemma wandQ_frame_ver_mpred: ∀ {A: Type} (P Q R: A → mpred),
+
+  (ALL x : A, P x −∗ Q x) × (ALL x: A, Q x −∗ R x) |-- ALL x: A, P x −∗ R x.
+
+Proof.
+
+  intros.
+
+  apply allp_right; intro a.
+
+  rewrite → wand_sepcon_adjoint.
+
+  apply (allp_left _ a).
+
+  rewrite &lt;- wand_sepcon_adjoint.
+
+  rewrite sepcon_comm, → wand_sepcon_adjoint.
+
+  apply (allp_left _ a).
+
+  rewrite &lt;- wand_sepcon_adjoint, sepcon_comm.
+
+  apply wand_frame_ver.
+
+Qed.
+</code-context>
+<seg id="65" kind="h2">Case study: list segments for linked list box</seg>
+<seg id="66" kind="p">In the following exercise, you are going to apply the magic-wand-as-frame method on a slightly different data structure.</seg>
+<seg id="67" kind="p">Consider the following C function, <c1>append2</c1>.</seg>
+<seg id="68" kind="pre">struct list * append2 (struct list * x, struct list * y) {
+  struct list **retp, **curp;
+  retp = &amp; x;
+  curp = &amp; x;
+  while ( *curp != NULL ) {
+    curp = &amp; (( *curp ) -&gt; tail);
+  }
+  *curp = y;
+  return *retp;
+}</seg>
+<seg id="69" kind="p">In comparison, this is <c1>append</c1>.</seg>
+<seg id="70" kind="pre">struct list *append (struct list *x, struct list *y) {
+  struct list *t, *u;
+  if (x==NULL)
+    return y;
+  else {
+    t = x;
+    u = t-&gt;tail;
+    while (u!=NULL) {
+      t = u;
+      u = t-&gt;tail;
+    }
+    t-&gt;tail = y;
+    return x;
+  }
+}</seg>
+<seg id="71" kind="p">In <c1>append</c1>, <c2>u</c2> always equals <c3>t → tail</c3> after every iteration. When exiting the loop, the value of <c4>u</c4> is always null; that is not important. More important is the address from whence the null value is loaded. A new value will be stored into that location in memory. The program variable <c5>t</c5> is used to remember that address.</seg>
+<seg id="72" kind="p">The C function <c1>append2</c1> implements linked-list append in an alternative way. In this function, <c2>curp</c2>'s value is not an address in the linked list. Instead, it records where a linked list address is stored in memory. Specifically, when <c3>curp</c3> points the head pointer <c4>x</c4>, the value of <c5>curp</c5> is the address of <c6>x</c6>. When <c7>curp</c7> points to some intermediate linked list node, the value of <c8>curp</c8> is the predecessor node's <c9>tail</c9> field address. Using this implementation, we do not need to test whether <c10>x</c10> is null in the beginning.</seg>
+<seg id="73" kind="p">The following separation logic predicate defines this data structure.</seg>
+<code-context>
+Definition t_list_box := tptr t_list.
+
+Definition listboxrep (contents: list val) (x: val) :=
+
+  EX y: val, data_at Tsh t_list_box y x × listrep contents x.
+
+Definition lbseg (contents: list val) (x y: val) :=
+
+  ALL tail: list val, listboxrep tail y −∗ listboxrep (contents ++ tail) x.
+</code-context>
+<seg id="74" kind="p">Previously, we have shown that we can introduce, eliminate and merge wand expressions by proving <c1>emp_wlseg</c1>, <c2>singleton_wlseg</c2>, <c3>wlseg_list</c3> and <c4>wlseg_wlseg</c4>. Now, your task is to prove <c5>lbseg</c5>'s properties. Hint: proving <c6>wlseg</c6>'s properties and proving <c7>lbseg</c7>'s properties should be very similar.</seg>
+<seg id="75" kind="h4">Exercise: 1 star, standard: (emp_lbseg)</seg>
+<seg id="76" kind="p">Introducing a wand expression, <c1>lbseg</c1>, from <c2>emp</c2>.</seg>
+<code-context>
+Lemma emp_lbseg: ∀ (x: val),
+
+  emp |-- lbseg [] x x.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="77" kind="h4">Exercise: 2 stars, standard: (lbseg_lbseg)</seg>
+<seg id="78" kind="p">Merging two wand expressions.</seg>
+<code-context>
+Lemma lbseg_lbseg: ∀ (s1 s2: list val) (x y z: val),
+
+  lbseg s2 y z × lbseg s1 x y |-- lbseg (s1 ++ s2) x z.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="79" kind="h4">Exercise: 2 stars, standard: (listbox_lbseg)</seg>
+<seg id="80" kind="p">Eliminating a wand expression.</seg>
+<code-context>
+Lemma listbox_lbseg: ∀ (s1 s2: list val) (x y: val),
+
+  lbseg s1 x y × listboxrep s2 y |-- listboxrep (s1 ++ s2) x.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

@@ -1,0 +1,350 @@
+<chunk chapter="qc/Typeclasses" n="4" of="7">
+<seg id="124" kind="h1">Typeclasses and Proofs</seg>
+<seg id="125" kind="p">Since programs and proofs in Rocq are fundamentally made from the same stuff, the mechanisms of typeclasses extend smoothly to situations where classes contain not only data and functions but also proofs.</seg>
+<seg id="126" kind="p">This is a big topic -- too big for a basic tutorial -- but let's take a quick look at a few things.</seg>
+<seg id="127" kind="h2">Propositional Typeclass Members</seg>
+<seg id="128" kind="p">The <c1>Eq</c1> typeclass defines a single overloaded function that tests for equality between two elements of some type. We can extend this to a subclass that also comes with a proof that the given equality tester is correct, in the sense that, whenever it returns <c2>true</c2>, the two values are actually equal in the propositional sense (and vice versa).</seg>
+<code-context>
+Class EqDec (A : Type) {H : Eq A} :=
+
+  {
+
+    eqb_eq : ∀ x y, x =? y = true ↔ x = y
+
+  }.
+</code-context>
+<seg id="129" kind="p">To build an instance of <c1>EqDec</c1>, we must now supply an appropriate proof.</seg>
+<code-context>
+#[export] Instance eqdecNat : EqDec nat :=
+
+  {
+
+    eqb_eq := Nat.eqb_eq
+
+  }.
+</code-context>
+<seg id="130" kind="p">If we do not happen to have an appropriate proof already in the environment, we can simply omit it. Rocq will enter proof mode and ask the user to use tactics to construct inhabitants for the fields.</seg>
+<code-context>
+#[export] Instance eqdecBool' : EqDec bool.
+
+Proof.
+
+  constructor.
+
+  intros x y. destruct x; destruct y; simpl; unfold iff; auto.
+
+Defined.
+</code-context>
+<seg id="131" kind="p">Given a typeclass with propositional members, we can use these members in proving things involving this typeclass.</seg>
+<seg id="132" kind="p">Here, for example, is a quick (and somewhat contrived) example of a proof of a property that holds for arbitrary values from the <c1>EqDec</c1> class...</seg>
+<code-context>
+Lemma eqb_fact `{EqDec A} : ∀ (x y z : A),
+
+  x =? y = true → y =? z = true → x = z.
+
+Proof.
+
+  intros x y z Exy Eyz.
+
+  rewrite eqb_eq in Exy.
+
+  rewrite eqb_eq in Eyz.
+
+  subst. reflexivity. Qed.
+</code-context>
+<seg id="133" kind="p">There is much more to say about how typeclasses can be used (and how they should not be used) to support large-scale proofs in Rocq. See the suggested readings below.</seg>
+<seg id="134" kind="h2">Substructures</seg>
+<seg id="135" kind="p">Naturally, it is also possible to have typeclass instances as members of other typeclasses: these are called <i>substructures</i>. Here is an example adapted from the Rocq Reference Manual.</seg>
+<code-context>
+From Stdlib Require Import Relations.Relation_Definitions.
+
+Class Reflexive (A : Type) (R : relation A) :=
+
+  {
+
+    reflexivity : ∀ x, R x x
+
+  }.
+
+Class Transitive (A : Type) (R : relation A) :=
+
+  {
+
+    transitivity : ∀ x y z, R x y → R y z → R x z
+
+  }.
+
+Generalizable Variables z w R.
+
+Lemma trans3 : ∀ `{Transitive A R},
+
+    `{R x y → R y z → R z w → R x w}.
+
+Proof.
+
+  intros.
+
+  apply (transitivity x z w). apply (transitivity x y z).
+
+  assumption. assumption. assumption. Defined.
+
+Class PreOrder (A : Type) (R : relation A) :=
+
+  { PreOrder_Reflexive :: Reflexive A R ;
+
+    PreOrder_Transitive :: Transitive A R }.
+</code-context>
+<seg id="136" kind="p">The syntax <c1>:&gt;</c1> indicates that each <c2>PreOrder</c2> can be seen as a <c3>Reflexive</c3> and <c4>Transitive</c4> relation, so that, any time a reflexive relation is needed, a preorder can be used instead.</seg>
+<code-context>
+Lemma trans3_pre : ∀ `{PreOrder A R},
+
+    `{R x y → R y z → R z w → R x w}.
+
+Proof. intros. eapply trans3; eassumption. Defined.
+</code-context>
+<seg id="137" kind="h1">Some Useful Typeclasses</seg>
+<seg id="138" kind="p">The <c1>ssreflect</c1> library defines what it means for a proposition <c2>P</c2> to be decidable like this...</seg>
+<code-context>
+Require Import ssreflect ssrbool.
+
+Print decidable.
+
+(* ==&gt;
+
+     decidable = fun P : Prop =&gt; {P} + {~ P}
+
+*)
+</code-context>
+<seg id="139" kind="comment">(* ==&gt;
+
+     decidable = fun P : Prop =&gt; {P} + {~ P}
+
+*)</seg>
+<seg id="140" kind="p">... where <c1>{P} + {~ P}</c1> is an "informative disjunction" of <c2>P</c2> and <c3>¬P</c3>.</seg>
+<seg id="141" kind="p">It is easy to wrap this in a typeclass of "decidable propositions":</seg>
+<code-context>
+Class Dec (P : Prop) : Type :=
+
+  {
+
+    dec : decidable P
+
+  }.
+</code-context>
+<seg id="142" kind="p">We can now create instances encoding the information that propositions of various forms are decidable. For example, the proposition <c1>x = y</c1> is decidable (for any specific <c2>x</c2> and <c3>y</c3>), assuming that <c4>x</c4> and <c5>y</c5> belong to a type with an <c6>EqDec</c6> instance.</seg>
+<code-context>
+#[export] Instance EqDec__Dec {A} `{H : EqDec A} (x y : A) : Dec (x = y).
+
+Proof.
+
+  constructor.
+
+  unfold decidable.
+
+  destruct (x =? y) eqn:E.
+
+  - left. rewrite &lt;- eqb_eq. assumption.
+
+  - right. intros C. rewrite &lt;- eqb_eq in C. rewrite E in C. inversion C.
+
+Defined.
+</code-context>
+<seg id="143" kind="p">Similarly, we can lift decidability through logical operators like conjunction:</seg>
+<code-context>
+#[export] Instance Dec_conj {P Q} {H : Dec P} {I : Dec Q} : Dec (P ∧ Q).
+
+Proof.
+
+  constructor. unfold decidable.
+
+  destruct H as [D]; destruct D;
+
+    destruct I as [D]; destruct D; auto;
+
+      right; intro; destruct H; contradiction.
+
+Defined.
+</code-context>
+<seg id="145" kind="p">Give instance declarations showing that, if <c1>P</c1> and <c2>Q</c2> are decidable propositions, then so are <c3>¬P</c3> and <c4>P∨Q</c4>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="147" kind="p">The following function converts a list into a proposition claiming that every element of that list satiesfies some proposition <c1>P</c1>:</seg>
+<code-context>
+Fixpoint All {T : Type} (P : T → Prop) (l : list T) : Prop :=
+
+  match l with
+
+  | [] ⇒ True
+
+  | x :: l' ⇒ P x ∧ All P l'
+
+  end.
+</code-context>
+<seg id="148" kind="p">Create an instance of <c1>Dec</c1> for <c2>All P l</c2>, given that <c3>P a</c3> is decidable for every <c4>a</c4>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="149" kind="p">One reason for doing all this is that it makes it easy to move back and forth between the boolean and propositional worlds, whenever we know we are dealing with decidable propositions.</seg>
+<seg id="150" kind="p">In particular, we can define a notation <c1>P?</c1> that converts a decidable proposition <c2>P</c2> into a boolean expression.</seg>
+<code-context>
+Notation "P '?'" :=
+
+  (match (@dec P _) with
+
+   | left _ ⇒ true
+
+   | right _ ⇒ false
+
+   end)
+
+  (at level 100).
+</code-context>
+<seg id="151" kind="p">Now we don't need to remember that, for example, the test for equality on numbers is called <c1>eqb</c1>, because instead of this...</seg>
+<code-context>
+Definition silly_fun1 (x y z : nat) :=
+
+  if andb (x =? y) (andb (y =? z) (x =? z))
+
+  then "all equal"
+
+  else "not all equal".
+</code-context>
+<seg id="152" kind="p">... we can just write this:</seg>
+<code-context>
+Definition silly_fun2 (x y z : nat) :=
+
+  if (x = y ∧ y = z ∧ x = z)?
+
+  then "all equal"
+
+  else "not all equal".
+</code-context>
+<seg id="153" kind="p">In Haskell, one place typeclasses are used very heavily is with the <c1>Monad</c1> typeclass, especially in conjunction with Haskell's "<c2>do</c2> notation" for monadic actions.</seg>
+<seg id="154" kind="p">Monads are an extremely powerful tool for organizing and streamlining code in a wide range of situations where computations can be thought of as yielding a result along with some kind of "effect." Examples of possible effects include</seg>
+<seg id="155" kind="p">input / output</seg>
+<seg id="156" kind="p">state mutation</seg>
+<seg id="157" kind="p">failure</seg>
+<seg id="158" kind="p">nondeterminism</seg>
+<seg id="159" kind="p">randomness</seg>
+<seg id="160" kind="p">etc.</seg>
+<seg id="161" kind="p">There are many good tutorials on the web about monadic programming in Haskell. Readers who have never seen monads before may want to refer to one of these to fully understand the examples here.</seg>
+<seg id="162" kind="p">In Rocq, monads are also heavily used, but the fact that typeclasses are a relatively recent addition to Rocq, together with the fact that Rocq's <c1>Notation</c1> extension mechanism allows users to define their own variants of <c2>do</c2> notation for specific situations where a monadic style is useful, have led to a proliferation of definitions of monads: most older projects simply define their own monads and monadic notations -- sometimes typeclass-based, often not -- while newer projects use one of several generic libraries for monads. Our current favorite (as of Summer 2017) is the monad typeclasses in Gregory Malecha's <c3>ext-lib</c3> package:</seg>
+<seg id="163" kind="p"><a1>https://github.com/coq-community/coq-ext-lib/blob/master/theories/Structures/Monad.v</a1></seg>
+<seg id="164" kind="p">Once the <c1>ext-lib</c1> package is installed (e.g., via OPAM), we can write:</seg>
+<code-context>
+Require Export ExtLib.Structures.Monads.
+
+Export MonadNotation.
+
+Open Scope monad_scope.
+</code-context>
+<seg id="165" kind="p">The main definition provided by this library is the following typeclass: <br/> <c1>Class Monad (M : Type → Type) : Type := { ret : ∀ {T : Type}, T → M T ; bind : ∀ {T U : Type}, M T → (T → M U) → M U }.</c1> That is, a type family <c2>M</c2> is an instance of the <c3>Monad</c3> class if we can define functions <c4>ret</c4> and <c5>bind</c5> of the appropriate types. (If you <c6>Print</c6> the actual definition, you'll see something more complicated, involving <c7>Polymorphic Record bla bla</c7>... The <c8>Polymorphic</c8> part refers to Rocq's "universe polymorphism," which does not concern us here.)</seg>
+<seg id="166" kind="p">For example, we can define a monad instance for <c1>option</c1> like this:</seg>
+<code-context>
+#[export] Instance optionMonad : Monad option :=
+
+  {
+
+    ret T x :=
+
+      Some x ;
+
+    bind T U m f :=
+
+      match m with
+
+        None ⇒ None
+
+      | Some x ⇒ f x
+
+      end
+
+  }.
+</code-context>
+<seg id="167" kind="p">The other nice thing we get from the <c1>Monad</c1> library is lightweight notation for bind: Instead of <br/> <c2>bind m1 (fun x ⇒ m2),</c2> we can write <br/> <c3>x &lt;- m1 ;; m2.</c3> Or, if the result from <c4>m1</c4> is not needed in <c5>m2</c5>, then instead of <br/> <c6>bind m1 (fun _ ⇒ m2),</c6>we can write <br/> <c7>m1 ;; m2.</c7></seg>
+<seg id="168" kind="p">This allows us to write functions involving "option plumbing" very compactly.</seg>
+<seg id="169" kind="p">For example, suppose we have a function that looks up the <c1>n</c1>th element of a list, returning <c2>None</c2> if the list contains less than <c3>n</c3> elements.</seg>
+<code-context>
+Fixpoint nth_opt {A : Type} (n : nat) (l : list A) : option A :=
+
+  match l with
+
+    [] ⇒ None
+
+  | h::t ⇒ if n =? 0 then Some h else nth_opt (n-1) t
+
+  end.
+</code-context>
+<seg id="170" kind="p">We can write a function that sums the first three elements of a list (returning <c1>None</c1> if the list is too short) like this:</seg>
+<code-context>
+Definition sum3 (l : list nat) : option nat :=
+
+  x0 &lt;- nth_opt 0 l ;;
+
+  x1 &lt;- nth_opt 1 l ;;
+
+  x2 &lt;- nth_opt 2 l ;;
+
+  ret (x0 + x1 + x2).
+</code-context>
+<seg id="171" kind="p">One final convenience for programming with monads is a collection of operators for "lifting" functions on ordinary values to functions on monadic computations. <c1>ExtLib</c1> defines three -- one for unary functions, one for binary, and one for ternary. The definitions (slightly simplified) look like this:</seg>
+<code-context>
+Definition liftM
+
+            {m : Type → Type}
+
+            {M : Monad m}
+
+            {T U : Type} (f : T → U)
+
+          : m T → m U :=
+
+  fun x ⇒ bind x (fun x ⇒ ret (f x)).
+
+Definition liftM2
+
+            {m : Type → Type}
+
+            {M : Monad m}
+
+            {T U V : Type} (f : T → U → V)
+
+          : m T → m U → m V :=
+
+    fun x y ⇒ bind x (fun x ⇒ liftM (f x) y).
+
+Definition liftM3
+
+            {m : Type → Type}
+
+            {M : Monad m}
+
+            {T U V W : Type} (f : T → U → V → W)
+
+          : m T → m U → m V → m W :=
+
+    fun x y z ⇒ bind x (fun x ⇒ liftM2 (f x) y z).
+</code-context>
+<seg id="172" kind="p">For example, suppose we have two <c1>option nat</c1>s and we would like to calculate their sum (unless one of them is <c2>None</c2>, in which case we want <c3>None</c3>). Instead of this...</seg>
+<code-context>
+Definition sum3opt (n1 n2 : option nat) :=
+
+  x1 &lt;- n1 ;;
+
+  x2 &lt;- n2 ;;
+
+  ret (x1 + x2).
+</code-context>
+<seg id="173" kind="p">...we can use <c1>liftM2</c1> to write it more compactly:</seg>
+<code-context>
+Definition sum3opt' (n1 n2 : option nat) :=
+
+  liftM2 plus n1 n2.
+</code-context>
+<seg id="174" kind="p">The <c1>/examples</c1> directory in the <c2>ext-lib</c2> Github repository (<a3>https://github.com/coq-community/coq-ext-lib/blob/master/</a3>)includes some further examples of using monads in Rocq.</seg>
+</chunk>

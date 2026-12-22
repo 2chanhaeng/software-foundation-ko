@@ -1,0 +1,336 @@
+<chunk chapter="slf/Arrays" n="3" of="6">
+<seg id="45" kind="h2">Derived Segment-Based Specifications for Array Operations</seg>
+<seg id="46" kind="p">For reasoning about programs that operate over array segments, such as <c1>quicksort</c1>, it is convenient to specify the functions <c2>make</c2>, <c3>length</c3>, <c4>get</c4> and <c5>set</c5> exclusively in terms of <c6>hheader</c6> and <c7>hseg</c7>. The lemma <c8>triple_array_length_header</c8>, already stated earlier, specifies <c9>length</c9> in terms of <c10>hheader</c10>. For the other operations, we consider the following derived specifications.</seg>
+<code-context>
+ Parameter triple_array_make_hseg : ∀ n v,
+
+  n ≥ 0 →
+
+  triple (val_array_make n v)
+
+    \[]
+
+    (funloc p ⇒ hheader (abs n) p \* hseg (LibList.make (abs n) v) p 0).
+
+Parameter triple_array_get_hseg : ∀ L p i j,
+
+  0 ≤ i - j &lt; length L →
+
+  triple (val_array_get p i)
+
+    (hseg L p j)
+
+    (fun r ⇒ \[r = LibList.nth (abs (i-j)) L] \* hseg L p j).
+
+Parameter triple_array_set_hseg : ∀ L p i j v,
+
+  0 ≤ i - j &lt; length L →
+
+  triple (val_array_set p i v)
+
+    (hseg L p j)
+
+    (fun _ ⇒ hseg (LibList.update (abs (i-j)) v L) p j).
+</code-context>
+<seg id="47" kind="h2">Verification of the Safety of QuickSort</seg>
+<code-context>
+Module QuickSort.
+
+Export NotationForVariables.
+</code-context>
+<seg id="48" kind="p">Let us illustrate the benefits of these segment-based specifications by reasoning about the divide-and-conquer <c1>quicksort</c1> function. For simplicity, let us consider an array that stores integer values. The implementation of quicksort is standard, using an auxiliary <c2>pivot</c2> function. The operation <c3>pivot p i n</c3> processes the segment of array <c4>p</c4> that starts at index <c5>i</c5> and is made of <c6>n</c6> elements. It first chooses an arbitrary element from that segment as pivot. It then reorders the elements from the segment, separating the values less than or equal to the pivot value from the values greater than the pivot value. It returns the index at which the pivot value ends up being stored in the segment. <c7>let pivot p i n = ... (* pivot modifies an array p, and returns the index j of a pivot value x, with j in the range i ≤ j &lt; i+n, such that elements in the range i .. j-1 are smaller than or equal to x, and elements in the range j+1 .. i+n-1 are greater than x. *) (* quicksort sorts an array p on the range of indices i .. i+n-1. *) let rec quicksort p i n = if n &gt; 1 then begin let j = pivot p i n in let n1 = j - i in quicksort p i n1; quicksort p (j+1) (n-n1-1) end</c7></seg>
+<seg id="49" kind="p">As a warm-up before establishing the full functional correctness of <c1>quicksort</c1>, we begin by establishing its safety and termination. The core of this argument is proving that every array access is valid, through the use of array-segment specifications. The safety proof captures the essence of the ownership reasoning at play, including the framing process over recursive calls. In the "More Details" section, we generalize the proof to show that <c2>quicksort</c2> also correctly sorts its input array.</seg>
+<seg id="50" kind="p">First, <c1>pivot</c1>.</seg>
+<seg id="51" kind="p">Its safety specification asserts that <c1>pivot p i n</c1> operates on a range of size <c2>n</c2>, starting at index <c3>i</c3> of the array <c4>p</c4>. This range is described in the precondition by a list <c5>L</c5>, and in the postcondition by a list <c6>L'</c6>. This list <c7>L'</c7> decomposes as <c8>L1 ++ x :: L2</c8>, where <c9>x</c9> denotes the pivot value.</seg>
+<seg id="52" kind="p">In the full correctness proof, we will further assert that <c1>L1</c1> contains only values smaller than <c2>x</c2> and <c3>L2</c3> only values at least as large as <c4>x</c4>, but for establishing safety these assertions are not needed.</seg>
+<code-context>
+Parameter val_pivot : val.
+
+Parameter triple_pivot_safety : ∀ p i n L,
+
+  n = length L →
+
+  n ≥ 1 →
+
+  triple (val_pivot p i n)
+
+    (hseg L p i)
+
+    (fun r ⇒ \∃ (j:int), \[r = val_int j] \*
+
+              \∃ (x:int) (L' L1 L2:list val), hseg L' p i \* \[
+
+                  length L' = length L
+
+               ∧ L' = L1 ++ val_int x :: L2
+
+               ∧ j - i = length L1 ]).
+</code-context>
+<seg id="53" kind="p">Now, the recursive function <c1>quicksort p i n</c1> sorts an segment of length <c2>n</c2>, starting at index <c3>i</c3>, in the array <c4>p</c4>.</seg>
+<code-context>
+Definition val_quicksort : val :=
+
+  &lt;{ fix 'f 'p 'i 'n ⇒
+
+       let 'b = 'n &gt; 1 in
+
+       if 'b then
+
+         let 'j = val_pivot 'p 'i 'n in
+
+         let 'n1 = 'j - 'i in
+
+         'f 'p 'i 'n1;
+
+         let 'i2 = 'j + 1 in
+
+         let 'n3 = 'n - 'n1 in
+
+         let 'n2 = 'n3 - 1 in
+
+         'f 'p 'i2 'n2
+
+       end }&gt;.
+</code-context>
+<seg id="55" kind="p">Prove that <c1>quicksort</c1> operates on the targeted array segment without interfering with the other cells of the array. This property is captured by the specification shown below. Hint: use <c2>xapp triple_pivot_safety</c2> to reason about the call to <c3>pivot</c3>.</seg>
+<code-context>
+Lemma triple_quicksort_safety : ∀ p i n L,
+
+  n = length L →
+
+  i ≥ 0 →
+
+  triple (val_quicksort p i n)
+
+    (hseg L p i)
+
+    (fun _ ⇒ \∃ L', \[length L' = length L] \* hseg L' p i).
+
+Proof using.
+
+  introv Hn Hi. gen i L. induction_wf IH: (downto 0) n. intros.
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="57" kind="h1">More Details</seg>
+<seg id="58" kind="h2">Formalization of Sorted Lists</seg>
+<code-context>
+Section SortedLists.
+</code-context>
+<seg id="59" kind="p">To refine the above safety proof into a functional correctness proof, we first need to formalize the notations of permutation and sortedness.</seg>
+<seg id="60" kind="p">The predicate <c1>permut L L'</c1> asserts that <c2>L'</c2> is a permutation of <c3>L</c3>.</seg>
+<code-context>
+Inductive permut (A:Type) : list A → list A → Prop :=
+
+  | permut_mid : ∀ L1 L2 L3 L4,
+
+      permut (L1 ++ L2 ++ L3 ++ L4) (L1 ++ L3 ++ L2 ++ L4)
+
+  | permut_trans : ∀ L3 L1 L2,
+
+      permut L1 L2 →
+
+      permut L2 L3 →
+
+      permut L1 L3.
+</code-context>
+<seg id="61" kind="p">The predicate <c1>permut</c1> is reflexive and symmetric.</seg>
+<code-context>
+Lemma permut_refl : ∀ A (L:list A),
+
+  permut L L.
+
+Proof using. intros. applys permut_mid (@nil A) (@nil A) (@nil A) L. Qed.
+
+Lemma permut_sym : ∀ A (L1 L2: list A),
+
+  permut L1 L2 →
+
+  permut L2 L1.
+
+Proof using.
+
+  introv M. induction M.
+
+  { applys* permut_mid. }
+
+  { applys* permut_trans IHM2. }
+
+Qed.
+
+#[local] Hint Resolve permut_refl.
+</code-context>
+<seg id="62" kind="p">If <c1>L'</c1> is a permutation of <c2>L</c2>, then it has the same length as <c3>L</c3>.</seg>
+<code-context>
+Lemma permut_length : ∀ A (L L':list A),
+
+  permut L L' →
+
+  length L = length L'.
+
+Proof using. introv M. induction M; rew_list in *; try math. Qed.
+</code-context>
+<seg id="63" kind="p">If <c1>L1'</c1> is a permutation of <c2>L1</c2> and <c3>L2'</c3> is a permutation of <c4>L2</c4>, then <c5>L1' ++ L2'</c5> is a permutation of <c6>L1 ++ L2</c6>.</seg>
+<code-context>
+Lemma permut_app : ∀ A (L1 L2 L1' L2':list A),
+
+  permut L1 L1' →
+
+  permut L2 L2' →
+
+  permut (L1 ++ L2) (L1' ++ L2').
+
+Proof using.
+
+  introv M1 M2. applys permut_trans (L1' ++ L2).
+
+  { clear M2. induction M1.
+
+    { rew_list. applys permut_mid. }
+
+    { applys* permut_trans IHM1_2. } }
+
+  { clear M1. induction M2.
+
+    { repeat rewrite &lt;- (app_assoc L1'). applys permut_mid. }
+
+    { applys* permut_trans IHM2_2. } }
+
+Qed.
+</code-context>
+<seg id="64" kind="p">Useful corollaries for <c1>cons</c1> and <c2>last</c2>:</seg>
+<code-context>
+Lemma permut_cons : ∀ A (x:A) L1 L1',
+
+  permut L1 L1' →
+
+  permut (x :: L1) (x :: L1').
+
+Proof using. intros. applys* permut_app (x::nil) L1 (x::nil) L1'. Qed.
+
+Lemma permut_last : ∀ A (x:A) L1 L1',
+
+  permut L1 L1' →
+
+  permut (L1 &amp; x) (L1' &amp; x).
+
+Proof using. intros. applys* permut_app L1 (x::nil) L1' (x::nil). Qed.
+</code-context>
+<seg id="65" kind="p">Swapping of consecutive elements or moving the first element to the last position yield valid permutations.</seg>
+<code-context>
+Lemma permut_swap_first_two : ∀ A (x y : A) (L:list A),
+
+  permut (x :: y :: L) (y :: x :: L).
+
+Proof using.
+
+  intros. applys permut_mid (@nil A) (x::nil) (y::nil) L.
+
+Qed.
+
+Lemma permut_swap_first_last : ∀ A (x : A) (L:list A),
+
+  permut (x::L) (L&amp;x).
+
+Proof using.
+
+  intros. applys_eq (&gt;&gt; permut_mid (@nil A) (x::nil) L (@nil A)). rew_list*.
+
+Qed.
+</code-context>
+<seg id="66" kind="p">If a property <c1>P</c1> holds for all elements of a list <c2>L</c2>, it also holds for all the elements of any permutation of <c3>L</c3>.</seg>
+<code-context>
+Lemma permut_Forall : ∀ A (P:A→Prop) L L',
+
+  Forall P L →
+
+  permut L L' →
+
+  Forall P L'.
+
+Proof using.
+
+  introv N M. gen N. induction M; intros; auto.
+
+  { repeat rewrite Forall_app_eq in *. autos*. }
+
+Qed.
+</code-context>
+<seg id="67" kind="p">The predicate <c1>sorted L</c1> asserts that <c2>L</c2> is a sorted list of integers.</seg>
+<code-context>
+Inductive sorted : list int → Prop :=
+
+  | sorted_nil :
+
+     sorted nil
+
+  | sorted_one : ∀ x,
+
+     sorted (x :: nil)
+
+  | sorted_cons : ∀ x y L,
+
+     x ≤ y →
+
+     sorted (y :: L) →
+
+     sorted (x :: y :: L).
+</code-context>
+<seg id="68" kind="p">The proposition <c1>list_of_gt x L</c1> asserts that all elements in <c2>L</c2> are greater than <c3>x</c3>. Symmetrically, the proposition <c4>list_of_le x L</c4> asserts that all elements in <c5>L</c5> is no greater than <c6>x</c6>.</seg>
+<code-context>
+Definition list_of_gt (x:int) (L:list int) : Prop :=
+
+  Forall (fun y ⇒ y &gt; x) L.
+
+Definition list_of_le (x:int) (L:list int) : Prop :=
+
+  Forall (fun y ⇒ y ≤ x) L.
+</code-context>
+<seg id="69" kind="p">Two key lemmas for verifying sorting algorithms are stated below.</seg>
+<seg id="70" kind="p">First, if <c1>L</c1> is sorted, then adding an element <c2>x</c2> no greater than elements in <c3>L</c3> to the front of <c4>L</c4> yields a sorted list.</seg>
+<code-context>
+Lemma sorted_cons_gt : ∀ x L,
+
+  list_of_gt x L →
+
+  sorted L →
+
+  sorted (x :: L).
+
+Proof using.
+
+  introv N M. destruct L as [|].
+
+  { applys sorted_one. }
+
+  { lets (Hv&amp;_): Forall_cons_inv N. applys* sorted_cons. math. }
+
+Qed.
+</code-context>
+<seg id="71" kind="p">Second, if <c1>L1</c1> is a sorted list, <c2>x</c2> is no less than the elements in <c3>L1</c3>, and <c4>x::L2</c4> is a sorted list, then <c5>L1 ++ x :: L2</c5> is sorted.</seg>
+<code-context>
+Lemma sorted_app_le : ∀ x L1 L2,
+
+  list_of_le x L1 →
+
+  sorted L1 →
+
+  sorted (x :: L2) →
+
+  sorted (L1 ++ x :: L2).
+
+Proof using.
+
+  introv N M1 M2. induction M1; rew_list in *. { auto. }
+
+  { lets (Hv&amp;_): Forall_cons_inv N. applys* sorted_cons. }
+
+  { lets (_&amp;N'): Forall_cons_inv N. applys* sorted_cons. }
+
+Qed.
+
+End SortedLists.
+</code-context>
+</chunk>

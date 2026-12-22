@@ -1,0 +1,302 @@
+<chunk chapter="vfa/Selection" n="1" of="2">
+<seg id="1" kind="subtitle">Selection Sort</seg>
+<seg id="2" kind="p">If you don't recall selection sort or haven't seen it in a while, see Wikipedia or read any standard textbook; some suggestions can be found in <c1>Sort</c1>.</seg>
+<seg id="3" kind="p">The specification for sorting algorithms we developed in <c1>Sort</c1> can also be used to verify selection sort. The selection-sort program itself is interesting, because writing it in Coq will cause us to explore a new technique for convincing Coq that a function terminates.</seg>
+<seg id="4" kind="p">A couple of notes on efficiency:</seg>
+<seg id="5" kind="p">Selection sort, like insertion sort, runs in quadratic time. But selection sort typically makes many more comparisons than insertion sort, so insertion sort is usually preferable for sorting small inputs. Selection sort can beat insertion sort if the cost of swapping elements is vastly higher than the cost of comparing them, but that doesn't apply to functional lists.</seg>
+<seg id="6" kind="p">What you should really never use is bubble sort. "Bubble sort would be the wrong way to go." Everybody should know that! See this video for a definitive statement: <a1>https://www.youtube.com/watch?v=k4RRi_ntQc8&amp;t=34</a1></seg>
+<seg id="7" kind="h1">The Selection-Sort Program</seg>
+<seg id="8" kind="p">Selection sort on lists is more challenging to code in Coq than insertion sort was. First, we write a helper function to select the smallest element.</seg>
+<code-context>
+(* select x l is (y, l'), where y is the smallest element
+
+   of x :: l, and l' is all the remaining elements of x :: l. *)
+
+Fixpoint select (x: nat) (l: list nat) : nat × list nat :=
+
+  match l with
+
+  | [] ⇒ (x, [])
+
+  | h :: t ⇒
+
+    if x &lt;=? h
+
+    then let (j, l') := select x t
+
+         in (j, h :: l')
+
+    else let (j, l') := select h t
+
+         in (j, x :: l')
+
+  end.
+</code-context>
+<seg id="9" kind="comment">(* select x l is (y, l'), where y is the smallest element
+
+   of x :: l, and l' is all the remaining elements of x :: l. *)</seg>
+<seg id="10" kind="p">Selection sort should repeatedly extract the smallest element and make a list of the results. But the following attempted definition fails:</seg>
+<code-context>
+Fail Fixpoint selsort (l : list nat) : list nat :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | x :: r ⇒ let (y, r') := select x r
+
+            in y :: selsort r'
+
+  end.
+</code-context>
+<seg id="11" kind="p">Coq rejects <c1>selsort</c1> because it doesn't satisfy Coq's requirements for termination. The problem is that the recursive call in <c2>selsort</c2> is not <i>structurally decreasing</i>: the argument <c3>r'</c3> at the call site is not known to be a smaller part of the original input <c4>l</c4>. Indeed, <c5>select</c5> might not return such a list. For example, <c6>select 1 [0; 2]</c6> is <c7>(0, [1; 2])</c7>, but <c8>[1; 2]</c8> is not a part of <c9>[0; 2]</c9>.</seg>
+<seg id="12" kind="p">There are several ways to fix this problem. One programming pattern is to provide <i>fuel</i>: an extra argument that has no use in the algorithm except to bound the amount of recursion. The <c1>n</c1> argument, below, is the fuel. When it reaches <c2>0</c2>, the recursion terminates.</seg>
+<code-context>
+Fixpoint selsort (l : list nat) (n : nat) : list nat :=
+
+  match l, n with
+
+  | _, O ⇒ []  (* ran out of fuel *)
+
+  | [], _ ⇒ []
+
+  | x :: r, S n' ⇒ let (y, r') := select x r
+
+                  in y :: selsort r' n'
+
+end.
+</code-context>
+<seg id="13" kind="comment">(* ran out of fuel *)</seg>
+<seg id="14" kind="p">If fuel runs out, we get the wrong output.</seg>
+<code-context>
+Example out_of_fuel: selsort [3;1;4;1;5] 3 ≠ [1;1;3;4;5].
+
+Proof.
+
+  simpl. intro. discriminate.
+
+Qed.
+</code-context>
+<seg id="15" kind="p">Extra fuel isn't a problem though.</seg>
+<code-context>
+Example extra_fuel: selsort [3;1;4;1;5] 10 = [1;1;3;4;5].
+
+Proof.
+
+  simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="16" kind="p">The exact amount of fuel needed is the length of the input list. So that's how we define <c1>selection_sort</c1>:</seg>
+<code-context>
+Definition selection_sort (l : list nat) : list nat :=
+
+  selsort l (length l).
+
+Example sort_pi :
+
+  selection_sort [3;1;4;1;5;9;2;6;5;3;5] = [1;1;2;3;3;4;5;5;5;6;9].
+
+Proof.
+
+  unfold selection_sort.
+
+  simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="17" kind="h1">Proof of Correctness</seg>
+<seg id="18" kind="p">We begin by repeating from <c1>Sort</c1> the specification of a correct sorting algorithm: it rearranges the elements into a list that is totally ordered.</seg>
+<code-context>
+Inductive sorted: list nat → Prop :=
+
+ | sorted_nil: sorted []
+
+ | sorted_1: ∀ i, sorted [i]
+
+ | sorted_cons: ∀ i j l, i ≤ j → sorted (j :: l) → sorted (i :: j :: l).
+
+Hint Constructors sorted : core.
+
+Definition is_a_sorting_algorithm (f: list nat → list nat) := ∀ al,
+
+    Permutation al (f al) ∧ sorted (f al).
+</code-context>
+<seg id="19" kind="p">In the following exercises, you will prove that selection sort is a correct sorting algorithm. You might wish to keep track of the lemmas you have proved, so that you can spot places to use them later.</seg>
+<seg id="20" kind="p">Depending on the path you have followed through <i>Software Foundations</i> it might have been a while since you have worked with pairs. Here's a brief reminder of how <c1>destruct</c1> can be used to break a pair apart into its components. A similar technique will be needed in many of the following proofs.</seg>
+<code-context>
+Example pairs_example : ∀ (a c x : nat) (b d l : list nat),
+
+    (a, b) = (let (c, d) := select x l in (c, d)) →
+
+    (a, b) = select x l.
+
+Proof.
+
+  intros. destruct (select x l) as [c' d'] eqn:E. auto.
+
+Qed.
+</code-context>
+<seg id="22" kind="p">Prove that <c1>select</c1> returns a permutation of its input. Proceed by induction on <c2>l</c2>. The <c3>inv</c3> tactic defined at the end of <c4>Perm</c4> will be helpful. The <c5>eauto</c5> tactic] will be helpful at finding instantiations for <c6>perm_trans</c6>.</seg>
+<code-context>
+Lemma select_perm: ∀ x l y r,
+
+    select x l = (y, r) → Permutation (x :: l) (y :: r).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="25" kind="p">Prove that <c1>select</c1> returns a list that has the correct length. You can do this without induction if you make use of <c2>select_perm</c2>.</seg>
+<code-context>
+Lemma select_rest_length : ∀ x l y r,
+
+    select x l = (y, r) → length l = length r.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="27" kind="p">Prove that if you provide sufficient fuel, <c1>selsort</c1> produces a permutation. Proceed by induction on <c2>n</c2>.</seg>
+<code-context>
+Lemma selsort_perm: ∀ n l,
+
+    length l = n → Permutation l (selsort l n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="29" kind="p">Prove that <c1>selection_sort</c1> produces a permutation.</seg>
+<code-context>
+Lemma selection_sort_perm: ∀ l,
+
+    Permutation l (selection_sort l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="31" kind="p">Prove that the first component of <c1>select x _</c1> is no bigger than <c2>x</c2>. Proceed by induction on <c3>al</c3>.</seg>
+<code-context>
+Lemma select_fst_leq: ∀ al bl x y,
+
+    select x al = (y, bl) →
+
+    y ≤ x.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="32" kind="p">To represent the concept of comparing a number to a list, we introduce a new notation:</seg>
+<code-context>
+Definition le_all x xs := Forall (fun y ⇒ x ≤ y) xs.
+
+Hint Unfold le_all : core.
+
+Infix "&lt;=*" := le_all (at level 70, no associativity).
+</code-context>
+<seg id="34" kind="p">Prove that if <c1>y</c1> is no more than any of the elements of <c2>lst</c2>, and if <c3>n</c3> is in <c4>lst</c4>, then <c5>y</c5> is no more than <c6>n</c6>. Hint: a library theorem about <c7>Forall</c7> and <c8>In</c8> will make this easy.</seg>
+<code-context>
+Lemma le_all__le_one : ∀ lst y n,
+
+    y &lt;=* lst → In n lst → y ≤ n.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="36" kind="p">Prove that the first component of <c1>select _ _</c1> is no bigger than any of the elements in the second component. Proceed by induction on <c2>al</c2>.</seg>
+<code-context>
+Lemma select_smallest: ∀ al bl x y,
+
+    select x al = (y, bl) →
+
+    y &lt;=* bl.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="38" kind="p">Prove that the element returned by <c1>select</c1> must be one of the elements in its input. Proceed by induction on <c2>al</c2>.</seg>
+<code-context>
+Lemma select_in : ∀ al bl x y,
+
+    select x al = (y, bl) →
+
+    In y (x :: al).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="40" kind="p">Prove that adding an element to the beginning of a selection-sorted list maintains sortedness, as long as the element is small enough and enough fuel is provided. No induction is needed.</seg>
+<code-context>
+Lemma cons_of_small_maintains_sort: ∀ bl y n,
+
+    n = length bl →
+
+    y &lt;=* bl →
+
+    sorted (selsort bl n) →
+
+    sorted (y :: selsort bl n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="42" kind="p">Prove that <c1>selsort</c1> produces a sorted list when given sufficient fuel. Proceed by induction on <c2>n</c2>. This proof will make use of a few previous lemmas.</seg>
+<code-context>
+Lemma selsort_sorted : ∀ n al,
+
+    length al = n → sorted (selsort al n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="44" kind="p">Prove that <c1>selection_sort</c1> produces a sorted list.</seg>
+<code-context>
+Lemma selection_sort_sorted : ∀ al,
+
+    sorted (selection_sort al).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="46" kind="p">Finish the proof of correctness!</seg>
+<code-context>
+Theorem selection_sort_is_correct :
+
+  is_a_sorting_algorithm selection_sort.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

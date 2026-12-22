@@ -1,0 +1,213 @@
+<chunk chapter="lf/IndProp" n="2" of="10">
+<seg id="35" kind="h2">Example: Transitive Closure</seg>
+<seg id="36" kind="p">Another example: The <i>transitive closure</i> of a relation <c1>R</c1> is the smallest relation that contains <c2>R</c2> and that is transitive. This can be defined by the following two rules:</seg>
+<seg id="37" kind="p">In Rocq this looks as follows:</seg>
+<code-context>
+Inductive clos_trans {X: Type} (R: X→X→Prop) : X→X→Prop :=
+
+  | t_step (x y : X) :
+
+      R x y →
+
+      clos_trans R x y
+
+  | t_trans (x y z : X) :
+
+      clos_trans R x y →
+
+      clos_trans R y z →
+
+      clos_trans R x z.
+</code-context>
+<seg id="38" kind="p">For example, suppose we define a "parent of" relation on a group of people...</seg>
+<code-context>
+Inductive Person : Type := Sage | Cleo | Ridley | Moss.
+
+Inductive parent_of : Person → Person → Prop :=
+
+  po_SC : parent_of Sage Cleo
+
+| po_SR : parent_of Sage Ridley
+
+| po_CM : parent_of Cleo Moss.
+</code-context>
+<seg id="39" kind="p">In this example, <c1>Sage</c1> is a parent of both <c2>Cleo</c2> and <c3>Ridley</c3>; and <c4>Cleo</c4> is a parent of <c5>Moss</c5>.</seg>
+<seg id="40" kind="p">The <c1>parent_of</c1> relation is not transitive, but we can define an "ancestor of" relation as its transitive closure:</seg>
+<code-context>
+Definition ancestor_of : Person → Person → Prop :=
+
+  clos_trans parent_of.
+</code-context>
+<seg id="41" kind="p">Here is a derivation showing that Sage is an ancestor of Moss: <br/> <c1>-------------------(po_SC) -------------------(po_CM) parent_of Sage Cleo parent_of Cleo Moss ---------------------(t_step) ---------------------(t_step) ancestor_of Sage Cleo ancestor_of Cleo Moss ----------------------------------------------------(t_trans) ancestor_of Sage Moss</c1></seg>
+<code-context>
+Example ancestor_of_ex : ancestor_of Sage Moss.
+
+Proof.
+
+  unfold ancestor_of. apply t_trans with Cleo.
+
+  - apply t_step. apply po_SC.
+
+  - apply t_step. apply po_CM. Qed.
+</code-context>
+<seg id="42" kind="p">Computing the transitive closure can be undecidable even for a relation R that is decidable (e.g., the <c1>cms</c1> relation below), so in general we can't expect to define transitive closure as a boolean function. Fortunately, Rocq allows us to define transitive closure as an inductive relation.</seg>
+<seg id="43" kind="p">The transitive closure of a binary relation cannot, in general, be expressed in first-order logic. The logic of Rocq is, however, much more powerful, and can easily define such inductive relations.</seg>
+<seg id="44" kind="h2">Example: Reflexive and Transitive Closure</seg>
+<seg id="45" kind="p">As another example, the <i>reflexive and transitive closure</i> of a relation <c1>R</c1> is the smallest relation that contains <c2>R</c2> and that is reflexive and transitive. This can be defined by the following three rules (where we added a reflexivity rule to <c3>clos_trans</c3>):</seg>
+<code-context>
+Inductive clos_refl_trans {X: Type} (R: X→X→Prop) : X→X→Prop :=
+
+  | rt_step (x y : X) :
+
+      R x y →
+
+      clos_refl_trans R x y
+
+  | rt_refl (x : X) :
+
+      clos_refl_trans R x x
+
+  | rt_trans (x y z : X) :
+
+      clos_refl_trans R x y →
+
+      clos_refl_trans R y z →
+
+      clos_refl_trans R x z.
+</code-context>
+<seg id="46" kind="p">For instance, this enables an equivalent definition of the Collatz conjecture. First we define a binary relation corresponding to the "Collatz step function" <c1>csf</c1>:</seg>
+<code-context>
+Definition cs (n m : nat) : Prop := csf n = m.
+</code-context>
+<seg id="47" kind="p">This Collatz step relation can be used in conjunction with the reflexive and transitive closure operation to define a <i>Collatz multi-step</i> (<c1>cms</c1>) relation, expressing that a number <c2>n</c2> reaches another number <c3>m</c3> in zero or more Collatz steps:</seg>
+<code-context>
+Definition cms n m := clos_refl_trans cs n m.
+
+Conjecture collatz' : ∀ n, n ≠ 0 → cms n 1.
+</code-context>
+<seg id="48" kind="p">This <c1>cms</c1> relation defined in terms of <c2>clos_refl_trans</c2> allows for more interesting derivations than the linear ones of the directly-defined <c3>Collatz_holds_for</c3> relation: <br/> <c4>csf 16 = 8 csf 8 = 4 csf 4 = 2 csf 2 = 1 --------(rt_step) -------(rt_step) -------(rt_step) -------(rt_step) cms 16 8 cms 8 4 cms 4 2 cms 2 1 -------------------------(rt_trans) ------------------------(rt_trans) cms 16 4 cms 4 1 ---------------------------------------------(rt_trans) cms 16 1</c4></seg>
+<seg id="50" kind="p">How would you modify the <c1>clos_refl_trans</c1> definition above so as to define the reflexive, symmetric, and transitive closure?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="52" kind="h2">Example: Permutations</seg>
+<seg id="53" kind="p">The familiar mathematical concept of <i>permutation</i> also has an elegant formulation as an inductive relation. For simplicity, let's focus on permutations of lists with exactly three elements.</seg>
+<seg id="54" kind="p">We can define such permulations by the following rules:</seg>
+<seg id="55" kind="p">For instance we can derive <c1>Perm3 [1;2;3] [3;2;1]</c1> as follows: <br/> <c2>--------(perm_swap12) ---------------------(perm_swap23) Perm3 [1;2;3] [2;1;3] Perm3 [2;1;3] [2;3;1] ------------------------------(perm_trans) ------------(perm_swap12) Perm3 [1;2;3] [2;3;1] Perm [2;3;1] [3;2;1] -----------------------------------------------------(perm_trans) Perm3 [1;2;3] [3;2;1]</c2></seg>
+<seg id="56" kind="p">This definition says:</seg>
+<seg id="57" kind="p">If <c1>l2</c1> can be obtained from <c2>l1</c2> by swapping the first and second elements, then <c3>l2</c3> is a permutation of <c4>l1</c4>.</seg>
+<seg id="58" kind="p">If <c1>l2</c1> can be obtained from <c2>l1</c2> by swapping the second and third elements, then <c3>l2</c3> is a permutation of <c4>l1</c4>.</seg>
+<seg id="59" kind="p">If <c1>l2</c1> is a permutation of <c2>l1</c2> and <c3>l3</c3> is a permutation of <c4>l2</c4>, then <c5>l3</c5> is a permutation of <c6>l1</c6>.</seg>
+<seg id="60" kind="p">In Rocq <c1>Perm3</c1> is given the following inductive definition:</seg>
+<code-context>
+Inductive Perm3 {X : Type} : list X → list X → Prop :=
+
+  | perm3_swap12 (a b c : X) :
+
+      Perm3 [a;b;c] [b;a;c]
+
+  | perm3_swap23 (a b c : X) :
+
+      Perm3 [a;b;c] [a;c;b]
+
+  | perm3_trans (l1 l2 l3 : list X) :
+
+      Perm3 l1 l2 → Perm3 l2 l3 → Perm3 l1 l3.
+</code-context>
+<seg id="62" kind="p">According to this definition, is <c1>[1;2;3]</c1> a permutation of itself?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="63" kind="h2">Example: Evenness (yet again)</seg>
+<seg id="64" kind="p">We've already seen two ways of stating a proposition that a number <c1>n</c1> is even: We can say</seg>
+<seg id="65" kind="p">(1) <c1>even n = true</c1> (using the recursive boolean function <c2>even</c2>), or</seg>
+<seg id="66" kind="p">(2) <c1>∃ k, n = double k</c1> (using an existential quantifier).</seg>
+<seg id="67" kind="p">A third possibility, which we'll use as a simple running example in this chapter, is to say that a number is even if we can <i>establish</i> its evenness from the following two rules:</seg>
+<seg id="68" kind="p">Intuitively these rules say that:</seg>
+<seg id="69" kind="p">The number <c1>0</c1> is even.</seg>
+<seg id="70" kind="p">If <c1>n</c1> is even, then <c2>S (S n)</c2> is even.</seg>
+<seg id="71" kind="p">(Defining evenness in this way may seem a bit confusing, since we have already seen two perfectly good ways of doing it. It makes a convenient running example because it is simple and compact, but we will soon return to the more compelling examples above.)</seg>
+<seg id="72" kind="p">To illustrate how this new definition of evenness works, let's imagine using it to show that <c1>4</c1> is even: <br/> <c2>---- (ev_0) ev 0 ------------ (ev_SS) ev (S (S 0)) -------------------- (ev_SS) ev (S (S (S (S 0))))</c2></seg>
+<seg id="73" kind="p">In words, to show that <c1>4</c1> is even, by rule <c2>ev_SS</c2>, it suffices to show that <c3>2</c3> is even. This, in turn, is again guaranteed by rule <c4>ev_SS</c4>, as long as we can show that <c5>0</c5> is even. But this last fact follows directly from the <c6>ev_0</c6> rule.</seg>
+<seg id="74" kind="p">We can translate the informal definition of evenness from above into a formal <c1>Inductive</c1> declaration, where each "way that a number can be even" corresponds to a separate constructor:</seg>
+<code-context>
+Inductive ev : nat → Prop :=
+
+  | ev_0                       : ev 0
+
+  | ev_SS (n : nat) (H : ev n) : ev (S (S n)).
+</code-context>
+<seg id="75" kind="p">Such definitions are interestingly different from previous uses of <c1>Inductive</c1> for defining inductive datatypes like <c2>nat</c2> or <c3>list</c3>. For one thing, we are defining not a <c4>Type</c4> (like <c5>nat</c5>) or a function yielding a <c6>Type</c6> (like <c7>list</c7>), but rather a function from <c8>nat</c8> to <c9>Prop</c9> -- that is, a property of numbers. But what is really new is that, because the <c10>nat</c10> argument of <c11>ev</c11> appears to the <i>right</i> of the colon on the first line, it is allowed to take <i>different</i> values in the types of different constructors: <c12>0</c12> in the type of <c13>ev_0</c13> and <c14>S (S n)</c14> in the type of <c15>ev_SS</c15>. Accordingly, the type of each constructor must be specified explicitly (after a colon), and each constructor's type must have the form <c16>ev n</c16> for some natural number <c17>n</c17>.</seg>
+<seg id="76" kind="p">In contrast, recall the definition of <c1>list</c1>: <br/> <c2>Inductive list (X:Type) : Type := | nil | cons (x : X) (l : list X).</c2> or (equivalently but more explicitly): <br/> <c3>Inductive list (X:Type) : Type := | nil : list X | cons (x : X) (l : list X) : list X.</c3> This definition introduces the <c4>X</c4> parameter <i>globally</i>, to the <i>left</i> of the colon, forcing the result of <c5>nil</c5> and <c6>cons</c6> to be the same type (i.e., <c7>list X</c7>). But if we had tried to bring <c8>nat</c8> to the left of the colon in defining <c9>ev</c9>, we would have seen an error:</seg>
+<code-context>
+Fail Inductive wrong_ev (n : nat) : Prop :=
+
+  | wrong_ev_0 : wrong_ev 0
+
+  | wrong_ev_SS (H: wrong_ev n) : wrong_ev (S (S n)).
+
+(* ===&gt; Error: Last occurrence of "wrong_ev" must have "n" as 1st
+
+        argument in "wrong_ev 0". *)
+</code-context>
+<seg id="77" kind="comment">(* ===&gt; Error: Last occurrence of "wrong_ev" must have "n" as 1st
+
+        argument in "wrong_ev 0". *)</seg>
+<seg id="78" kind="p">In an <c1>Inductive</c1> definition, an argument to the type constructor on the left of the colon is called a "parameter", whereas an argument on the right is called an "index" or "annotation."</seg>
+<seg id="79" kind="p">For example, in <c1>Inductive list (X : Type) := ...</c1>, the <c2>X</c2> is a parameter, while in <c3>Inductive ev : nat → Prop := ...</c3>, the unnamed <c4>nat</c4> argument is an index.</seg>
+<seg id="80" kind="p">We can think of the inductive definition of <c1>ev</c1> as defining a Rocq property <c2>ev : nat → Prop</c2>, together with two "evidence constructors":</seg>
+<code-context>
+Check ev_0 : ev 0.
+
+Check ev_SS : ∀ (n : nat), ev n → ev (S (S n)).
+</code-context>
+<seg id="81" kind="p">Indeed, Rocq also accepts the following equivalent definition of <c1>ev</c1>:</seg>
+<code-context>
+Module EvPlayground.
+
+Inductive ev : nat → Prop :=
+
+  | ev_0  : ev 0
+
+  | ev_SS : ∀ (n : nat), ev n → ev (S (S n)).
+
+End EvPlayground.
+</code-context>
+<seg id="82" kind="p">These evidence constructors can be thought of as "primitive evidence of evenness", and they can be used later on just like proven theorems. In particular, we can use Rocq's <c1>apply</c1> tactic with the constructor names to obtain evidence for <c2>ev</c2> of particular numbers...</seg>
+<code-context>
+Theorem ev_4 : ev 4.
+
+Proof. apply ev_SS. apply ev_SS. apply ev_0. Qed.
+</code-context>
+<seg id="83" kind="p">... or we can use function application syntax to combine several constructors:</seg>
+<code-context>
+Theorem ev_4' : ev 4.
+
+Proof. apply (ev_SS 2 (ev_SS 0 ev_0)). Qed.
+</code-context>
+<seg id="84" kind="p">In this way, we can also prove theorems that have hypotheses involving <c1>ev</c1>.</seg>
+<code-context>
+Theorem ev_plus4 : ∀ n, ev n → ev (4 + n).
+
+Proof.
+
+  intros n. simpl. intros Hn. apply ev_SS. apply ev_SS. apply Hn.
+
+Qed.
+</code-context>
+<code-context>
+Theorem ev_double : ∀ n,
+
+  ev (double n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

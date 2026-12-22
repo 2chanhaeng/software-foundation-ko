@@ -1,0 +1,471 @@
+<chunk chapter="plf/LibTactics" n="4" of="11">
+<code-context>
+Ltac applys_build Ei :=
+
+  let args := list_boxer_of Ei in
+
+  let args := args_unfold_head_if_not_product_but_params args in
+
+  build_app args ltac:(fun R ⇒
+
+   first [ apply R | eapply R | rapply R ]).
+
+Ltac applys_base E :=
+
+  match type of E with
+
+  | list Boxer ⇒ applys_build E
+
+  | _ ⇒ first [ rapply E | applys_build E ]
+
+  end; fast_rm_inside E.
+
+Tactic Notation "applys" constr(E) :=
+
+  applys_base E.
+
+Tactic Notation "applys" constr(E0) constr(A1) :=
+
+  applys (&gt;&gt; E0 A1).
+
+Tactic Notation "applys" constr(E0) constr(A1) constr(A2) :=
+
+  applys (&gt;&gt; E0 A1 A2).
+
+Tactic Notation "applys" constr(E0) constr(A1) constr(A2) constr(A3) :=
+
+  applys (&gt;&gt; E0 A1 A2 A3).
+
+Tactic Notation "applys" constr(E0) constr(A1) constr(A2) constr(A3) constr(A4) :=
+
+  applys (&gt;&gt; E0 A1 A2 A3 A4).
+
+Tactic Notation "applys" constr(E0) constr(A1) constr(A2) constr(A3) constr(A4) constr(A5) :=
+
+  applys (&gt;&gt; E0 A1 A2 A3 A4 A5).
+</code-context>
+<seg id="120" kind="p"><c1>fapplys (&gt;&gt; E0 E1 .. EN)</c1> instantiates lemma <c2>E0</c2> on the arguments <c3>Ei</c3> and on the argument <c4>___</c4> meaning that all evars should be explicitly instantiated, and apply the resulting term to the current goal. <c5>fapplys E0 E1 E2 .. EN</c5> is also available.</seg>
+<code-context>
+Ltac fapplys_build Ei :=
+
+  let args := list_boxer_of Ei in
+
+  let args := (eval simpl in (args ++ ((boxer ___)::nil))) in
+
+  let args := args_unfold_head_if_not_product_but_params args in
+
+  build_app args ltac:(fun R ⇒ apply R).
+
+Tactic Notation "fapplys" constr(E0) :=
+
+  match type of E0 with
+
+  | list Boxer ⇒ fapplys_build E0
+
+  | _ ⇒ fapplys_build (&gt;&gt; E0)
+
+  end.
+
+Tactic Notation "fapplys" constr(E0) constr(A1) :=
+
+  fapplys (&gt;&gt; E0 A1).
+
+Tactic Notation "fapplys" constr(E0) constr(A1) constr(A2) :=
+
+  fapplys (&gt;&gt; E0 A1 A2).
+
+Tactic Notation "fapplys" constr(E0) constr(A1) constr(A2) constr(A3) :=
+
+  fapplys (&gt;&gt; E0 A1 A2 A3).
+
+Tactic Notation "fapplys" constr(E0) constr(A1) constr(A2) constr(A3) constr(A4) :=
+
+  fapplys (&gt;&gt; E0 A1 A2 A3 A4).
+
+Tactic Notation "fapplys" constr(E0) constr(A1) constr(A2) constr(A3) constr(A4) constr(A5) :=
+
+  fapplys (&gt;&gt; E0 A1 A2 A3 A4 A5).
+</code-context>
+<seg id="121" kind="p"><c1>specializes H (&gt;&gt; E1 E2 .. EN)</c1> will instantiate hypothesis <c2>H</c2> on the arguments <c3>Ei</c3> (which may be wildcards <c4>__</c4>). If the last argument <c5>EN</c5> is <c6>___</c6> (triple-underscore), then all arguments of <c7>H</c7> get instantiated.</seg>
+<code-context>
+Ltac specializes_build H Ei :=
+
+  let H' := fresh "TEMP" in rename H into H';
+
+  let args := list_boxer_of Ei in
+
+  let args := constr:((boxer H')::args) in
+
+  let args := args_unfold_head_if_not_product args in
+
+  build_app args ltac:(fun R ⇒ lets H: R);
+
+  clear H'.
+
+Ltac specializes_base H Ei :=
+
+  specializes_build H Ei; fast_rm_inside Ei.
+
+Tactic Notation "specializes" hyp(H) :=
+
+  specializes_base H (___).
+
+Tactic Notation "specializes" hyp(H) constr(A) :=
+
+  specializes_base H A.
+
+Tactic Notation "specializes" hyp(H) constr(A1) constr(A2) :=
+
+  specializes H (&gt;&gt; A1 A2).
+
+Tactic Notation "specializes" hyp(H) constr(A1) constr(A2) constr(A3) :=
+
+  specializes H (&gt;&gt; A1 A2 A3).
+
+Tactic Notation "specializes" hyp(H) constr(A1) constr(A2) constr(A3) constr(A4) :=
+
+  specializes H (&gt;&gt; A1 A2 A3 A4).
+
+Tactic Notation "specializes" hyp(H) constr(A1) constr(A2) constr(A3) constr(A4) constr(A5) :=
+
+  specializes H (&gt;&gt; A1 A2 A3 A4 A5).
+</code-context>
+<seg id="122" kind="p"><c1>specializes_vars H</c1> is equivalent to <c2>specializes H __ .. __</c2> with as many double underscore as the number of dependent arguments visible from the type of <c3>H</c3>. Note that no unfolding is currently being performed (this behavior might change in the future). The current implementation is restricted to the case where <c4>H</c4> is an existing hypothesis -- Note: this could be generalized.</seg>
+<code-context>
+Ltac specializes_var_base H :=
+
+  match type of H with
+
+  | ?P → ?Q ⇒ fail 1
+
+  | ∀ _:_, _ ⇒ specializes H __
+
+  end.
+
+Ltac specializes_vars_base H :=
+
+  repeat (specializes_var_base H).
+
+Tactic Notation "specializes_var" hyp(H) :=
+
+  specializes_var_base H.
+
+Tactic Notation "specializes_vars" hyp(H) :=
+
+  specializes_vars_base H.
+</code-context>
+<seg id="123" kind="h2">Experimental Tactics for Application</seg>
+<seg id="124" kind="p"><c1>fapply</c1> is a version of <c2>apply</c2> based on <c3>forwards</c3>.</seg>
+<code-context>
+Tactic Notation "fapply" constr(E) :=
+
+  let H := fresh "TEMP" in forwards H: E;
+
+  first [ apply H | eapply H | rapply H | hnf; apply H
+
+        | hnf; eapply H | applys H ].
+
+   (* Note: is applys redundant with rapply ? *)
+</code-context>
+<seg id="125" kind="comment">(* Note: is applys redundant with rapply ? *)</seg>
+<seg id="126" kind="p"><c1>sapply</c1> stands for "super apply". It tries <c2>apply</c2>, <c3>eapply</c3>, <c4>applys</c4> and <c5>fapply</c5>, and also tries to head-normalize the goal first.</seg>
+<code-context>
+Tactic Notation "sapply" constr(H) :=
+
+  first [ apply H | eapply H | rapply H | applys H
+
+        | hnf; apply H | hnf; eapply H | hnf; applys H
+
+        | fapply H ].
+</code-context>
+<seg id="127" kind="h2">Adding Assumptions</seg>
+<seg id="128" kind="p"><c1>lets_simpl H: E</c1> is the same as <c2>lets H: E</c2> excepts that it calls <c3>simpl</c3> on the hypothesis H. <c4>lets_simpl: E</c4> is also provided.</seg>
+<code-context>
+Tactic Notation "lets_simpl" ident(H) ":" constr(E) :=
+
+  lets H: E; try simpl in H.
+
+Tactic Notation "lets_simpl" ":" constr(T) :=
+
+  let H := fresh "TEMP" in lets_simpl H: T.
+</code-context>
+<seg id="129" kind="p"><c1>lets_hnf H: E</c1> is the same as <c2>lets H: E</c2> excepts that it calls <c3>hnf</c3> to set the definition in head normal form. <c4>lets_hnf: E</c4> is also provided.</seg>
+<code-context>
+Tactic Notation "lets_hnf" ident(H) ":" constr(E) :=
+
+  lets H: E; hnf in H.
+
+Tactic Notation "lets_hnf" ":" constr(T) :=
+
+  let H := fresh "TEMP" in lets_hnf H: T.
+</code-context>
+<seg id="130" kind="p"><c1>puts X: E</c1> is a synonymous for <c2>pose (X := E)</c2>. Alternative syntax is <c3>puts: E</c3>.</seg>
+<code-context>
+Tactic Notation "puts" ident(X) ":" constr(E) :=
+
+  pose (X := E).
+
+Tactic Notation "puts" ":" constr(E) :=
+
+  let X := fresh "X" in pose (X := E).
+</code-context>
+<seg id="131" kind="h2">Application of Tautologies</seg>
+<seg id="132" kind="p"><c1>logic E</c1>, where <c2>E</c2> is a fact, is equivalent to <c3>assert H:E; [tauto | eapply H; clear H]</c3>. It is useful for instance to prove a conjunction <c4>A ∧ B</c4> by showing first <c5>A</c5> and then <c6>A → B</c6>, through the command <c7>logic (foral A B, A → (A → B) → A ∧ B)</c7></seg>
+<code-context>
+Ltac logic_base E cont :=
+
+  assert (H:E); [ cont tt | eapply H; clear H ].
+
+Tactic Notation "logic" constr(E) :=
+
+  logic_base E ltac:(fun _ ⇒ tauto).
+</code-context>
+<seg id="133" kind="h2">Application Modulo Equalities</seg>
+<seg id="134" kind="p">The tactic <c1>equates</c1> replaces a goal of the form <c2>P x y z</c2> with a goal of the form <c3>P x ?a z</c3> and a subgoal <c4>?a = y</c4>. The introduction of the evar <c5>?a</c5> makes it possible to apply lemmas that would not apply to the original goal, for example a lemma of the form <c6>∀ n m, P n n m</c6>, because <c7>x</c7> and <c8>y</c8> might be equal but not convertible.</seg>
+<seg id="135" kind="p">Usage is <c1>equates i1 ... ik</c1>, where the indices are the positions of the arguments to be replaced by evars, counting from the right-hand side. If <c2>0</c2> is given as argument, then the entire goal is replaced by an evar.</seg>
+<code-context>
+Section equatesLemma.
+
+Variables (A0 A1 : Type).
+
+Variables (A2 : ∀ (x1 : A1), Type).
+
+Variables (A3 : ∀ (x1 : A1) (x2 : A2 x1), Type).
+
+Variables (A4 : ∀ (x1 : A1) (x2 : A2 x1) (x3 : A3 x2), Type).
+
+Variables (A5 : ∀ (x1 : A1) (x2 : A2 x1) (x3 : A3 x2) (x4 : A4 x3), Type).
+
+Variables (A6 : ∀ (x1 : A1) (x2 : A2 x1) (x3 : A3 x2) (x4 : A4 x3) (x5 : A5 x4), Type).
+
+Lemma equates_0 : ∀ (P Q:Prop),
+
+  P → P = Q → Q.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma equates_1 :
+
+  ∀ (P:A0→Prop) x1 y1,
+
+  P y1 → x1 = y1 → P x1.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma equates_2 :
+
+  ∀ y1 (P:A0→∀(x1:A1),Prop) x1 x2,
+
+  P y1 x2 → x1 = y1 → P x1 x2.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma equates_3 :
+
+  ∀ y1 (P:A0→∀(x1:A1)(x2:A2 x1),Prop) x1 x2 x3,
+
+  P y1 x2 x3 → x1 = y1 → P x1 x2 x3.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma equates_4 :
+
+  ∀ y1 (P:A0→∀(x1:A1)(x2:A2 x1)(x3:A3 x2),Prop) x1 x2 x3 x4,
+
+  P y1 x2 x3 x4 → x1 = y1 → P x1 x2 x3 x4.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma equates_5 :
+
+  ∀ y1 (P:A0→∀(x1:A1)(x2:A2 x1)(x3:A3 x2)(x4:A4 x3),Prop) x1 x2 x3 x4 x5,
+
+  P y1 x2 x3 x4 x5 → x1 = y1 → P x1 x2 x3 x4 x5.
+
+Proof using. intros. subst. auto. Qed.
+
+… (생략: 코드 1265자)
+</code-context>
+<seg id="136" kind="p"><c1>applys_eq H i1 .. iK</c1> is the same as <c2>equates i1 .. iK</c2> followed by <c3>applys H</c3> on the first subgoal.</seg>
+<seg id="137" kind="p">DEPRECATED: use <c1>applys_eq H</c1> instead.</seg>
+<code-context>
+Tactic Notation "applys_eq" constr(H) constr(E) :=
+
+  equates_several E ltac:(fun _ ⇒ sapply H).
+
+Tactic Notation "applys_eq" constr(H) constr(n1) constr(n2) :=
+
+  applys_eq H (&gt;&gt; n1 n2).
+
+Tactic Notation "applys_eq" constr(H) constr(n1) constr(n2) constr(n3) :=
+
+  applys_eq H (&gt;&gt; n1 n2 n3).
+
+Tactic Notation "applys_eq" constr(H) constr(n1) constr(n2) constr(n3) constr(n4) :=
+
+  applys_eq H (&gt;&gt; n1 n2 n3 n4).
+</code-context>
+<seg id="138" kind="p"><c1>applys_eq H</c1> helps proving a goal of the form <c2>P x1 .. xN</c2> from an hypothesis <c3>H</c3> that concludes <c4>P y1 .. yN</c4>, where the arguments <c5>xi</c5> and <c6>yi</c6> may or may not be convertible. Equalities are produced for all arguments that don't unify.</seg>
+<seg id="139" kind="p">The tactic invokes <c1>equates</c1> on all arguments, then calls <c2>applys K</c2>, and attempts <c3>reflexivity</c3> on the side equalities.</seg>
+<code-context>
+Lemma applys_eq_init : ∀ (P Q:Prop),
+
+  P = Q →
+
+  Q →
+
+  P.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma applys_eq_step_dep : ∀ B (P Q: (∀ A, A→B)) (T:Type),
+
+  P = Q →
+
+  P T = Q T.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma applys_eq_step : ∀ A B (P Q:A→B) x y,
+
+  P = Q →
+
+  x = y →
+
+  P x = Q y.
+
+Proof using. intros. subst. auto. Qed.
+
+Ltac applys_eq_loop tt :=
+
+  match goal with
+
+  | ⊢ ?P ?x ⇒
+
+      first [ eapply applys_eq_step; [ applys_eq_loop tt | ]
+
+            | eapply applys_eq_step_dep; applys_eq_loop tt ]
+
+  | _ ⇒ reflexivity
+
+  end.
+
+Ltac applys_eq_core H :=
+
+  eapply applys_eq_init;
+
+  [ applys_eq_loop tt | applys H ];
+
+  try reflexivity.
+
+Tactic Notation "applys_eq" constr(H) :=
+
+  applys_eq_core H.
+</code-context>
+<seg id="140" kind="h2">Absurd Goals</seg>
+<seg id="141" kind="p"><c1>false_goal</c1> replaces any goal by the goal <c2>False</c2>. Contrary to the tactic <c3>false</c3> (below), it does not try to do anything else</seg>
+<code-context>
+Tactic Notation "false_goal" :=
+
+  exfalso.
+</code-context>
+<seg id="142" kind="p"><c1>false_post</c1> is the underlying tactic used to prove goals of the form <c2>False</c2>. In the default implementation, it proves the goal if the context contains <c3>False</c3> or an hypothesis of the form <c4>C x1 .. xN = D y1 .. yM</c4>, or if the <c5>congruence</c5> tactic finds a proof of <c6>x ≠ x</c6> for some <c7>x</c7>.</seg>
+<code-context>
+Ltac false_post :=
+
+  solve [ assumption | discriminate | congruence ].
+</code-context>
+<seg id="143" kind="p"><c1>false</c1> replaces any goal by the goal <c2>False</c2>, and calls <c3>false_post</c3></seg>
+<code-context>
+Tactic Notation "false" :=
+
+  false_goal; try false_post.
+</code-context>
+<seg id="144" kind="p"><c1>tryfalse</c1> tries to solve a goal by contradiction, and leaves the goal unchanged if it cannot solve it. It is equivalent to <c2>try solve \[ false \]</c2>.</seg>
+<code-context>
+Tactic Notation "tryfalse" :=
+
+  try solve [ false ].
+</code-context>
+<seg id="145" kind="p"><c1>false E</c1> tries to exploit lemma <c2>E</c2> to prove the goal false. <c3>false E1 .. EN</c3> is equivalent to <c4>false (&gt;&gt; E1 .. EN)</c4>, which tries to apply <c5>applys (&gt;&gt; E1 .. EN)</c5> and if it does not work then tries <c6>forwards H: (&gt;&gt; E1 .. EN)</c6> followed with <c7>false</c7></seg>
+<code-context>
+Ltac false_then E cont :=
+
+  false_goal; first
+
+  [ applys E
+
+  | forwards_then E ltac:(fun M ⇒
+
+      pose M; jauto_set_hyps; intros; false) ];
+
+  cont tt.
+
+  (* Note: is cont needed? *)
+
+Tactic Notation "false" constr(E) :=
+
+  false_then E ltac:(fun _ ⇒ idtac).
+
+Tactic Notation "false" constr(E) constr(E1) :=
+
+  false (&gt;&gt; E E1).
+
+Tactic Notation "false" constr(E) constr(E1) constr(E2) :=
+
+  false (&gt;&gt; E E1 E2).
+
+Tactic Notation "false" constr(E) constr(E1) constr(E2) constr(E3) :=
+
+  false (&gt;&gt; E E1 E2 E3).
+
+Tactic Notation "false" constr(E) constr(E1) constr(E2) constr(E3) constr(E4) :=
+
+  false (&gt;&gt; E E1 E2 E3 E4).
+</code-context>
+<seg id="146" kind="comment">(* Note: is cont needed? *)</seg>
+<seg id="147" kind="p"><c1>false_invert H</c1> proves a goal if it absurd after calling <c2>inversion H</c2> and <c3>false</c3></seg>
+<code-context>
+Ltac false_invert_for H :=
+
+  let M := fresh "TEMP" in pose (M := H); inversion H; false.
+
+Tactic Notation "false_invert" constr(H) :=
+
+  try solve [ false_invert_for H | false ].
+</code-context>
+<seg id="148" kind="p"><c1>false_invert</c1> proves any goal provided there is at least one hypothesis <c2>H</c2> in the context (or as a universally quantified hypothesis visible at the head of the goal) that can be proved absurd by calling <c3>inversion H</c3>.</seg>
+<code-context>
+Ltac false_invert_iter :=
+
+  match goal with H:_ ⊢ _ ⇒
+
+    solve [ inversion H; false
+
+          | clear H; false_invert_iter
+
+          | fail 2 ] end.
+
+Tactic Notation "false_invert" :=
+
+  intros; solve [ false_invert_iter | false ].
+</code-context>
+<seg id="149" kind="p"><c1>tryfalse_invert H</c1> and <c2>tryfalse_invert</c2> are like the above but leave the goal unchanged if they don't solve it.</seg>
+<code-context>
+Tactic Notation "tryfalse_invert" constr(H) :=
+
+  try (false_invert H).
+
+Tactic Notation "tryfalse_invert" :=
+
+  try false_invert.
+</code-context>
+<seg id="150" kind="p"><c1>false_neq_self_hyp</c1> proves any goal if the context contains an hypothesis of the form <c2>E ≠ E</c2>. It is a restricted and optimized version of <c3>false</c3>. It is intended to be used by other tactics only.</seg>
+<code-context>
+Ltac false_neq_self_hyp :=
+
+  match goal with H: ?x ≠ ?x ⊢ _ ⇒
+
+    false_goal; apply H; reflexivity end.
+</code-context>
+</chunk>

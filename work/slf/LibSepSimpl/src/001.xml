@@ -1,0 +1,674 @@
+<chunk chapter="slf/LibSepSimpl" n="1" of="3">
+<seg id="1" kind="subtitle">Appendix - Simplification Tactic for Entailments</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Export LibCore.
+
+From SLF Require Export LibSepTLCbuffer.
+</code-context>
+<seg id="2" kind="h1">A Functor for Separation Logic Entailment</seg>
+<seg id="3" kind="p">This file consists of a functor that provides a tactic for simplifying entailment relations. This tactic is somewhat generic in that it can be used for several variants of Separation Logic, hence the use of a functor to implement the tactic with respect to abstract definitions of heap predicates.</seg>
+<seg id="4" kind="p">The file provides a number of lemmas that hold in any variant of Separation Logic satisfying the requirements of the functor. It also provides the following key tactics:</seg>
+<seg id="5" kind="p"><c1>xsimpl</c1> simplifies heap entailments.</seg>
+<seg id="6" kind="p"><c1>xpull</c1> is a restricted version of <c2>xsimpl</c2> that only act over the left-hand side of the entailment, leaving the right-hand side unmodified.</seg>
+<seg id="7" kind="p"><c1>xchange</c1> performs transitivity steps in entailments, it enables replacing a subset of the heap predicates on the right-hand side with another set of heap predicates entailed by the former.</seg>
+<seg id="8" kind="p">Bonus: the tactic <c1>rew_heap</c1> normalizes heap predicate expressions; it is not used in the course.</seg>
+<seg id="9" kind="h1">Assumptions of the functor</seg>
+<code-context>
+Module Type XsimplParams.
+</code-context>
+<seg id="10" kind="h2">Operators</seg>
+<seg id="11" kind="p">The notion of heap predicate and entailment must be provided.</seg>
+<code-context>
+Parameter hprop : Type.
+
+Parameter himpl : hprop → hprop → Prop.
+
+Definition qimpl A (Q1 Q2:A→hprop) :=
+
+  ∀ r, himpl (Q1 r) (Q2 r).
+</code-context>
+<seg id="12" kind="p">The core operators of Separation Logic must be provided.</seg>
+<code-context>
+Parameter hempty : hprop.
+
+Parameter hstar : hprop → hprop → hprop.
+
+Parameter hpure : Prop → hprop.
+
+Parameter htop : hprop.
+
+Parameter hgc : hprop.
+
+Parameter hwand : hprop → hprop → hprop.
+
+Parameter qwand : ∀ A, (A→hprop) → (A→hprop) → hprop.
+
+Parameter hexists : ∀ A, (A→hprop) → hprop.
+
+Parameter hforall : ∀ A, (A→hprop) → hprop.
+</code-context>
+<seg id="13" kind="p">The predicate <c1>haffine</c1> must be provided. For a fully linear logic, use the always-false predicate. For a fully affine logic, use the always-true predicate.</seg>
+<code-context>
+Parameter haffine : hprop → Prop.
+</code-context>
+<seg id="14" kind="h2">Notation</seg>
+<seg id="15" kind="p">The following notation is used for stating the required properties.</seg>
+<code-context>
+Declare Scope heap_scope.
+
+Notation "H1 ==&gt; H2" := (himpl H1 H2)
+
+  (at level 55) : heap_scope.
+
+Notation "Q1 ===&gt; Q2" := (qimpl Q1 Q2)
+
+  (at level 55) : heap_scope.
+
+Notation "\[]" := (hempty)
+
+  (at level 0) : heap_scope.
+
+Notation "\[ P ]" := (hpure P)
+
+  (at level 0, format "\[ P ]") : heap_scope.
+
+Notation "\Top" := (htop) : heap_scope.
+
+Notation "\GC" := (hgc) : heap_scope.
+
+Notation "H1 '\*' H2" := (hstar H1 H2)
+
+  (at level 41, right associativity) : heap_scope.
+
+Notation "Q \*+ H" := (fun x ⇒ hstar (Q x) H)
+
+  (at level 40) : heap_scope.
+
+Notation "H1 \−∗ H2" := (hwand H1 H2)
+
+  (at level 43, right associativity) : heap_scope.
+
+Notation "Q1 \−−∗ Q2" := (qwand Q1 Q2)
+
+  (at level 43) : heap_scope.
+
+Notation "'\exists' x1 .. xn , H" :=
+
+  (hexists (fun x1 ⇒ .. (hexists (fun xn ⇒ H)) ..))
+
+  (at level 39, x1 binder, H at level 50, right associativity,
+
+   format "'[' '\exists' '/ '  x1  ..  xn , '/ '  H ']'") : heap_scope.
+
+Notation "'\forall' x1 .. xn , H" :=
+
+  (hforall (fun x1 ⇒ .. (hforall (fun xn ⇒ H)) ..))
+
+  (at level 39, x1 binder, H at level 50, right associativity,
+
+   format "'[' '\forall' '/ '  x1  ..  xn , '/ '  H ']'") : heap_scope.
+
+… (생략: 코드 29자)
+</code-context>
+<seg id="16" kind="h2">Properties Assumed by the Functor</seg>
+<seg id="17" kind="p">The following properties must be satisfied.</seg>
+<code-context>
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+</code-context>
+<seg id="18" kind="p">Entailment must be an order.</seg>
+<code-context>
+Parameter himpl_refl : ∀ H,
+
+  H ==&gt; H.
+
+Parameter himpl_trans : ∀ H2 H1 H3,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H3) →
+
+  (H1 ==&gt; H3).
+
+Parameter himpl_antisym : ∀ H1 H2,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H1) →
+
+  (H1 = H2).
+</code-context>
+<seg id="19" kind="p">The star and the empty heap predicate must form a commutative monoid.</seg>
+<code-context>
+Parameter hstar_hempty_l : ∀ H,
+
+  \[] \* H = H.
+
+Parameter hstar_hempty_r : ∀ H,
+
+  H \* \[] = H.
+
+Parameter hstar_comm : ∀ H1 H2,
+
+   H1 \* H2 = H2 \* H1.
+
+Parameter hstar_assoc : ∀ H1 H2 H3,
+
+  (H1 \* H2) \* H3 = H1 \* (H2 \* H3).
+</code-context>
+<seg id="20" kind="p">The frame property for entailment must hold.</seg>
+<code-context>
+Parameter himpl_frame_lr : ∀ H1 H1' H2 H2',
+
+  H1 ==&gt; H1' →
+
+  H2 ==&gt; H2' →
+
+  (H1 \* H2) ==&gt; (H1' \* H2').
+
+Parameter himpl_hstar_trans_l : ∀ H1 H2 H3 H4,
+
+  H1 ==&gt; H2 →
+
+  H2 \* H3 ==&gt; H4 →
+
+  H1 \* H3 ==&gt; H4.
+</code-context>
+<seg id="21" kind="p">Characterization of hpure</seg>
+<code-context>
+Parameter himpl_hempty_hpure : ∀ P,
+
+  P →
+
+  \[] ==&gt; \[P].
+
+Parameter himpl_hstar_hpure_l : ∀ P H H',
+
+  (P → H ==&gt; H') →
+
+  (\[P] \* H) ==&gt; H'.
+</code-context>
+<seg id="22" kind="p">Characterization of <c1>hexists</c1></seg>
+<code-context>
+Parameter himpl_hexists_l : ∀ A H (J:A→hprop),
+
+  (∀ x, J x ==&gt; H) →
+
+  (hexists J) ==&gt; H.
+
+Parameter himpl_hexists_r : ∀ A (x:A) H J,
+
+  (H ==&gt; J x) →
+
+  H ==&gt; (hexists J).
+
+Parameter hstar_hexists : ∀ A (J:A→hprop) H,
+
+  (hexists J) \* H = hexists (fun x ⇒ (J x) \* H).
+</code-context>
+<seg id="23" kind="p">Characterization of <c1>hforall</c1></seg>
+<code-context>
+Parameter himpl_hforall_r : ∀ A (J:A→hprop) H,
+
+  (∀ x, H ==&gt; J x) →
+
+  H ==&gt; (hforall J).
+
+Parameter hstar_hforall : ∀ H A (J:A→hprop),
+
+  (hforall J) \* H ==&gt; hforall (J \*+ H).
+</code-context>
+<seg id="24" kind="p">Characterization of <c1>hwand</c1></seg>
+<code-context>
+Parameter hwand_equiv : ∀ H0 H1 H2,
+
+  (H0 ==&gt; H1 \−∗ H2) ↔ (H1 \* H0 ==&gt; H2).
+
+Parameter hwand_curry_eq : ∀ H1 H2 H3,
+
+  (H1 \* H2) \−∗ H3 = H1 \−∗ (H2 \−∗ H3).
+
+Parameter hwand_hempty_l : ∀ H,
+
+  (\[] \−∗ H) = H.
+</code-context>
+<seg id="25" kind="p">Characterization of <c1>qwand</c1></seg>
+<code-context>
+Parameter qwand_equiv : ∀ H A (Q1 Q2:A→hprop),
+
+  H ==&gt; (Q1 \−−∗ Q2) ↔ (Q1 \*+ H) ===&gt; Q2.
+
+Parameter hwand_cancel : ∀ H1 H2,
+
+  H1 \* (H1 \−∗ H2) ==&gt; H2.
+
+Parameter qwand_specialize : ∀ A (x:A) (Q1 Q2:A→hprop),
+
+  (Q1 \−−∗ Q2) ==&gt; (Q1 x \−∗ Q2 x).
+</code-context>
+<seg id="26" kind="p">Characterization of <c1>htop</c1></seg>
+<code-context>
+Parameter himpl_htop_r : ∀ H,
+
+  H ==&gt; \Top.
+
+Parameter hstar_htop_htop :
+
+  \Top \* \Top = \Top.
+</code-context>
+<seg id="27" kind="p">Characterization of <c1>hgc</c1></seg>
+<code-context>
+Parameter haffine_hempty :
+
+  haffine \[].
+
+Parameter himpl_hgc_r : ∀ H,
+
+  haffine H →
+
+  H ==&gt; \GC.
+
+Parameter hstar_hgc_hgc :
+
+  \GC \* \GC = \GC.
+
+End XsimplParams.
+</code-context>
+<seg id="28" kind="h1">Body of the Functor</seg>
+<seg id="29" kind="p">When all the assumptions of the functor are statisfied, all the lemmas stated below hold, and all the tactics defined below may be used.</seg>
+<code-context>
+Module XsimplSetup (HP : XsimplParams).
+
+Import HP.
+
+Local Open Scope heap_scope.
+
+Implicit Types H : hprop.
+
+Implicit Types P : Prop.
+
+#[global]
+
+Hint Resolve himpl_refl.
+</code-context>
+<seg id="30" kind="h2">Properties of <c1>himpl</c1></seg>
+<code-context>
+Lemma himpl_of_eq : ∀ H1 H2,
+
+  H1 = H2 →
+
+  H1 ==&gt; H2.
+
+Proof. intros. subst. applys¬himpl_refl. Qed.
+
+Lemma himpl_of_eq_sym : ∀ H1 H2,
+
+  H1 = H2 →
+
+  H2 ==&gt; H1.
+
+Proof. intros. subst. applys¬himpl_refl. Qed.
+
+Lemma himpl_hstar_trans_l : ∀ H1 H2 H3 H4,
+
+  H1 ==&gt; H2 →
+
+  H2 \* H3 ==&gt; H4 →
+
+  H1 \* H3 ==&gt; H4.
+
+Proof using.
+
+  introv M1 M2. applys himpl_trans M2. applys* himpl_frame_lr M1.
+
+Qed.
+</code-context>
+<seg id="31" kind="h2">Properties of <c1>qimpl</c1></seg>
+<code-context>
+Lemma qimpl_refl : ∀ A (Q:A→hprop),
+
+  Q ===&gt; Q.
+
+Proof using. intros. hnfs*. Qed.
+
+#[global] Hint Resolve qimpl_refl.
+
+Lemma qimpl_trans : ∀ A (Q2 Q1 Q3:A→hprop),
+
+  (Q1 ===&gt; Q2) →
+
+  (Q2 ===&gt; Q3) →
+
+  (Q1 ===&gt; Q3).
+
+Proof using. introv M1 M2. intros v. applys* himpl_trans. Qed.
+
+Lemma qimpl_antisym : ∀ A (Q1 Q2:A→hprop),
+
+  (Q1 ===&gt; Q2) →
+
+  (Q2 ===&gt; Q1) →
+
+  (Q1 = Q2).
+
+Proof using. introv M1 M2. apply fun_ext_1. intros v. applys* himpl_antisym. Qed.
+</code-context>
+<seg id="32" kind="h2">Properties of <c1>hstar</c1></seg>
+<code-context>
+Lemma hstar_comm_assoc : ∀ H1 H2 H3,
+
+  H1 \* H2 \* H3 = H2 \* H1 \* H3.
+
+Proof using.
+
+  intros. rewrite &lt;- hstar_assoc.
+
+  rewrite (@hstar_comm H1 H2). rewrite¬hstar_assoc.
+
+Qed.
+</code-context>
+<seg id="33" kind="h2">Representation Predicates</seg>
+<seg id="34" kind="p">The arrow notation typically takes the form <c1>x ~&gt; R x</c1>, to indicate that <c2>X</c2> is the logical value that describes the heap structure <c3>x</c3>, according to the representation predicate <c4>R</c4>. It is just a notation for the heap predicate <c5>R X x</c5>.</seg>
+<code-context>
+Definition repr (A:Type) (S:A→hprop) (x:A) : hprop :=
+
+  S x.
+
+Notation "x '~&gt;' S" := (repr S x)
+
+  (at level 33, no associativity) : heap_scope.
+
+Lemma repr_eq : ∀ (A:Type) (S:A→hprop) (x:A),
+
+  (x ~&gt; S) = (S x).
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="35" kind="p"><c1>x ~&gt; Id X</c1> holds when <c2>x</c2> is equal to <c3>X</c3> in the empty heap. <c4>Id</c4> is called the identity representation predicate.</seg>
+<code-context>
+Definition Id {A:Type} (X:A) (x:A) :=
+
+  \[ X = x ].
+</code-context>
+<seg id="36" kind="p"><c1>xrepr_clean</c1> simplifies instances of <c2>p ~&gt; (fun _ ⇒ _)</c2> by unfolding the arrow, but only when the body does not captures mklocally bound variables. This tactic should normally not be used directly</seg>
+<code-context>
+Ltac xrepr_clean_core tt :=
+
+  repeat match goal with ⊢ context C [?p ~&gt; ?E] ⇒
+
+   match E with (fun _ ⇒ _) ⇒
+
+     let E' := eval cbv beta in (E p) in
+
+     let G' := context C [E'] in
+
+     let G := match goal with ⊢ ?G ⇒ G end in
+
+     change G with G' end end.
+
+Tactic Notation "xrepr_clean" :=
+
+  xrepr_clean_core tt.
+
+Lemma repr_id : ∀ A (x X:A),
+
+  (x ~&gt; Id X) = \[X = x].
+
+Proof using. intros. unfold Id. xrepr_clean. auto. Qed.
+</code-context>
+<seg id="37" kind="h2"><c1>rew_heap</c1> Tactic to Normalize Expressions with <c2>hstar</c2></seg>
+<seg id="38" kind="p"><c1>rew_heap</c1> removes empty heap predicates, and normalizes w.r.t. associativity of star.</seg>
+<seg id="39" kind="p"><c1>rew_heap_assoc</c1> only normalizes w.r.t. associativity. (It should only be used internally for tactic implementation.</seg>
+<code-context>
+Lemma star_post_empty : ∀ B (Q:B→hprop),
+
+  Q \*+ \[] = Q.
+
+Proof using. extens. intros. rewrite* hstar_hempty_r. Qed.
+
+#[global]
+
+Hint Rewrite hstar_hempty_l hstar_hempty_r
+
+            hstar_assoc star_post_empty hwand_hempty_l : rew_heap.
+
+Tactic Notation "rew_heap" :=
+
+  autorewrite with rew_heap.
+
+Tactic Notation "rew_heap" "in" "*" :=
+
+  autorewrite with rew_heap in *.
+
+Tactic Notation "rew_heap" "in" hyp(H) :=
+
+  autorewrite with rew_heap in H.
+
+Tactic Notation "rew_heap" "~" :=
+
+  rew_heap; auto_tilde.
+
+Tactic Notation "rew_heap" "~" "in" "*" :=
+
+  rew_heap in *; auto_tilde.
+
+Tactic Notation "rew_heap" "~" "in" hyp(H) :=
+
+  rew_heap in H; auto_tilde.
+
+Tactic Notation "rew_heap" "*" :=
+
+  rew_heap; auto_star.
+
+Tactic Notation "rew_heap" "*" "in" "*" :=
+
+  rew_heap in *; auto_star.
+
+Tactic Notation "rew_heap" "*" "in" hyp(H) :=
+
+  rew_heap in H; auto_star.
+
+#[global]
+
+Hint Rewrite hstar_assoc : rew_heap_assoc.
+
+Tactic Notation "rew_heap_assoc" :=
+
+  autorewrite with rew_heap_assoc.
+</code-context>
+<seg id="40" kind="h2">Auxiliary Tactics Used by <c1>xpull</c1> and <c2>xsimpl</c2></seg>
+<code-context>
+Ltac remove_empty_heaps_from H :=
+
+  match H with context[ ?H1 \* \[] ] ⇒
+
+    match is_evar_as_bool H1 with
+
+    | false ⇒ rewrite (@hstar_hempty_r H1)
+
+    | true ⇒ let X := fresh in
+
+              set (X := H1);
+
+              rewrite (@hstar_hempty_r X);
+
+              subst X
+
+    end end.
+
+Ltac remove_empty_heaps_haffine tt :=
+
+  repeat match goal with ⊢ haffine ?H ⇒ remove_empty_heaps_from H end.
+
+Ltac remove_empty_heaps_left tt :=
+
+  repeat match goal with ⊢ ?H1 ==&gt; _ ⇒ remove_empty_heaps_from H1 end.
+
+Ltac remove_empty_heaps_right tt :=
+
+  repeat match goal with ⊢ _ ==&gt; ?H2 ⇒ remove_empty_heaps_from H2 end.
+</code-context>
+<seg id="41" kind="h2">Tactics <c1>xsimpl</c1> and <c2>xpull</c2> for Heap Entailments</seg>
+<seg id="42" kind="p">The implementation of the tactics is fairly involved. The high-level specification of the tactic appears in the last appendix of: <a1>http://www.chargueraud.org/research/2020/seq_seplogic/seq_seplogic.pdf</a1>.</seg>
+<seg id="43" kind="h3"><c1>xaffine</c1> placeholder</seg>
+<code-context>
+Ltac xaffine_core tt := (* to be generalized lated *)
+
+  try solve [ assumption | apply haffine_hempty ].
+
+Tactic Notation "xaffine" :=
+
+  xaffine_core tt.
+</code-context>
+<seg id="44" kind="comment">(* to be generalized lated *)</seg>
+<seg id="45" kind="h3">Hints for tactics such as <c1>xsimpl</c1></seg>
+<code-context>
+Inductive Xsimpl_hint : list Boxer → Type :=
+
+  | xsimpl_hint : ∀ (L:list Boxer), Xsimpl_hint L.
+
+Ltac xsimpl_hint_put L :=
+
+  let H := fresh "Hint" in
+
+  generalize (xsimpl_hint L); intros H.
+
+Ltac xsimpl_hint_next cont :=
+
+  match goal with H: Xsimpl_hint ((boxer ?x)::?L) ⊢ _ ⇒
+
+    clear H; xsimpl_hint_put L; cont x end.
+
+Ltac xsimpl_hint_remove tt :=
+
+  match goal with H: Xsimpl_hint _ ⊢ _ ⇒ clear H end.
+</code-context>
+<seg id="46" kind="h3">Lemmas <c1>hstars_reorder_..</c1> to flip an iterated <c2>hstar</c2>.</seg>
+<seg id="47" kind="p"><c1>hstars_flip tt</c1> applies to a goal of the form <c2>H1 \* .. \* Hn \* \[]= ?H</c2> and instantiates <c3>H</c3> with <c4>Hn \* ... \* H1 \* \[]</c4>. If <c5>n &gt; 9</c5>, the maximum arity supported, the tactic unifies <c6>H</c6> with the original LHS.</seg>
+<code-context>
+Lemma hstars_flip_0 :
+
+  \[] = \[].
+
+Proof using. auto. Qed.
+
+Lemma hstars_flip_1 : ∀ H1,
+
+  H1 \* \[] = H1 \* \[].
+
+Proof using. auto. Qed.
+
+Lemma hstars_flip_2 : ∀ H1 H2,
+
+  H1 \* H2 \* \[] = H2 \* H1 \* \[].
+
+Proof using. intros. rew_heap. rewrite (hstar_comm H2). rew_heap¬. Qed.
+
+Lemma hstars_flip_3 : ∀ H1 H2 H3,
+
+  H1 \* H2 \* H3 \* \[] = H3 \* H2 \* H1 \* \[].
+
+Proof using. intros. rewrite &lt;- (hstars_flip_2 H1). rew_heap. rewrite (hstar_comm H3). rew_heap¬. Qed.
+
+Lemma hstars_flip_4 : ∀ H1 H2 H3 H4,
+
+  H1 \* H2 \* H3 \* H4 \* \[] = H4 \* H3 \* H2 \* H1 \* \[].
+
+Proof using. intros. rewrite &lt;- (hstars_flip_3 H1). rew_heap. rewrite (hstar_comm H4). rew_heap¬. Qed.
+
+Lemma hstars_flip_5 : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H2 \* H3 \* H4 \* H5 \* \[] = H5 \* H4 \* H3 \* H2 \* H1 \* \[].
+
+Proof using. intros. rewrite &lt;- (hstars_flip_4 H1). rew_heap. rewrite (hstar_comm H5). rew_heap¬. Qed.
+
+Lemma hstars_flip_6 : ∀ H1 H2 H3 H4 H5 H6,
+
+    H1 \* H2 \* H3 \* H4 \* H5 \* H6 \* \[]
+
+  = H6 \* H5 \* H4 \* H3 \* H2 \* H1 \* \[].
+
+Proof using. intros. rewrite &lt;- (hstars_flip_5 H1). rew_heap. rewrite (hstar_comm H6). rew_heap¬. Qed.
+
+Lemma hstars_flip_7 : ∀ H1 H2 H3 H4 H5 H6 H7,
+
+… (생략: 코드 1548자)
+</code-context>
+<seg id="48" kind="comment">(* unsupported *)</seg>
+<seg id="49" kind="h3">Lemmas <c1>hstars_pick_...</c1> to extract hyps in depth.</seg>
+<seg id="50" kind="p"><c1>hstars_search Hs test</c1> applies to an expression <c2>Hs</c2> of the form either <c3>H1 \* ... \* Hn \* \[]</c3> or <c4>H1 \* ... \* Hn</c4>. It invokes the function <c5>test i Hi</c5> for each of the <c6>Hi</c6> in turn until the tactic succeeds. In the particular case of invoking <c7>test n Hn</c7> when there is no trailing <c8>\[]</c8>, the call is of the form <c9>test (hstars_last n) Hn</c9> where <c10>hstars_last</c10> is an identity tag.</seg>
+<code-context>
+Definition hstars_last (A:Type) (X:A) := X.
+
+Ltac hstars_search Hs test :=
+
+  let rec aux i Hs :=
+
+    first [ match Hs with ?H \* _ ⇒ test i H end
+
+          | match Hs with _ \* ?Hs' ⇒ aux (S i) Hs' end
+
+          | match Hs with ?H ⇒ test (hstars_last i) H end ] in
+
+  aux 1%nat Hs.
+</code-context>
+<seg id="51" kind="p"><c1>hstars_pick_lemma i</c1> returns one of the lemma below, which enables reordering in iterated stars, by extracting the i-th item to bring it to the front.</seg>
+<code-context>
+Lemma hstars_pick_1 : ∀ H1 H,
+
+  H1 \* H = H1 \* H.
+
+Proof using. auto. Qed.
+
+Lemma hstars_pick_2 : ∀ H1 H2 H,
+
+  H1 \* H2 \* H = H2 \* H1 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H1). Qed.
+
+Lemma hstars_pick_3 : ∀ H1 H2 H3 H,
+
+  H1 \* H2 \* H3 \* H = H3 \* H1 \* H2 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H2). applys hstars_pick_2. Qed.
+
+Lemma hstars_pick_4 : ∀ H1 H2 H3 H4 H,
+
+  H1 \* H2 \* H3 \* H4 \* H = H4 \* H1 \* H2 \* H3 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H3). applys hstars_pick_3. Qed.
+
+Lemma hstars_pick_5 : ∀ H1 H2 H3 H4 H5 H,
+
+  H1 \* H2 \* H3 \* H4 \* H5 \* H = H5 \* H1 \* H2 \* H3 \* H4 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H4). applys hstars_pick_4. Qed.
+
+Lemma hstars_pick_6 : ∀ H1 H2 H3 H4 H5 H6 H,
+
+    H1 \* H2 \* H3 \* H4 \* H5 \* H6 \* H
+
+  = H6 \* H1 \* H2 \* H3 \* H4 \* H5 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H5). applys hstars_pick_5. Qed.
+
+Lemma hstars_pick_7 : ∀ H1 H2 H3 H4 H5 H6 H7 H,
+
+    H1 \* H2 \* H3 \* H4 \* H5 \* H6 \* H7 \* H
+
+  = H7 \* H1 \* H2 \* H3 \* H4 \* H5 \* H6 \* H.
+
+Proof using. intros. rewrite¬(hstar_comm_assoc H6). applys hstars_pick_6. Qed.
+
+… (생략: 코드 3083자)
+</code-context>
+<seg id="52" kind="h3">Documentation for the Tactic <c1>xsimpl</c1></seg>
+<seg id="53" kind="p">... doc for <c1>xsimpl</c1> to update</seg>
+<seg id="54" kind="p">At the end, there remains a heap entailment with a simplified LHS and a simplified RHS, with items not cancelled out. At this point, if the goal is of the form <c1>H ==&gt; \GC</c1> or <c2>H ==&gt; \Top</c2> or <c3>H ==&gt; ?H'</c3> for some evar <c4>H'</c4>, then <c5>xsimpl</c5> solves the goal. Else, it leaves whatever remains.</seg>
+<seg id="55" kind="p">For the cancellation part, <c1>xsimpl</c1> cancels out <c2>H</c2> from the LHS with <c3>H'</c3> from the RHS if either <c4>H'</c4> is syntactically equal to <c5>H</c5>, or if <c6>H</c6> and <c7>H'</c7> both have the form <c8>x ~&gt; ...</c8> for the same <c9>x</c9>. Note that, in case of a mismatch with <c10>x ~&gt; R X</c10> on the LHS and <c11>x ~&gt; R' X'</c11> on the RHS, <c12>xsimpl</c12> will produce a goal of the form <c13>(x ~&gt; R X) = (x ~&gt; R' X')</c13> which will likely be unsolvable. It is the user's responsability to perform the appropriate conversion steps prior to calling <c14>xsimpl</c14>.</seg>
+<seg id="56" kind="p">Remark: the reason for the special treatment of <c1>x ~&gt; ...</c1> is that it is very useful to be able to automatically cancel out <c2>x ~&gt; R X</c2> from the LHS with <c3>x ~&gt; R ?Y</c3>, for some evar <c4>?Y</c4> which typically is introduced from an existential, e.g. <c5>\∃ Y, x ~&gt; R Y</c5>.</seg>
+<seg id="57" kind="p">Remark: importantly, <c1>xsimpl</c1> does not attempt any simplification on a representation predicate of the form <c2>?x ~&gt; ...</c2>, when the <c3>?x</c3> is an uninstantiated evar. Such situation may arise for example with the following RHS: <c4>\∃ p, (r ~&gt; Ref p) \* (p ~&gt; Ref 3)</c4>.</seg>
+</chunk>

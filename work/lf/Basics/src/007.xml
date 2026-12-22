@@ -1,0 +1,409 @@
+<chunk chapter="lf/Basics" n="7" of="8">
+<seg id="220" kind="h1">More Exercises</seg>
+<seg id="221" kind="h2">Warmups</seg>
+<seg id="223" kind="p">Use the tactics you have learned so far to prove the following theorem about boolean functions.</seg>
+<code-context>
+Theorem identity_fn_applied_twice :
+
+  ∀ (f : bool → bool),
+
+  (∀ (x : bool), f x = x) →
+
+  ∀ (b : bool), f (f b) = b.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="225" kind="p">Now state and prove a theorem <c1>negation_fn_applied_twice</c1> similar to the previous one but where the hypothesis says that the function <c2>f</c2> has the property that <c3>f x = negb x</c3>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_negation_fn_applied_twice : option (nat×string) := None.
+</code-context>
+<seg id="227" kind="p">(The last definition is used by the autograder.) <c1>☐</c1></seg>
+<seg id="229" kind="p">Prove the following theorem. (Hint: This can be a bit tricky, depending on how you approach it. You will probably need both <c1>destruct</c1> and <c2>rewrite</c2>, but destructing everything in sight is not the best way.)</seg>
+<code-context>
+Theorem andb_eq_orb :
+
+  ∀ (b c : bool),
+
+  (andb b c = orb b c) →
+
+  b = c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="230" kind="h2">Course Late Policies, Formalized</seg>
+<seg id="231" kind="p">Suppose that a course has a grading policy based on late days, where a student's final letter grade is lowered if they submit too many homework assignments late.</seg>
+<seg id="232" kind="p">In the next series of problems, we model this situation using the features of Rocq that we have seen so far and prove some simple facts about this grading policy.</seg>
+<code-context>
+Module LateDays.
+</code-context>
+<seg id="233" kind="p">First, we inroduce a datatype for modeling the "letter" component of a grade.</seg>
+<code-context>
+Inductive letter : Type :=
+
+  | A | B | C | D | F.
+</code-context>
+<seg id="234" kind="p">Then we define the modifiers -- a <c1>Natural A</c1> is just a "plain" grade of <c2>A</c2>.</seg>
+<code-context>
+Inductive modifier : Type :=
+
+  | Plus | Natural | Minus.
+</code-context>
+<seg id="235" kind="p">A full <c1>grade</c1>, then, is just a <c2>letter</c2> and a <c3>modifier</c3>.</seg>
+<seg id="236" kind="p">We might write, informally, "A-" for the Rocq value <c1>Grade A Minus</c1>, and similarly "C" for the Rocq value <c2>Grade C Natural</c2>.</seg>
+<code-context>
+Inductive grade : Type :=
+
+  Grade (l:letter) (m:modifier).
+</code-context>
+<seg id="237" kind="p">We will want to be able to say when one grade is "better" than another. In other words, we need a way to compare two grades. As with natural numbers, we could define <c1>bool</c1>-valued functions <c2>grade_eqb</c2>, <c3>grade_ltb</c3>, etc., and that would work fine. However, we can also define a slightly more informative type for comparing two values, as shown below. This datatype has three constructors that can be used to indicate whether two values are "equal", "less than", or "greater than" one another. (This definition also appears in the Rocq standard libary.)</seg>
+<code-context>
+Inductive comparison : Type :=
+
+  | Eq         (* "equal" *)
+
+  | Lt         (* "less than" *)
+
+  | Gt. (* "greater than" *)
+</code-context>
+<seg id="238" kind="comment">(* "equal" *)</seg>
+<seg id="239" kind="comment">(* "less than" *)</seg>
+<seg id="240" kind="comment">(* "greater than" *)</seg>
+<seg id="241" kind="p">Using pattern matching, it is not difficult to define the comparison operation for two letters <c1>l1</c1> and <c2>l2</c2> (see below). This definition uses two features of <c3>match</c3> patterns: First, recall that we can match against <i>two</i> values simultaneously by separating them and the corresponding patterns with comma <c4>,</c4>. This is simply a convenient abbreviation for nested pattern matching. For example, the match expression on the left below is just shorthand for the lower-level "expanded version" shown on the right:</seg>
+<seg id="242" kind="p"><br/> <c1>match l1, l2 with match l1 with | A, A ⇒ Eq | A ⇒ match l2 with | A, _ ⇒ Gt | A ⇒ Eq end | _ ⇒ Gt end end</c1> As another shorthand, we can also match one of several possibilites by using <c2>|</c2> in the pattern. For example the pattern <c3>C , (A | B)</c3> stands for two cases: <c4>C, A</c4> and <c5>C, B</c5>.</seg>
+<code-context>
+Definition letter_comparison (l1 l2 : letter) : comparison :=
+
+  match l1, l2 with
+
+  | A, A ⇒ Eq
+
+  | A, _ ⇒ Gt
+
+  | B, A ⇒ Lt
+
+  | B, B ⇒ Eq
+
+  | B, _ ⇒ Gt
+
+  | C, (A | B) ⇒ Lt
+
+  | C, C ⇒ Eq
+
+  | C, _ ⇒ Gt
+
+  | D, (A | B | C) ⇒ Lt
+
+  | D, D ⇒ Eq
+
+  | D, _ ⇒ Gt
+
+  | F, (A | B | C | D) ⇒ Lt
+
+  | F, F ⇒ Eq
+
+  end.
+</code-context>
+<seg id="243" kind="p">We can test the <c1>letter_comparison</c1> operation by trying it out on a few examples.</seg>
+<code-context>
+Compute letter_comparison B A.
+</code-context>
+<seg id="244" kind="p">==&gt; Lt</seg>
+<code-context>
+Compute letter_comparison D D.
+</code-context>
+<seg id="245" kind="p">==&gt; Eq</seg>
+<code-context>
+Compute letter_comparison B F.
+</code-context>
+<seg id="246" kind="p">==&gt; Gt</seg>
+<seg id="247" kind="p">As a further sanity check, we can prove that the <c1>letter_comparison</c1> function does indeed give the result <c2>Eq</c2> when comparing a letter <c3>l</c3> against itself.</seg>
+<code-context>
+Theorem letter_comparison_Eq :
+
+  ∀ l, letter_comparison l l = Eq.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="249" kind="p">We can follow the same strategy to define the comparison operation for two grade modifiers. We consider them to be ordered as <c1>Plus &gt; Natural &gt; Minus</c1>.</seg>
+<code-context>
+Definition modifier_comparison (m1 m2 : modifier) : comparison :=
+
+  match m1, m2 with
+
+  | Plus, Plus ⇒ Eq
+
+  | Plus, _ ⇒ Gt
+
+  | Natural, Plus ⇒ Lt
+
+  | Natural, Natural ⇒ Eq
+
+  | Natural, _ ⇒ Gt
+
+  | Minus, (Plus | Natural) ⇒ Lt
+
+  | Minus, Minus ⇒ Eq
+
+  end.
+</code-context>
+<seg id="251" kind="p">Use pattern matching to complete the following definition.</seg>
+<seg id="252" kind="p">(This ordering on grades is sometimes called "lexicographic" ordering: we first compare the letters, and we only consider the modifiers in the case that the letters are equal. I.e. all grade variants of <c1>A</c1> are greater than all grade variants of <c2>B</c2>.)</seg>
+<seg id="253" kind="p">Hint: match against <c1>g1</c1> and <c2>g2</c2> simultaneously, but don't try to enumerate all the cases. Instead do case analysis on the result of a suitable call to <c3>letter_comparison</c3> to end up with just <c4>3</c4> possibilities.</seg>
+<code-context>
+Definition grade_comparison (g1 g2 : grade) : comparison
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="254" kind="p">The following "unit tests" of your <c1>grade_comparison</c1> function should pass once you have defined it correctly.</seg>
+<code-context>
+Example test_grade_comparison1 :
+
+  (grade_comparison (Grade A Minus) (Grade B Plus)) = Gt.
+
+(* FILL IN HERE *) Admitted.
+
+Example test_grade_comparison2 :
+
+  (grade_comparison (Grade A Minus) (Grade A Plus)) = Lt.
+
+(* FILL IN HERE *) Admitted.
+
+Example test_grade_comparison3 :
+
+  (grade_comparison (Grade F Plus) (Grade F Plus)) = Eq.
+
+(* FILL IN HERE *) Admitted.
+
+Example test_grade_comparison4 :
+
+  (grade_comparison (Grade B Minus) (Grade C Plus)) = Gt.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="255" kind="p">Now that we have a definition of grades and how they compare to one another, let us implement a late-penalty fuction.</seg>
+<seg id="256" kind="p">First, we define what it means to lower the <c1>letter</c1> component of a grade. Since <c2>F</c2> is already the lowest grade possible, we just leave it alone.</seg>
+<code-context>
+Definition lower_letter (l : letter) : letter :=
+
+  match l with
+
+  | A ⇒ B
+
+  | B ⇒ C
+
+  | C ⇒ D
+
+  | D ⇒ F
+
+  | F ⇒ F  (* Can't go lower than F! *)
+
+  end.
+</code-context>
+<seg id="257" kind="comment">(* Can't go lower than F! *)</seg>
+<seg id="258" kind="p">Our formalization can already help us understand some corner cases of the grading policy. For example, we might expect that if we use the <c1>lower_letter</c1> function its result will actually be lower, as claimed in the following theorem. But this theorem is not provable! (Do you see why?)</seg>
+<code-context>
+Theorem lower_letter_lowers: ∀ (l : letter),
+
+  letter_comparison (lower_letter l) l = Lt.
+
+Proof.
+
+  intros l.
+
+  destruct l.
+
+  - simpl. reflexivity.
+
+  - simpl. reflexivity.
+
+  - simpl. reflexivity.
+
+  - simpl. reflexivity.
+
+  - simpl. (* We get stuck here. *)
+
+Abort.
+</code-context>
+<seg id="259" kind="comment">(* We get stuck here. *)</seg>
+<seg id="260" kind="p">The problem, of course, has to do with the "edge case" of lowering <c1>F</c1>, as we can see like this:</seg>
+<code-context>
+Theorem lower_letter_F_is_F:
+
+  lower_letter F = F.
+
+Proof.
+
+  simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="261" kind="p">With this insight, we can state a better version of the lower letter theorem that actually is provable. In this version, the hypothesis about <c1>F</c1> says that <c2>F</c2> is strictly smaller than <c3>l</c3>, which rules out the problematic case above. In other words, as long as <c4>l</c4> is bigger than <c5>F</c5>, it will be lowered.</seg>
+<seg id="263" kind="p">Prove the following theorem.</seg>
+<code-context>
+Theorem lower_letter_lowers:
+
+  ∀ (l : letter),
+
+    letter_comparison F l = Lt →
+
+    letter_comparison (lower_letter l) l = Lt.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="265" kind="p">We can now use the <c1>lower_letter</c1> definition as a helper to define what it means to lower a grade by one step. Complete the definition below so that it sends a grade <c2>g</c2> to one step lower (unless it is already <c3>Grade F Minus</c3>, which should remain unchanged). Once you have implemented it correctly, the subsequent "unit test" examples should hold trivially.</seg>
+<seg id="266" kind="p">Hint: To make this a succinct definition that is easy to prove properties about, you will probably want to use nested pattern matching. The outer match should not match on the specific letter component of the grade -- it should consider only the modifier. You should definitely <i>not</i> try to enumerate all of the cases.</seg>
+<seg id="267" kind="p">Our solution is under 10 lines of code total.</seg>
+<code-context>
+Definition lower_grade (g : grade) : grade
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example lower_grade_A_Plus :
+
+  lower_grade (Grade A Plus) = (Grade A Natural).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_A_Natural :
+
+  lower_grade (Grade A Natural) = (Grade A Minus).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_A_Minus :
+
+  lower_grade (Grade A Minus) = (Grade B Plus).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_B_Plus :
+
+  lower_grade (Grade B Plus) = (Grade B Natural).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_F_Natural :
+
+  lower_grade (Grade F Natural) = (Grade F Minus).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_twice :
+
+  lower_grade (lower_grade (Grade B Minus)) = (Grade C Natural).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example lower_grade_thrice :
+
+  lower_grade (lower_grade (lower_grade (Grade B Minus))) = (Grade C Minus).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="268" kind="p">Rocq makes no distinction between an <c1>Example</c1> and a <c2>Theorem</c2>. We state the following as a <c3>Theorem</c3> only as a hint that we will use it in proofs below.</seg>
+<code-context>
+Theorem lower_grade_F_Minus : lower_grade (Grade F Minus) = (Grade F Minus).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+(* GRADE_THEOREM 0.25: lower_grade_A_Plus *)
+
+(* GRADE_THEOREM 0.25: lower_grade_A_Natural *)
+
+(* GRADE_THEOREM 0.25: lower_grade_A_Minus *)
+
+(* GRADE_THEOREM 0.25: lower_grade_B_Plus *)
+
+(* GRADE_THEOREM 0.25: lower_grade_F_Natural *)
+
+(* GRADE_THEOREM 0.25: lower_grade_twice *)
+
+(* GRADE_THEOREM 0.25: lower_grade_thrice *)
+
+(* GRADE_THEOREM 0.25: lower_grade_F_Minus *)
+
+☐
+</code-context>
+<seg id="269" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_A_Plus *)</seg>
+<seg id="270" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_A_Natural *)</seg>
+<seg id="271" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_A_Minus *)</seg>
+<seg id="272" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_B_Plus *)</seg>
+<seg id="273" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_F_Natural *)</seg>
+<seg id="274" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_twice *)</seg>
+<seg id="275" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_thrice *)</seg>
+<seg id="276" kind="comment">(* GRADE_THEOREM 0.25: lower_grade_F_Minus *)</seg>
+<seg id="278" kind="p">Prove the following theorem, which says that, as long as the grade starts out above F-, the <c1>lower_grade</c1> option does indeed lower the grade. As usual, destructing everything in sight is <i>not</i> a good idea. Judicious use of <c2>destruct</c2> along with rewriting is a better strategy.</seg>
+<seg id="279" kind="p">Hint: If you defined your <c1>grade_comparison</c1> function as suggested, you will only need to destruct a <c2>letter</c2> in one case. The case for <c3>F</c3> will probably benefit from <c4>lower_grade_F_Minus</c4>.</seg>
+<code-context>
+Theorem lower_grade_lowers :
+
+  ∀ (g : grade),
+
+    grade_comparison (Grade F Minus) g = Lt →
+
+    grade_comparison (lower_grade g) g = Lt.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="280" kind="p">Now that we have implemented and tested a function that lowers a grade by one step, we can implement a specific late-days policy. Given a number of <c1>late_days</c1>, the <c2>apply_late_policy</c2> function computes the final grade from <c3>g</c3>, the initial grade.</seg>
+<seg id="281" kind="p">This function encodes the following policy:</seg>
+<seg id="282" kind="pre">      # late days     penalty
+         0 - 8        no penalty
+         9 - 16       lower grade by one step (A+ =&gt; A, A =&gt; A-, A- =&gt; B+, etc.)
+        17 - 20       lower grade by two steps
+          &gt;= 21       lower grade by three steps (a whole letter)</seg>
+<code-context>
+Definition apply_late_policy (late_days : nat) (g : grade) : grade :=
+
+  if late_days &lt;? 9 then g
+
+  else if late_days &lt;? 17 then lower_grade g
+
+  else if late_days &lt;? 21 then lower_grade (lower_grade g)
+
+  else lower_grade (lower_grade (lower_grade g)).
+</code-context>
+<seg id="283" kind="p">Sometimes it is useful to be able to "unfold" a definition to be able to make progress on a proof. Soon, we will see how to do this in a much simpler way automatically, but for now, it is easy to prove that a use of any definition like <c1>apply_late_policy</c1> is equal to its right hand side just by using reflexivity.</seg>
+</chunk>

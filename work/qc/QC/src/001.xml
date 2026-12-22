@@ -1,0 +1,233 @@
+<chunk chapter="qc/QC" n="1" of="6">
+<seg id="1" kind="subtitle">Core QuickChick</seg>
+<seg id="2" kind="h1">Generators</seg>
+<seg id="3" kind="p">The heart of property-based random testing is generation of random inputs.</seg>
+<seg id="4" kind="h2">The <c1>G</c1> Monad</seg>
+<seg id="5" kind="p">In QuickChick, a generator for elements of some type <c1>A</c1> belongs to the type <c2>G A</c2>. Intuitively, this type describes functions that take a random seed to an element of <c3>A</c3>. We will see below that <c4>G</c4> is actually a bit more than this, but this intuition will do for now.</seg>
+<seg id="6" kind="p">QuickChick provides a number of primitives for building generators. First, <c1>returnGen</c1> takes a constant value and yields a generator that always returns this value.</seg>
+<code-context>
+Check returnGen.
+</code-context>
+<seg id="7" kind="pre">     ===&gt; returnGen : ?A -&gt; G ?A</seg>
+<seg id="8" kind="p">We can see how it behaves by using the <c1>Sample</c1> command, which supplies its generator argument with several different random seeds:</seg>
+<code-context>
+(* Sample (returnGen 42). *)
+</code-context>
+<seg id="9" kind="comment">(* Sample (returnGen 42). *)</seg>
+<seg id="10" kind="p">Next, given a random generator for <c1>A</c1> and a <i>function</i> <c2>f</c2> taking an <c3>A</c3> and yielding a random generator for <c4>B</c4>, we can plumb the two together into a generator for <c5>B</c5> that works by internally generating a random <c6>A</c6> and applying <c7>f</c7> to it.</seg>
+<code-context>
+Check bindGen.
+</code-context>
+<seg id="11" kind="pre">     ===&gt; bindGen : G ?A -&gt; (?A -&gt; G ?B) -&gt; G ?B</seg>
+<seg id="12" kind="p">Naturally, the implementation of <c1>bindGen</c1> must take care to pass different random seeds to the two sub-generators!</seg>
+<seg id="13" kind="p">With these two primitives in hand, we can make <c1>G</c1> an instance of the <c2>Monad</c2> typeclass.</seg>
+<code-context>
+Section GMonadDef.
+
+Instance GMonad : `{Monad G} | 3 :=
+
+  {
+
+    ret := @returnGen;
+
+    bind := @bindGen
+
+  }.
+
+End GMonadDef.
+</code-context>
+<seg id="14" kind="h2">Primitive generators</seg>
+<seg id="15" kind="p">QuickChick provides several primitive generators for "ordered types," accessed via the <c1>choose</c1> combinator.</seg>
+<code-context>
+Check @choose.
+</code-context>
+<seg id="16" kind="pre">     ===&gt;
+     @choose
+     : forall G : Type -&gt; Type,
+       Producer G -&gt;
+       forall A : Type,
+       ChoosableFromInterval A -&gt; A * A -&gt; G A</seg>
+<seg id="17" kind="p">The <c1>ChoosableFromInterval</c1> typeclass describes primitive types <c2>A</c2>, like natural numbers and integers (<c3>Z</c3>), for which it makes sense to randomly generate elements from a given interval. The <c4>Producer</c4> typeclass is another QuickChick abstraction that generalizes generators and also encompasses enumerators --- you can safely ignore it for now.</seg>
+<code-context>
+Print ChoosableFromInterval.
+</code-context>
+<seg id="18" kind="pre">     ===&gt;
+     Record ChoosableFromInterval (A : Type) : Type :=
+       Build_ChoosableFromInterval
+       { super : Ord A;
+         randomR : A * A -&gt; RandomSeed -&gt; A * RandomSeed;
+         ...
+       }.</seg>
+<code-context>
+(* Sample (choose (0,10)). *)
+</code-context>
+<seg id="19" kind="comment">(* Sample (choose (0,10)). *)</seg>
+<seg id="21" kind="p">Print out the full definition of <c1>ChoosableFromInterval</c1>. Can you understand what it means? <c2>☐</c2></seg>
+<seg id="22" kind="h2">Lists</seg>
+<seg id="23" kind="p">Since they are a very commonly used compound datatype, lists have special combinators in QuickChick: <c1>listOf</c1> and <c2>vectorOf</c2>.</seg>
+<seg id="24" kind="p">The <c1>listOf</c1> combinator takes as input a generator for elements of type <c2>A</c2> and returns a generator for lists of <c3>A</c3>s.</seg>
+<code-context>
+Check listOf.
+</code-context>
+<seg id="25" kind="pre">     ===&gt; listOf : G ?A -&gt; G (list ?A)</seg>
+<code-context>
+(* Sample (listOf (choose (0,4))). *)
+</code-context>
+<seg id="26" kind="comment">(* Sample (listOf (choose (0,4))). *)</seg>
+<seg id="27" kind="p">The second combinator, <c1>vectorOf</c1>, receives an additional numeric argument <c2>n</c2>, the length of the list to be generated.</seg>
+<code-context>
+Check vectorOf.
+</code-context>
+<seg id="28" kind="pre">     ===&gt; vectorOf : nat -&gt; G ?A -&gt; G (list ?A)</seg>
+<code-context>
+(* Sample (vectorOf 3 (choose (0,4))). *)
+</code-context>
+<seg id="29" kind="comment">(* Sample (vectorOf 3 (choose (0,4))). *)</seg>
+<seg id="30" kind="p">This raises a question. It's clear how <c1>vectorOf</c1> decides how big to make its lists (we tell it!), but how does <c2>listOf</c2> do it? The answer is hidden inside <c3>G</c3>.</seg>
+<seg id="31" kind="p">In addition to handling random-seed plumbing, the <c1>G</c1> monad also maintains a "current maximum size" (in the style of a "reader monad", if you like that terminology): a natural number that can be used as an upper bound on the depth of generated objects.</seg>
+<seg id="32" kind="p">Internally, <c1>G A</c1> is just a synonym for <c2>nat → RandomSeed → A</c2>.</seg>
+<code-context>
+Module DefineG.
+
+Inductive G (A:Type) : Type :=
+
+| MkG : (nat → RandomSeed → A) → G A.
+
+Arguments MkG {A}.
+
+End DefineG.
+</code-context>
+<seg id="33" kind="p">When it is searching for counterexamples, QuickChick progressively tries larger and larger values for the size bound <c1>n</c1>, to gradually explore deeper into the search space.</seg>
+<seg id="34" kind="p">Each generator can choose to interpret the size bound however it wants, and there is no <i>enforced</i> guarantee that generators pay any attention to it at all; however, it is good practice to respect this bound when programming generators.</seg>
+<seg id="35" kind="h2">Custom Generators</seg>
+<seg id="36" kind="p">Naturally, we also need generators for user-defined datatypes. Here's a simple one to play with:</seg>
+<code-context>
+Inductive color := Red | Green | Blue | Yellow.
+</code-context>
+<seg id="37" kind="p">In order for commands like <c1>Sample</c1> to display colors, we should make <c2>color</c2> an instance of the <c3>Show</c3> typeclass:</seg>
+<code-context>
+#[export] Instance show_color : Show color :=
+
+  {| show c :=
+
+       match c with
+
+         | Red    ⇒ "Red"
+
+         | Green  ⇒ "Green"
+
+         | Blue   ⇒ "Blue"
+
+         | Yellow ⇒ "Yellow"
+
+       end
+
+  |}.
+</code-context>
+<seg id="38" kind="p">To generate a random color, we just need to pick one of the constructors <c1>Red</c1>, <c2>Green</c2>, <c3>Blue</c3>, or <c4>Yellow</c4>. This is done using <c5>elems_</c5>.</seg>
+<code-context>
+Check elems_.
+</code-context>
+<seg id="39" kind="pre">     ===&gt; elems_ : ?A -&gt; list ?A -&gt; G ?A</seg>
+<code-context>
+Definition genColor' : G color :=
+
+  elems_ Red [ Red ; Green ; Blue ; Yellow ].
+
+(* Sample genColor'. *)
+</code-context>
+<seg id="40" kind="comment">(* Sample genColor'. *)</seg>
+<seg id="41" kind="pre">     ===&gt;
+   [Red, Green, Blue, Blue, Red, Yellow, Blue, Red, Blue, Blue, Red]</seg>
+<seg id="42" kind="p">The first argument to <c1>elems_</c1> serves as a default result. If its list argument is not empty, <c2>elems_</c2> returns a generator that always picks an element of that list; otherwise the generator always returns the default object. This makes Rocq's totality checker happy, but makes <c3>elems_</c3> a little awkward to use, since typically its second argument will be a non-empty constant list.</seg>
+<seg id="43" kind="p">To make the common case smoother, QuickChick provides convenient notations that automatically extract the default element.</seg>
+<seg id="44" kind="pre">     " 'elems' [ x ] "
+         := elems_ x (cons x nil)
+     " 'elems' [ x ; y ] "
+         := elems_ x (cons x (cons y nil))
+     " 'elems' [ x ; y ; .. ; z ] "
+         := elems_ x (cons x (cons y (.. (cons z nil))))</seg>
+<seg id="45" kind="p">Armed with <c1>elems</c1>, we can write a <c2>color</c2> generator the way we'd hope.</seg>
+<code-context>
+Definition genColor : G color :=
+
+  elems [ Red ; Green ; Blue ; Yellow ].
+
+(* Sample genColor. *)
+</code-context>
+<seg id="46" kind="comment">(* Sample genColor. *)</seg>
+<seg id="47" kind="pre">     ===&gt; [Red, Green, Blue, Blue, Red, Yellow, Blue, Red, Blue, Blue, Red]</seg>
+<seg id="48" kind="p">For more complicated ADTs, QuickChick provides more combinators.</seg>
+<seg id="49" kind="p">We showcase these using everyone's favorite datatype: trees!</seg>
+<seg id="50" kind="p">Our trees are standard polymorphic binary trees; either <c1>Leaf</c1>s or <c2>Node</c2>s containing some payload of type <c3>A</c3> and two subtrees.</seg>
+<code-context>
+Inductive Tree A :=
+
+| Leaf : Tree A
+
+| Node : A → Tree A → Tree A → Tree A.
+
+Arguments Leaf {A}.
+
+Arguments Node {A} _ _ _.
+</code-context>
+<seg id="51" kind="p">Before getting to generators for trees, we again give a straightforward <c1>Show</c1> instance. (The need for a local <c2>let fix</c2> declaration stems from the fact that Rocq's typeclasses, unlike Haskell's, are not automatically recursive. We could alternatively define <c3>aux</c3> with a separate top-level <c4>Fixpoint</c4>.)</seg>
+<code-context>
+#[export] Instance showTree {A} `{_ : Show A} : Show (Tree A) :=
+
+  {| show := let fix aux t :=
+
+       match t with
+
+         | Leaf ⇒ "Leaf"
+
+         | Node x l r ⇒
+
+             "Node (" ++ show x ++ ") ("
+
+                      ++ aux l ++ ") ("
+
+                      ++ aux r ++ ")"
+
+       end
+
+     in aux
+
+  |}.
+</code-context>
+<seg id="52" kind="p">This brings us to our first generator <i>combinator</i>, called <c1>oneOf_</c1>.</seg>
+<code-context>
+Check oneOf_.
+</code-context>
+<seg id="53" kind="pre">     ===&gt; oneOf_ : G ?A -&gt; list (G ?A) -&gt; G ?A</seg>
+<seg id="54" kind="p">This combinator takes a default generator and a list of generators, and it picks one of the generators from the list uniformly at random (unless the list is empty, in which case it picks from the default generator). As with <c1>elems_</c1>, QuickChick introduces a more convenient notation <c2>oneOf</c2> to hide this default element.</seg>
+<seg id="55" kind="p">Next, Rocq's termination checker will save us from shooting ourselves in the foot!</seg>
+<seg id="56" kind="p">The "obvious" first attempt at a generator is the following function <c1>genTree</c1>, which generates either a <c2>Leaf</c2> or else a <c3>Node</c3> whose subtrees are generated recursively (and whose payload is produced by a generator <c4>g</c4> for elements of type <c5>A</c5>).</seg>
+<seg id="57" kind="pre">     Fixpoint genTree {A} (g : G A) : G (Tree A) :=
+        oneOf [ ret Leaf ;;
+                liftM3 Node g (genTree g) (genTree g) ].</seg>
+<seg id="58" kind="p">Of course, this fixpoint will not pass Rocq's termination checker. Attempting to justify this fixpoint informally, one might first say that at some point the random generation will pick a <c1>Leaf</c1> so it will eventually terminate. But the termination checker cannot understand this kind of probabilistic reasoning. Moreover, even informally, the reasoning is wrong: Every time we choose to generate a <c2>Node</c2>, we create two separate branches that must both be terminated with leaves. It is not hard to show that the <i>expected</i> size of the generated trees is actually infinite!</seg>
+<seg id="59" kind="p">The solution is to use the standard "fuel" idiom that Rocq users are familiar with. We add a natural number <c1>sz</c1> as a parameter. We decrease this size in each recursive call, and when it reaches <c2>O</c2>, we always generate <c3>Leaf</c3>. Thus, the initial <c4>sz</c4> parameter serves as a bound on the depth of the tree.</seg>
+<code-context>
+Fixpoint genTreeSized {A} (sz : nat) (g : G A) : G (Tree A) :=
+
+  match sz with
+
+    | O ⇒ ret Leaf
+
+    | S sz' ⇒
+
+        oneOf [
+
+          ret Leaf ;
+
+          liftM3 Node g (genTreeSized sz' g) (genTreeSized sz' g)
+
+        ]
+
+  end.
+
+(* Sample (genTreeSized 3 (choose(0,3))). *)
+</code-context>
+<seg id="60" kind="comment">(* Sample (genTreeSized 3 (choose(0,3))). *)</seg>
+</chunk>

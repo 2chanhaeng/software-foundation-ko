@@ -1,0 +1,502 @@
+<chunk chapter="secf/SpecCT" n="3" of="8">
+<seg id="78" kind="h2">CCT type-checker</seg>
+<seg id="79" kind="p">We also define a type-checker for the CCT type system above, following the recipe from <c1>StaticIFC</c1>. Expressions are straightforward to label:</seg>
+<code-context>
+Fixpoint label_of_exp (L:label_map) (e:exp) : label :=
+
+  match e with
+
+  | ANum n ⇒ public
+
+  | AId X ⇒ L X
+
+  | ABin _ e1 e2 ⇒  join (label_of_exp L e1) (label_of_exp L e2)
+
+  | &lt;{ be ? e1 : e2 }&gt; ⇒ join (label_of_exp L be)
+
+                               (join (label_of_exp L e1)
+
+                                     (label_of_exp L e2))
+
+  end.
+
+Lemma label_of_exp_sound : ∀ L e,
+
+  L ⊢ e \in label_of_exp L e.
+
+
+
+Proof.
+
+  intros L e. induction e; constructor; eauto. Qed.
+
+
+
+
+
+Lemma label_of_exp_unique : ∀ L e l,
+
+  L ⊢ e \in l →
+
+  l = label_of_exp L e.
+
+
+
+Proof.
+
+  intros L e l H.
+
+  induction H; simpl in *; subst; auto.
+
+Qed.
+</code-context>
+<seg id="80" kind="p">For commands, the only new cases are the two array operations, which check that the index expression is public and that values flow correctly with respect to the label <c1>LA a</c1> of the array.</seg>
+<code-context>
+Fixpoint cct_typechecker (L LA:label_map) (c:com) : bool :=
+
+  match c with
+
+  | &lt;{{ skip }}&gt; ⇒ true
+
+  | &lt;{{ X := e }}&gt; ⇒ can_flow (label_of_exp L e) (L X)
+
+  | &lt;{{ c1 ; c2 }}&gt; ⇒ cct_typechecker L LA c1 &amp;&amp; cct_typechecker L LA c2
+
+  | &lt;{{ if b then c1 else c2 end }}&gt; ⇒
+
+      (label_of_exp L b =? public) &amp;&amp;
+
+      cct_typechecker L LA c1 &amp;&amp; cct_typechecker L LA c2
+
+  | &lt;{{ while b do c1 end }}&gt; ⇒
+
+      (label_of_exp L b =? public) &amp;&amp; cct_typechecker L LA c1
+
+  | &lt;{{ X &lt;- a[i] }}&gt; ⇒ (label_of_exp L i =? public) &amp;&amp;
+
+                           can_flow (LA a) (L X)
+
+  | &lt;{{ a[i] &lt;- e }}&gt; ⇒ (label_of_exp L i =? public) &amp;&amp;
+
+                         can_flow (label_of_exp L e) (LA a)
+
+  end.
+
+Theorem cct_typechecker_sound : ∀ L LA c,
+
+  cct_typechecker L LA c = true →
+
+  L ;; LA ⊢ct- c.
+
+
+
+Proof.
+
+  intros L LA c. induction c; simpl in *; econstructor;
+
+    try rewrite andb_true_iff in *; try tauto;
+
+    eauto using label_of_exp_sound.
+
+  - destruct H as [H1 H2].
+
+    rewrite andb_true_iff in H1; try tauto.
+
+    destruct H1 as [H11 H12]. apply label_eqb_eq in H11.
+
+    rewrite &lt;- H11. apply label_of_exp_sound.
+
+  - destruct H as [H1 H2]. rewrite andb_true_iff in H1; tauto.
+
+… (생략: 코드 1204자)
+</code-context>
+<seg id="81" kind="p">Finally, we use the type-checker to show that the <c1>cct_insecure_load</c1> and <c2>cct_insecure_store</c2> examples above are ill-typed.</seg>
+<code-context>
+Print LXYZpub. (* 
+
+= (X!-&gt; public; Y!-&gt; public; Z!-&gt; public; __ !-&gt; secret) 
+*)
+
+Print cct_insecure_load. (* 
+
+= &lt;{{ V &lt;- AP[W] }}&gt; 
+*)
+
+Print cct_insecure_store. (* 
+
+= &lt;{{ AS[W] &lt;- 42 }}&gt; 
+*)
+
+Theorem cct_insecure_load_ill_typed :
+
+  ~(LXYZpub ;; LAPpub ⊢ct- cct_insecure_load).
+
+Proof. apply cct_typechecker_complete. reflexivity. Qed.
+
+Theorem cct_insecure_store_ill_typed :
+
+  ~(LXYZpub ;; LAPpub ⊢ct- cct_insecure_store).
+
+Proof. apply cct_typechecker_complete. reflexivity. Qed.
+</code-context>
+<seg id="82" kind="comment">(* 
+
+= (X!-&gt; public; Y!-&gt; public; Z!-&gt; public; __ !-&gt; secret) 
+*)</seg>
+<seg id="83" kind="comment">(* 
+
+= &lt;{{ V &lt;- AP[W] }}&gt; 
+*)</seg>
+<seg id="84" kind="comment">(* 
+
+= &lt;{{ AS[W] &lt;- 42 }}&gt; 
+*)</seg>
+<seg id="85" kind="h2">Noninterference lemma</seg>
+<seg id="86" kind="p">To prove the security of our type system, we first show it ensures noninterference, which is not that hard, given that branching on secrets is completely disallowed.</seg>
+<code-context>
+Lemma cct_well_typed_noninterferent :
+
+  ∀ L LA c s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+  L ;; LA ⊢ct- c →
+
+  pub_equiv L s1 s2 →
+
+  pub_equiv LA m1 m2 →
+
+  &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+  &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+  pub_equiv L s1' s2' ∧ pub_equiv LA m1' m2'.
+
+
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 s1' s2' m1' m2' os1 os2
+
+    Hwt Heq Haeq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2.
+
+  induction Heval1;
+
+    intros os2' m2 Haeq m2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  (* Most cases are similar as for cf_well_typed *)
+
+  - split; auto.
+
+  - split; auto. destruct l.
+
+    + rewrite (noninterferent_exp Heq H10).
+
+      eapply pub_equiv_update_public; auto.
+
+    + apply can_flow_secret_l in H11.
+
+      eapply pub_equiv_update_secret; auto.
+
+  - edestruct IHHeval1_2; eauto.
+
+    + eapply IHHeval1_1; eauto.
+
+    + eapply IHHeval1_1; eauto.
+
+  - eapply IHHeval1; eauto.
+
+    + subst c. destruct (eval s be); simpl; auto.
+
+    + subst c c4.
+
+      rewrite (noninterferent_exp Heq H11); eauto.
+
+  - eapply IHHeval1; eauto.
+
+… (생략: 코드 614자)
+</code-context>
+<seg id="87" kind="comment">(* Most cases are similar as for cf_well_typed *)</seg>
+<seg id="88" kind="comment">(* NEW CASE: ALoad *)</seg>
+<seg id="89" kind="comment">(* NEW CASE: AStore *)</seg>
+<seg id="90" kind="p">The proof above closely follows <c1>cf_well_typed_noninterferent</c1>, with extra cases for the array operations. For array stores we show that the memories stay publicly equivalent.</seg>
+<seg id="91" kind="h2">Theorem: cryptographic constant-time security by typing</seg>
+<code-context>
+Print cct_secure. (* 
+
+= fun L LA c ⇒
+
+    ∀ s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+      pub_equiv L s1 s2 →
+
+      pub_equiv LA m1 m2 →
+
+      &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+      &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+      os1 = os2. 
+*)
+
+Theorem cct_well_typed_secure : ∀ L LA c,
+
+  L ;; LA ⊢ct- c →
+
+  cct_secure L LA c.
+
+
+
+Proof.
+
+  unfold cct_secure.
+
+  intros L LA c Hwt s1 s2 m1 m2 s1' s2' m1' m2' os1 os2
+
+    Heq Haeq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2.
+
+  induction Heval1; intros os2' a2 Haeq a2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - reflexivity.
+
+  - reflexivity.
+
+  - erewrite IHHeval1_2; [erewrite IHHeval1_1 | | | |];
+
+      try reflexivity; try eassumption.
+
+    + eapply cct_well_typed_noninterferent with (c:=c1); eauto.
+
+    + eapply cct_well_typed_noninterferent with (c:=c1); eauto.
+
+  - rewrite (noninterferent_exp Heq H11).
+
+    f_equal; auto. eapply IHHeval1; eauto.
+
+    + subst c. destruct (eval s be); simpl; auto.
+
+    + subst c c4.
+
+      rewrite (noninterferent_exp Heq H11); eauto.
+
+… (생략: 코드 215자)
+</code-context>
+<seg id="92" kind="comment">(* 
+
+= fun L LA c ⇒
+
+    ∀ s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+      pub_equiv L s1 s2 →
+
+      pub_equiv LA m1 m2 →
+
+      &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+      &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+      os1 = os2. 
+*)</seg>
+<seg id="93" kind="p">Most proof cases are similar to the security proof for <c1>cf_well_typed</c1> from <c2>StaticIFC</c2>. In particular, <c3>noninterference</c3> is used to prove the sequence case in both proofs.</seg>
+<seg id="94" kind="p">The only new cases here are for array operations, and they follow immediately from <c1>noninterferent_exp</c1>, since the CCT type system requires array indices to be public.</seg>
+<seg id="95" kind="p">So everything we've done for CCT security---the instrumented semantics, the type system, and its security proof---is just a simple and natural extension of what we did for CF security, which was itself simple.</seg>
+<seg id="96" kind="p">Yet this simple type system provides a formalization of the CCT programming discipline, which is widely used in practice.</seg>
+<seg id="97" kind="p">The type system of this chapter can also be seen as a simplified version of the constant-time checker <c1>[Shivakumar et al 2022]</c1> implemented by the Jasmin language for high-assurance cryptography <c2>[Jasmin]</c2>: there too, branch conditions and array indices must be public, and operators get the join of their arguments' labels. The main difference is that Jasmin's type system is <i>flow-sensitive</i>: variables do not have fixed labels; instead each assignment changes the label of the assigned variable to the label of the assigned expression. Jasmin's type system additionally supports declassification, label inference, and functions. Their type system also has a variant <c3>[Shivakumar et al 2023b]</c3> enforcing speculative constant-time for code manually hardened with SLH, a property we study later in this chapter for automatically SLH-hardened code.</seg>
+<seg id="98" kind="h2">Exercises: Fixing CCT violations</seg>
+<seg id="99" kind="p">The type-checker <i>detects</i> CCT violations, but often we can also <i>fix</i> the insecure programs: the constant-time conditional <c1>be ? e1 : e2</c1> lets us turn secret-dependent control flow and memory accesses into secret-dependent <i>data flow</i>, which produces no observations at all.</seg>
+<seg id="100" kind="p">Consider first the following program, which branches on the secret variable <c1>W</c1>:</seg>
+<code-context>
+Definition cct_insecure_branch : com :=
+
+  &lt;{{ if W = 0 then V := 42 else skip end }}&gt;.
+</code-context>
+<seg id="101" kind="p">This program is not CCT secure: the branching immediately leaks the secret condition <c1>W = 0</c1> to the attacker via the <c2>OBranch</c2> observation. Accordingly, the type-checker rejects this program:</seg>
+<code-context>
+Theorem cct_insecure_branch_ill_typed :
+
+  ~(LXYZpub ;; LAPpub ⊢ct- cct_insecure_branch).
+
+Proof. apply cct_typechecker_complete. reflexivity. Qed.
+</code-context>
+<seg id="103" kind="p">Fix this program: define a functionally equivalent program that does not branch on the secret, by instead assigning to <c1>V</c1> a constant-time conditional expression.</seg>
+<code-context>
+Definition cct_fixed_branch : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="105" kind="p">Show that your program is accepted by the type-checker:</seg>
+<code-context>
+Lemma cct_fixed_branch_well_typed :
+
+  cct_typechecker LXYZpub LAPpub cct_fixed_branch = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="106" kind="p">Security then follows for free from the soundness of the type-checker and our security theorem:</seg>
+<code-context>
+Corollary cct_fixed_branch_secure :
+
+  cct_secure LXYZpub LAPpub cct_fixed_branch.
+
+Proof.
+
+  apply cct_well_typed_secure. apply cct_typechecker_sound.
+
+  apply cct_fixed_branch_well_typed.
+
+Qed.
+</code-context>
+<seg id="107" kind="p">Also prove that your program is functionally equivalent to the insecure one: it reaches the same final state and memory (only the observations can differ between the two programs).</seg>
+<code-context>
+Lemma cct_fixed_branch_equiv : ∀ s m s' m' os,
+
+  &lt;(s, m)&gt; =[ cct_insecure_branch ]=&gt; &lt;(s', m', os)&gt; →
+
+  ∃ os', &lt;(s, m)&gt; =[ cct_fixed_branch ]=&gt; &lt;(s', m', os')&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="108" kind="p">Note that only the <i>combination</i> of these two properties guarantees that your program is a correct fix, so you need both to get the points for this exercise.</seg>
+<code-context>
+Lemma cct_fixed_branch_spec :
+
+  cct_typechecker LXYZpub LAPpub cct_fixed_branch = true ∧
+
+  (∀ s m s' m' os,
+
+    &lt;(s, m)&gt; =[ cct_insecure_branch ]=&gt; &lt;(s', m', os)&gt; →
+
+    ∃ os', &lt;(s, m)&gt; =[ cct_fixed_branch ]=&gt; &lt;(s', m', os')&gt;).
+
+Proof.
+
+  split.
+
+  - apply cct_fixed_branch_well_typed.
+
+  - apply cct_fixed_branch_equiv.
+
+Qed.
+
+☐
+</code-context>
+<seg id="110" kind="p">Recall <c1>cct_insecure_load</c1>, which loads from the public array <c2>AP</c2> at a <i>secret</i> index <c3>W</c3>, leaking the index via the <c4>OALoad</c4> observation:</seg>
+<code-context>
+Print cct_insecure_load. (* 
+
+= &lt;{{ V &lt;- AP[W] }}&gt; 
+*)
+</code-context>
+<seg id="111" kind="p">Also this program can be fixed by loading from <i>all</i> the locations of the array using public indices, and then selecting the right value using constant-time conditionals.</seg>
+<seg id="112" kind="p">Define a fixed version of <c1>cct_insecure_load</c1>, assuming for simplicity that the array <c2>AP</c2> has size 2, so that the secret index <c3>W</c3> is either 0 or 1. Since our expressions cannot read arrays, use public variables <c4>X</c4> and <c5>Y</c5> as temporaries holding the results of the array loads.</seg>
+<code-context>
+Definition cct_fixed_load : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="113" kind="p">Show that your program is accepted by the type-checker:</seg>
+<code-context>
+Lemma cct_fixed_load_well_typed :
+
+  cct_typechecker LXYZpub LAPpub cct_fixed_load = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="114" kind="p">Finally, prove that your program computes the same value for <c1>V</c1> as <c2>cct_insecure_load</c2>, provided the array <c3>AP</c3> has indeed exactly two elements. Your program is allowed to change the temporaries <c4>X</c4> and <c5>Y</c5> and to produce different observations, but it has to leave the array memory unchanged.</seg>
+<seg id="115" kind="p">Hints:</seg>
+<seg id="116" kind="p">Start by inverting the evaluation of <c1>cct_insecure_load</c1>; among other things this tells you that the secret index <c2>s W</c2> is within the bounds of the array.</seg>
+<seg id="117" kind="p">To compute with state lookups and updates of concrete variables, you can use <c1>unfold t_update</c1> followed by <c2>simpl</c2>.</seg>
+<seg id="118" kind="p">Finally, case analyze the possible values of the secret index <c1>s W</c1>, which can only be <c2>0</c2> or <c3>1</c3> since it is within bounds.</seg>
+<code-context>
+Lemma cct_fixed_load_correct : ∀ s m a0 a1 s' os,
+
+  m AP = [a0; a1] →
+
+  &lt;(s, m)&gt; =[ cct_insecure_load ]=&gt; &lt;(s', m, os)&gt; →
+
+  ∃ s'' os',
+
+    &lt;(s, m)&gt; =[ cct_fixed_load ]=&gt; &lt;(s'', m, os')&gt; ∧
+
+    s'' V = s' V.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="119" kind="p">Again, only the conjunction of the two properties above guarantees that your program is a correct fix to get you the points:</seg>
+<code-context>
+Lemma cct_fixed_load_spec :
+
+  cct_typechecker LXYZpub LAPpub cct_fixed_load = true ∧
+
+  (∀ s m a0 a1 s' os,
+
+    m AP = [a0; a1] →
+
+    &lt;(s, m)&gt; =[ cct_insecure_load ]=&gt; &lt;(s', m, os)&gt; →
+
+    ∃ s'' os',
+
+      &lt;(s, m)&gt; =[ cct_fixed_load ]=&gt; &lt;(s'', m, os')&gt; ∧
+
+      s'' V = s' V).
+
+Proof.
+
+  split.
+
+  - apply cct_fixed_load_well_typed.
+
+  - apply cct_fixed_load_correct.
+
+Qed.
+
+☐
+</code-context>
+<seg id="120" kind="p">The exercise above explained the basic idea behind constant-time array lookups in cryptographic implementations. For large arrays such as AES's S-box, however, scanning every entry is too slow, so real implementations either vectorize the scan (using SIMD instructions) or avoid secret-indexed array accesses altogether (e.g. bitsliced or hardware AES).</seg>
+<seg id="122" kind="p">Recall <c1>cct_insecure_store</c1>, which stores to a <i>secret</i> index <c2>W</c2> of the secret array <c3>AS</c3>, leaking the index via the <c4>OAStore</c4> observation:</seg>
+<code-context>
+Print cct_insecure_store. (* 
+
+= &lt;{{ AS[W] &lt;- 42 }}&gt; 
+*)
+</code-context>
+<seg id="123" kind="p">This program can also be fixed, but the fix is a bit more involved than for <c1>cct_insecure_load</c1>. Since a store must leave the <i>other</i> array cells unchanged, and our expressions cannot read arrays, we first <i>load</i> every cell into a temporary, and then store back to <i>all</i> cells using public indices, writing the new value only at the target cell (selected with a constant-time conditional). Note that the temporaries have to be <i>secret</i> variables, since we are loading from the secret array <c2>AS</c2>.</seg>
+<seg id="124" kind="p">Define such a fixed program, again assuming <c1>AS</c1> has size 2. You can use the secret variables <c2>U</c2> and <c3>V</c3> as temporaries.</seg>
+<code-context>
+Definition cct_fixed_store : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="125" kind="p">Show that your program is accepted by the type-checker:</seg>
+<code-context>
+Lemma cct_fixed_store_well_typed :
+
+  cct_typechecker LXYZpub LAPpub cct_fixed_store = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+</chunk>

@@ -1,0 +1,176 @@
+<chunk chapter="slf/Himpl" n="1" of="4">
+<seg id="1" kind="subtitle">Heap Entailment</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require LibSepReference.
+
+From SLF Require Export Hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">In the previous chapter, we introduced the type <c1>hprop</c1> and the key operators over this type: <c2>\[]</c2>, <c3>\[P]</c3>, <c4>p ~~&gt; v</c4>, <c5>H1 \* H2</c5>, <c6>Q1 \*+ H2</c6>, and <c7>\∃ x, H</c7>.</seg>
+<seg id="4" kind="p">In order to state the reasoning rules of Separation Logic, we need to introduce the "entailment relation" on heap predicates. This relation, written <c1>H1 ==&gt; H2</c1>, asserts that any heap that satisfies <c2>H1</c2> also satisfies <c3>H2</c3>. We also need to extend the entailment relation to postconditions. We write <c4>Q1 ===&gt; Q2</c4> to asserts that, for any result value <c5>v</c5>, the entailment <c6>Q1 v ==&gt; Q2 v</c6> holds.</seg>
+<seg id="5" kind="p">Both entailment relations <c1>==&gt;</c1> and <c2>===&gt;</c2> appear in the statement of the "consequence-frame rule", exploited by the tactic <c3>xapp</c3> for reasoning about every function call. This rule explains how to derive a triple of the form <c4>triple t H Q</c4>, knowing that the term <c5>t</c5> admits the specification <c6>triple t H1 Q1</c6>. There are two requirements: First, the precondition <c7>H</c7> must decompose into <c8>H1</c8>, which denotes the precondition expected by the specification, and some remaining part, <c9>H2</c9>. Second, the targeted postcondition <c10>Q</c10> must be a consequence of the conjunction of <c11>Q1</c11>, which denotes the postcondition asserted by the specification, and <c12>H2</c12>, which again denotes the remaining part, which should not have been affected during the evaluation of the term <c13>t</c13>.</seg>
+<seg id="6" kind="p">The formal statement of the frame rule is as follows. <br/> <c1>Lemma triple_conseq_frame : ∀ H2 H1 Q1 t H Q, triple t H1 Q1 → H ==&gt; (H1 \* H2) → (Q1 \*+ H2) ===&gt; Q → triple t H Q.</c1> This chapter presents:</seg>
+<seg id="7" kind="p">the formal definition of the entailment relations for heap predicates and for postconditions,</seg>
+<seg id="8" kind="p">the lemmas capturing the interaction of entailment with the star operator, and</seg>
+<seg id="9" kind="p">the features of the tactics <c1>xsimpl</c1> and <c2>xchange</c2>, which are critically useful for manipulating entailments in practice.</seg>
+<seg id="10" kind="p">The tactics <c1>xsimpl</c1> and <c2>xchange</c2> were already used in the first two chapters. The implementation of these tactics (from <c3>LibSepSimpl.v</c3>) is out of scope for the present course, but in this chapter we explore their features in more depth through examples.</seg>
+<seg id="11" kind="p">This chapter exploits one additional TLC tactic for improving scripts: <c1>applys</c1> is an enhanced version of <c2>eapply</c2>. This tactic takes as argument a lemma or hypothesis, plus (optionally) a variable number of arguments, which are fed to the lemma on a first-match basis. In other words, <c3>applys L x y</c3> is equivalent to <c4>eapply (L _ _ .. _ x _ _ .. _ _ y _ _ ..)</c4> for an appropriate number of underscore symbols.</seg>
+<seg id="12" kind="h2">Definition of Entailment</seg>
+<seg id="13" kind="p">The <i>entailment relationship</i> <c1>H1 ==&gt; H2</c1> asserts that any heap <c2>h</c2> that satisfies the heap predicate <c3>H1</c3> also satisfies <c4>H2</c4>.</seg>
+<code-context>
+Definition himpl (H1 H2:hprop) : Prop :=
+
+  ∀ (h:heap), H1 h → H2 h.
+
+Notation "H1 ==&gt; H2" := (himpl H1 H2) (at level 55).
+</code-context>
+<seg id="14" kind="p">Entailment is reflexive, transitive, and antisymmetric. It thus forms an order relation on heap predicates.</seg>
+<code-context>
+Lemma himpl_refl : ∀ H,
+
+  H ==&gt; H.
+
+Proof using. intros h. hnf. auto. Qed.
+
+Lemma himpl_trans : ∀ H2 H1 H3,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H3) →
+
+  (H1 ==&gt; H3).
+
+Proof using. introv M1 M2. intros h H1h. eauto. Qed.
+</code-context>
+<seg id="16" kind="p">Prove the antisymmetry of entailment result shown below. Hint: use <c1>predicate_extensionality</c1>.</seg>
+<code-context>
+Lemma himpl_antisym : ∀ H1 H2,
+
+  (H1 ==&gt; H2) →
+
+  (H2 ==&gt; H1) →
+
+  H1 = H2.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="18" kind="h2">Entailment for Postconditions</seg>
+<seg id="19" kind="p">The entailment relation on postconditions, written <c1>Q1 ===&gt; Q2</c1>, asserts that the heap predicate <c2>Q1 v</c2> entails <c3>Q2 v</c3> for any value <c4>v</c4>.</seg>
+<code-context>
+Definition qimpl (Q1 Q2:val→hprop) : Prop :=
+
+  ∀ (v:val), Q1 v ==&gt; Q2 v.
+
+Notation "Q1 ===&gt; Q2" := (qimpl Q1 Q2) (at level 55).
+</code-context>
+<seg id="20" kind="p">In other words, <c1>Q1 ===&gt; Q2</c1> holds if and only if, for any value <c2>v</c2> and any heap <c3>h</c3>, the proposition <c4>Q1 v h</c4> implies <c5>Q2 v h</c5>.</seg>
+<seg id="21" kind="p">Entailment on postconditions also forms an order relation:</seg>
+<code-context>
+Lemma qimpl_refl : ∀ Q,
+
+  Q ===&gt; Q.
+
+Proof using. intros Q v. apply himpl_refl. Qed.
+
+Lemma qimpl_trans : ∀ Q2 Q1 Q3,
+
+  (Q1 ===&gt; Q2) →
+
+  (Q2 ===&gt; Q3) →
+
+  (Q1 ===&gt; Q3).
+
+Proof using. introv M1 M2. intros v. eapply himpl_trans; eauto. Qed.
+</code-context>
+<seg id="23" kind="p">Prove the antisymmetry of entailment on postconditions. Hint: exploit <c1>functional_extensionality</c1>.</seg>
+<code-context>
+Lemma qimpl_antisym : ∀ Q1 Q2,
+
+  (Q1 ===&gt; Q2) →
+
+  (Q2 ===&gt; Q1) →
+
+  (Q1 = Q2).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="24" kind="h2">Frame Rule for Entailment</seg>
+<seg id="25" kind="p">A fundamental property is that the star operator is <i>monotone</i> with respect to entailment, meaning that if <c1>H1 ==&gt; H1'</c1> then <c2>(H1 \* H2) ==&gt; (H1' \* H2)</c2>. In other words, an arbitrary heap predicate <c3>H2</c3> can be "framed" on both sides of an entailment.</seg>
+<seg id="26" kind="p">Viewed the other way around, if we have to prove the entailment relation <c1>(H1 \* H2) ==&gt; (H1' \* H2)</c1>, we can "cancel out" <c2>H2</c2> on both sides. In this view, the monotonicity property is a sort of frame rule for the entailment relation.</seg>
+<seg id="27" kind="p">Due to commutativity of star, it suffices to state only the left version of the monotonicity property.</seg>
+<code-context>
+Parameter himpl_frame_l : ∀ H2 H1 H1',
+
+  H1 ==&gt; H1' →
+
+  (H1 \* H2) ==&gt; (H1' \* H2).
+</code-context>
+<seg id="28" kind="h2">Rules for Proving Entailments</seg>
+<seg id="29" kind="p">The rules for introducing and eliminating pure facts and existential quantifiers in entailments are essential. They are presented next.</seg>
+<seg id="30" kind="p">The first rule is captured by the lemma <c1>himpl_hstar_hpure_r</c1>. Consider an entailment of the form <c2>H ==&gt; (\[P] \* H')</c2>. To establish this entailment, we must prove that <c3>P</c3> is true and that <c4>H</c4> entails <c5>H'</c5>.</seg>
+<seg id="31" kind="h4">Exercise: 2 stars, standard, especially useful (himpl_hstar_hpure_r).</seg>
+<seg id="32" kind="p">Prove the rule <c1>himpl_hstar_hpure_r</c1>.</seg>
+<seg id="33" kind="p">Hint: recall from <c1>Hprop</c1> the lemma <c2>hstar_hpure_l</c2>, which asserts the equality <c3>(\[P] \* H) h = (P ∧ H h)</c3>.</seg>
+<code-context>
+Lemma himpl_hstar_hpure_r : ∀ (P:Prop) H H',
+
+  P →
+
+  (H ==&gt; H') →
+
+  H ==&gt; (\[P] \* H').
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="34" kind="p">Reciprocally, consider an entailment of the form <c1>(\[P] \* H) ==&gt; H'</c1>. To establish this entailment, we must prove that <c2>H</c2> entails <c3>H'</c3> under the assumption that <c4>P</c4> is true. The "extraction rule for pure facts in the left of an entailment" captures the property that the pure fact <c5>\[P]</c5> can be extracted into the Rocq context. It is stated as follows.</seg>
+<seg id="35" kind="h4">Exercise: 2 stars, standard, especially useful (himpl_hstar_hpure_l).</seg>
+<seg id="36" kind="p">Prove the rule <c1>himpl_hstar_hpure_l</c1>.</seg>
+<code-context>
+Lemma himpl_hstar_hpure_l : ∀ (P:Prop) (H H':hprop),
+
+  (P → H ==&gt; H') →
+
+  (\[P] \* H) ==&gt; H'.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="37" kind="p">Consider an entailment of the form <c1>H ==&gt; (\∃ x, J x)</c1>, where <c2>x</c2> has some type <c3>A</c3> and <c4>J</c4> has type <c5>A→hprop</c5>. To establish this entailment, we must exhibit a value for <c6>x</c6> for which <c7>H</c7> entails <c8>J x</c8>.</seg>
+<seg id="38" kind="h4">Exercise: 2 stars, standard, optional (himpl_hexists_r).</seg>
+<seg id="39" kind="p">Prove the rule <c1>himpl_hexists_r</c1>.</seg>
+<code-context>
+Lemma himpl_hexists_r : ∀ A (x:A) H J,
+
+  (H ==&gt; J x) →
+
+  H ==&gt; (\∃ x, J x).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="40" kind="p">Reciprocally, consider an entailment <c1>(\∃ x, (J x)) ==&gt; H</c1>. To establish this entailment, one has to prove that, whatever the value of <c2>x</c2>, the predicate <c3>J x</c3> entails <c4>H</c4>. Indeed the former proposition asserts that if a heap <c5>h</c5> satisfies <c6>J x</c6> for some <c7>x</c7>, then <c8>h</c8> satisfies <c9>H'</c9>, while the latter asserts that if, for some <c10>x</c10>, the predicate <c11>h</c11> satisfies <c12>J x</c12>, then <c13>h</c13> satisfies <c14>H'</c14>.</seg>
+<seg id="41" kind="p">The "extraction rule for existentials in the left of an entailment" captures the property that existentials can be extracted into the Rocq context. It is stated as follows. (Observe how the existential quantifier on the left of the entailment becomes a universal quantifier outside of the arrow.)</seg>
+<seg id="42" kind="h4">Exercise: 2 stars, standard, especially useful (himpl_hexists_l).</seg>
+<seg id="43" kind="p">Prove the rule <c1>himpl_hexists_l</c1>.</seg>
+<code-context>
+Lemma himpl_hexists_l : ∀ (A:Type) (H:hprop) (J:A→hprop),
+
+  (∀ x, J x ==&gt; H) →
+
+  (\∃ x, J x) ==&gt; H.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

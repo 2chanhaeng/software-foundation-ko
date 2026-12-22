@@ -1,0 +1,273 @@
+<chunk chapter="qc/TImp" n="3" of="6">
+<seg id="73" kind="h2">Generating Typed Expressions</seg>
+<seg id="74" kind="p">Instead of generating expressions and filtering them using <c1>has_type</c1>, we can be smarter and generate <i>well-typed</i> expressions for a given context directly.</seg>
+<seg id="75" kind="p">It is common for conditional generators to return <c1>option</c1>s, allowing the possibility of failure if a wrong choice is made internally. For example, if we wanted to generate an expression of type <c2>TNat</c2> and chose to try to do so by generating a variable, then we might not be able to finish (if the context is empty or only binds booleans).</seg>
+<seg id="76" kind="p">To chain together two generators with types of the form <c1>G (option ...)</c1>, we need to execute the first generator, match on its result, and, when it is a <c2>Some</c2>, apply the second generator.</seg>
+<code-context>
+Definition bindGenOpt {A B : Type}
+
+             (gma : G (option A)) (k : A → G (option B))
+
+           : G (option B) :=
+
+  ma &lt;- gma ;;
+
+  match ma with
+
+  | Some a ⇒ k a
+
+  | None ⇒ ret None
+
+  end.
+</code-context>
+<seg id="77" kind="p">This pattern is common enough that QuickChick introduces explicit monadic notations, using a double arrow, that have to be explicitly imported.</seg>
+<code-context>
+Import BindOptNotation.
+</code-context>
+<seg id="78" kind="p">This brings us to our first interesting generator -- one for typed expressions. We assume that <c1>Gamma</c1> and <c2>T</c2> are inputs to the generation process. We also use a <c3>size</c3> parameter to control the depth of generated expressions (i.e., we'll define a sized generator).</seg>
+<seg id="79" kind="p">Let's start with a much smaller relation: <c1>has_type_1</c1> (which consists of just the first constructor of <c2>has_type</c2>), to demonstrate how to build up complex generators for typed expressions from smaller parts.</seg>
+<code-context>
+Module TypePlayground1.
+
+Inductive has_type : context → exp → ty → Prop :=
+
+  | Ty_Var : ∀ x T Gamma,
+
+      bound_to Gamma x T → has_type Gamma (EVar x) T.
+
+End TypePlayground1.
+</code-context>
+<seg id="80" kind="p">To generate <c1>e</c1> such that <c2>has_type Gamma e T</c2> holds, we need to pick one of its constructors (there is only one choice, here) and then try to satisfy its preconditions by generating more things. To satisfy <c3>Ty_Var</c3> (given <c4>Gamma</c4> and <c5>T</c5>), we need to generate <c6>x</c6> such that <c7>bound_to Gamma x T</c7>. But we already have such a generator! We just need to wrap it in an <c8>EVar</c8>.</seg>
+<code-context>
+Definition gen_typed_evar (Gamma : context) (T : ty) : G (option exp) :=
+
+  x &lt;-- gen_typed_id_from_context Gamma T;;
+
+  ret (Some (EVar x)).
+</code-context>
+<seg id="81" kind="p">(Note that this is the <c1>ret</c1> of the <c2>GOpt</c2> monad.)</seg>
+<seg id="82" kind="p">Now let's consider an extended typing relation, extending the previous one with all of the constructors of <c1>has_type</c1> that do not recursively require <c2>has_type</c2> as a side-condition. These will be the <i>base cases</i> for our final generator.</seg>
+<code-context>
+Module TypePlayground2.
+
+Inductive has_type : context → exp → ty → Prop :=
+
+| Ty_Var : ∀ x T Gamma,
+
+    bound_to Gamma x T → has_type Gamma (EVar x) T
+
+| Ty_Num : ∀ Gamma n,
+
+    has_type Gamma  (ENum n) TNat
+
+| Ty_True : ∀ Gamma, has_type Gamma ETrue TBool
+
+| Ty_False : ∀ Gamma, has_type Gamma EFalse TBool.
+
+End TypePlayground2.
+</code-context>
+<seg id="83" kind="p">We can already generate values satisfying <c1>Ty_Var</c1> using <c2>gen_typed_evar</c2>. For the rest of the rules, we will need to pattern match on the input <c3>T</c3>, since <c4>Ty_Num</c4> can only be used if <c5>T = TNat</c5>, while <c6>Ty_True</c6> and <c7>Ty_False</c7> can only be used if <c8>T = TBool</c8>.</seg>
+<code-context>
+Definition base' Gamma T : list (G (option exp)) :=
+
+      gen_typed_evar Gamma T ::
+
+      match T with
+
+      | TNat  ⇒ [ n &lt;- arbitrary;; ret (Some (ENum n))]
+
+      | TBool ⇒ [ ret (Some ETrue) ; ret (Some EFalse) ]
+
+      end.
+</code-context>
+<seg id="84" kind="p">We now need to go from a list of (optional) generators to a single generator. We could do that using the <c1>oneOf</c1> combinator (which chooses uniformly), or the <c2>freq</c2> combinator (by adding weights).</seg>
+<seg id="85" kind="p">Instead, we introduce a new one, called <c1>backtrack</c1>: <br/> <c2>backtrack : list (nat × GOpt ?A) → GOpt ?A</c2></seg>
+<seg id="86" kind="p">Just like <c1>freq</c1>, <c2>backtrack</c2> selects one of the generators according to the input weights. Unlike <c3>freq</c3>, if the chosen generator fails (i.e. produces <c4>None</c4>), <c5>backtrack</c5> will discard it, choose another, and keep going until one succeeds or all possibilities are exhausted. Our base-case generator could then be like this:</seg>
+<code-context>
+Definition base Gamma T :=
+
+      (2, gen_typed_evar Gamma T) ::
+
+      match T with
+
+      | TNat  ⇒ [ (2, n &lt;- arbitrary;; ret (Some (ENum n)))]
+
+      | TBool ⇒ [ (1, ret (Some ETrue))
+
+                 ; (1, ret (Some EFalse)) ]
+
+      end.
+
+Definition gen_has_type_2 Gamma T := backtrack (base Gamma T).
+</code-context>
+<seg id="87" kind="p">To see how we handle recursive rules, let's consider a third sub-relation, <c1>has_type_3</c1>, with just variables and addition:</seg>
+<code-context>
+Module TypePlayground3.
+
+Inductive has_type : context → exp → ty → Prop :=
+
+ | Ty_Var : ∀ x T Gamma,
+
+     bound_to Gamma x T → has_type Gamma (EVar x) T
+
+ | Ty_Plus : ∀ Gamma e1 e2,
+
+    has_type Gamma e1 TNat → has_type Gamma e2 TNat →
+
+    has_type Gamma (EPlus e1 e2) TNat.
+
+End TypePlayground3.
+</code-context>
+<seg id="88" kind="p">Typing derivations involving <c1>EPlus</c1> nodes are binary trees, so we need to add a <c2>size</c2> parameter to enforce termination. The base case (<c3>Ty_Var3</c3>) is handled using <c4>gen_typed_evar</c4> just like before. The non-base case can choose between trying to generate <c5>Ty_Var3</c5> and trying to generate <c6>Ty_Plus3</c6>. For the latter, the input type <c7>T</c7> must be <c8>TNat</c8>, otherwise it is not applicable. Once again, this leads to a match on <c9>T</c9>:</seg>
+<code-context>
+Fixpoint gen_has_type_3 size Gamma T : G (option exp) :=
+
+  match size with
+
+  | O ⇒ gen_typed_evar Gamma T
+
+  | S size' ⇒
+
+    backtrack
+
+      ([ (1, gen_typed_evar Gamma T) ]
+
+      ++ match T with
+
+         | TNat ⇒
+
+           [ (size, e1 &lt;-- gen_has_type_3 size' Gamma TNat;;
+
+                    e2 &lt;-- gen_has_type_3 size' Gamma TNat;;
+
+                    ret (Some (EPlus e1 e2))) ]
+
+         | _ ⇒ []
+
+         end)
+
+  end.
+</code-context>
+<seg id="89" kind="p">Putting all this together, we get the full generator for well-typed expressions.</seg>
+<code-context>
+Fixpoint gen_exp_typed_sized
+
+            (size : nat) (Gamma : context) (T : ty)
+
+       : G (option exp) :=
+
+  let base := base Gamma T in
+
+  let recs size' :=
+
+    match T with
+
+    | TNat ⇒
+
+      [ (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            e2 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            ret (Some (EPlus e1 e2)) )
+
+      ; (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            e2 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            ret (Some (EMinus e1 e2)) )
+
+      ; (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            e2 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+            ret (Some (EMult e1 e2)))]
+
+    | TBool ⇒
+
+    [ (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+             e2 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+             ret (Some (EEq e1 e2)) )
+
+       ; (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+             e2 &lt;-- gen_exp_typed_sized size' Gamma TNat ;;
+
+             ret (Some (ELe e1 e2)) )
+
+       ; (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TBool ;;
+
+             ret (Some (ENot e1)))
+
+       ; (size, e1 &lt;-- gen_exp_typed_sized size' Gamma TBool ;;
+
+… (생략: 코드 221자)
+</code-context>
+<seg id="90" kind="p">When writing such complex generators, it's good to have some tests to verify that we are generating what we expect. For example, here we would expect <c1>gen_exp_typed_sized</c1> to always return expressions that are well typed.</seg>
+<seg id="91" kind="p">We can use <c1>forAll</c1> to encode such a property.</seg>
+<code-context>
+Definition gen_typed_has_type :=
+
+  let num_vars := 4 in
+
+  let top_level_size := 3 in
+
+  forAll (gen_context num_vars) (fun Gamma ⇒
+
+  forAll arbitrary (fun T ⇒
+
+  forAll (gen_exp_typed_sized top_level_size Gamma T) (fun me ⇒
+
+  match me with
+
+  | Some e ⇒ (has_type Gamma e T)?
+
+  | None ⇒ false
+
+  end))).
+
+(* QuickChick gen_typed_has_type. *)
+</code-context>
+<seg id="92" kind="comment">(* QuickChick gen_typed_has_type. *)</seg>
+<seg id="93" kind="h1">Values and States</seg>
+<seg id="94" kind="h2">Values</seg>
+<seg id="95" kind="p">In the original Imp language from <i>Logical Foundations</i>, variables ranged over natural numbers, so states were just maps from identifiers to <c1>nat</c1>. Since we now want to extend this to also include booleans, we need a type of <c2>value</c2>s that includes both.</seg>
+<code-context>
+Inductive value := VNat : nat → value | VBool : bool → value.
+
+QCDerive Show for value.
+</code-context>
+<seg id="96" kind="p">We can also quickly define a typing relation for values, a Dec instance for it, and a generator for values of a given type.</seg>
+<code-context>
+Inductive has_type_value : value → ty → Prop :=
+
+  | TyVNat  : ∀ n, has_type_value (VNat  n) TNat
+
+  | TyVBool : ∀ b, has_type_value (VBool b) TBool.
+
+#[export] Instance dec_has_type_value v T : Dec (has_type_value v T).
+
+
+
+Proof. constructor; unfold ssrbool.decidable.
+
+destruct v; destruct T; solve_sum.
+
+Defined.
+
+
+
+
+
+Definition gen_typed_value (T : ty) : G value :=
+
+  match T with
+
+  | TNat  ⇒ n &lt;- arbitrary;; ret (VNat n)
+
+  | TBool ⇒ b &lt;- arbitrary;; ret (VBool b)
+
+  end.
+</code-context>
+</chunk>

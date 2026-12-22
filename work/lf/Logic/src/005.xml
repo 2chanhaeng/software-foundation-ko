@@ -1,0 +1,285 @@
+<chunk chapter="lf/Logic" n="5" of="7">
+<seg id="198" kind="h1">Working with Decidable Properties</seg>
+<seg id="199" kind="p">We've seen two different ways of expressing logical claims in Rocq: with <i>booleans</i> (of type <c1>bool</c1>), and with <i>propositions</i> (of type <c2>Prop</c2>).</seg>
+<seg id="200" kind="p">Here are the key differences between <c1>bool</c1> and <c2>Prop</c2>:</seg>
+<seg id="201" kind="pre">                                           bool     Prop
+                                           ====     ====
+           decidable?                      yes       no
+           useable with match?             yes       no
+           works with rewrite tactic?      no        yes</seg>
+<seg id="202" kind="p">The crucial difference between the two worlds is <i>decidability</i>. Every (closed) Rocq expression of type <c1>bool</c1> can be simplified in a finite number of steps to either <c2>true</c2> or <c3>false</c3> -- i.e., there is a terminating mechanical procedure for deciding whether or not it is <c4>true</c4>.</seg>
+<seg id="203" kind="p">This means that, for example, the type <c1>nat → bool</c1> is inhabited only by functions that, given a <c2>nat</c2>, always yield either <c3>true</c3> or <c4>false</c4> in finite time; and this, in turn, means (by a standard computability argument) that there is <i>no</i> function in <c5>nat → bool</c5> that checks whether a given number is the code of a terminating Turing machine.</seg>
+<seg id="204" kind="p">By contrast, the type <c1>Prop</c1> includes both decidable and undecidable mathematical propositions; in particular, the type <c2>nat → Prop</c2> does contain functions representing properties like "the nth Turing machine halts."</seg>
+<seg id="205" kind="p">The second row in the table follows directly from this essential difference. To evaluate a pattern match (or conditional) on a boolean, we need to know whether the scrutinee evaluates to <c1>true</c1> or <c2>false</c2>; this only works for <c3>bool</c3>, not <c4>Prop</c4>.</seg>
+<seg id="206" kind="p">The third row highlights an important practical difference: equality functions like <c1>eqb_nat</c1> that return a boolean cannot be used directly to justify rewriting with the <c2>rewrite</c2> tactic; propositional equality is required for this.</seg>
+<seg id="207" kind="p">Since <c1>Prop</c1> includes <i>both</i> decidable and undecidable properties, when we want to formalize a property that happens to be decidable we have two options: we can express it as a boolean computation <i>or</i> as a function into <c2>Prop</c2>.</seg>
+<code-context>
+Example even_42_bool : even 42 = true.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="208" kind="p">... or that there exists some <c1>k</c1> such that <c2>n = double k</c2>.</seg>
+<code-context>
+Example even_42_prop : Even 42.
+
+
+
+Proof. unfold Even. ∃ 21. reflexivity. Qed.
+</code-context>
+<seg id="209" kind="p">Of course, it would be deeply strange if these two characterizations of evenness did not describe the same set of natural numbers!</seg>
+<seg id="210" kind="p">Fortunately, they do!</seg>
+<seg id="211" kind="p">To prove this, we first need two helper lemmas.</seg>
+<code-context>
+Lemma even_double : ∀ k, even (double k) = true.
+
+
+
+Proof.
+
+  intros k. induction k as [|k' IHk'].
+
+  - reflexivity.
+
+  - simpl. apply IHk'.
+
+Qed.
+</code-context>
+<code-context>
+Lemma even_double_conv : ∀ n, ∃ k,
+
+  n = if even n then double k else S (double k).
+
+
+
+Proof.
+
+  (* Hint: Use the even_S lemma from Induction.v. *)
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="213" kind="comment">(* Hint: Use the even_S lemma from Induction.v. *)</seg>
+<seg id="214" kind="p">Now the main theorem:</seg>
+<code-context>
+Theorem even_bool_prop : ∀ n,
+
+  even n = true ↔ Even n.
+
+
+
+Proof.
+
+  intros n. split.
+
+  - intros H. destruct (even_double_conv n) as [k Hk].
+
+    rewrite Hk. rewrite H. ∃ k. reflexivity.
+
+  - intros [k Hk]. rewrite Hk. apply even_double.
+
+Qed.
+</code-context>
+<seg id="215" kind="p">In view of this theorem, we can say that the boolean computation <c1>even n</c1> is <i>reflected</i> in the truth of the proposition <c2>∃ k, n = double k</c2>.</seg>
+<seg id="216" kind="p">Similarly, to state that two numbers <c1>n</c1> and <c2>m</c2> are equal, we can say either</seg>
+<seg id="217" kind="p">(1) that <c1>n =? m</c1> returns <c2>true</c2>, or</seg>
+<seg id="218" kind="p">(2) that <c1>n = m</c1>.</seg>
+<seg id="219" kind="p">Again, these two notions are equivalent:</seg>
+<code-context>
+Theorem eqb_eq : ∀ n1 n2 : nat,
+
+  n1 =? n2 = true ↔ n1 = n2.
+
+
+
+Proof.
+
+  intros n1 n2. split.
+
+  - apply eqb_true.
+
+  - intros H. rewrite H. rewrite eqb_refl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="220" kind="p">So what should we do in situations where some claim could be formalized as either a proposition or a boolean computation? Which should we choose?</seg>
+<seg id="221" kind="p">In general, <i>both</i> can be useful.</seg>
+<seg id="222" kind="p">For example, booleans are more useful for defining computations. There is no effective way to <i>test</i> whether or not a <c1>Prop</c1> is true, so we cannot use <c2>Prop</c2>s in conditional expressions. The following definition is rejected:</seg>
+<code-context>
+Fail
+
+Definition is_even_prime n :=
+
+  if n = 2 then true
+
+  else false.
+</code-context>
+<seg id="223" kind="p">Rocq complains that <c1>n = 2</c1> has type <c2>Prop</c2>, while it expects an element of <c3>bool</c3> (or some other inductive type with two constructors). This has to do with the <i>computational</i> nature of Rocq's core language, which is designed so that every function it can express is computable and total. (One reason for this is to allow the extraction of executable programs from Rocq developments.) As a consequence, <c4>Prop</c4> in Rocq does <i>not</i> have a universal case analysis operation telling whether any given proposition is true or false, since such an operation would allow us to write non-computable functions.</seg>
+<seg id="224" kind="p">Rather, we have to state this definition using a boolean equality test.</seg>
+<code-context>
+Definition is_even_prime n :=
+
+  if n =? 2 then true
+
+  else false.
+</code-context>
+<seg id="225" kind="p">Beyond the fact that non-computable properties are impossible in general to phrase as boolean computations, even many <i>computable</i> properties are easier to express using <c1>Prop</c1> than <c2>bool</c2>, since recursive function definitions in Rocq are subject to significant restrictions. For instance, the next chapter shows how to define the property that a regular expression matches a given string using <c3>Prop</c3>. Doing the same with <c4>bool</c4> would amount to writing a regular expression matching algorithm, which would be more complicated, harder to understand, and harder to reason about than a simple (non-algorithmic) definition of this property.</seg>
+<seg id="226" kind="p">Conversely, an important side benefit of stating facts using booleans is enabling some proof automation through computation with Rocq terms, a technique known as <i>proof by reflection</i>.</seg>
+<seg id="227" kind="p">Consider the following statement:</seg>
+<code-context>
+Example even_1000 : Even 1000.
+</code-context>
+<seg id="228" kind="p">The most direct way to prove this is to give the value of <c1>k</c1> explicitly.</seg>
+<code-context>
+Proof. unfold Even. ∃ 500. reflexivity. Qed.
+</code-context>
+<seg id="229" kind="p">The proof of the corresponding boolean statement is simpler, because we don't have to invent the witness <c1>500</c1>: Rocq's computation mechanism does it for us!</seg>
+<code-context>
+Example even_1000' : even 1000 = true.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="230" kind="p">Now, the useful observation is that, since the two notions are equivalent, we can use the boolean formulation to prove the other one without mentioning the value 500 explicitly:</seg>
+<code-context>
+Example even_1000'' : Even 1000.
+
+Proof. apply even_bool_prop. reflexivity. Qed.
+</code-context>
+<seg id="231" kind="p">Although we haven't gained much in terms of proof-script line count in this case, larger proofs can often be made considerably simpler by the use of reflection. As an extreme example, a famous Rocq proof of the even more famous <i>4-color theorem</i> uses reflection to reduce the analysis of hundreds of different cases to a boolean computation.</seg>
+<seg id="232" kind="p">Another advantage of booleans is that the <i>negation</i> of a claim about booleans is straightforward to state and (when true) prove: simply flip the expected boolean result.</seg>
+<code-context>
+Example not_even_1001 : even 1001 = false.
+
+Proof.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="233" kind="p">In contrast, propositional negation can be difficult to work with directly.</seg>
+<seg id="234" kind="p">For example, suppose we state the non-evenness of <c1>1001</c1> propositionally:</seg>
+<code-context>
+Example not_even_1001' : ~(Even 1001).
+</code-context>
+<seg id="235" kind="p">Proving this directly -- by assuming that there is some <c1>n</c1> such that <c2>1001 = double n</c2> and then somehow reasoning to a contradiction -- would be rather complicated.</seg>
+<seg id="236" kind="p">But if we convert it to a claim about the boolean <c1>even</c1> function, we can let Rocq do the work for us.</seg>
+<code-context>
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  rewrite &lt;- even_bool_prop.
+
+  unfold not.
+
+  simpl.
+
+  intro H.
+
+  discriminate H.
+
+Qed.
+</code-context>
+<seg id="237" kind="p">Conversely, there are situations where it can be easier to work with propositions rather than booleans.</seg>
+<seg id="238" kind="p">In particular, knowing that <c1>(n =? m) = true</c1> is generally of little direct help in the middle of a proof involving <c2>n</c2> and <c3>m</c3>. But if we convert the statement to the equivalent form <c4>n = m</c4>, then we can easily <c5>rewrite</c5> with it.</seg>
+<code-context>
+Lemma plus_eqb_example : ∀ n m p : nat,
+
+  n =? m = true → n + p =? m + p = true.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros n m p H.
+
+  rewrite eqb_eq in H.
+
+  rewrite H.
+
+  rewrite eqb_eq.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="239" kind="p">We won't discuss reflection any further for the moment, but it serves as a good example showing the different strengths of booleans and general propositions.</seg>
+<seg id="240" kind="p">Being able to cross back and forth between the boolean and propositional worlds will often be convenient in later chapters.</seg>
+<seg id="242" kind="p">The following theorems relate the propositional connectives studied in this chapter to the corresponding boolean operations.</seg>
+<code-context>
+Theorem andb_true_iff : ∀ b1 b2:bool,
+
+  b1 &amp;&amp; b2 = true ↔ b1 = true ∧ b2 = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem orb_true_iff : ∀ b1 b2,
+
+  b1 || b2 = true ↔ b1 = true ∨ b2 = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="244" kind="p">The following theorem is an alternate "negative" formulation of <c1>eqb_eq</c1> that is more convenient in certain situations. (We'll see examples in later chapters.) Hint: <c2>not_true_iff_false</c2>.</seg>
+<code-context>
+Theorem eqb_neq : ∀ x y : nat,
+
+  x =? y = false ↔ x ≠ y.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="246" kind="p">Given a boolean operator <c1>eqb</c1> for testing equality of elements of some type <c2>A</c2>, we can define a function <c3>eqb_list</c3> for testing equality of lists with elements in <c4>A</c4>. Complete the definition of the <c5>eqb_list</c5> function below. To make sure that your definition is correct, prove the lemma <c6>eqb_list_true_iff</c6>.</seg>
+<code-context>
+Fixpoint eqb_list {A : Type} (eqb : A → A → bool)
+
+                  (l1 l2 : list A) : bool
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem eqb_list_true_iff :
+
+  ∀ A (eqb : A → A → bool),
+
+    (∀ a1 a2, eqb a1 a2 = true ↔ a1 = a2) →
+
+    ∀ l1 l2, eqb_list eqb l1 l2 = true ↔ l1 = l2.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="248" kind="p">Prove the theorem below, which relates <c1>forallb</c1>, from the exercise <c2>forall_exists_challenge</c2> in chapter <c3>Tactics</c3>, to the <c4>All</c4> property defined above.</seg>
+<seg id="249" kind="p">Copy the definition of <c1>forallb</c1> from your <c2>Tactics</c2> here so that this file can be graded on its own.</seg>
+<code-context>
+Fixpoint forallb {X : Type} (test : X → bool) (l : list X) : bool
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem forallb_true_iff : ∀ X test (l : list X),
+
+  forallb test l = true ↔ All (fun x ⇒ test x = true) l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="250" kind="p">(Ungraded thought question) Are there any important properties of the function <c1>forallb</c1> which are not captured by this specification?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

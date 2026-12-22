@@ -1,0 +1,353 @@
+<chunk chapter="lf/Tactics" n="1" of="5">
+<seg id="1" kind="subtitle">More Basic Tactics</seg>
+<seg id="2" kind="p">This chapter introduces several additional proof strategies and tactics that allow us to begin proving more interesting properties of functional programs.</seg>
+<seg id="3" kind="p">We will see:</seg>
+<seg id="4" kind="p">how to use auxiliary lemmas in both "forward-" and "backward-style" proofs;</seg>
+<seg id="5" kind="p">how to reason about data constructors -- in particular, how to use the fact that they are injective and disjoint;</seg>
+<seg id="6" kind="p">how to strengthen an induction hypothesis, and when such strengthening is required; and</seg>
+<seg id="7" kind="p">more details on how to reason by case analysis.</seg>
+<code-context>
+From LF Require Export Poly.
+</code-context>
+<seg id="8" kind="h1">The <c1>apply</c1> Tactic</seg>
+<seg id="9" kind="p">We often encounter situations where the goal to be proved is <i>exactly</i> the same as some hypothesis in the context or some previously proved lemma.</seg>
+<code-context>
+Theorem silly1 : ∀ (n m : nat),
+
+  n = m →
+
+  n = m.
+
+Proof.
+
+  intros n m eq.
+</code-context>
+<seg id="10" kind="p">Here, we could finish with "<c1>rewrite → eq. reflexivity.</c1>" as we have done several times before. Or we can finish in a single step by using <c2>apply</c2>:</seg>
+<code-context>
+  apply eq. Qed.
+</code-context>
+<seg id="11" kind="p">The <c1>apply</c1> tactic also works with <i>conditional</i> hypotheses and lemmas: if the statement being applied is an implication, then the premises of this implication will be added to the list of subgoals needing to be proved. <c2>apply</c2> also works with <i>conditional</i> hypotheses:</seg>
+<code-context>
+Theorem silly2 : ∀ (n m o p : nat),
+
+  n = m →
+
+  (n = m → [n;o] = [m;p]) →
+
+  [n;o] = [m;p].
+
+Proof.
+
+  intros n m o p eq1 eq2.
+
+  apply eq2. apply eq1. Qed.
+</code-context>
+<seg id="12" kind="p">Typically, when we use <c1>apply H</c1>, the statement <c2>H</c2> will begin with a <c3>∀</c3> that introduces some <i>universally quantified variables</i>.</seg>
+<seg id="13" kind="p">When Rocq matches the current goal against the conclusion of <c1>H</c1>, it will try to find appropriate values for these variables. For example, when we do <c2>apply eq2</c2> in the following proof, the universal variable <c3>q</c3> in <c4>eq2</c4> gets instantiated with <c5>n</c5>, and <c6>r</c6> gets instantiated with <c7>m</c7>.</seg>
+<code-context>
+Theorem silly2a : ∀ (n m : nat),
+
+  (n,n) = (m,m)  →
+
+  (∀ (q r : nat), (q,q) = (r,r) → [q] = [r]) →
+
+  [n] = [m].
+
+Proof.
+
+  intros n m eq1 eq2.
+
+  apply eq2. apply eq1. Qed.
+</code-context>
+<seg id="15" kind="p">Complete the following proof using only <c1>intros</c1> and <c2>apply</c2>.</seg>
+<code-context>
+Theorem silly_ex : ∀ p,
+
+  (∀ n, even n = true → even (S n) = false) →
+
+  (∀ n, even n = false → odd n = true) →
+
+  even p = true →
+
+  odd (S p) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="17" kind="p">To use the <c1>apply</c1> tactic, the (conclusion of the) fact being applied must match the goal exactly (perhaps after simplification) -- for example, <c2>apply</c2> will not work if the left and right sides of the equality are swapped.</seg>
+<code-context>
+Theorem silly3 : ∀ (n m : nat),
+
+  n = m →
+
+  m = n.
+
+Proof.
+
+  intros n m H.
+</code-context>
+<seg id="18" kind="p">Here we cannot use <c1>apply</c1> directly...</seg>
+<code-context>
+  Fail apply H.
+</code-context>
+<seg id="19" kind="p">...but we can use the <c1>symmetry</c1> tactic, which switches the left and right sides of an equality in the goal.</seg>
+<code-context>
+  symmetry. apply H. Qed.
+</code-context>
+<seg id="21" kind="p">You can use <c1>apply</c1> with previously defined theorems, not just hypotheses in the context. Use <c2>Search</c2> to find a previously-defined theorem about <c3>rev</c3> from <c4>Lists</c4>. Use that theorem as part of your (relatively short) solution to this exercise. You do not need <c5>induction</c5>.</seg>
+<code-context>
+Theorem rev_exercise1 : ∀ (l l' : list nat),
+
+  l = rev l' →
+
+  l' = rev l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="23" kind="p">Briefly explain the difference between the tactics <c1>apply</c1> and <c2>rewrite</c2>. What are the situations where both can usefully be applied?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="24" kind="h1">The <c1>apply with</c1> Tactic</seg>
+<seg id="25" kind="p">The following silly example uses two rewrites in a row to get from <c1>[a;b]</c1> to <c2>[e;f]</c2>.</seg>
+<code-context>
+Example trans_eq_example : ∀ (a b c d e f : nat),
+
+     [a;b] = [c;d] →
+
+     [c;d] = [e;f] →
+
+     [a;b] = [e;f].
+
+Proof.
+
+  intros a b c d e f eq1 eq2.
+
+  rewrite → eq1. apply eq2. Qed.
+</code-context>
+<seg id="26" kind="p">Since this is a common pattern, we might like to pull it out as a lemma that records, once and for all, the fact that equality is transitive.</seg>
+<code-context>
+Theorem trans_eq : ∀ (X:Type) (x y z : X),
+
+  x = y → y = z → x = z.
+
+Proof.
+
+  intros X x y z eq1 eq2. rewrite → eq1. rewrite → eq2.
+
+  reflexivity. Qed.
+</code-context>
+<seg id="27" kind="p">Now, we should be able to use <c1>trans_eq</c1> to prove the above example. However, to do this we need a slight refinement of the <c2>apply</c2> tactic.</seg>
+<code-context>
+Example trans_eq_example' : ∀ (a b c d e f : nat),
+
+     [a;b] = [c;d] →
+
+     [c;d] = [e;f] →
+
+     [a;b] = [e;f].
+
+Proof.
+
+  intros a b c d e f eq1 eq2.
+</code-context>
+<seg id="28" kind="p">If we simply tell Rocq <c1>apply trans_eq</c1> at this point, it can tell (by matching the goal against the conclusion of the lemma) that it should instantiate <c2>X</c2> with <c3>[nat]</c3>, <c4>x</c4> with <c5>[a,b]</c5>, and <c6>z</c6> with <c7>[e,f]</c7>. However, the matching process doesn't determine an instantiation for <c8>y</c8>: we have to supply one explicitly by adding "<c9>with (y:=[c,d])</c9>" to the invocation of <c10>apply</c10>.</seg>
+<code-context>
+  apply trans_eq with (y:=[c;d]).
+
+  apply eq1. apply eq2. Qed.
+</code-context>
+<seg id="29" kind="p">Actually, the name <c1>y</c1> in the <c2>with</c2> clause is not required, since Rocq is often smart enough to figure out which variable we are instantiating. We could instead simply write <c3>apply trans_eq with [c;d]</c3>.</seg>
+<seg id="30" kind="p">Rocq also has a built-in tactic <c1>transitivity</c1> that accomplishes the same purpose as applying <c2>trans_eq</c2>. The tactic requires us to state the instantiation we want, just like <c3>apply with</c3> does.</seg>
+<code-context>
+Example trans_eq_example'' : ∀ (a b c d e f : nat),
+
+     [a;b] = [c;d] →
+
+     [c;d] = [e;f] →
+
+     [a;b] = [e;f].
+
+Proof.
+
+  intros a b c d e f eq1 eq2.
+
+  transitivity [c;d].
+
+  apply eq1. apply eq2. Qed.
+</code-context>
+<code-context>
+Example trans_eq_exercise : ∀ (n m o p : nat),
+
+     m = (minustwo o) →
+
+     (n + p) = m →
+
+     (n + p) = (minustwo o).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="32" kind="h1">The <c1>injection</c1> and <c2>discriminate</c2> Tactics</seg>
+<seg id="33" kind="p">Recall the definition of natural numbers: <br/> <c1>Inductive nat : Type := | O | S (n : nat).</c1> It is obvious from this definition that every number has one of two forms: either it is the constructor <c2>O</c2> or it is built by applying the constructor <c3>S</c3> to another number. But there is more here than meets the eye: implicit in the definition are two additional facts:</seg>
+<seg id="34" kind="p">The constructor <c1>S</c1> is <i>injective</i> (or <i>one-to-one</i>). That is, if <c2>S n = S m</c2>, it must also be that <c3>n = m</c3>.</seg>
+<seg id="35" kind="p">The constructors <c1>O</c1> and <c2>S</c2> are <i>disjoint</i>. That is, <c3>O</c3> is not equal to <c4>S n</c4> for any <c5>n</c5>.</seg>
+<seg id="36" kind="p">Similar principles apply to every inductively defined type: all constructors are injective, and the values built from distinct constructors are never equal. For lists, the <c1>cons</c1> constructor is injective and the empty list <c2>nil</c2> is different from every non-empty list. For booleans, <c3>true</c3> and <c4>false</c4> are different. (Since <c5>true</c5> and <c6>false</c6> take no arguments, their injectivity is neither here nor there.) And so on.</seg>
+<seg id="37" kind="p">We can <i>prove</i> the injectivity of <c1>S</c1> by using the <c2>pred</c2> function defined in <c3>Basics.v</c3>.</seg>
+<code-context>
+Theorem S_injective : ∀ (n m : nat),
+
+  S n = S m →
+
+  n = m.
+
+Proof.
+
+  intros n m H1.
+
+  assert (H2: n = pred (S n)). { reflexivity. }
+
+  rewrite H2. rewrite H1. simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="38" kind="p">Rocq's <c1>assert</c1> tactic, used above, adds the given hypothesis to the context, but it first requires you to prove the hypothesis as a new goal.</seg>
+<seg id="39" kind="p">This technique for injectivity can be generalized to any constructor by writing the equivalent of <c1>pred</c1> -- i.e., writing a function that "undoes" one application of the constructor.</seg>
+<seg id="40" kind="p">As a convenient alternative, Rocq provides a tactic called <c1>injection</c1> that allows us to exploit the injectivity of any constructor. Here is an alternate proof of the above theorem using <c2>injection</c2>:</seg>
+<code-context>
+Theorem S_injective' : ∀ (n m : nat),
+
+  S n = S m →
+
+  n = m.
+
+Proof.
+
+  intros n m H.
+</code-context>
+<seg id="41" kind="p">By writing <c1>injection H as Hmn</c1> at this point, we are asking Rocq to generate all equations that it can infer from <c2>H</c2> using the injectivity of constructors (in the present example, the equation <c3>n = m</c3>). Each such equation is added as a hypothesis (called <c4>Hmn</c4> in this case) into the context.</seg>
+<code-context>
+  injection H as Hnm. apply Hnm.
+
+Qed.
+</code-context>
+<seg id="42" kind="p">Here's a more interesting example that shows how <c1>injection</c1> can derive multiple equations at once.</seg>
+<code-context>
+Theorem injection_ex1 : ∀ (n m o : nat),
+
+  [n;m] = [o;o] →
+
+  n = m.
+
+Proof.
+
+  intros n m o H.
+
+  (* WORKED IN CLASS *)
+
+  injection H as H1 H2.
+
+  rewrite H1. rewrite H2. reflexivity.
+
+Qed.
+</code-context>
+<code-context>
+Example injection_ex3 : ∀ (X : Type) (x y z : X) (l j : list X),
+
+  x :: y :: l = z :: j →
+
+  j = z :: l →
+
+  x = y.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="45" kind="p">So much for injectivity of constructors. What about disjointness?</seg>
+<seg id="46" kind="p">The principle of disjointness says that two terms beginning with different constructors (like <c1>O</c1> and <c2>S</c2>, or <c3>true</c3> and <c4>false</c4>) can never be equal. This means that, any time we find ourselves in a context where we've <i>assumed</i> that two such terms are equal, we are justified in concluding anything we want, since the assumption is nonsensical.</seg>
+<seg id="47" kind="p">The <c1>discriminate</c1> tactic embodies this principle: It is used on a hypothesis involving an equality between different constructors (e.g., <c2>false = true</c2>), and it solves the current goal immediately. Some examples:</seg>
+<code-context>
+Theorem discriminate_ex1 : ∀ (n m : nat),
+
+  false = true →
+
+  n = m.
+
+Proof.
+
+  intros n m contra. discriminate contra. Qed.
+
+Theorem discriminate_ex2 : ∀ (n : nat),
+
+  S n = O →
+
+  2 + 2 = 5.
+
+Proof.
+
+  intros n contra. discriminate contra. Qed.
+</code-context>
+<seg id="48" kind="p">These examples are instances of a logical principle known as the <i>principle of explosion</i>, which asserts that a contradictory hypothesis entails anything (even manifestly false things!).</seg>
+<seg id="49" kind="p">If you find the principle of explosion confusing, remember that these proofs are <i>not</i> showing that the conclusion of the statement holds. Rather, they are showing that, <i>if</i> the nonsensical situation described by the premise did somehow hold, <i>then</i> the nonsensical conclusion would too -- because we'd be living in an inconsistent universe where every statement is true.</seg>
+<seg id="50" kind="p">We'll explore the principle of explosion in more detail in the next chapter.</seg>
+<code-context>
+Example discriminate_ex3 :
+
+  ∀ (X : Type) (x y z : X) (l j : list X),
+
+    x :: y :: l = [] →
+
+    x = z.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="52" kind="p">For a more useful example, we can use <c1>discriminate</c1> to make a connection between the two different notions of equality (<c2>=</c2> and <c3>=?</c3>) that we have seen for natural numbers.</seg>
+<code-context>
+Theorem eqb_0_l : ∀ n,
+
+   0 =? n = true → n = 0.
+
+Proof.
+
+  intros n.
+</code-context>
+<seg id="53" kind="p">We can proceed by case analysis on <c1>n</c1>. The first case is trivial.</seg>
+<code-context>
+  destruct n as [| n'] eqn:E.
+
+  - (* n = 0 *)
+
+    intros H. reflexivity.
+</code-context>
+<seg id="54" kind="p">However, the second one doesn't look so simple: assuming <c1>0 =? (S n') = true</c1>, we must show <c2>S n' = 0</c2>! The way forward is to observe that the assumption itself is nonsensical:</seg>
+<code-context>
+  - (* n = S n' *)
+
+    simpl.
+</code-context>
+<seg id="55" kind="p">If we use <c1>discriminate</c1> on this hypothesis, Rocq confirms that the subgoal we are working on is impossible and removes it from further consideration.</seg>
+<code-context>
+    intros H. discriminate H.
+
+Qed.
+</code-context>
+</chunk>

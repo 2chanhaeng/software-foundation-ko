@@ -1,0 +1,220 @@
+<chunk chapter="vc/VSU_stdlib2" n="1" of="2">
+<seg id="1" kind="subtitle">Malloc/free/exit programmed in C</seg>
+<seg id="2" kind="p">In contrast to <c1>VSU_stdlib</c1> which axiomatized malloc, free, and exit as external functions, in this chapter we construct them as ordinary C functions, and prove them correct. This chapter shows how to manage global variables that are private to a module.</seg>
+<seg id="3" kind="p">In the C code, there is a <c1>stdlib.h</c1> interface, with alternative implementations <c2>stdlib.c</c2> and <c3>stdlib2.c</c3> that are quite independent of each other.</seg>
+<seg id="4" kind="p">The the proofs, there is a specification <c1>Spec_stdlib.MallocFreeASI</c1> (that is, the "malloc-free Abstract Specification Interface") with two alternative implementations-with-proofs, <c2>VSU_stdlib.MallocFreeVSU</c2> and <c3>VSU_stdlib2.MallocFreeVSU</c3>.</seg>
+<seg id="5" kind="p">That second VSU is the one we build in this chapter.</seg>
+<seg id="6" kind="h1">The C program</seg>
+<seg id="7" kind="p">Here is our C program. Notice the variables <c1>pool, pool_index, freelist</c1> that are global to the module, but meant to be private--not to be directly manipulated by clients of the module. Furthermore, these variables have initial values (<c2>pool_index=0, freelist=NULL</c2>, and <c3>pool</c3> zero-initialized implicitly) that represent a meaningful initial state.</seg>
+<seg id="8" kind="pre">/* stdlib2.c */
+#include &lt;stddef.h&gt;
+#include "stdlib.h"
+
+struct cell {struct cell *a, *b, *c, *d;};
+
+#define N 80000
+
+struct cell pool[N];
+int pool_index = 0;
+struct cell *freelist=NULL;
+
+void *malloc (size_t n) {
+  struct cell *p;
+  if (n&gt;sizeof(struct cell)) return NULL;
+  if (freelist) {
+    p = freelist;
+    freelist = p-&gt;a;
+  } else if (pool_index &lt; N) {
+    p = pool+pool_index++;
+  } else p=NULL;
+  return (void* ) p;
+}
+
+void free (void *p) {
+  struct cell *pp = p;
+  if (pp==NULL) return;
+  pp-&gt;a = freelist;
+  freelist=pp;
+}
+
+void exit (int n) {
+  while (1) ;
+}</seg>
+<seg id="9" kind="p">As you can see, malloc can allocate blocks whose size ranges from 0 to sizeof(struct cell), that is, up to four words long. Any malloc request larger than that will return NULL, which is legal behavior for malloc. Furthermore, the maximum size of the pool is N=80000, beyond which malloc will return NULL.</seg>
+<seg id="10" kind="p">The exit() function infinite-loops, so that it satisfies its postcondition of False in our Hoare logic of partial correctness.</seg>
+<seg id="11" kind="h1">The normal boilerplate</seg>
+<code-context>
+Require Import VST.floyd.proofauto.
+
+Require Import VST.floyd.VSU.
+
+Require Import VC.stdlib2.
+
+Require Import VC.Spec_stdlib.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs stdlib2.prog. Defined.
+</code-context>
+<seg id="12" kind="p">As usual, we define representation relations. First, for the free list, which is just a linked list much as in <c1>VSU_stack</c1>.</seg>
+<code-context>
+Definition tcell := Tstruct _cell noattr.
+
+Fixpoint freelistrep (n: nat) (p: val) : mpred :=
+
+ match n with
+
+ | S n' ⇒ EX y: val,
+
+        !! malloc_compatible (sizeof tcell) p &amp;&amp;
+
+        data_at Ews tcell (y, (Vundef, (Vundef, Vundef))) p ×
+
+        freelistrep n' y
+
+ | O ⇒ !! (p = nullval) &amp;&amp; emp
+
+ end.
+
+Arguments freelistrep n p : simpl never.
+
+Lemma freelistrep_local_prop: ∀ n p,
+
+   freelistrep n p |--  !! (is_pointer_or_null p ∧ (n=0↔p=nullval) ∧ (n&gt;0↔isptr p))%nat.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve freelistrep_local_prop : saturate_local.
+
+Lemma freelistrep_valid_pointer:
+
+  ∀ n p,
+
+   freelistrep n p |-- valid_pointer p.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve freelistrep_valid_pointer : valid_pointer.
+
+☐
+</code-context>
+<seg id="14" kind="h1">malloc_token</seg>
+<seg id="15" kind="p">Suppose the user does <c1>p = malloc(7);</c1>. Then <c2>p</c2> points to a newly allocated block of 7 bytes. What does <c3>malloc_token(p)</c3> represent?</seg>
+<seg id="16" kind="p">Normally, there must be some way for <c1>free(p)</c1> to figure out the size of the block. This can be done by having a header word, just before address p, that gives the size (though there are other ways to do it). Normally, this header word is part of what malloc_token represents. But in this implementation, all blocks are the same size, so there's no need for such a header.</seg>
+<seg id="17" kind="p">The memory-manager's free list contains blocks all of size sizeof(tcell), which is 16 bytes when <c1>sizeof(size_t)=4</c1> or 32 bytes when <c2>sizeof(size_t)=8</c2>. When <c3>malloc(7)</c3> splits a block into two pieces, the malloc_token represents the second piece, the portion of the block between offset 7 and the end. That is the <c4>memory_block</c4> shown in the definition below.</seg>
+<seg id="18" kind="p">In addition, the malloc_token has three propositional facts about address <c1>p</c1>, that will assist the <c2>free()</c2> function in reconstituting the two parts of the split block.</seg>
+<code-context>
+Definition malloc_token_sz (sh: share) (n: Z) (p: val) : mpred :=
+
+  !! (field_compatible tcell [] p
+
+      ∧ malloc_compatible (sizeof tcell) p
+
+      ∧ 0 ≤ n ≤ sizeof tcell)
+
+ &amp;&amp;  memory_block Ews (sizeof tcell - n) (offset_val n p).
+</code-context>
+<code-context>
+Lemma malloc_token_sz_valid_pointer:
+
+    ∀ (sh : share) (sz : Z)  (p : val),
+
+            sz ≤ 0 →
+
+              malloc_token_sz sh sz p |-- valid_pointer p.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma  malloc_token_sz_local_facts :
+
+   ∀ (sh : share) (sz : Z) (p : val),
+
+     malloc_token_sz sh sz p |-- !! malloc_compatible sz p.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="20" kind="p">The next three lines define an opaque constant that, nevertheless, rep_lia can unfold. See VC.pdf, chapter 65 "Opaque Constants".</seg>
+<code-context>
+Definition N : Z := proj1_sig (opaque_constant 80000).
+
+Definition N_eq : N=_ := proj2_sig (opaque_constant _).
+
+#[export] Hint Rewrite N_eq : rep_lia.
+</code-context>
+<seg id="21" kind="h3">Digression (feel free to skip this)</seg>
+<code-context>
+Module Digression.
+</code-context>
+<seg id="22" kind="p">Suppose someone changes the source program stdlib2.c, putting a different constant than 80000. You would like your verification script to automatically adjust. We will revise the line, <c1>Definition N : Z := ...</c1> to find the constant automagically.</seg>
+<seg id="23" kind="p">Step one is to find the constant. You can look in stdlib2.v, which is produced by CompCert clightgen from stdlib2.c, for the variable definition v_pool. And now look where the number 80000 appears in <c1>gvar_info(v_pool)</c1>:</seg>
+<code-context>
+Compute gvar_info (stdlib2.v_pool).
+
+  (*   = Tarray
+
+         (Tstruct 57 {| attr_volatile := false; attr_alignas := None |})
+
+         80000
+
+         {| attr_volatile := false; attr_alignas := None |}
+
+     : type *)
+</code-context>
+<seg id="24" kind="comment">(*   = Tarray
+
+         (Tstruct 57 {| attr_volatile := false; attr_alignas := None |})
+
+         80000
+
+         {| attr_volatile := false; attr_alignas := None |}
+
+     : type *)</seg>
+<seg id="25" kind="p">It's easy to extract that number automatically:</seg>
+<code-context>
+Compute match gvar_info (stdlib2.v_pool) with Tarray _ n _ ⇒ n | _ ⇒ 0 end.
+
+  (*  = 80000: Z *)
+</code-context>
+<seg id="26" kind="p">The following definition of <c1>N</c1> won't work well, because N will not be a constant, it'll be a match expression:</seg>
+<code-context>
+Definition N' := match gvar_info (stdlib2.v_pool) with Tarray _ n _ ⇒ n | _ ⇒ 0 end.
+
+Print N'. (* N' = match gvar_info v_pool with Tarray _ n _ =&gt; n | _ =&gt; 0 end *)
+</code-context>
+<seg id="27" kind="comment">(* N' = match gvar_info v_pool with Tarray _ n _ =&gt; n | _ =&gt; 0 end *)</seg>
+<seg id="28" kind="p">So instead, use this Rocq trick:</seg>
+<code-context>
+Definition N'' :=
+
+  ltac:(let x := constr:(match gvar_info (stdlib2.v_pool) with
+
+                         | Tarray _ n _ ⇒ n
+
+                         | _ ⇒ 0 end)
+
+        in let x := eval compute in x in exact x).
+
+Print N''. (* N'' = 80000 : Z *)
+</code-context>
+<seg id="29" kind="p">Now, throw away N'' and we'll combine the two tricks together:</seg>
+<seg id="30" kind="p"><c1>opaque_constant</c1> to define a constant that won't unfold except by explicit rewriting; and</seg>
+<seg id="31" kind="p">extract the value of the constant from the program itself.</seg>
+<code-context>
+Definition N := proj1_sig (opaque_constant
+
+                            (ltac:(let x := constr:(match gvar_info (stdlib2.v_pool) with
+
+                                          Tarray _ n _ ⇒ n | _ ⇒ 0 end)
+
+                                    in let x := eval compute in x in exact x))).
+
+Definition N_eq : N=_ := proj2_sig (opaque_constant _).
+
+#[export] Hint Rewrite N_eq : rep_lia.
+
+Check N_eq. (* : N = 80000 *)
+
+End Digression.
+</code-context>
+<seg id="32" kind="h3">End of digression. Aren't you glad you skipped it?</seg>
+</chunk>

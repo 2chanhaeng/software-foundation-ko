@@ -1,0 +1,614 @@
+<chunk chapter="plf/Smallstep" n="4" of="5">
+<seg id="162" kind="h2">Equivalence of Big-Step and Small-Step</seg>
+<seg id="163" kind="p">Having defined the operational semantics of our tiny programming language in two different ways (big-step and small-step), it makes sense to ask whether these definitions actually define the same thing!</seg>
+<seg id="164" kind="p">They do, though it takes a little work to show it. The details are left as an exercise. We consider the two implications separately.</seg>
+<code-context>
+Theorem eval__multistep : ∀ t n,
+
+  t ==&gt; n → t --&gt;* C n.
+</code-context>
+<seg id="166" kind="p">The key ideas in the proof can be seen in the following picture: <br/> <c1>P t1 t2 --&gt; (by ST_P1) P t1' t2 --&gt; (by ST_P1) P t1'' t2 --&gt; (by ST_P1) ... P (C n1) t2 --&gt; (by ST_P2) P (C n1) t2' --&gt; (by ST_P2) P (C n1) t2'' --&gt; (by ST_P2) ... P (C n1) (C n2) --&gt; (by ST_PCC) C (n1 + n2)</c1> That is, the multi-step reduction of a term of the form <c2>P t1 t2</c2> proceeds in three phases:</seg>
+<seg id="167" kind="p">First, we use <c1>ST_P1</c1> some number of times to reduce <c2>t1</c2> to a normal form, which must (by <c3>nf_same_as_value</c3>) be a term of the form <c4>C n1</c4> for some <c5>n1</c5>.</seg>
+<seg id="168" kind="p">Next, we use <c1>ST_P2</c1> some number of times to reduce <c2>t2</c2> to a normal form, which must again be a term of the form <c3>C n2</c3> for some <c4>n2</c4>.</seg>
+<seg id="169" kind="p">Finally, we use <c1>ST_PCC</c1> one time to reduce <c2>P (C n1) (C n2)</c2> to <c3>C (n1 + n2)</c3>.</seg>
+<seg id="170" kind="p">To formalize this intuition, you'll need to use the congruence lemmas from above (you might want to review them now, so that you'll be able to recognize when they are useful), plus some basic properties of <c1>--&gt;*</c1> (that it is reflexive, transitive, and includes <c2>--&gt;</c2>).</seg>
+<code-context>
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="172" kind="p">Write a detailed informal version of the proof of <c1>eval__multistep</c1>.</seg>
+<seg id="173" kind="p"><g1>(* FILL IN HERE *)</g1><br/></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_eval__multistep_inf : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="174" kind="p">For the other direction, we need one lemma, which establishes a relation between single-step reduction and big-step evaluation.</seg>
+<code-context>
+Lemma step__eval : ∀ t t' n,
+
+     t --&gt; t' →
+
+     t' ==&gt; n →
+
+     t  ==&gt; n.
+
+Proof.
+
+  intros t t' n Hs. generalize dependent n.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="176" kind="p">The fact that small-step reduction implies big-step evaluation is now straightforward to prove.</seg>
+<seg id="177" kind="p">The proof proceeds by induction on the multi-step reduction sequence that is buried in the hypothesis <c1>normal_form_of t t'</c1>.</seg>
+<seg id="178" kind="p">Make sure you understand the statement before you start to work on the proof.</seg>
+<code-context>
+Theorem multistep__eval : ∀ t t',
+
+  normal_form_of step t t' → ∃ n, t' = C n ∧ t ==&gt; n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="180" kind="h2">Additional Exercises</seg>
+<seg id="182" kind="p">Remember that we also defined big-step evaluation of terms as a function <c1>evalF</c1>. Prove that it is equivalent to the existing semantics. (Hint: we just proved that <c2>eval</c2> and <c3>multistep</c3> are equivalent, so logically it doesn't matter which you choose. One will be easier than the other, though!)</seg>
+<code-context>
+Theorem evalF_eval : ∀ t n,
+
+  evalF t = n ↔ t ==&gt; n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="183" kind="p">We've considered arithmetic and conditional expressions separately. This exercise explores how the two interact.</seg>
+<code-context>
+Module Combined.
+
+Inductive tm : Type :=
+
+  | C : nat → tm
+
+  | P : tm → tm → tm
+
+  | tru : tm
+
+  | fls : tm
+
+  | test : tm → tm → tm → tm.
+
+Inductive value : tm → Prop :=
+
+  | v_C : ∀ n, value (C n)
+
+  | v_tru : value tru
+
+  | v_fls : value fls.
+
+
+
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_PCC : ∀ n1 n2,
+
+      P (C n1) (C n2) --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+      t1 --&gt; t1' →
+
+      P t1 t2 --&gt; P t1' t2
+
+  | ST_P2 : ∀ v1 t2 t2',
+
+      value v1 →
+
+      t2 --&gt; t2' →
+
+      P v1 t2 --&gt; P v1 t2'
+
+  | ST_IfTrue : ∀ t1 t2,
+
+      test tru t1 t2 --&gt; t1
+
+  | ST_IfFalse : ∀ t1 t2,
+
+      test fls t1 t2 --&gt; t2
+
+  | ST_If : ∀ t1 t1' t2 t3,
+
+      t1 --&gt; t1' →
+
+      test t1 t2 t3 --&gt; test t1' t2 t3
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+</code-context>
+<seg id="184" kind="p">Earlier, we separately proved for both plus- and if-expressions...</seg>
+<seg id="185" kind="p">that the step relation was deterministic, and</seg>
+<seg id="186" kind="p">a strong progress lemma, stating that every term is either a value or can take a step.</seg>
+<seg id="187" kind="p">Formally prove or disprove these two properties for the combined language.</seg>
+<code-context>
+Theorem combined_step_deterministic: (deterministic step) ∨ ¬ (deterministic step).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem combined_strong_progress :
+
+  (∀ t, value t ∨ (∃ t', t --&gt; t'))
+
+  ∨ ¬ (∀ t, value t ∨ (∃ t', t --&gt; t')).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Combined.
+</code-context>
+<seg id="190" kind="h1">Small-Step Imp</seg>
+<seg id="191" kind="p">Now for a more serious example: a small-step version of the Imp operational semantics.</seg>
+<seg id="192" kind="p">The small-step reduction relations for arithmetic and boolean expressions are straightforward extensions of the tiny language we've been working up to now. To make them easier to read, we introduce the symbolic notations <c1>--&gt;a</c1> and <c2>--&gt;b</c2> for the arithmetic and boolean step relations.</seg>
+<code-context>
+Inductive aval : aexp → Prop :=
+
+  | av_num : ∀ n, aval (ANum n).
+</code-context>
+<seg id="193" kind="p">We are not actually going to bother to define boolean values, since they aren't needed in the definition of <c1>--&gt;b</c1> below (why?), though they might be if our language were a bit more complicated (why?).</seg>
+<code-context>
+Inductive astep (st : state) : aexp → aexp → Prop :=
+
+  | AS_Id : ∀ (i : string),
+
+      i / st --&gt;a ANum (st i)
+
+  | AS_P1 : ∀ a1 a1' a2,
+
+      a1 / st --&gt;a a1' →
+
+      &lt;{ a1 + a2 }&gt; / st --&gt;a &lt;{ a1' + a2 }&gt;
+
+  | AS_P2 : ∀ v1 a2 a2',
+
+      aval v1 →
+
+      a2 / st --&gt;a a2' →
+
+      &lt;{ v1 + a2 }&gt;  / st --&gt;a &lt;{ v1 + a2' }&gt;
+
+  | AS_P : ∀ (v1 v2 : nat),
+
+      &lt;{ v1 + v2 }&gt; / st --&gt;a ANum (v1 + v2)
+
+  | AS_Minus1 : ∀ a1 a1' a2,
+
+      a1 / st --&gt;a a1' →
+
+      &lt;{ a1 - a2 }&gt; / st --&gt;a &lt;{ a1' - a2 }&gt;
+
+  | AS_Minus2 : ∀ v1 a2 a2',
+
+      aval v1 →
+
+      a2 / st --&gt;a a2' →
+
+      &lt;{ v1 - a2 }&gt;  / st --&gt;a &lt;{ v1 - a2' }&gt;
+
+  | AS_Minus : ∀ (v1 v2 : nat),
+
+      &lt;{ v1 - v2 }&gt; / st --&gt;a ANum (v1 - v2)
+
+  | AS_Mult1 : ∀ a1 a1' a2,
+
+      a1 / st --&gt;a a1' →
+
+      &lt;{ a1 × a2 }&gt; / st --&gt;a &lt;{ a1' × a2 }&gt;
+
+  | AS_Mult2 : ∀ v1 a2 a2',
+
+      aval v1 →
+
+      a2 / st --&gt;a a2' →
+
+      &lt;{ v1 × a2 }&gt;  / st --&gt;a &lt;{ v1 × a2' }&gt;
+
+  | AS_Mult : ∀ (v1 v2 : nat),
+
+      &lt;{ v1 × v2 }&gt; / st --&gt;a ANum (v1 × v2)
+
+
+
+    where " a '/' st '--&gt;a' a' " := (astep st a a').
+
+Inductive bstep (st : state) : bexp → bexp → Prop :=
+
+| BS_Eq1 : ∀ a1 a1' a2,
+
+    a1 / st --&gt;a a1' →
+
+… (생략: 코드 1202자)
+</code-context>
+<seg id="194" kind="p">The semantics of commands is the interesting part. We need two small tricks to make it work:</seg>
+<seg id="195" kind="p">We use <c1>skip</c1> as a "command value" -- i.e., a command that has reached a normal form.</seg>
+<seg id="196" kind="p">An assignment command reduces to <c1>skip</c1> (and an updated state).</seg>
+<seg id="197" kind="p">The sequencing command waits until its left-hand subcommand has reduced to <c1>skip</c1>, then throws it away so that reduction can continue with the right-hand subcommand.</seg>
+<seg id="198" kind="p">We reduce a <c1>while</c1> command a single step by transforming it into a conditional followed by the same <c2>while</c2>.</seg>
+<seg id="199" kind="p">(There are other ways of achieving the effect of the latter trick, but they all share the feature that the original <c1>while</c1> command is stashed away somewhere while a single copy of the loop body is being reduced.)</seg>
+<code-context>
+Inductive cstep : (com × state) → (com × state) → Prop :=
+
+  | CS_AsgnStep : ∀ st i a1 a1',
+
+      a1 / st --&gt;a a1' →
+
+      &lt;{ i := a1 }&gt; / st --&gt; &lt;{ i := a1' }&gt; / st
+
+  | CS_Asgn : ∀ st i (n : nat),
+
+      &lt;{ i := n }&gt; / st --&gt; &lt;{ skip }&gt; / (i !-&gt; n ; st)
+
+  | CS_SeqStep : ∀ st c1 c1' st' c2,
+
+      c1 / st --&gt; c1' / st' →
+
+      &lt;{ c1 ; c2 }&gt; / st --&gt; &lt;{ c1' ; c2 }&gt; / st'
+
+  | CS_SeqFinish : ∀ st c2,
+
+      &lt;{ skip ; c2 }&gt; / st --&gt; c2 / st
+
+  | CS_IfStep : ∀ st b1 b1' c1 c2,
+
+      b1 / st --&gt;b b1' →
+
+      &lt;{ if b1 then c1 else c2 end }&gt; / st
+
+      --&gt;
+
+      &lt;{ if b1' then c1 else c2 end }&gt; / st
+
+  | CS_IfTrue : ∀ st c1 c2,
+
+      &lt;{ if true then c1 else c2 end }&gt; / st --&gt; c1 / st
+
+  | CS_IfFalse : ∀ st c1 c2,
+
+      &lt;{ if false then c1 else c2 end }&gt; / st --&gt; c2 / st
+
+  | CS_While : ∀ st b1 c1,
+
+      &lt;{ while b1 do c1 end }&gt; / st
+
+      --&gt;
+
+      &lt;{ if b1 then c1; while b1 do c1 end else skip end }&gt; / st
+
+
+
+  where " t '/' st '--&gt;' t' '/' st' " := (cstep (t,st) (t',st')).
+</code-context>
+<seg id="200" kind="h1">Concurrent Imp</seg>
+<seg id="201" kind="p">Finally, to show the power of this definitional style, let's enrich Imp with a new form of command that runs two subcommands in parallel and terminates when both have terminated. To reflect the unpredictability of scheduling, the actions of the subcommands may be interleaved in any order, but they share the same memory and can communicate by reading and writing the same variables.</seg>
+<seg id="202" kind="p">For example:</seg>
+<seg id="203" kind="p">This program sets <c1>X</c1> to <c2>0</c2> in one thread and <c3>1</c3> in another, leaving it set to either <c4>0</c4> or <c5>1</c5> at the end: <br/> <c6>X := 0 || X := 1</c6></seg>
+<seg id="204" kind="p">This one leaves <c1>X</c1> set to one of <c2>0</c2>, <c3>1</c3>, <c4>2</c4>, or <c5>3</c5> at the end: <br/> <c6>X := 0; (X := X+2 || X := X+1 || X := 0)</c6></seg>
+<code-context>
+Module CImp.
+
+Inductive com : Type :=
+
+  | CSkip : com
+
+  | CAsgn : string → aexp → com
+
+  | CSeq : com → com → com
+
+  | CIf : bexp → com → com → com
+
+  | CWhile : bexp → com → com
+
+  | CPar : com → com → com. (* &lt;--- NEW: c1||c2 *)
+
+Notation "x '||' y" := (CPar x y)
+
+  (in custom com at level 100, right associativity,
+
+    format "'[v'   x '/' '||' '/ '  y ']'").
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+
+Inductive cstep : (com × state)  → (com × state) → Prop :=
+
+… (생략: 코드 1446자)
+</code-context>
+<seg id="205" kind="comment">(* &lt;--- NEW: c1||c2 *)</seg>
+<seg id="206" kind="comment">(* Old part: *)</seg>
+<seg id="207" kind="comment">(* New part: *)</seg>
+<seg id="208" kind="p">Among the many interesting properties of this language is the fact that the following program can terminate with the variable <c1>X</c1> set to any value.</seg>
+<code-context>
+Definition par_loop : com :=
+
+  &lt;{
+
+      Y := 1
+
+    ||
+
+      while (Y = 0) do X := X + 1 end
+
+   }&gt;.
+</code-context>
+<seg id="209" kind="p">In particular, it can terminate with <c1>X</c1> set to <c2>0</c2>:</seg>
+<code-context>
+Example par_loop_example_0:
+
+  ∃ st',
+
+       par_loop / empty_st  --&gt;* &lt;{skip}&gt; / st'
+
+    ∧ st' X = 0.
+
+
+
+Proof.
+
+  unfold par_loop.
+
+  eexists. split.
+
+  - eapply multi_step.
+
+    + apply CS_Par1. apply CS_Asgn.
+
+    + eapply multi_step.
+
+      × apply CS_Par2. apply CS_While.
+
+      × eapply multi_step.
+
+        -- apply CS_Par2. apply CS_IfStep.
+
+           apply BS_Eq1. apply AS_Id.
+
+        -- eapply multi_step.
+
+           ++ apply CS_Par2. apply CS_IfStep.
+
+              apply BS_Eq.
+
+           ++ simpl. eapply multi_step.
+
+              ** apply CS_Par2. apply CS_IfFalse.
+
+              ** eapply multi_step.
+
+               --- apply CS_ParDone.
+
+               --- eapply multi_refl.
+
+  - reflexivity.
+
+Qed.
+</code-context>
+<seg id="210" kind="p">It can also terminate with <c1>X</c1> set to <c2>2</c2>:</seg>
+<seg id="211" kind="p">The following proofs are particularly "deep" -- they require following the small step semantics in a particular strategy to exhibit the desired behavior. For that reason, they are a bit awkward to write with "forced bullets". Nevertheless, we keep them because they emphasize that the witness for an evaluation by small-step semantics has a size that is proportional to the number of steps taken. It would be an interesting exercise to write Rocq tactics that can help automate the construction of such proofs, but such a tactic would need to "search" among the many possibilities.</seg>
+<code-context>
+Example par_loop_example_2:
+
+  ∃ st',
+
+       par_loop / empty_st --&gt;* &lt;{skip}&gt; / st'
+
+    ∧ st' X = 2.
+
+
+
+Proof.
+
+  unfold par_loop.
+
+  eexists. split.
+
+  - eapply multi_step.
+
+    + apply CS_Par2. apply CS_While.
+
+    + eapply multi_step.
+
+      × apply CS_Par2. apply CS_IfStep.
+
+        apply BS_Eq1. apply AS_Id.
+
+      × eapply multi_step.
+
+        -- apply CS_Par2. apply CS_IfStep.
+
+           apply BS_Eq.
+
+        -- simpl. eapply multi_step.
+
+           ++ apply CS_Par2. apply CS_IfTrue.
+
+           ++ eapply multi_step.
+
+              ** apply CS_Par2. apply CS_SeqStep.
+
+                 apply CS_AsgnStep. apply AS_P1. apply AS_Id.
+
+              ** eapply multi_step.
+
+                 --- apply CS_Par2. apply CS_SeqStep.
+
+                     apply CS_AsgnStep. apply AS_P.
+
+                 --- eapply multi_step.
+
+                     +++ apply CS_Par2. apply CS_SeqStep.
+
+                         apply CS_Asgn.
+
+                     +++ eapply multi_step.
+
+                         *** apply CS_Par2. apply CS_SeqFinish.
+
+                         *** eapply multi_step.
+
+                             ---- apply CS_Par2. apply CS_While.
+
+… (생략: 코드 2591자)
+</code-context>
+<seg id="212" kind="p">More generally...</seg>
+<code-context>
+Lemma par_body_n__Sn : ∀ n st,
+
+  st X = n ∧ st Y = 0 →
+
+  par_loop / st --&gt;* par_loop / (X !-&gt; S n ; st).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma par_body_n : ∀ n st,
+
+  st X = 0 ∧ st Y = 0 →
+
+  ∃ st',
+
+    par_loop / st --&gt;*  par_loop / st' ∧ st' X = n ∧ st' Y = 0.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="215" kind="p">... the above loop can exit with <c1>X</c1> having any value whatsoever.</seg>
+<code-context>
+Theorem par_loop_any_X:
+
+  ∀ n, ∃ st',
+
+    par_loop / empty_st --&gt;*  &lt;{skip}&gt; / st'
+
+    ∧ st' X = n.
+
+
+
+Proof.
+
+  intros n.
+
+  destruct (par_body_n n empty_st).
+
+  - split; reflexivity.
+
+  - rename x into st.
+
+  inversion H as [H' [HX HY] ]; clear H.
+
+  ∃ (Y !-&gt; 1 ; st). split.
+
+    + eapply multi_trans with (par_loop,st).
+
+      × apply H'.
+
+      × eapply multi_step.
+
+        -- apply CS_Par1. apply CS_Asgn.
+
+        -- eapply multi_step.
+
+           ++ apply CS_Par2. apply CS_While.
+
+           ++ eapply multi_step.
+
+              ** apply CS_Par2. apply CS_IfStep.
+
+                 apply BS_Eq1. apply AS_Id.
+
+              ** rewrite t_update_eq.
+
+                 eapply multi_step.
+
+                 --- apply CS_Par2. apply CS_IfStep.
+
+                     apply BS_Eq.
+
+                 --- simpl. eapply multi_step.
+
+                     +++ apply CS_Par2. apply CS_IfFalse.
+
+                     +++ eapply multi_step.
+
+                         *** apply CS_ParDone.
+
+                         *** apply multi_refl.
+
+    + rewrite t_update_neq.
+
+      × assumption.
+
+      × intro X; inversion X.
+
+Qed.
+
+
+
+
+
+End CImp.
+</code-context>
+</chunk>

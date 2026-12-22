@@ -1,0 +1,100 @@
+<chunk chapter="slf/Triples" n="1" of="7">
+<seg id="1" kind="subtitle">Structural Reasoning Rules</seg>
+<code-context>
+Set Implicit Arguments.
+</code-context>
+<seg id="2" kind="p">The file <c1>LibSepReference.v</c1> contains definitions that are essentially the same as those from <c2>Hprop.v</c2> and <c3>Himpl.v</c3>, but with one key difference: <c4>LibSepReference</c4> makes the definition of Separation Logic operators opaque. This chapter and the following ones import <c5>LibSepReference.v</c5> instead of <c6>Hprop.v</c6> and <c7>Himpl.v</c7>.</seg>
+<seg id="3" kind="p">As a result, we cannot unfold the definition of <c1>hstar</c1>, <c2>hpure</c2>, etc. any more. To reason, we must instead use the introduction and elimination lemmas, such as <c3>hstar_intro</c3> and <c4>hstar_elim</c4>. These lemmas enforce abstraction, ensuring that the proofs do not depend on the particular choice of the definitions used for constructing Separation Logic. For example, we should not depend on whether <c5>\[P]</c5> is internally implemented as <c6>fun h ⇒ h = empty ∧ P</c6> or as <c7>\∃ (p:P), \[]</c7>.</seg>
+<code-context>
+From SLF Require Export LibSepReference.
+
+From SLF Require Basic.
+</code-context>
+<seg id="4" kind="h1">First Pass</seg>
+<seg id="5" kind="p">In chapter <c1>Hprop</c1>, we formalized heap predicates, of type <c2>hprop</c2>, and several operators on them: <c3>\[]</c3>, <c4>\[P]</c4>, <c5>p ~~&gt; v</c5>, <c6>H1 \* H2</c6>, <c7>Q1 \*+ H2</c7>, and <c8>\∃ x, H</c8>. In chapter <c9>Himpl</c9>, we formalized the heap entailment relations <c10>H1 ==&gt; H2</c10> and <c11>Q1 ===&gt; Q2</c11>. The goal of the present chapter and the next one is to formalize the definition of triples, written <c12>triple t H Q</c12>, and the reasoning rules of Separation Logic.</seg>
+<seg id="6" kind="p">More precisely, the present chapter focuses on the definition of triples and the proofs of the "structural rules", which are essential in particular for implementing the tactics <c1>xpull</c1> and <c2>xapp</c2>. The structural rules include the "frame rule", which lies at the heart of Separation Logic, as well as the "consequence rule" and two "extraction rules", which admit similar statements as in Hoare Logic. The reasoning rules concerned with term constructs are discussed in the next chapter (<c3>Rules</c3>).</seg>
+<seg id="7" kind="p">This chapter starts with a formalization of the syntax and the semantics of the programming language we are using for examples. The semantics is axiomatized using a variant of big-step semantics called "omni-big-step semantics". This presentation is well suited for capturing safety and termination in nondeterministic programming languages. Near the end of the chapter, we explain how an omni-big-step semantics can be formally related to a standard small-step semantics.</seg>
+<seg id="8" kind="p">This chapter exploits a few additional TLC tactics to enable concise proofs. Recall from chapter <c1>Himpl</c1> that <c2>applys</c2> is an enhanced version of <c3>eapply</c3>, which takes as argument a lemma or hypothesis, followed by a variable number of arguments, which are fed to the lemma on a first-match basis. For example, <c4>applys L x y</c4> is equivalent to <c5>eapply (L _ _ .. _ x _ _ .. _ _ y _ _ ..)</c5> for an appropriate number of underscore symbols.</seg>
+<seg id="9" kind="p">Likewise, the tactics <c1>lets</c1>, <c2>forwards</c2>, and <c3>specializes</c3> can be used to instantiate a lemma or an existing hypothesis:</seg>
+<seg id="10" kind="p"><c1>lets H: L x y</c1> introduces an hypothesis named <c2>H</c2>, whose statement is the specialization of the lemma <c3>L</c3> on the arguments <c4>x</c4> and <c5>y</c5>. It is equivalent to <c6>generalize (L _ _ .. _ x _ _ .. _ _ y); intros H</c6>, for the appropriate number of underscore symbols.</seg>
+<seg id="11" kind="p"><c1>forwards H: L x y</c1> is very similar to <c2>lets</c2>, except that it attempts to instantiate all arguments of <c3>L</c3>. It is equivalent to <c4>generalize (L _ _ .. _ x _ _ .. _ _ y _ _ .. _ _); intros H</c4>.</seg>
+<seg id="12" kind="p"><c1>specializes H x y</c1> specializes an existing hypothesis <c2>H</c2> in place. It is equivalent to <c3>lets H2: H x y; clear H; rename H2 into H</c3>.</seg>
+<seg id="13" kind="p">The reader will find many occurrences of these tactics in proofs and solutions. However, exploiting these tactics is never required for solving exercises.</seg>
+<seg id="14" kind="h2">Formalized Syntax of the Programming Language</seg>
+<seg id="15" kind="p">In what follows, we present the formalization of the syntax of the programming language. This material corresponds to a large subset of the material from the file <c1>LibSepReference</c1>. Further on in this file, we will want to refer to the definitions from <c2>LibSepReference</c2>, to avoid having to copy-paste all the construction of Separation Logic operators, which depend on the type <c3>heap</c3> and therefore depend on the type <c4>val</c4> associated with program values. Hence, we wrap the definitions of syntax presented below inside a module.</seg>
+<code-context>
+Module Syntax.
+</code-context>
+<seg id="16" kind="h3">Values and Terms</seg>
+<seg id="17" kind="p">The syntax of our example programming language is described using an <i>abstract syntax tree</i>. Its presentation distiguishes between closed values (i.e., values with no free variables inside) and terms. This presentation simplifies the definition and evaluation of the substitution function. Indeed, since values are always closed, the substitution function never needs to traverse through values.</seg>
+<seg id="18" kind="p">The grammar for values includes the unit value, booleans, integers, locations, functions, recursive functions, and primitive operations. For example, <c1>val_int 3</c1> denotes the integer value <c2>3</c2>, while <c3>val_fun x t</c3> denotes the function <c4>fun x ⇒ t</c4>, and <c5>val_fix f x t</c5> denotes the function <c6>fix f x ⇒ t</c6>, which is written <c7>let rec f x = t in f</c7> in OCaml syntax.</seg>
+<seg id="19" kind="p">For conciseness, we include just a few primitive operations: <c1>val_ref</c1>, <c2>val_get</c2>, <c3>val_set</c3>, and <c4>val_free</c4> for manipulating the mutable state, <c5>val_add</c5> to illustrate a simple arithmetic operation, <c6>val_div</c6> to illustrate a partial operation, and <c7>val_rand</c7> to illustrate nondeterminism.</seg>
+<code-context>
+Inductive val : Type :=
+
+  | val_unit : val
+
+  | val_bool : bool → val
+
+  | val_int : int → val
+
+  | val_loc : loc → val
+
+  | val_fun : var → trm → val
+
+  | val_fix : var → var → trm → val
+
+  | val_ref : val
+
+  | val_get : val
+
+  | val_set : val
+
+  | val_free : val
+
+  | val_add : val
+
+  | val_div : val
+
+  | val_rand : val
+</code-context>
+<seg id="20" kind="p">The grammar for terms includes values, variables, function definitions, recursive function definitions, function applications, sequences, let-bindings, and conditionals.</seg>
+<code-context>
+with trm : Type :=
+
+  | trm_val : val → trm
+
+  | trm_var : var → trm
+
+  | trm_fun : var → trm → trm
+
+  | trm_fix : var → var → trm → trm
+
+  | trm_app : trm → trm → trm
+
+  | trm_seq : trm → trm → trm
+
+  | trm_let : var → trm → trm → trm
+
+  | trm_if : trm → trm → trm → trm.
+</code-context>
+<seg id="21" kind="p">Note that <c1>trm_fun</c1> and <c2>trm_fix</c2> denote functions that may feature free variables, unlike <c3>val_fun</c3> and <c4>val_fix</c4>, which denote closed values. More concretely, in the term <c5>trm_fun x t</c5>, the term <c6>t</c6> may refer to the variable <c7>x</c7> or to other free variables. In contrast, in the term <c8>val_fun x t</c8>, the only free variable that <c9>t</c9> may have is <c10>x</c10>.</seg>
+<seg id="22" kind="p">We will see, below, evaluation rules asserting that <c1>trm_fun x t</c1> reduces, in the empty context, to <c2>val_fun x t</c2>. Likewise, <c3>trm_fix f x t</c3> reduces, in the empty context, to <c4>val_fix f x t</c4>.</seg>
+<seg id="23" kind="p">At a high level, the term <c1>val_fun x t</c1> may be thought of as the term <c2>trm_fun x t</c2> augmented with a proof that this term <c3>trm_fun x t</c3> is a closed term. The syntax that we consider therefore embeds "proofs that values are closed". Thanks to this presentation, the substitution function <c4>subst</c4>, which will be presented shortly afterwards, need not recurse through values. Moreover, we never need to manipulate proofs that specific terms are closed.</seg>
+<seg id="24" kind="p">Functions of several arguments are encoded as nested functions (curried functions). For example, the syntax <c1>fun x1 x2 x3 ⇒ t</c1> used to define a top-level function in the chapters <c2>Basic</c2> and <c3>Repr</c3> is encoded as <c4>val_fun x1 (trm_fun x2 (trm_fun x3 t))</c4>. Observe how the outer constructor asserts that the whole function is a closed value, whereas the inner functions are terms. In particular <c5>t</c5> may refer to <c6>x1</c6> and <c7>x2</c7>, which are free variables for the term <c8>trm_fun x3 t</c8>.</seg>
+<seg id="25" kind="p">Likewise, a closed recursive function <c1>fix f x1 x2 x3 ⇒ t</c1> is encoded as <c2>val_fix f x1 (trm_fun x2 (trm_fun x3 t))</c2>. Here only the outermost function is recursive (and closed).</seg>
+<seg id="26" kind="p">In the rest of the course, we will focus on functions with a single argument. The treatment of n-ary functions is the topic of a yet-to-be-released chapter.</seg>
+<seg id="27" kind="h3">State</seg>
+<seg id="28" kind="p">The language we consider is imperative, with primitive functions for manipulating the state. Thus, the statements of the evaluation rules involve memory states.</seg>
+<seg id="29" kind="p">Recall from chapter <c1>Hprop</c1> that a state is represented as a finite map from location to values. Finite maps are presented using the type <c2>fmap</c2>. Details of the construction of finite maps may be found in the file <c3>LibSepFmap.v</c3>. (The construction is beyond the scope of this course, because it leverages dependent pairs to realize the type of finite maps.)</seg>
+<code-context>
+Definition heap : Type := fmap loc val.
+</code-context>
+<seg id="30" kind="p">For technical reasons related to the internal representation of finite maps, to enable reading in a state, we need to justify that the grammar of values is inhabited. This property is captured by the following command, whose details are not relevant for understanding the rest of the chapter.</seg>
+<code-context>
+Global Instance Inhab_val : Inhab val.
+
+Proof using. apply (Inhab_of_val val_unit). Qed.
+</code-context>
+<seg id="31" kind="h3">Substitution</seg>
+</chunk>

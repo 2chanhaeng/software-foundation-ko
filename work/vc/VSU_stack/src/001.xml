@@ -1,0 +1,281 @@
+<chunk chapter="vc/VSU_stack" n="1" of="2">
+<seg id="1" kind="subtitle">VSU verification of the Stack module</seg>
+<seg id="2" kind="h2">stack2.c</seg>
+<seg id="3" kind="p">The module stack2.c is slightly adjusted from stack.c; it uses an internal function surely_malloc, just to illustrate how to handle local functions that are not exported in the ASI module interface.</seg>
+<seg id="4" kind="pre">    #include &lt;stddef.h&gt;
+    #include "stdlib.h"
+    #include "stack2.h"
+
+    struct cons { int value; struct cons *next; };
+
+    struct stack { struct cons *top; };
+
+    void *surely_malloc (size_t n) {
+      void *p = malloc(n);
+      if (!p) exit(1);
+      return p;
+    }
+
+    struct stack *newstack(void) {
+      struct stack *p;
+      p = (struct stack * ) surely_malloc(sizeof (struct stack));
+      p-&gt;top = NULL;
+      return p;
+    }
+
+    void push (struct stack *p, int i) {
+      struct cons *q;
+      q = (struct cons * ) surely_malloc(sizeof (struct cons));
+      q-&gt;value = i;
+      q-&gt;next = p-&gt;top;
+      p-&gt;top = q;
+    }
+
+    int pop (struct stack *p) {
+      struct cons *q;
+      int i;
+      q = p-&gt;top;
+      p-&gt;top = q-&gt;next;
+      i = q-&gt;value;
+      free(q);
+      return i;
+    }</seg>
+<seg id="5" kind="h1">Building the VSU</seg>
+<seg id="6" kind="p">Now we can verify the implementations of the individual modules. That is, for each module, we produce a VSU, a Verified Software Unit.</seg>
+<seg id="7" kind="p">Each of these verifications imports only ASIs (abstract specification interfaces), not other VSUs; that is, the verification of a module depends only on interfaces, not on the implementations (or verifications) of other modules.</seg>
+<seg id="8" kind="p">We start by importing floyd.proofauto, as usual, but also the floyd.VSU support.</seg>
+<code-context>
+Require Import VST.floyd.proofauto.
+
+Require Import VST.floyd.VSU.
+</code-context>
+<seg id="9" kind="p">Next, we import the ASIs of the imported modules, and of this module. Since <c1>stack2.c</c1> uses the malloc/free library (exported from our stdlib module), we import <c2>Spec_stdlib</c2> as well as <c3>Spec_stack</c3>.</seg>
+<code-context>
+Require Import VC.Spec_stdlib.
+
+Require Import VC.Spec_stack.
+</code-context>
+<seg id="10" kind="p">Next, as usual we import a C program file (as parsed by clightgen). But we can import just this module:</seg>
+<code-context>
+Require Import VC.stack2.
+</code-context>
+<seg id="11" kind="p"><i>CompSpecs</i> stands for "composite specifications", that is, CompCert's description of the struct and union types defined in this module. The different modules of a program, that is, the different .c files that will be linked together, may have different structs and unions. Here we process the compspecs of <i>this</i> module. Here, <c1>prog</c1> is really VC.stack2.prog.</seg>
+<code-context>
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+</code-context>
+<seg id="12" kind="p">Recall that our ASIs are parameterized by the APDs they use; and we used a Section for that purpose in <c1>Spec_stack</c1>. The StackASI was parameterized by (M: MallocFreeAPD) and (STACK: StackAPD).</seg>
+<seg id="13" kind="p">The Stack VSU will use the same two APDs. As before, M will be a parameter. But STACK will not be a parameter: we will build and instantiate that APD in this verification. So our <c1>Section Stack_VSU</c1> is only for the purpose of parameterizing by M.</seg>
+<code-context>
+Section Stack_VSU.
+
+Variable M: MallocFreeAPD.
+</code-context>
+<seg id="14" kind="h2">First, instantiate the APD</seg>
+<seg id="15" kind="p">Now it's time to build an instance of StackAPD. To do that, we need to construct the same <c1>stack</c1> mpred that we constructed in <c2>Verif_stack</c2>. In this exercise, you will paste in your solutions to the corresponding exercises in <c3>Verif_stack</c3>, leading up to the definition of a StackAPD.</seg>
+<code-context>
+Fixpoint listrep (il: list Z) (p: val) : mpred :=
+
+ match il with
+
+ | i::il' ⇒ EX y: val, 
+
+        malloc_token M Ews (Tstruct _cons noattr) p ×
+
+        data_at Ews (Tstruct _cons noattr) (Vint (Int.repr i),y) p ×
+
+        listrep il' y
+
+ | nil ⇒ !! (p = nullval) &amp;&amp; emp
+
+ end.
+
+Lemma listrep_local_prop: ∀ il p, listrep il p |--
+
+        !! (is_pointer_or_null p  ∧ (p=nullval ↔ il=nil)).
+
+(* FILL IN HERE *) Admitted.
+
+Local Hint Resolve listrep_local_prop : saturate_local.
+
+Lemma listrep_valid_pointer:
+
+  ∀ il p,
+
+   listrep il p |-- valid_pointer p.
+
+(* FILL IN HERE *) Admitted.
+
+Local Hint Resolve listrep_valid_pointer : valid_pointer.
+
+Definition stack (il: list Z) (p: val) :=
+
+ EX q: val,
+
+  malloc_token M Ews (Tstruct _stack noattr) p × 
+
+  data_at Ews (Tstruct _stack noattr) q p ×
+
+  listrep il q.
+
+Arguments stack il p : simpl never.
+
+Lemma stack_local_prop: ∀ il p, stack il p |--  !! (isptr p).
+
+(* FILL IN HERE *) Admitted.
+
+Local Hint Resolve stack_local_prop : saturate_local.
+
+Lemma stack_valid_pointer:
+
+  ∀ il p,
+
+   stack il p |-- valid_pointer p.
+
+(* FILL IN HERE *) Admitted.
+
+Local Hint Resolve stack_valid_pointer : valid_pointer.
+
+☐
+</code-context>
+<seg id="18" kind="p">Now we can construct STACK, an instance of StackAPD, by gluing together the <c1>stack</c1> predicate with the two lemmas about it.</seg>
+<code-context>
+Definition STACK : StackAPD := 
+
+    Build_StackAPD stack stack_local_prop stack_valid_pointer.
+</code-context>
+<seg id="19" kind="h1">Internal functions</seg>
+<seg id="20" kind="p">Each internal function needs a funspec. Unlike the exported functions, whose funspecs go in the ASI (such as <c1>Spec_stack</c1>), funspecs for internal functions go here in the VSU.</seg>
+<code-context>
+Definition surely_malloc_spec :=
+
+  DECLARE _surely_malloc
+
+   WITH t:type, gv: globals
+
+   PRE [ size_t ]
+
+       PROP (0 ≤ sizeof t ≤ Ptrofs.max_unsigned;
+
+                complete_legal_cosu_type t = true;
+
+                natural_aligned natural_alignment t = true)
+
+       PARAMS (Vptrofs (Ptrofs.repr (sizeof t))) GLOBALS (gv)
+
+       SEP (mem_mgr M gv)
+
+    POST [ tptr tvoid ] EX p:_,
+
+       PROP ()
+
+       RETURN (p)
+
+       SEP (mem_mgr M gv; malloc_token M Ews t p × data_at_ Ews t p).
+</code-context>
+<seg id="21" kind="h2">Constructing Vprog and Gprog</seg>
+<seg id="22" kind="p">Imports of a VSU is just the concatenation of all the ASIs of the modules that it's importing:</seg>
+<code-context>
+Definition Stack_imports : funspecs := MallocFreeASI M.
+</code-context>
+<seg id="23" kind="p">Privates of a module are the funspecs of locally defined functions that are <i>not</i> to be exported for client use</seg>
+<code-context>
+Definition Stack_private : funspecs := [surely_malloc_spec].
+</code-context>
+<seg id="24" kind="p">Internals are just the Privates and the other internal funspecs. <i>IF</i> the module does not re-export any imported functions, then that's just the same as the Privates plus the Exports, as shown here:</seg>
+<code-context>
+Definition Stack_internals : funspecs := Stack_private ++ (StackASI M STACK).
+</code-context>
+<seg id="25" kind="p">Gprog is the basis on which to prove each semax_body; it is always the Imports plus the Internals</seg>
+<code-context>
+Definition Stack_Gprog : funspecs := Stack_imports ++ Stack_internals.
+</code-context>
+<seg id="26" kind="p">For every module except Main, the Vprog is computed as,</seg>
+<code-context>
+Definition Stack_Vprog : varspecs. mk_varspecs prog. Defined.
+</code-context>
+<seg id="27" kind="h2">Proofs of the function bodies</seg>
+<seg id="29" kind="p">Copy and adapt these proofs from <c1>Verif_stack</c1>.</seg>
+<code-context>
+Lemma body_pop: semax_body Stack_Vprog Stack_Gprog f_pop (pop_spec M STACK).
+
+Proof.
+
+start_function.
+
+simpl stackrep.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma body_push: semax_body Stack_Vprog Stack_Gprog f_push (push_spec M STACK).
+
+Proof.
+
+start_function.
+
+simpl stackrep.
+
+forward_call (Tstruct _cons noattr, gv).
+
+(* FILL IN HERE *) Admitted.
+
+Lemma body_newstack: semax_body Stack_Vprog Stack_Gprog f_newstack (newstack_spec M STACK).
+
+Proof.
+
+start_function.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma body_surely_malloc: semax_body Stack_Vprog Stack_Gprog f_surely_malloc surely_malloc_spec.
+
+Proof.
+
+start_function.
+
+forward_call (malloc_spec_sub M t) gv.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="30" kind="h1">Construction of the VSU</seg>
+<seg id="31" kind="p">Programs that do input/output need an "External Specification" (or <c1>Espec</c1>) that characterizes the interaction. All the VSUs of the program must use the same Espec. Since this program doesn't do any I/O, it can use the standard trivial Espec, as follows:</seg>
+<code-context>
+#[export] Existing Instance NullExtension.Espec.
+</code-context>
+<seg id="32" kind="p">Notice that all the <c1>semax_body</c1> proofs above didn't depend at all on which Espec we use, so they're portable to any Espec. That wouldn't be true if some of them did I/O.</seg>
+<seg id="33" kind="p">To construct the StackVSU, we first define its <i>type</i>, as follows:</seg>
+<code-context>
+Lemma StackVSU: VSU nil Stack_imports ltac:(QPprog stack2.prog)
+
+                                           (StackASI M STACK) emp.
+</code-context>
+<seg id="34" kind="p">That is,</seg>
+<seg id="35" kind="p">nil, the Externs of this module;</seg>
+<seg id="36" kind="p"><c1>Stack_imports</c1>, the Imports of this module;</seg>
+<seg id="37" kind="p"><c1>prog</c1>, the <i>program</i> of this module, but transformed into a <c2>QP.program</c2> by the <c3>QPprog</c3> tactic;</seg>
+<seg id="38" kind="p"><c1>StackASI</c1>, the Exports of this module;</seg>
+<seg id="39" kind="p"><c1>emp</c1> is the global-variable specifier, since this implementation of the stack module has no global variables of its own.</seg>
+<seg id="40" kind="p">Having specified the StackVSU lemma, we now prove it. The <c1>mkVSU</c1> line has two arguments: The C program (stack2.prog), and the Internals (that were not mentioned in the <i>type</i> of the VSU). Then, there is one subgoal for each function-body defined in the .c file. In each subgoal, <c2>solve_SF_internal</c2> solves the goal, using the appropriate <c3>semax_body</c3> lemma that you have proved.</seg>
+<code-context>
+Proof.
+
+  mkVSU prog Stack_internals.
+
+  + solve_SF_internal body_surely_malloc.
+
+  + solve_SF_internal body_newstack.
+
+  +
+</code-context>
+<seg id="41" kind="p">How do you know which <c1>semax_body</c1> proof to supply for each subgoal? It's easy -- the subgoal has the form, <c2>SF Gprog name fundef funspec</c2>, where in this case name is <c3>_surely_malloc</c3> and fundef is <c4>Internal f_surely_malloc</c4>, so it's pretty clear that <c5>body_surely_malloc</c5> is what we want to provide here.</seg>
+<code-context>
+      solve_SF_internal body_push.
+
+  + solve_SF_internal body_pop.
+
+Qed.
+
+End Stack_VSU.
+</code-context>
+</chunk>

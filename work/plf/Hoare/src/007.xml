@@ -1,0 +1,569 @@
+<chunk chapter="plf/Hoare" n="7" of="7">
+<seg id="226" kind="h1">Summary</seg>
+<seg id="227" kind="p">So far, we've introduced Hoare Logic as a tool for reasoning about Imp programs. The rules of Hoare Logic are:</seg>
+<seg id="228" kind="p">Our main task in this chapter has been to <i>define</i> the rules of Hoare logic, and prove that the definitions are sound. Having done so, we can go on and work <i>within</i> Hoare logic to prove that particular programs satisfy particular Hoare triples. In the next chapter, we'll see how Hoare logic is can be used to prove that more interesting programs satisfy interesting specifications of their behavior.</seg>
+<seg id="229" kind="p">Crucially, we will do so without ever again <c1>unfold</c1>ing the definition of Hoare triples -- i.e., we will take the rules of Hoare logic as a closed world for reasoning about programs.</seg>
+<seg id="230" kind="h1">Additional Exercises</seg>
+<seg id="231" kind="h2">Havoc</seg>
+<seg id="232" kind="p">In this exercise, we will derive proof rules for a <c1>HAVOC</c1> command, which is similar to the nondeterministic <c2>any</c2> expression from the the <c3>Imp</c3> chapter.</seg>
+<seg id="233" kind="p">First, we enclose this work in a separate module, and recall the syntax and big-step semantics of Himp commands.</seg>
+<code-context>
+Module Himp.
+
+Inductive com : Type :=
+
+  | CSkip : com
+
+  | CAsgn : string → aexp → com
+
+  | CSeq : com → com → com
+
+  | CIf : bexp → com → com → com
+
+  | CWhile : bexp → com → com
+
+  | CHavoc : string → com.
+
+Notation "'havoc' l" := (CHavoc l)
+
+                          (in custom com at level 60, l constr at level 0).
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+
+Inductive ceval : com → state → state → Prop :=
+
+  | E_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st
+
+… (생략: 코드 899자)
+</code-context>
+<seg id="234" kind="p">The definition of Hoare triples is exactly as before.</seg>
+<code-context>
+Definition valid_hoare_triple (P:Assertion) (c:com) (Q:Assertion) : Prop :=
+
+  ∀ st st', st =[ c ]=&gt; st' → P st → Q st'.
+
+Hint Unfold valid_hoare_triple : core.
+
+Notation "{{ P }} c {{ Q }}" :=
+
+  (valid_hoare_triple P c Q)
+
+    (at level 2, P custom assn at level 99, c custom com at level 99, Q custom assn at level 99)
+
+    : hoare_spec_scope.
+</code-context>
+<seg id="235" kind="p">And the precondition consequence rule is exactly as before.</seg>
+<code-context>
+Theorem hoare_consequence_pre : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof. eauto. Qed.
+</code-context>
+<seg id="237" kind="p">Complete the Hoare rule for <c1>HAVOC</c1> commands below by defining <c2>havoc_pre</c2>, and prove that the resulting rule is correct.</seg>
+<code-context>
+Definition havoc_pre (X : string) (Q : Assertion) (st : total_map nat) : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem hoare_havoc : ∀ (Q : Assertion) (X : string),
+
+  {{ $(havoc_pre X Q) }} havoc X {{ Q }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="239" kind="p">Complete the following proof without changing any of the provided commands. If you find that it can't be completed, your definition of <c1>havoc_pre</c1> is probably too strong. Find a way to relax it so that <c2>havoc_post</c2> can be proved.</seg>
+<seg id="240" kind="p">Hint: the <c1>assertion_auto</c1> tactics we've built won't help you here. You need to proceed manually.</seg>
+<code-context>
+Theorem havoc_post : ∀ (P : Assertion) (X : string),
+
+  {{ P }} havoc X {{ $(fun st ⇒ ∃ (n:nat), ({{P [X ⊢&gt; n] }}) st) }}.
+
+Proof.
+
+  intros P X. eapply hoare_consequence_pre.
+
+  - apply hoare_havoc.
+
+  - (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Himp.
+</code-context>
+<seg id="241" kind="h2">Assert and Assume</seg>
+<seg id="243" kind="p">In this exercise, we will extend IMP with two commands, <c1>assert</c1> and <c2>assume</c2>. Both commands are ways to indicate that a certain assertion should hold any time this part of the program is reached. However they differ as follows:</seg>
+<seg id="244" kind="p">If an <c1>assert</c1> statement fails, it causes the program to go into an error state and exit.</seg>
+<seg id="245" kind="p">If an <c1>assume</c1> statement fails, the program fails to evaluate at all. In other words, the program gets stuck and has no final state.</seg>
+<seg id="246" kind="p">The new set of commands is:</seg>
+<code-context>
+Module HoareAssertAssume.
+
+Inductive com : Type :=
+
+  | CSkip : com
+
+  | CAsgn : string → aexp → com
+
+  | CSeq : com → com → com
+
+  | CIf : bexp → com → com → com
+
+  | CWhile : bexp → com → com
+
+  | CAssert : bexp → com
+
+  | CAssume : bexp → com.
+
+Notation "'assert' l" := (CAssert l)
+
+                           (in custom com at level 8, l custom com at level 0).
+
+Notation "'assume' l" := (CAssume l)
+
+                          (in custom com at level 8, l custom com at level 0).
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+… (생략: 코드 71자)
+</code-context>
+<seg id="247" kind="p">To define the behavior of <c1>assert</c1> and <c2>assume</c2>, we need to add notation for an error, which indicates that an assertion has failed. We modify the <c3>ceval</c3> relation, therefore, so that it relates a start state to either an end state or to <c4>error</c4>. The <c5>result</c5> type indicates the end value of a program, either a state or an error:</seg>
+<code-context>
+Inductive result : Type :=
+
+  | RNormal : state → result
+
+  | RError : result.
+</code-context>
+<seg id="248" kind="p">Now we are ready to give you the ceval relation for the new language.</seg>
+<code-context>
+Inductive ceval : com → state → result → Prop :=
+
+  (* Old rules, several modified *)
+
+  | E_Skip : ∀ st,
+
+      st =[ skip ]=&gt; RNormal st
+
+  | E_Asgn  : ∀ st a1 n x,
+
+      aeval st a1 = n →
+
+      st =[ x := a1 ]=&gt; RNormal (x !-&gt; n ; st)
+
+  | E_SeqNormal : ∀ c1 c2 st st' r,
+
+      st  =[ c1 ]=&gt; RNormal st' →
+
+      st' =[ c2 ]=&gt; r →
+
+      st  =[ c1 ; c2 ]=&gt; r
+
+  | E_SeqError : ∀ c1 c2 st,
+
+      st =[ c1 ]=&gt; RError →
+
+      st =[ c1 ; c2 ]=&gt; RError
+
+  | E_IfTrue : ∀ st r b c1 c2,
+
+      beval st b = true →
+
+      st =[ c1 ]=&gt; r →
+
+      st =[ if b then c1 else c2 end ]=&gt; r
+
+  | E_IfFalse : ∀ st r b c1 c2,
+
+      beval st b = false →
+
+      st =[ c2 ]=&gt; r →
+
+      st =[ if b then c1 else c2 end ]=&gt; r
+
+  | E_WhileFalse : ∀ b st c,
+
+      beval st b = false →
+
+      st =[ while b do c end ]=&gt; RNormal st
+
+  | E_WhileTrueNormal : ∀ st st' r b c,
+
+      beval st b = true →
+
+      st  =[ c ]=&gt; RNormal st' →
+
+      st' =[ while b do c end ]=&gt; r →
+
+      st  =[ while b do c end ]=&gt; r
+
+  | E_WhileTrueError : ∀ st b c,
+
+      beval st b = true →
+
+      st =[ c ]=&gt; RError →
+
+      st =[ while b do c end ]=&gt; RError
+
+  (* Rules for Assert and Assume *)
+
+  | E_AssertTrue : ∀ st b,
+
+… (생략: 코드 289자)
+</code-context>
+<seg id="249" kind="comment">(* Old rules, several modified *)</seg>
+<seg id="250" kind="comment">(* Rules for Assert and Assume *)</seg>
+<seg id="251" kind="p">We redefine hoare triples: Now, <c1>{{P}} c {{Q}}</c1> means that, whenever <c2>c</c2> is started in a state satisfying <c3>P</c3>, and terminates with result <c4>r</c4>, then <c5>r</c5> is not an error and the state of <c6>r</c6> satisfies <c7>Q</c7>.</seg>
+<code-context>
+Definition valid_hoare_triple
+
+           (P : Assertion) (c : com) (Q : Assertion) : Prop :=
+
+  ∀ st r,
+
+     st =[ c ]=&gt; r  → P st  →
+
+     (∃ st', r = RNormal st' ∧ Q st').
+
+Notation "{{ P }} c {{ Q }}" :=
+
+  (valid_hoare_triple P c Q)
+
+    (at level 2, P custom assn at level 99, c custom com at level 99, Q custom assn at level 99)
+
+    : hoare_spec_scope.
+</code-context>
+<seg id="252" kind="p">To test your understanding of this modification, give an example precondition and postcondition that are satisfied by the <c1>assume</c1> statement but not by the <c2>assert</c2> statement.</seg>
+<code-context>
+Theorem assert_assume_differ : ∃ (P:Assertion) b (Q:Assertion),
+
+       ({{P}} assume b {{Q}})
+
+  ∧ ¬ ({{P}} assert b {{Q}}).
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="253" kind="p">Then prove that any triple for an <c1>assert</c1> also works when <c2>assert</c2> is replaced by <c3>assume</c3>.</seg>
+<code-context>
+Theorem assert_implies_assume : ∀ P b Q,
+
+     ({{P}} assert b {{Q}})
+
+  → ({{P}} assume b {{Q}}).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="254" kind="p">Next, here are proofs for the old hoare rules adapted to the new semantics. You don't need to do anything with these.</seg>
+<code-context>
+Theorem hoare_asgn : ∀ Q X a,
+
+  {{Q [X ⊢&gt; a]}} X := a {{Q}}.
+
+
+
+Proof.
+
+  unfold valid_hoare_triple.
+
+  intros Q X a st st' HE HQ.
+
+  inversion HE. subst.
+
+  ∃ (X !-&gt; aeval st a ; st). split; try reflexivity.
+
+  assumption. Qed.
+
+
+
+
+
+Theorem hoare_consequence_pre : ∀ (P P' Q : Assertion) c,
+
+
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  intros P P' Q c Hhoare Himp.
+
+  intros st st' Hc HP. apply (Hhoare st st').
+
+  - assumption.
+
+  - apply Himp. assumption. Qed.
+
+
+
+
+
+Theorem hoare_consequence_post : ∀ (P Q Q' : Assertion) c,
+
+  {{P}} c {{Q'}} →
+
+  Q' -&gt;&gt; Q →
+
+  {{P}} c {{Q}}.
+
+
+
+Proof.
+
+  intros P Q Q' c Hhoare Himp.
+
+  intros st r Hc HP.
+
+  unfold valid_hoare_triple in Hhoare.
+
+  assert (∃ st', r = RNormal st' ∧ Q' st').
+
+  { apply (Hhoare st); assumption. }
+
+  destruct H as [st' [Hr HQ'] ].
+
+  ∃ st'. split; try assumption.
+
+  apply Himp. assumption.
+
+Qed.
+
+
+
+
+
+Theorem hoare_seq : ∀ P Q R c1 c2,
+
+  {{Q}} c2 {{R}} →
+
+  {{P}} c1 {{Q}} →
+
+  {{P}} c1;c2 {{R}}.
+
+
+
+Proof.
+
+  intros P Q R c1 c2 H1 H2 st r H12 Pre.
+
+  inversion H12; subst.
+
+  - eapply H1.
+
+    + apply H6.
+
+    + apply H2 in H3. apply H3 in Pre.
+
+        destruct Pre as [st'0 [Heq HQ] ].
+
+… (생략: 코드 183자)
+</code-context>
+<seg id="255" kind="comment">(* Find contradictory assumption *)</seg>
+<seg id="256" kind="p">Here are the other proof rules (sanity check)</seg>
+<code-context>
+Theorem hoare_skip : ∀ P,
+
+     {{P}} skip {{P}}.
+
+
+
+Proof.
+
+  intros P st st' H HP. inversion H. subst.
+
+  eexists. split.
+
+  - reflexivity.
+
+  - assumption.
+
+Qed.
+
+
+
+
+
+Theorem hoare_if : ∀ P Q (b:bexp) c1 c2,
+
+  {{ P ∧ b}} c1 {{Q}} →
+
+  {{ P ∧ ¬ b}} c2 {{Q}} →
+
+  {{P}} if b then c1 else c2 end {{Q}}.
+
+
+
+Proof.
+
+  intros P Q b c1 c2 HTrue HFalse st st' HE HP.
+
+  inversion HE; subst.
+
+  - (* b is true *)
+
+    apply (HTrue st st').
+
+    + assumption.
+
+    + split; assumption.
+
+  - (* b is false *)
+
+    apply (HFalse st st').
+
+    + assumption.
+
+    + split.
+
+      × assumption.
+
+      × apply bexp_eval_false. assumption.
+
+Qed.
+
+
+
+
+
+Theorem hoare_while : ∀ P (b:bexp) c,
+
+  {{P ∧ b}} c {{P}} →
+
+  {{P}} while b do c end {{ P ∧ ¬b}}.
+
+
+
+Proof.
+
+  intros P b c Hhoare st st' He HP.
+
+  remember &lt;{while b do c end}&gt; as wcom eqn:Heqwcom.
+
+  induction He;
+
+    try (inversion Heqwcom); subst; clear Heqwcom.
+
+  - (* E_WhileFalse *)
+
+    eexists. split.
+
+    + reflexivity.
+
+    + split; try assumption.
+
+      apply bexp_eval_false. assumption.
+
+  - (* E_WhileTrueNormal *)
+
+    clear IHHe1.
+
+    apply IHHe2.
+
+    + reflexivity.
+
+    + clear IHHe2 He2 r.
+
+… (생략: 코드 402자)
+</code-context>
+<seg id="257" kind="comment">(* b is true *)</seg>
+<seg id="258" kind="comment">(* b is false *)</seg>
+<seg id="259" kind="p">Finally, state Hoare rules for <c1>assert</c1> and <c2>assume</c2> and use them to prove a simple program correct. Name your rules <c3>hoare_assert</c3> and <c4>hoare_assume</c4>.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="260" kind="p">Use your rules to prove the following triple.</seg>
+<code-context>
+Example assert_assume_example:
+
+  {{True}}
+
+    assume (X = 1);
+
+    X := X + 1;
+
+    assert (X = 2)
+
+  {{True}}.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+End HoareAssertAssume.
+
+☐
+</code-context>
+<code-context>
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

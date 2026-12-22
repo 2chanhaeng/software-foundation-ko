@@ -1,0 +1,664 @@
+<chunk chapter="secf/StaticIFC" n="8" of="8">
+<seg id="250" kind="h1">Control Flow security</seg>
+<seg id="251" kind="p">Especially for cryptographic code one is also worried about side-channel attacks, in which secrets are for instance leaked via the execution time of the program. Running different sequences of instructions will likely result in different execution times. Moreover, most processors have instruction caches, which make executing cached instructions faster than non-cached ones. To prevent such timing attacks, cryptographic code is normally written without any branching on secrets.</seg>
+<seg id="252" kind="p">To formalize this at a high-level we introduce a security notion called <i>Control Flow (CF) security</i> (sometimes called PC security <c1>[Molnar et al 2005]</c1>), which considers the program's branching visible to the attacker. More precisely, we instrument the operational semantics of <c2>Imp</c2> to also record the control-flow decisions of the program.</seg>
+<code-context>
+Definition branches := list bool.
+</code-context>
+<seg id="253" kind="h2">Instrumented semantics with branches</seg>
+<code-context>
+Reserved Notation
+
+         "st '=[' c ']=&gt;' st' , bs"
+
+         (at level 40, c custom com at level 99,
+
+          st constr, st' constr at next level).
+
+Inductive cf_ceval : com → state → state → branches → Prop :=
+
+  | CFE_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st, []
+
+  | CFE_Asgn  : ∀ st a n x,
+
+      aeval st a = n →
+
+      st =[ x := a ]=&gt; (x !-&gt; n ; st), []
+
+  | CFE_Seq : ∀ c1 c2 st st' st'' bs1 bs2,
+
+      st  =[ c1 ]=&gt; st', bs1  →
+
+      st' =[ c2 ]=&gt; st'', bs2 →
+
+      st  =[ c1 ; c2 ]=&gt; st'', (bs1++bs2)
+
+  | CFE_IfTrue : ∀ st st' b c1 c2 bs1,
+
+      beval st b = true →
+
+      st =[ c1 ]=&gt; st', bs1 →
+
+      st =[ if b then c1 else c2 end]=&gt; st', (true::bs1)
+
+  | CFE_IfFalse : ∀ st st' b c1 c2 bs1,
+
+      beval st b = false →
+
+      st =[ c2 ]=&gt; st', bs1 →
+
+      st =[ if b then c1 else c2 end]=&gt; st', (false::bs1)
+
+  | CFE_While : ∀ b st st' os c,
+
+      (* Nice trick: evaluate while to if+while *)
+
+      st =[ if b then c; while b do c end else skip end ]=&gt; st', os →
+
+      st =[ while b do c end ]=&gt; st', os
+
+
+
+  where "st =[ c ]=&gt; st' , bs" := (cf_ceval c st st' bs).
+
+Lemma cf_ceval_ceval : ∀ c st st' bs,
+
+  st =[ c ]=&gt; st', bs →
+
+  st =[ c ]=&gt; st'.
+
+Proof.
+
+… (생략: 코드 254자)
+</code-context>
+<seg id="254" kind="comment">(* Nice trick: evaluate while to if+while *)</seg>
+<seg id="255" kind="comment">(* need to justify the while trick *)</seg>
+<seg id="256" kind="h2">Control Flow security definition</seg>
+<seg id="257" kind="p">Using the instrumented semantics we define Control Flow (CF) security:</seg>
+<code-context>
+Definition cf_secure L c := ∀ s1 s2 s1' s2' bs1 bs2,
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1', bs1 →
+
+  s2 =[ c ]=&gt; s2', bs2 →
+
+  bs1 = bs2.
+</code-context>
+<seg id="258" kind="p">CF security is mostly orthogonal to noninterference and instead of relating the final states it requires the branches of the program to be independent of secrets.</seg>
+<seg id="259" kind="h2">Control Flow security proof</seg>
+<seg id="260" kind="p">Our restrictive <c1>cf_well_typed</c1> relation enforces both noninterference (as we already proved at the beginning of the chapter) and CF security, as shown below:</seg>
+<code-context>
+Theorem cf_well_typed_cf_secure : ∀ L c,
+
+  L ⊢cf- c →
+
+  cf_secure L c.
+
+
+
+Proof.
+
+  intros L c Hwt s1 s2 s1' s2' bs1 bs2 Heq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent bs2.
+
+  induction Heval1; intros bs2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - reflexivity.
+
+  - reflexivity.
+
+  - destruct (IHHeval1_1 H8 bs0 s2 Heq st'0 H1).
+
+    (* the proof does rely on noninterference for the sequencing case *)
+
+    assert (Heq': pub_equiv L st' st'0).
+
+    { eapply cf_ceval_ceval in Heval1_1.
+
+      eapply cf_ceval_ceval in H1.
+
+      eapply cf_well_typed_noninterferent with (c:=c1); eauto. }
+
+    erewrite IHHeval1_2; eauto.
+
+  - f_equal. eapply IHHeval1; try eassumption.
+
+  - rewrite (noninterferent_bexp Heq H11) in H.
+
+    rewrite H in H6. discriminate H6.
+
+  - rewrite (noninterferent_bexp Heq H11) in H.
+
+    rewrite H in H6. discriminate H6.
+
+  - f_equal. eapply IHHeval1; eassumption.
+
+  - eapply IHHeval1; try eassumption. repeat constructor; eassumption.
+
+Qed.
+</code-context>
+<seg id="261" kind="comment">(* the proof does rely on noninterference for the sequencing case *)</seg>
+<seg id="262" kind="p">Similarly to our previous equitermination proof, this proof relies on typing implying noninterference, since otherwise the induction doesn't go through for the sequencing case (and indirectly for the while case too, since in our instrumented semantics while evaluates to one loop unrolling sequenced with the rest of the loop).</seg>
+<seg id="263" kind="p">Finally, it is worth noting that control flow security forms the foundation on which we will define cryptographic constant time in the <c1>SpecCT</c1> chapter.</seg>
+<seg id="264" kind="p">This diagram summarizes the type systems from this chapter, the strength relations between them, and the semantic security notions they enforce. Even stronger (so at the top) is cryptographic constant time, which we will see next in the <c1>SpecCT</c1> chapter.</seg>
+<seg id="265" kind="pre">       typing               |          semantic security
+                            |        state         observations
+   -------------------------+--------------------------------------
+                            |
+    cct_well_typed  --------|--------------------&gt;  cct_secure
+        :                   |                           :
+        v                   |                           v
+    cf_well_typed  ---------|--------------------&gt;  cf_secure
+        |                   |
+        v                   |
+    ts_well_typed  ---------|------&gt;   tsni
+        |                   |           |
+        v                   |           v
+    ni_well_typed  ---------|------&gt;  noninterferent</seg>
+<seg id="267" kind="p">We can also define a stronger, termination-sensitive version of control flow security:</seg>
+<code-context>
+Definition ts_cf_secure L c := ∀ s1 s2 s1' bs1,
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1', bs1 →
+
+  ∃ s2', s2 =[ c ]=&gt; s2', bs1.
+</code-context>
+<seg id="268" kind="p">In this exercise, you have to prove that <c1>cf_well_typed</c1> also implies <c2>ts_cf_secure</c2>. The while case should actually be quite easy, if you exploit how we reduced evaluation of while to sequencing and <c3>if-then-else</c3> in rule <c4>CFE_While</c4> above.</seg>
+<code-context>
+Theorem cf_well_typed_ts_cf_secure : ∀ L c,
+
+  L ⊢cf- c →
+
+  ts_cf_secure L c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="269" kind="h1">Exercise: Adding public outputs</seg>
+<code-context>
+Module OUTPUT.
+</code-context>
+<seg id="271" kind="p">Imp, the simple imperative language we have considered so far, doesn't have an output operation. In practice, however, programs often need to produce publicly-observable outputs. In this exercise, we extend our language with an output command and introduce an additional security property to be enforced for such programs.</seg>
+<code-context>
+Definition outputs := list nat.
+
+Inductive com : Type :=
+
+  | Skip
+
+  | Asgn (x : string) (a : aexp)
+
+  | Seq (c1 c2 : com)
+
+  | If (b : bexp) (c1 c2 : com)
+
+  | While (b : bexp) (c : com)
+
+  | Output (a: aexp). (* &lt;-- NEW *)
+
+Open Scope com_scope.
+
+Notation "'skip'"  :=
+
+  Skip (in custom com at level 0) : com_scope.
+
+Notation "x := y"  :=
+
+  (Asgn x y)
+
+    (in custom com at level 0, x constr at level 0,
+
+      y custom com at level 85, no associativity) : com_scope.
+
+Notation "x ; y" :=
+
+  (Seq x y)
+
+    (in custom com at level 90, right associativity) : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" :=
+
+  (If x y z)
+
+    (in custom com at level 89, x custom com at level 99,
+
+     y at level 99, z at level 99) : com_scope.
+
+Notation "'while' x 'do' y 'end'" :=
+
+  (While x y)
+
+    (in custom com at level 89, x custom com at level 99,
+
+     y at level 99) : com_scope.
+
+Notation "'output' x" :=
+
+  (Output x)
+
+    (in custom com at level 89, x at level 99) : com_scope.
+
+Check &lt;{ skip }&gt;.
+
+Check &lt;{ output 42 }&gt;.
+
+Reserved Notation
+
+         "st '=[' c ']=&gt;' st' , os"
+
+         (at level 40, c custom com at level 99,
+
+          st constr, st' constr at next level).
+</code-context>
+<seg id="272" kind="p">We modify the command evaluation to explicitly track outputs. Instead of the previous evaluation relation <c1>st =[ c ]=&gt; st'</c1>, we now use the <c2>st =[ c ]=&gt; st', os</c2> relation below, where <c3>os</c3> represents the sequence of outputs produced during evaluation.</seg>
+<code-context>
+Inductive oceval : com → state → state → outputs → Prop :=
+
+  | OE_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st, []
+
+  | OE_Asgn  : ∀ st a n x,
+
+      aeval st a = n →
+
+      st =[ x := a ]=&gt; (x !-&gt; n ; st), []
+
+  | OE_Seq : ∀ c1 c2 st st' st'' os1 os2,
+
+      st  =[ c1 ]=&gt; st', os1  →
+
+      st' =[ c2 ]=&gt; st'', os2 →
+
+      st  =[ c1 ; c2 ]=&gt; st'', (os1++os2)
+
+  | OE_If : ∀ st st' b c1 c2 os,
+
+      (* Trick: one rule for both if branches *)
+
+      let c := if (beval st b) then c1 else c2 in
+
+      st =[ c ]=&gt; st', os →
+
+      st =[ if b then c1 else c2 end]=&gt; st', os
+
+  | OE_While : ∀ b st st' os c,
+
+      (* Trick: evaluate while to if+while *)
+
+      st =[ if b then c; while b do c end else skip end ]=&gt; st', os →
+
+      st =[ while b do c end ]=&gt; st', os
+
+  | OE_Output : ∀ st a n, (* &lt;-- NEW *)
+
+      aeval st a = n →
+
+      st =[ output a ]=&gt; st, [n]
+
+  where "st =[ c ]=&gt; st' , os" := (oceval c st st' os).
+</code-context>
+<seg id="273" kind="comment">(* Trick: one rule for both if branches *)</seg>
+<seg id="274" kind="comment">(* Trick: evaluate while to if+while *)</seg>
+<seg id="275" kind="p">The original noninterference definition, which only compares final states, does not guarantee security of the publicly-observable outputs.</seg>
+<seg id="276" kind="p">Although <c1>output_insecure_com1</c1> and <c2>output_insecure_com2</c2> below obviously leak secrets through their outputs, they still satisfy noninterference.</seg>
+<code-context>
+Definition noninterferent L c := ∀ s1 s2 s1' os1 s2' os2,
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1', os1 →
+
+  s2 =[ c ]=&gt; s2', os2 →
+
+  pub_equiv L s1' s2'.
+
+Definition output_insecure_com1 : com :=
+
+  &lt;{ output Y }&gt;.
+
+Lemma noninterferent_output_insecure_com1 :
+
+  noninterferent LXP output_insecure_com1.
+
+
+
+Proof.
+
+  unfold noninterferent. intros.
+
+  invert H0. invert H1. auto.
+
+Qed.
+
+
+
+
+
+Definition output_insecure_com2 : com :=
+
+  &lt;{ if Y=0 then (output 1) else skip end }&gt;.
+
+Lemma noninterferent_output_insecure_com2 :
+
+  noninterferent LXP output_insecure_com2.
+
+
+
+Proof.
+
+  unfold noninterferent. intros.
+
+  invert H0. invert H1. simpl in ×.
+
+  destruct (s1 Y), (s2 Y);
+
+  simpl in *; subst c c0; invert H8; invert H7; auto.
+
+Qed.
+</code-context>
+<seg id="277" kind="p">We define an output security property inspired by control flow security. Instead of relating final states like noninterference, we require that a program's outputs be independent of secrets.</seg>
+<code-context>
+Definition output_secure L c := ∀ s1 s2 s1' os1 s2' os2,
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1', os1 →
+
+  s2 =[ c ]=&gt; s2', os2 →
+
+  os1 = os2.
+</code-context>
+<seg id="278" kind="p">This property disallows programs whose outputs depend on secrets:</seg>
+<code-context>
+Lemma output_insecure_output_insecure_com1 :
+
+  ¬ output_secure LXP output_insecure_com1.
+
+
+
+Proof.
+
+  unfold output_secure, output_insecure_com1.
+
+  intro Hc.
+
+  set (s1 := Y !-&gt; 0).
+
+  set (s2 := Y !-&gt; 1).
+
+  specialize (Hc s1 s2).
+
+  assert (PEQUIV: pub_equiv LXP s1 s2).
+
+  { clear Hc. intros x H. apply LXP_public in H. subst. reflexivity. }
+
+
+
+  specialize (Hc s1 [0] s2 [1] PEQUIV). subst s1 s2.
+
+  assert (Hcontra: [0] = [1]).
+
+  { eapply Hc; econstructor; simpl; auto. }
+
+
+
+  discriminate Hcontra.
+
+Qed.
+
+
+
+
+
+Lemma output_insecure_output_insecure_com2 :
+
+  ¬ output_secure LXP output_insecure_com2.
+
+
+
+Proof.
+
+  unfold output_secure, output_insecure_com2.
+
+  intro Hc.
+
+  set (s1 := Y !-&gt; 0).
+
+  set (s2 := Y !-&gt; 1).
+
+  specialize (Hc s1 s2).
+
+  assert (PEQUIV: pub_equiv LXP s1 s2).
+
+  { clear Hc. intros x H. apply LXP_public in H. subst. reflexivity. }
+
+
+
+  specialize (Hc s1 [1] s2 [] PEQUIV). subst s1 s2.
+
+  assert (Hcontra: [1] = []).
+
+  { eapply Hc.
+
+    - repeat econstructor; simpl; auto.
+
+    - eapply OE_If; simpl; auto. econstructor. }
+
+
+
+  discriminate Hcontra.
+
+Qed.
+</code-context>
+<seg id="279" kind="p">In the following tasks, you will define a type system enforcing both noninterference and output security. Then, you will write a type-checker and prove that it is sound and complete with respect to the type system. Finally, you will prove that your type system implies both noninterference and output security.</seg>
+<seg id="280" kind="p">All lemmas and theorems marked as <c1>Admitted</c1> provide partial credit, even if you cannot prove everything.</seg>
+<code-context>
+Reserved Notation "L ';;' pc '⊢ni-' c" (at level 40).
+
+Inductive oni_well_typed (L:label_map) : label → com → Prop :=
+
+  | ONIWT_Com : ∀ pc,
+
+      L ;; pc ⊢ni- &lt;{ skip }&gt;
+
+  | ONIWT_Asgn : ∀ pc X a la,
+
+      L ⊢a- a \in la →
+
+      can_flow (join pc la) (L X) = true →
+
+      L ;; pc ⊢ni- &lt;{ X := a }&gt;
+
+  | ONIWT_Seq : ∀ pc c1 c2,
+
+      L ;; pc ⊢ni- c1 →
+
+      L ;; pc ⊢ni- c2 →
+
+      L ;; pc ⊢ni- &lt;{ c1 ; c2 }&gt;
+
+  | ONIWT_If : ∀ pc b l c1 c2,
+
+      L ⊢b- b \in l →
+
+      L ;; (join pc l) ⊢ni- c1 →
+
+      L ;; (join pc l) ⊢ni- c2 →
+
+      L ;; pc ⊢ni- &lt;{ if b then c1 else c2 end }&gt;
+
+  | ONIWT_While : ∀ pc b l c1,
+
+      L ⊢b- b \in l →
+
+      L ;; (join pc l) ⊢ni- c1 →
+
+      L ;; pc ⊢ni- &lt;{ while b do c1 end }&gt;
+
+  (* FILL IN HERE *)
+
+      (* &lt;--- Add your new typing rule for output here *)
+
+  
+
+where "L ';;' pc '⊢ni-' c" := (oni_well_typed L pc c).
+
+Fixpoint oni_type_checker (L:label_map) (pc:label) (c:com) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ true
+
+  | &lt;{ X := a }&gt; ⇒ can_flow (join pc (label_of_aexp L a)) (L X)
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ oni_type_checker L pc c1 &amp;&amp; oni_type_checker L pc c2
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+… (생략: 코드 1371자)
+</code-context>
+<seg id="281" kind="comment">(* &lt;--- Add your new typing rule for output here *)</seg>
+<seg id="282" kind="comment">(* &lt;--- Add your new type-checking code for output here *)</seg>
+<seg id="283" kind="p">The noninterference proof follows the same structure as for <c1>ni_well_typed</c1>:</seg>
+<code-context>
+Lemma secret_run : ∀ L c s s' os,
+
+  L;; secret ⊢ni- c →
+
+  s =[ c ]=&gt; s', os →
+
+  pub_equiv L s s'.
+
+Proof.
+
+  intros L c s s' os Hwt Heval. induction Heval; inversion Hwt;
+
+    subst; eauto using pub_equiv_trans, pub_equiv_refl.
+
+  - (* assignment case: crucial for preventing implicit flows *)
+
+    apply pub_equiv_update_secret_r.
+
+    + apply pub_equiv_refl.
+
+    + (* the type system prevents public variables from being assigned *)
+
+      rewrite join_secret_l in H4. apply can_flow_secret_l. apply H4.
+
+  - simpl in ×. destruct (beval st b); eapply IHHeval; eauto.
+
+  - rewrite join_secret_l in H3.
+
+    eapply IHHeval. econstructor; eauto; simpl; econstructor; eauto.
+
+Qed.
+
+Corollary different_code : ∀ L c1 c2 s1 s2 s1' s2' os1 os2,
+
+  L;; secret ⊢ni- c1 →
+
+  L;; secret ⊢ni- c2 →
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c1 ]=&gt; s1', os1 →
+
+  s2 =[ c2 ]=&gt; s2', os2 →
+
+  pub_equiv L s1' s2'.
+
+Proof.
+
+  intros L c1 c2 s1 s2 s1' s2' os1 os2 Hwt1 Hwt2 Hequiv Heval1 Heval2.
+
+  eapply secret_run in Hwt1; [| eassumption].
+
+  eapply secret_run in Hwt2; [| eassumption].
+
+  apply pub_equiv_sym in Hwt1.
+
+  eapply pub_equiv_trans; try eassumption.
+
+  eapply pub_equiv_trans; eassumption.
+
+Qed.
+
+… (생략: 코드 1055자)
+</code-context>
+<seg id="284" kind="comment">(* the type system prevents public variables from being assigned *)</seg>
+<seg id="285" kind="comment">(* We defined rules OE_If and OE_While so that the remaining cases
+
+     shouldn't be too hard (our proof has 15 lines for these cases) *)</seg>
+<seg id="286" kind="p">To prove <c1>output_secure</c1> you can use a similar corollary to <c2>different_code</c2>, but about the outputs:</seg>
+<code-context>
+Lemma secret_run_no_output : ∀ L c s s' os,
+
+  L;; secret ⊢ni- c →
+
+  s =[ c ]=&gt; s', os →
+
+  os = [].
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Corollary different_code_no_output : ∀ L c1 c2 s1 s2 s1' s2' os1 os2,
+
+  L;; secret ⊢ni- c1 →
+
+  L;; secret ⊢ni- c2 →
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c1 ]=&gt; s1', os1 →
+
+  s2 =[ c2 ]=&gt; s2', os2 →
+
+  os1 = os2.
+
+Proof.
+
+  intros L c1 c2 s1 s2 s1' s2' os1 os2 Hwt1 Hwt2 Hequiv Heval1 Heval2.
+
+  eapply secret_run_no_output in Hwt1; [| eassumption].
+
+  eapply secret_run_no_output in Hwt2; [| eassumption].
+
+  subst. auto.
+
+Qed.
+
+Theorem oni_well_typed_output_secure : ∀ L pc c,
+
+  L;; pc ⊢ni- c →
+
+  output_secure L c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End OUTPUT.
+
+(* 2026-08-24 10:13 *)
+</code-context>
+</chunk>

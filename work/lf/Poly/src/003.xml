@@ -1,0 +1,325 @@
+<chunk chapter="lf/Poly" n="3" of="4">
+<seg id="79" kind="h1">Functions as Data</seg>
+<seg id="80" kind="p">Like most modern programming languages -- especially other "functional" languages, including OCaml, Haskell, Racket, Scala, Clojure, etc. -- Rocq treats functions as first-class citizens, allowing them to be passed as arguments to other functions, returned as results, stored in data structures, etc.</seg>
+<seg id="81" kind="h2">Higher-Order Functions</seg>
+<seg id="82" kind="p">Functions that manipulate other functions are often called <i>higher-order</i> functions. Here's a simple one:</seg>
+<code-context>
+Definition doit3times {X : Type} (f : X → X) (n : X) : X :=
+
+  f (f (f n)).
+</code-context>
+<seg id="83" kind="p">The argument <c1>f</c1> here is itself a function (from <c2>X</c2> to <c3>X</c3>); the body of <c4>doit3times</c4> applies <c5>f</c5> three times to some value <c6>n</c6>.</seg>
+<code-context>
+Check @doit3times : ∀ X : Type, (X → X) → X → X.
+
+Example test_doit3times: doit3times minustwo 9 = 3.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example test_doit3times': doit3times negb true = false.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="84" kind="h2">Filter</seg>
+<seg id="85" kind="p">Here is a more useful higher-order function, taking a list of <c1>X</c1>s and a <i>predicate</i> on <c2>X</c2> (a function from <c3>X</c3> to <c4>bool</c4>) and "filtering" the list to yield a new list containing just those elements for which the predicate returns <c5>true</c5>.</seg>
+<code-context>
+Fixpoint filter {X : Type} (test : X→bool) (l : list X) : list X :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | h :: t ⇒
+
+    if test h then h :: (filter test t)
+
+    else filter test t
+
+  end.
+</code-context>
+<seg id="86" kind="p">For example, if we apply <c1>filter</c1> to the predicate <c2>even</c2> and a list of numbers <c3>l</c3>, it returns a list containing just the even members of <c4>l</c4>.</seg>
+<code-context>
+Example test_filter1: filter even [1;2;3;4] = [2;4].
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Definition length_is_1 {X : Type} (l : list X) : bool :=
+
+  (length l) =? 1.
+
+Example test_filter2:
+
+    filter length_is_1
+
+           [ [1; 2]; [3]; [4]; [5;6;7]; []; [8] ]
+
+  = [ [3]; [4]; [8] ].
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="87" kind="p">We can use <c1>filter</c1> to give a concise version of the <c2>countoddmembers</c2> function from the <c3>Lists</c3> chapter.</seg>
+<code-context>
+Definition countoddmembers' (l : list nat) : nat :=
+
+  length (filter odd l).
+
+Example test_countoddmembers'1:   countoddmembers' [1;0;3;1;4;5] = 4.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_countoddmembers'2:   countoddmembers' [0;2;4] = 0.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_countoddmembers'3:   countoddmembers' nil = 0.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="88" kind="h2">Anonymous Functions</seg>
+<seg id="89" kind="p">It is arguably a little sad, in the example just above, to be forced to define the function <c1>length_is_1</c1> and give it a name just to be able to pass it as an argument to <c2>filter</c2>, since we will probably never use it again. Indeed, when using higher-order functions, we <i>often</i> want to pass as arguments "one-off" functions that we will never use again; having to give each of these functions a name would be tedious.</seg>
+<seg id="90" kind="p">Fortunately, there is a better way. We can construct a function "on the fly" without declaring it at the top level or giving it a name.</seg>
+<code-context>
+Example test_anon_fun':
+
+  doit3times (fun n ⇒ n × n) 2 = 256.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="91" kind="p">The expression <c1>(fun n ⇒ n × n)</c1> can be read as "the function that, given a number <c2>n</c2>, yields <c3>n × n</c3>."</seg>
+<seg id="92" kind="p">Here is the <c1>filter</c1> example, rewritten to use an anonymous function.</seg>
+<code-context>
+Example test_filter2':
+
+    filter (fun l ⇒ (length l) =? 1)
+
+           [ [1; 2]; [3]; [4]; [5;6;7]; []; [8] ]
+
+  = [ [3]; [4]; [8] ].
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="94" kind="p">Use <c1>filter</c1> (instead of <c2>Fixpoint</c2>) to write a Rocq function <c3>filter_even_gt7</c3> that takes a list of natural numbers as input and returns a list of just those that are even and greater than 7.</seg>
+<code-context>
+Definition filter_even_gt7 (l : list nat) : list nat
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_filter_even_gt7_1 :
+
+  filter_even_gt7 [1;2;6;9;10;3;12;8] = [10;12;8].
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_filter_even_gt7_2 :
+
+  filter_even_gt7 [5;2;6;19;129] = [].
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="96" kind="p">Use <c1>filter</c1> to write a Rocq function <c2>partition</c2> that, given a set <c3>X</c3>, a predicate of type <c4>X → bool</c4> and a <c5>list X</c5>, should return a pair of lists. The first member of the pair is the sublist of the original list containing the elements that satisfy the test, and the second is the sublist containing those that fail the test. The order of elements in the two sublists should be the same as their order in the original list.</seg>
+<code-context>
+Definition partition {X : Type}
+
+                     (test : X → bool)
+
+                     (l : list X)
+
+                   : list X × list X
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_partition1: partition odd [1;2;3;4;5] = ([1;3;5], [2;4]).
+
+(* FILL IN HERE *) Admitted.
+
+Example test_partition2: partition (fun x ⇒ false) [5;9;0] = ([], [5;9;0]).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="97" kind="h2">Map</seg>
+<seg id="98" kind="p">Another handy higher-order function is called <c1>map</c1>.</seg>
+<code-context>
+Fixpoint map {X Y : Type} (f : X→Y) (l : list X) : list Y :=
+
+  match l with
+
+  | []     ⇒ []
+
+  | h :: t ⇒ (f h) :: (map f t)
+
+  end.
+</code-context>
+<seg id="99" kind="p">It takes a function <c1>f</c1> and a list <c2>l = [n1, n2, n3, ...]</c2> and returns the list <c3>[f n1, f n2, f n3,...]</c3>, where <c4>f</c4> has been applied to each element of <c5>l</c5> in turn. For example:</seg>
+<code-context>
+Example test_map1: map (fun x ⇒ plus 3 x) [2;0;2] = [5;3;5].
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="100" kind="p">The element types of the input and output lists need not be the same, since <c1>map</c1> takes <i>two</i> type arguments, <c2>X</c2> and <c3>Y</c3>; it can thus be applied to a list of numbers and a function from numbers to booleans to yield a list of booleans:</seg>
+<code-context>
+Example test_map2:
+
+  map odd [2;1;2;5] = [false;true;false;true].
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="101" kind="p">It can even be applied to a list of numbers and a function from numbers to <i>lists</i> of booleans to yield a <i>list of lists</i> of booleans:</seg>
+<code-context>
+Example test_map3:
+
+    map (fun n ⇒ [even n;odd n]) [2;1;2;5]
+
+  = [[true;false];[false;true];[true;false];[false;true]].
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="102" kind="h3">Exercises</seg>
+<seg id="104" kind="p">Show that <c1>map</c1> and <c2>rev</c2> commute. (Hint: You may need to define an auxiliary lemma.)</seg>
+<code-context>
+Theorem map_rev : ∀ (X Y : Type) (f : X → Y) (l : list X),
+
+  map f (rev l) = rev (map f l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="106" kind="p">The function <c1>map</c1> maps a <c2>list X</c2> to a <c3>list Y</c3> using a function of type <c4>X → Y</c4>. We can define a similar function, <c5>flat_map</c5>, which maps a <c6>list X</c6> to a <c7>list Y</c7> using a function <c8>f</c8> of type <c9>X → list Y</c9>. Your definition should work by 'flattening' the results of <c10>f</c10>, like so: <br/> <c11>flat_map (fun n ⇒ [n;n+1;n+2]) [1;5;10] = [1; 2; 3; 5; 6; 7; 10; 11; 12].</c11></seg>
+<code-context>
+Fixpoint flat_map {X Y: Type} (f: X → list Y) (l: list X)
+
+                   : list Y
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_flat_map1:
+
+  flat_map (fun n ⇒ [n;n;n]) [1;5;4]
+
+  = [1; 1; 1; 5; 5; 5; 4; 4; 4].
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="107" kind="p">Lists are not the only inductive type for which <c1>map</c1> makes sense. Here is a <c2>map</c2> for the <c3>option</c3> type:</seg>
+<code-context>
+Definition option_map {X Y : Type} (f : X → Y) (xo : option X)
+
+                      : option Y :=
+
+  match xo with
+
+  | None ⇒ None
+
+  | Some x ⇒ Some (f x)
+
+  end.
+</code-context>
+<seg id="109" kind="p">The definitions and uses of <c1>filter</c1> and <c2>map</c2> use implicit arguments in many places. Replace the curly braces around the implicit arguments with parentheses, and then fill in explicit type parameters where necessary and use Rocq to check that you've done so correctly. (This exercise is not to be turned in; it is probably easiest to do it on a <i>copy</i> of this file that you can throw away afterwards.) <c3>☐</c3></seg>
+<seg id="110" kind="h2">Fold</seg>
+<seg id="111" kind="p">An even more powerful higher-order function is called <c1>fold</c1>. This function is the inspiration for the "<c2>reduce</c2>" operation that lies at the heart of Google's map/reduce distributed programming framework.</seg>
+<code-context>
+Fixpoint fold {X Y: Type} (f : X → Y → Y) (l : list X) (b : Y)
+
+                         : Y :=
+
+  match l with
+
+  | nil ⇒ b
+
+  | h :: t ⇒ f h (fold f t b)
+
+  end.
+</code-context>
+<seg id="112" kind="p">Intuitively, the behavior of the <c1>fold</c1> operation is to insert a given binary operator <c2>f</c2> between every pair of elements in a given list. For example, <c3>fold plus [1;2;3;4]</c3> intuitively means <c4>1+2+3+4</c4>. To make this precise, we also need a "starting element" that serves as the initial second input to <c5>f</c5>. So, for example, <br/> <c6>fold plus [1;2;3;4] 0</c6> yields <br/> <c7>1 + (2 + (3 + (4 + 0))).</c7></seg>
+<code-context>
+Example fold_example1 :
+
+  fold andb [true;true;false;true] true = false.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example fold_example2 :
+
+  fold mult [1;2;3;4] 1 = 24.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example fold_example3 :
+
+  fold app  [[1];[];[2;3];[4]] [] = [1;2;3;4].
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example foldexample4 :
+
+  fold (fun l n ⇒ length l + n) [[1];[];[2;3;2];[4]] 0 = 5.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="114" kind="p">Observe that the type of <c1>fold</c1> is parameterized by <i>two</i> type variables, <c2>X</c2> and <c3>Y</c3>, and the parameter <c4>f</c4> is a binary operator that takes an <c5>X</c5> and a <c6>Y</c6> and returns a <c7>Y</c7>. Example <c8>foldexample4</c8> above shows one instance where it is useful for <c9>X</c9> and <c10>Y</c10> to be different. Can you think of any others?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

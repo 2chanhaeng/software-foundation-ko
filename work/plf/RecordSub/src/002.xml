@@ -1,0 +1,428 @@
+<chunk chapter="plf/RecordSub" n="2" of="2">
+<seg id="53" kind="h2">Properties of Typing</seg>
+<seg id="54" kind="h3">Well-Formedness</seg>
+<code-context>
+Lemma has_type__wf : ∀ Gamma t T,
+
+  has_type Gamma t T → well_formed_ty T.
+
+
+
+Proof with eauto.
+
+  intros Gamma t T Htyp.
+
+  induction Htyp...
+
+  - (* T_App *)
+
+    inversion IHHtyp1...
+
+  - (* T_Proj *)
+
+    eapply wf_rcd_lookup...
+
+  - (* T_Sub *)
+
+    apply subtype__wf in H.
+
+    destruct H...
+
+Qed.
+
+
+
+
+
+Lemma step_preserves_record_tm : ∀ tr tr',
+
+  record_tm tr →
+
+  tr --&gt; tr' →
+
+  record_tm tr'.
+
+
+
+Proof.
+
+  intros tr tr' Hrt Hstp.
+
+  inversion Hrt; subst; inversion Hstp; subst; eauto.
+
+Qed.
+</code-context>
+<seg id="55" kind="h3">Field Lookup</seg>
+<code-context>
+Lemma lookup_field_in_value : ∀ v T i Ti,
+
+  value v →
+
+  empty |-- v \in T →
+
+  Tlookup i T = Some Ti →
+
+  ∃ vi, tlookup i v = Some vi ∧ empty |-- vi \in Ti.
+
+
+
+Proof with eauto.
+
+  remember empty as Gamma.
+
+  intros t T i Ti Hval Htyp. generalize dependent Ti.
+
+  induction Htyp; intros; subst; try solve_by_invert.
+
+  - (* T_Sub *)
+
+    apply (rcd_types_match S) in H0...
+
+    destruct H0 as [Si [HgetSi Hsub]].
+
+    eapply IHHtyp in HgetSi...
+
+    destruct HgetSi as [vi [Hget Htyvi]]...
+
+  - (* T_RCons *)
+
+    simpl in H0. simpl. simpl in H1.
+
+    destruct (String.eqb i i0).
+
+    + (* i is first *)
+
+      injection H1 as H1. subst. ∃ t...
+
+    + (* i in tail *)
+
+      eapply IHHtyp2 in H1...
+
+      inversion Hval... Qed.
+</code-context>
+<seg id="56" kind="comment">(* i is first *)</seg>
+<seg id="57" kind="comment">(* i in tail *)</seg>
+<seg id="58" kind="h3">Progress</seg>
+<code-context>
+Lemma canonical_forms_of_arrow_types : ∀ Gamma s T1 T2,
+
+     Gamma |-- s \in (T1 → T2) →
+
+     value s →
+
+     ∃ x S1 s2,
+
+        s = &lt;{ \ x  : S1, s2 }&gt;.
+
+
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+
+
+
+
+
+Theorem progress : ∀ t T,
+
+     empty |-- t \in T →
+
+     value t ∨ ∃ t', t --&gt; t'.
+
+
+
+Proof with eauto.
+
+  intros t T Ht.
+
+  remember empty as Gamma.
+
+  revert HeqGamma.
+
+  induction Ht;
+
+    intros HeqGamma; subst...
+
+  - (* T_Var *)
+
+    inversion H.
+
+  - (* T_App *)
+
+    right.
+
+    destruct IHHt1; subst...
+
+    + (* t1 is a value *)
+
+      destruct IHHt2; subst...
+
+      × (* t2 is a value *)
+
+        destruct (canonical_forms_of_arrow_types empty t1 T1 T2)
+
+          as [x [S1 [t12 Heqt1]]]...
+
+        subst. ∃ &lt;{ [x:=t2] t12 }&gt;...
+
+      × (* t2 steps *)
+
+        destruct H0 as [t2' Hstp]. ∃ &lt;{ t1 t2' }&gt; ...
+
+    + (* t1 steps *)
+
+      destruct H as [t1' Hstp]. ∃ &lt;{ t1' t2 }&gt;...
+
+  - (* T_Proj *)
+
+    right. destruct IHHt...
+
+    + (* rcd is value *)
+
+      destruct (lookup_field_in_value t T i Ti)
+
+        as [t' [Hget Ht']]...
+
+    + (* rcd_steps *)
+
+      destruct H0 as [t' Hstp]. ∃ &lt;{ t' --&gt; i }&gt;...
+
+  - (* T_RCons *)
+
+    destruct IHHt1...
+
+… (생략: 코드 256자)
+</code-context>
+<seg id="60" kind="comment">(* t1 is a value *)</seg>
+<seg id="61" kind="comment">(* t2 is a value *)</seg>
+<seg id="62" kind="comment">(* t2 steps *)</seg>
+<seg id="63" kind="comment">(* t1 steps *)</seg>
+<seg id="64" kind="comment">(* rcd is value *)</seg>
+<seg id="65" kind="comment">(* head is a value *)</seg>
+<seg id="66" kind="comment">(* tail steps *)</seg>
+<seg id="67" kind="comment">(* head steps *)</seg>
+<seg id="68" kind="p"><i>Theorem</i> : For any term <c1>t</c1> and type <c2>T</c2>, if <c3>empty |-- t : T</c3> then <c4>t</c4> is a value or <c5>t --&gt; t'</c5> for some term <c6>t'</c6>.</seg>
+<seg id="69" kind="p"><i>Proof</i>: Let <c1>t</c1> and <c2>T</c2> be given such that <c3>empty |-- t : T</c3>. We proceed by induction on the given typing derivation.</seg>
+<seg id="70" kind="p">The cases where the last step in the typing derivation is <c1>T_Abs</c1> or <c2>T_RNil</c2> are immediate because abstractions and <c3>{}</c3> are always values. The case for <c4>T_Var</c4> is vacuous because variables cannot be typed in the empty context.</seg>
+<seg id="71" kind="p">If the last step in the typing derivation is by <c1>T_App</c1>, then there are terms <c2>t1 t2</c2> and types <c3>T1 T2</c3> such that <c4>t = t1 t2</c4>, <c5>T = T2</c5>, <c6>empty |-- t1 : T1 → T2</c6> and <c7>empty |-- t2 : T1</c7>.</seg>
+<seg id="72" kind="p">The induction hypotheses for these typing derivations yield that <c1>t1</c1> is a value or steps, and that <c2>t2</c2> is a value or steps.</seg>
+<seg id="73" kind="p">Suppose <c1>t1 --&gt; t1'</c1> for some term <c2>t1'</c2>. Then <c3>t1 t2 --&gt; t1' t2</c3> by <c4>ST_App1</c4>.</seg>
+<seg id="74" kind="p">Otherwise <c1>t1</c1> is a value.</seg>
+<seg id="75" kind="p">Suppose <c1>t2 --&gt; t2'</c1> for some term <c2>t2'</c2>. Then <c3>t1 t2 --&gt; t1 t2'</c3> by rule <c4>ST_App2</c4> because <c5>t1</c5> is a value.</seg>
+<seg id="76" kind="p">Otherwise, <c1>t2</c1> is a value. By Lemma <c2>canonical_forms_for_arrow_types</c2>, <c3>t1 = \x:S1,s2</c3> for some <c4>x</c4>, <c5>S1</c5>, and <c6>s2</c6>. But then <c7>(\x:S1,s2) t2 --&gt; [x:=t2]s2</c7> by <c8>ST_AppAbs</c8>, since <c9>t2</c9> is a value.</seg>
+<seg id="77" kind="p">If the last step of the derivation is by <c1>T_Proj</c1>, then there are a term <c2>tr</c2>, a type <c3>Tr</c3>, and a label <c4>i</c4> such that <c5>t = tr.i</c5>, <c6>empty |-- tr : Tr</c6>, and <c7>Tlookup i Tr = Some T</c7>.</seg>
+<seg id="78" kind="p">By the IH, either <c1>tr</c1> is a value or it steps. If <c2>tr --&gt; tr'</c2> for some term <c3>tr'</c3>, then <c4>tr.i --&gt; tr'.i</c4> by rule <c5>ST_Proj1</c5>.</seg>
+<seg id="79" kind="p">If <c1>tr</c1> is a value, then Lemma <c2>lookup_field_in_value</c2> yields that there is a term <c3>ti</c3> such that <c4>tlookup i tr = Some ti</c4>. It follows that <c5>tr.i --&gt; ti</c5> by rule <c6>ST_ProjRcd</c6>.</seg>
+<seg id="80" kind="p">If the final step of the derivation is by <c1>T_Sub</c1>, then there is a type <c2>S</c2> such that <c3>S &lt;: T</c3> and <c4>empty |-- t : S</c4>. The desired result is exactly the induction hypothesis for the typing subderivation.</seg>
+<seg id="81" kind="p">If the final step of the derivation is by <c1>T_RCons</c1>, then there exist some terms <c2>t1 tr</c2>, types <c3>T1 Tr</c3> and a label <c4>t</c4> such that <c5>t = {i=t1, tr}</c5>, <c6>T = {i:T1, Tr}</c6>, <c7>record_ty tr</c7>, <c8>record_tm Tr</c8>, <c9>empty |-- t1 : T1</c9> and <c10>empty |-- tr : Tr</c10>.</seg>
+<seg id="82" kind="p">The induction hypotheses for these typing derivations yield that <c1>t1</c1> is a value or steps, and that <c2>tr</c2> is a value or steps. We consider each case:</seg>
+<seg id="83" kind="p">Suppose <c1>t1 --&gt; t1'</c1> for some term <c2>t1'</c2>. Then <c3>{i=t1, tr} --&gt; {i=t1', tr}</c3> by rule <c4>ST_Rcd_Head</c4>.</seg>
+<seg id="84" kind="p">Otherwise <c1>t1</c1> is a value.</seg>
+<seg id="85" kind="p">Suppose <c1>tr --&gt; tr'</c1> for some term <c2>tr'</c2>. Then <c3>{i=t1, tr} --&gt; {i=t1, tr'}</c3> by rule <c4>ST_Rcd_Tail</c4>, since <c5>t1</c5> is a value.</seg>
+<seg id="86" kind="p">Otherwise, <c1>tr</c1> is also a value. So, <c2>{i=t1, tr}</c2> is a value by <c3>v_rcons</c3>.</seg>
+<seg id="87" kind="h3">Inversion Lemma</seg>
+<code-context>
+Lemma typing_inversion_abs : ∀ Gamma x S1 t2 T,
+
+     Gamma |-- \ x : S1, t2 \in T →
+
+     (∃ S2, &lt;{{ S1 → S2 }}&gt; &lt;: T
+
+              ∧ (x ⊢&gt; S1; Gamma) |-- t2 \in S2).
+
+
+
+Proof with eauto.
+
+  intros Gamma x S1 t2 T H.
+
+  remember &lt;{ \ x : S1, t2 }&gt; as t.
+
+  induction H;
+
+    inversion Heqt; subst; intros; try solve_by_invert.
+
+  - (* T_Abs *)
+
+    assert (Hwf := has_type__wf _ _ _ H0).
+
+    ∃ T12...
+
+  - (* T_Sub *)
+
+    destruct IHhas_type as [S2 [Hsub Hty]]...
+
+    Qed.
+
+
+
+
+
+Lemma abs_arrow : ∀ x S1 s2 T1 T2,
+
+  empty |-- \x : S1, s2 \in (T1 → T2) →
+
+     T1 &lt;: S1
+
+  ∧ (x ⊢&gt; S1) |-- s2 \in T2.
+
+
+
+Proof with eauto.
+
+  intros x S1 s2 T1 T2 Hty.
+
+  apply typing_inversion_abs in Hty.
+
+  destruct Hty as [S2 [Hsub Hty]].
+
+  apply sub_inversion_arrow in Hsub.
+
+  destruct Hsub as [U1 [U2 [Heq [Hsub1 Hsub2]]]].
+
+  inversion Heq; subst... Qed.
+</code-context>
+<seg id="88" kind="h2">Weakening</seg>
+<seg id="89" kind="p">The weakening lemma is proved as in pure STLC.</seg>
+<code-context>
+Lemma weakening : ∀ Gamma Gamma' t T,
+
+     includedin Gamma Gamma' →
+
+     Gamma  |-- t \in T  →
+
+     Gamma' |-- t \in T.
+
+Proof.
+
+  intros Gamma Gamma' t T H Ht.
+
+  generalize dependent Gamma'.
+
+  induction Ht; eauto using includedin_update.
+
+Qed.
+
+Lemma weakening_empty : ∀ Gamma t T,
+
+     empty |-- t \in T  →
+
+     Gamma |-- t \in T.
+
+Proof.
+
+  intros Gamma t T.
+
+  eapply weakening.
+
+  discriminate.
+
+Qed.
+</code-context>
+<seg id="90" kind="h3">Preservation</seg>
+<code-context>
+Lemma substitution_preserves_typing : ∀ Gamma x U t v T,
+
+   (x ⊢&gt; U ; Gamma) |-- t \in T →
+
+   empty |-- v \in U   →
+
+   Gamma |-- [x:=v]t \in T.
+
+
+
+Proof.
+
+  intros Gamma x U t v T Ht Hv.
+
+  remember (x ⊢&gt; U; Gamma) as Gamma'.
+
+  generalize dependent Gamma.
+
+  induction Ht; intros Gamma' G; simpl; eauto.
+
+  - (* T_Var *)
+
+    rename x0 into y.
+
+    destruct (eqb_spec x y) as [Hxy|Hxy]; subst.
+
+    + (* x = y *)
+
+      rewrite update_eq in H.
+
+      injection H as H. subst.
+
+      apply weakening_empty. assumption.
+
+    + (* x&lt;&gt;y *)
+
+      apply T_Var; [|assumption].
+
+      rewrite update_neq in H; assumption.
+
+  - (* T_Abs *)
+
+    rename x0 into y. subst.
+
+    destruct (eqb_spec x y) as [Hxy|Hxy]; apply T_Abs; try assumption.
+
+    + (* x=y *)
+
+      subst. rewrite update_shadow in Ht. assumption.
+
+    + (* x &lt;&gt; y *)
+
+      subst. apply IHHt.
+
+      rewrite update_permute; auto.
+
+      - (* rcons *)   (* &lt;=== only new case compared to pure STLC *)
+
+      apply T_RCons; eauto.
+
+      inversion H0; subst; simpl; auto.
+
+Qed.
+
+
+
+
+
+Theorem preservation : ∀ t t' T,
+
+     empty |-- t \in T  →
+
+     t --&gt; t'  →
+
+     empty |-- t' \in T.
+
+
+
+Proof with eauto.
+
+… (생략: 코드 617자)
+</code-context>
+<seg id="91" kind="comment">(* rcons *)</seg>
+<seg id="92" kind="comment">(* &lt;=== only new case compared to pure STLC *)</seg>
+<seg id="93" kind="p"><i>Theorem</i>: If <c1>t</c1>, <c2>t'</c2> are terms and <c3>T</c3> is a type such that <c4>empty |-- t : T</c4> and <c5>t --&gt; t'</c5>, then <c6>empty |-- t' : T</c6>.</seg>
+<seg id="94" kind="p"><i>Proof</i>: Let <c1>t</c1> and <c2>T</c2> be given such that <c3>empty |-- t : T</c3>. We go by induction on the structure of this typing derivation, leaving <c4>t'</c4> general. Cases <c5>T_Abs</c5> and <c6>T_RNil</c6> are vacuous because abstractions and <c7>{}</c7> don't step. Case <c8>T_Var</c8> is vacuous as well, since the context is empty.</seg>
+<seg id="95" kind="p">If the final step of the derivation is by <c1>T_App</c1>, then there are terms <c2>t1 t2</c2> and types <c3>T1 T2</c3> such that <c4>t = t1 t2</c4>, <c5>T = T2</c5>, <c6>empty |-- t1 : T1 → T2</c6> and <c7>empty |-- t2 : T1</c7>.</seg>
+<seg id="96" kind="p">By inspection of the definition of the step relation, there are three ways <c1>t1 t2</c1> can step. Cases <c2>ST_App1</c2> and <c3>ST_App2</c3> follow immediately by the induction hypotheses for the typing subderivations and a use of <c4>T_App</c4>.</seg>
+<seg id="97" kind="p">Suppose instead <c1>t1 t2</c1> steps by <c2>ST_AppAbs</c2>. Then <c3>t1 = \x:S,t12</c3> for some type <c4>S</c4> and term <c5>t12</c5>, and <c6>t' = [x:=t2]t12</c6>.</seg>
+<seg id="98" kind="p">By Lemma <c1>abs_arrow</c1>, we have <c2>T1 &lt;: S</c2> and <c3>x:S1 |-- s2 : T2</c3>. It then follows by lemma <c4>substitution_preserves_typing</c4> that <c5>empty |-- [x:=t2] t12 : T2</c5> as desired.</seg>
+<seg id="99" kind="p">If the final step of the derivation is by <c1>T_Proj</c1>, then there is a term <c2>tr</c2>, type <c3>Tr</c3> and label <c4>i</c4> such that <c5>t = tr.i</c5>, <c6>empty |-- tr : Tr</c6>, and <c7>Tlookup i Tr = Some T</c7>.</seg>
+<seg id="100" kind="p">The IH for the typing derivation gives us that, for any term <c1>tr'</c1>, if <c2>tr --&gt; tr'</c2> then <c3>empty |-- tr' Tr</c3>. Inspection of the definition of the step relation reveals that there are two ways a projection can step. Case <c4>ST_Proj1</c4> follows immediately by the IH.</seg>
+<seg id="101" kind="p">Instead suppose <c1>tr --&gt; i</c1> steps by <c2>ST_ProjRcd</c2>. Then <c3>tr</c3> is a value and there is some term <c4>vi</c4> such that <c5>tlookup i tr = Some vi</c5> and <c6>t' = vi</c6>. But by lemma <c7>lookup_field_in_value</c7>, <c8>empty |-- vi : Ti</c8> as desired.</seg>
+<seg id="102" kind="p">If the final step of the derivation is by <c1>T_Sub</c1>, then there is a type <c2>S</c2> such that <c3>S &lt;: T</c3> and <c4>empty |-- t : S</c4>. The result is immediate by the induction hypothesis for the typing subderivation and an application of <c5>T_Sub</c5>.</seg>
+<seg id="103" kind="p">If the final step of the derivation is by <c1>T_RCons</c1>, then there exist some terms <c2>t1 tr</c2>, types <c3>T1 Tr</c3> and a label <c4>t</c4> such that <c5>t = i:=t1 :: tr}</c5>, <c6>T = i:T1 :: Tr</c6>, <c7>record_ty tr</c7>, <c8>record_tm Tr</c8>, <c9>empty |-- t1 : T1</c9> and <c10>empty |-- tr : Tr</c10>.</seg>
+<seg id="104" kind="p">By the definition of the step relation, <c1>t</c1> must have stepped by <c2>ST_Rcd_Head</c2> or <c3>ST_Rcd_Tail</c3>. In the first case, the result follows by the IH for <c4>t1</c4>'s typing derivation and <c5>T_RCons</c5>. In the second case, the result follows by the IH for <c6>tr</c6>'s typing derivation, <c7>T_RCons</c7>, and a use of the <c8>step_preserves_record_tm</c8> lemma.</seg>
+<code-context>
+End RecordSub.
+
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

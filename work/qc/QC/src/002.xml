@@ -1,0 +1,259 @@
+<chunk chapter="qc/QC" n="2" of="6">
+<seg id="61" kind="pre">     ===&gt;
+       [ Leaf,
+         Leaf,
+         Node (3) (Node (0) (Leaf) (Leaf))
+                  (Node (2) (Leaf) (Node (3) (Leaf) (Leaf))),
+         Leaf,
+         Leaf,
+         Leaf,
+         Node (1) (Leaf) (Node (1) (Leaf) (Node (0) (Leaf) (Leaf))),
+         Leaf,
+         Node (3) (Leaf) (Leaf),
+         Node (1) (Leaf) (Leaf),
+         Leaf,
+         Leaf,
+         Node (0) (Leaf) (Node (0) (Leaf) (Node (2) (Leaf) (Leaf))),
+         Node (0) (Node (2) (Node (3) (Leaf) (Leaf)) (Leaf)) (Leaf),
+         Node (0) (Leaf) (Leaf),
+         Leaf,
+         Leaf,
+         Leaf,
+         Leaf,
+         Leaf ]</seg>
+<seg id="62" kind="p">While this generator succeeds in avoiding nontermination, we can see just by observing the result of <c1>Sample</c1> that there is a problem: it produces way too many <c2>Leaf</c2>s! This is actually not surprising, since half the time we generate a <c3>Leaf</c3> right at the outset.</seg>
+<seg id="63" kind="p">We can obtain bigger trees more often if we skew the distribution towards <c1>Node</c1>s using a more expressive QuickChick combinator, <c2>freq_</c2>.</seg>
+<code-context>
+Check freq_.
+</code-context>
+<seg id="64" kind="pre">     ===&gt; freq_ : G ?A -&gt; list (nat * G ?A) -&gt; G ?A</seg>
+<seg id="65" kind="p">As with <c1>oneOf</c1>, we usually use a convenient derived notation, called <c2>freq</c2>, that takes a list of generators, each tagged with a natural number that serves as the weight of that generator. For example, in the following generator, a <c3>Leaf</c3> will be generated 1 / (sz + 1) of the time and a <c4>Node</c4> the remaining sz / (sz + 1) of the time.</seg>
+<code-context>
+Fixpoint genTreeSized' {A} (sz : nat) (g : G A) : G (Tree A) :=
+
+  match sz with
+
+    | O ⇒ ret Leaf
+
+    | S sz' ⇒
+
+        freq [ (1,  ret Leaf) ;
+
+               (sz, liftM3 Node g (genTreeSized' sz' g)
+
+                                  (genTreeSized' sz' g))
+
+             ]
+
+  end.
+
+(* Sample (genTreeSized' 3 (choose(0,3))). *)
+</code-context>
+<seg id="66" kind="comment">(* Sample (genTreeSized' 3 (choose(0,3))). *)</seg>
+<seg id="67" kind="pre">     ===&gt;
+         [ Node (3) (Node (1) (Node (3) (Leaf) (Leaf)) (Leaf))
+                    (Node (0) (Leaf) (Node (3) (Leaf) (Leaf))),
+           Leaf,
+           Node (2) (Node (1) (Leaf) (Leaf)) (Leaf),
+           Node (0) (Leaf) (Node (0) (Node (2) (Leaf) (Leaf))
+                                     (Node (0) (Leaf) (Leaf))),
+           Node (1) (Node (2) (Leaf) (Node (0) (Leaf) (Leaf))) (Leaf),
+           Node (0) (Node (0) (Leaf) (Node (3) (Leaf) (Leaf)))
+                    (Node (2) (Leaf) (Leaf)),
+           Node (1) (Node (3) (Node (2) (Leaf) (Leaf)) (Node (3) (Leaf) (Leaf)))
+                    (Node (1) (Leaf) (Node (2) (Leaf) (Leaf))),
+           Node (0) (Node (0) (Node (0) (Leaf) (Leaf)) (Node (1) (Leaf) (Leaf)))
+                    (Node (2) (Node (3) (Leaf) (Leaf)) (Node (0) (Leaf) (Leaf))),
+           Node (2) (Node (2) (Leaf) (Leaf)) (Node (1) (Node (2) (Leaf) (Leaf))
+                                                       (Node (2) (Leaf) (Leaf))),
+           Node (2) (Node (3) (Node (2) (Leaf) (Leaf)) (Leaf))
+                    (Node (0) (Node (2) (Leaf) (Leaf)) (Leaf)),
+           Leaf,
+           Node (2) (Node (3) (Node (3) (Leaf) (Leaf)) (Leaf)) (Leaf),
+           Leaf,
+           Node (1) (Leaf) (Leaf),
+           Leaf,
+           Node (1) (Node (2) (Leaf) (Node (3) (Leaf) (Leaf)))
+                    (Node (0) (Leaf) (Node (1) (Leaf) (Leaf))),
+           Leaf,
+           Node (3) (Node (0) (Node (0) (Leaf) (Leaf)) (Leaf))
+                    (Node (0) (Leaf) (Node (2) (Leaf) (Leaf))),
+           Node (2) (Node (2) (Node (0) (Leaf) (Leaf)) (Leaf))
+                    (Node (1) (Leaf) (Node (2) (Leaf) (Leaf))),
+           Leaf ]</seg>
+<seg id="68" kind="p">This looks better.</seg>
+<seg id="70" kind="p">Write a sized generator for lists, following <c1>genTreeSized'</c1>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="73" kind="p">Write a custom generator for values of type <c1>option color</c1>. Make it generate <c2>None</c2> about 1/10th of the time, and make it generate <c3>Some Red</c3> three times as often as the other colors.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="74" kind="h2">Checkers</seg>
+<seg id="75" kind="p">To showcase how such generators can be used to find counterexamples, suppose we define a function for "mirroring" a tree -- swapping its left and right subtrees recursively.</seg>
+<code-context>
+Fixpoint mirror {A : Type} (t : Tree A) : Tree A :=
+
+  match t with
+
+    | Leaf ⇒ Leaf
+
+    | Node x l r ⇒ Node x (mirror r) (mirror l)
+
+  end.
+</code-context>
+<seg id="76" kind="p">To formulate a property about <c1>mirror</c1>, we need a structural equality test on trees. We can obtain that with minimal effort using the <c2>Dec</c2> typeclass and the <c3>dec_eq</c3> tactic.</seg>
+<code-context>
+#[export] Instance eq_dec_tree (t1 t2 : Tree nat) : Dec (t1 = t2).
+
+Proof. constructor; dec_eq. Defined.
+</code-context>
+<seg id="77" kind="p">We expect that mirroring a tree twice should yield the original tree.</seg>
+<code-context>
+Definition mirrorP (t : Tree nat) := (mirror (mirror t)) = t?.
+</code-context>
+<seg id="78" kind="p">Now we want to use our generator to create a lot of random trees and, for each one, check whether <c1>mirrorP</c1> returns <c2>true</c2> or <c3>false</c3>.</seg>
+<seg id="79" kind="p">Another way to say this is that we want to use <c1>mirrorP</c1> to build a <i>generator for test results</i>.</seg>
+<seg id="80" kind="p">Let's see how this works.</seg>
+<seg id="81" kind="p">(Let's open a playground module so we can show simplified versions of the actual QuickChick definitions.)</seg>
+<code-context>
+Module CheckerPlayground1.
+</code-context>
+<seg id="82" kind="p">First, we need a type of test results -- let's call it <c1>Result</c1>. For the moment, think of <c2>Result</c2> as just an enumerated type with constructors <c3>Success</c3> and <c4>Failure</c4>.</seg>
+<code-context>
+Inductive Result := Success | Failure.
+
+#[export] Instance showResult : Show Result :=
+
+  {
+
+    show r := match r with Success ⇒ "Success" | Failure ⇒ "Failure" end
+
+  }.
+</code-context>
+<seg id="83" kind="p">Then we can define the type <c1>Checker</c1> to be <c2>G Result</c2>.</seg>
+<code-context>
+Definition Checker := G Result.
+</code-context>
+<seg id="84" kind="p">That is, a <c1>Checker</c1> embodies some way of performing a randomized test of the truth of some proposition, which, when applied to a random seed, will yield either <c2>Success</c2> (meaning that the proposition survived this test) or <c3>Failure</c3> (meaning that this test demonstrates that the proposition was false).</seg>
+<seg id="85" kind="p">Sampling a <c1>Checker</c1> many times with different seeds will cause many different tests to be performed.</seg>
+<seg id="86" kind="p">To check <c1>mirrorP</c1>, we'll need a way to build a <c2>Checker</c2> out of a function from trees to booleans.</seg>
+<seg id="87" kind="p">Actually, we will be wanting to build <c1>Checker</c1>s based on many different types. So let's begin by defining a typeclass <c2>Checkable</c2>, where an instance for <c3>Checkable A</c3> will provide a way of converting an <c4>A</c4> into a <c5>Checker</c5>.</seg>
+<code-context>
+Class Checkable A :=
+
+  {
+
+    checker : A → Checker
+
+  }.
+</code-context>
+<seg id="88" kind="p">It is easy to give a <c1>bool</c1> instance for <c2>Checkable</c2>.</seg>
+<code-context>
+#[export] Instance checkableBool : Checkable bool :=
+
+  {
+
+    checker b := if b then ret Success else ret Failure
+
+  }.
+</code-context>
+<seg id="89" kind="p">That is, the boolean value <c1>true</c1> passes every test we might subject it to (i.e., the result of <c2>checker</c2> is a <c3>G</c3> that returns <c4>true</c4> for every seed), while <c5>false</c5> fails all tests.</seg>
+<seg id="90" kind="p">Let's see what happens if we sample checkers for our favorite booleans, <c1>true</c1> and <c2>false</c2>.</seg>
+<seg id="91" kind="p">(We need to exit the playground so that we can do <c1>Sample</c1>: because <c2>Sample</c2> is implemented internally via extraction to OCaml, which usually does not work from inside a <c3>Module</c3>.)</seg>
+<code-context>
+End CheckerPlayground1.
+
+(* Sample (CheckerPlayground1.checker true). *)
+</code-context>
+<seg id="92" kind="comment">(* Sample (CheckerPlayground1.checker true). *)</seg>
+<seg id="93" kind="pre">     ===&gt;
+      [Success, Success, Success, Success, Success, Success, Success,
+       Success, Success, Success, Success]</seg>
+<code-context>
+(* Sample (CheckerPlayground1.checker false). *)
+</code-context>
+<seg id="94" kind="comment">(* Sample (CheckerPlayground1.checker false). *)</seg>
+<seg id="95" kind="pre">     ===&gt;
+      [Failure, Failure, Failure, Failure, Failure, Failure, Failure,
+       Failure, Failure, Failure, Failure]</seg>
+<seg id="96" kind="p">What we've done so far may look a a bit strange, since these checkers always generate the same results. We'll make things more interesting in a bit, but first let's pause to define one more basic instance of <c1>Checkable</c1>.</seg>
+<seg id="97" kind="p">A decidable <c1>Prop</c1> is not too different from a boolean, so we should be able to build a checker from that too.</seg>
+<code-context>
+Module CheckerPlayground2.
+
+Export CheckerPlayground1.
+
+#[export] Instance checkableDec `{P : Prop} `{Dec P} : Checkable P :=
+
+  {
+
+    checker p := if P? then ret Success else ret Failure
+
+  }.
+</code-context>
+<seg id="98" kind="p">(The definition looks a bit strange since it doesn't use its argument <c1>p</c1>. The intuition is that all the information in <c2>p</c2> is already encoded in <c3>P</c3>!)</seg>
+<seg id="99" kind="p">Now suppose we pose a couple of (decidable) conjectures:</seg>
+<code-context>
+Conjecture c1 : 0 = 42.
+
+Conjecture c2 : 41 + 1 = 42.
+
+End CheckerPlayground2.
+</code-context>
+<seg id="100" kind="p">The somewhat astononishing thing about the <c1>Checkable</c1> instance for decidable <c2>Prop</c2>s is that, even though these are <i>conjectures</i> (we haven't proved them, so the "evidence" that Rocq has for them internally is just an uninstantiated "evar"), we can still build checkers from them and sample from these checkers! (Why? Technically, it is because the <c3>Checkable</c3> instance for decidable properties does not look at its argument.)</seg>
+<code-context>
+(*  Sample (CheckerPlayground1.checker CheckerPlayground2.c1). *)
+</code-context>
+<seg id="101" kind="comment">(*  Sample (CheckerPlayground1.checker CheckerPlayground2.c1). *)</seg>
+<seg id="102" kind="pre">     ===&gt;
+      [Failure, Failure, Failure, Failure, Failure, Failure, Failure,
+       Failure, Failure, Failure, Failure]</seg>
+<code-context>
+(* Sample (CheckerPlayground1.checker CheckerPlayground2.c2). *)
+</code-context>
+<seg id="103" kind="comment">(* Sample (CheckerPlayground1.checker CheckerPlayground2.c2). *)</seg>
+<seg id="104" kind="pre">     ===&gt;
+      [Success, Success, Success, Success, Success, Success, Success,
+       Success, Success, Success, Success]</seg>
+<seg id="105" kind="p">Again, the intuition is that, although we didn't present proofs (and could not have, in the first case!), Rocq already "knows" either a proof or a disproof of each of these conjectures because they are decidable.</seg>
+<code-context>
+Module CheckerPlayground3.
+
+Import CheckerPlayground2.
+</code-context>
+<seg id="106" kind="p">Now let's go back to <c1>mirrorP</c1>.</seg>
+<seg id="107" kind="p">We have seen that the result of <c1>mirrorP</c1> is <c2>Checkable</c2>. What we need is a way to take a function returning a checkable thing and make the function itself checkable.</seg>
+<seg id="108" kind="p">We can easily do this, as long as the argument type of the function is something we know how to generate!</seg>
+<code-context>
+Definition forAll {A B : Type} `{Checkable B}
+
+             (g : G A) (f : A → B)
+
+           : Checker :=
+
+  a &lt;- g ;;
+
+  checker (f a).
+
+End CheckerPlayground3.
+</code-context>
+<seg id="109" kind="p">Let's try this out!</seg>
+<seg id="110" kind="p">First, let's revisit our color example to execute a simple check. We can define a boolean test that returns <c1>true</c1> for <c2>Red</c2> and <c3>false</c3> for other colors.</seg>
+<code-context>
+Definition isRed c :=
+
+  match c with
+
+    Red ⇒ true
+
+  | _ ⇒ false
+
+  end.
+</code-context>
+</chunk>

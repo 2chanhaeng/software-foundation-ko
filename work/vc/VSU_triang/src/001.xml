@@ -1,0 +1,133 @@
+<chunk chapter="vc/VSU_triang" n="1" of="1">
+<seg id="1" kind="subtitle">VSU verification of the Triang module</seg>
+<seg id="2" kind="p">In this chapter we construct the VSU proving that <c1>triang2.c</c1> implements the specification from <c2>Spec_triang</c2>.</seg>
+<seg id="3" kind="h2">Imports</seg>
+<seg id="4" kind="p">We import the standard <c1>floyd.proofauto</c1> and <c2>floyd.VSU</c2>.</seg>
+<seg id="5" kind="p">This module calls upon functions from <c1>stack2.c</c1>, so it needs to import <c2>Spec_stack</c2>.</seg>
+<seg id="6" kind="p">The module implements the <c1>TriangASI</c1>, so it needs to import <c2>Spec_triang</c2>, which defines that.</seg>
+<seg id="7" kind="p">This module uses the <c1>MallocFreeAPD</c1>, but not (directly) the <c2>MallocFreeASI</c2>. That is, it uses the <c3>mem_mgr</c3> predicate but doesn't call any of the malloc or free functions. If we had defined the APD in a separate file from the ASI, we would need to import only one of those files. As it is, we import <c4>Spec_stdlib</c4>.</seg>
+<seg id="8" kind="p">And we must import the C program, <c1>triang2</c1>.</seg>
+<code-context>
+Require Import VST.floyd.proofauto.
+
+Require Import VST.floyd.VSU.
+
+Require Import VC.Spec_stdlib.
+
+Require Import VC.Spec_stack.
+
+Require Import VC.Spec_triang.
+
+Require Import VC.triang2.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+</code-context>
+<seg id="9" kind="h2">Parameters for the VSU</seg>
+<seg id="10" kind="p">As usual, we make a Section to parameterize the VSU by the imported APDs.</seg>
+<code-context>
+Section Triang_VSU.
+
+Variable M: MallocFreeAPD.
+
+Variable STACK: StackAPD.
+</code-context>
+<seg id="12" kind="p">Write funspecs for the two private internal functions, and list them in <c1>Triang_private</c1>. Hint: copy and adapt from <c2>Verif_triang</c2>, bringing in supporting definitions (such as <c3>decreasing</c3>) as needed. Refer to <c4>Stack_private</c4> in <c5>VSU_stack</c5> for an example.</seg>
+<code-context>
+Definition push_increasing_spec : ident × funspec
+
+ (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition pop_and_add_spec  : ident × funspec
+
+ (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition Triang_private : funspecs := [
+
+  (* FILL IN HERE *)
+
+  ].
+
+☐
+</code-context>
+<code-context>
+Definition Triang_imports : funspecs := StackASI M STACK.
+
+Definition Triang_internals : funspecs := Triang_private ++ (TriangASI M).
+
+Definition Triang_Gprog : funspecs := Triang_imports ++ Triang_internals.
+
+Definition Triang_Vprog : varspecs. mk_varspecs prog. Defined.
+</code-context>
+<seg id="16" kind="p">Prove the semax_body lemma for push_increasing. You'll want to copy definitions and lemmas from your solution to <c1>Verif_triang</c1>.</seg>
+<code-context>
+Lemma body_push_increasing: semax_body Triang_Vprog Triang_Gprog
+
+                         f_push_increasing push_increasing_spec.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="18" kind="p">Prove the semax_body lemma for pop_and_add. You'll want to copy definitions and lemmas from your solution to <c1>Verif_triang</c1>.</seg>
+<code-context>
+Lemma body_pop_and_add: semax_body Triang_Vprog Triang_Gprog f_pop_and_add pop_and_add_spec.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="20" kind="p">Prove the correctness of the triang function.</seg>
+<seg id="21" kind="p">When you get near the end, you may come upon the proof goal, <c1>stackrep STACK nil st |-- emp</c1></seg>
+<seg id="22" kind="p">This goal arises because the current assertion is, <c1>... SEP(mem_mgr M gv; stackrep STACK nil st)</c1> but the postcondition of triang contains just, <c2>... SEP(mem_mgr M gv)</c2>.</seg>
+<seg id="23" kind="p">This is a symptom of the fact that the specifications and abstractions don't actually fit together! There are three possible ways to fix the problem:</seg>
+<seg id="24" kind="p">Adjust the postcondition of <c1>triang</c1> to <c2>...SEP(mem_mgr M gv; TT)</c2>, which means that <c3>triang</c3> is permitted to have a "space leak". That is, <c4>triang</c4> may allocate things that it does not free.</seg>
+<seg id="25" kind="p">Adjust the StackAPD with one more field in its Rocq record: <c1>stackrep_nil: ∀ st, stackrep STACK [] st |-- emp</c1>. This specifies that, whatever is the low-level representation of a stack, the empty stack will always use no memory. Although that is true of our <c2>stack2.c</c2> implementation, one can easily imagine other implementations of stacks in which that is not true. Therefore, this design choice limits the generality of the interface.</seg>
+<seg id="26" kind="p">Adjust the Stack API with another function, <c1>freestack</c1>, perhaps with precondition <c2>SEP(mem_mgr M gv; stackrep STACK st)</c2> and postcondition <c3>SEP(mem_mgr M gv)</c3>. Then call this at the end of the <c4>triang</c4> function.</seg>
+<seg id="27" kind="p">Any one of these choices is a legitimate software-engineering design decision, but the point is that <i>some</i> choice must be made, otherwise this collection of modules (stack, triang) can't be verified.</seg>
+<seg id="28" kind="p">As a work-around, you can finish the verification of body_triang by assuming this axiom:</seg>
+<code-context>
+Axiom stackrep_nil: ∀ st, stackrep STACK [] st |-- emp.
+
+Lemma body_triang: semax_body Triang_Vprog Triang_Gprog f_triang (triang_spec M).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition TriangVSU: @VSU NullExtension.Espec nil Triang_imports
+
+     ltac:(QPprog prog) (TriangASI M) emp.
+
+Proof.
+</code-context>
+<seg id="29" kind="p">with the right definition of <c1>body_push_increasing</c1> etc. this will work:</seg>
+<code-context>
+(* mkVSU prog Triang_internals.
+
+ + solve_SF_internal body_push_increasing.
+
+   solve_SF_internal body_push_increasing.
+
+ + solve_SF_internal body_pop_and_add.
+
+ + solve_SF_internal body_triang. *)
+
+(* FILL IN HERE *) Admitted.
+
+End Triang_VSU.
+</code-context>
+<seg id="30" kind="comment">(* mkVSU prog Triang_internals.
+
+ + solve_SF_internal body_push_increasing.
+
+   solve_SF_internal body_push_increasing.
+
+ + solve_SF_internal body_pop_and_add.
+
+ + solve_SF_internal body_triang. *)</seg>
+<seg id="31" kind="h2">Next Chapter: <c1>VSU_stdlib</c1></seg>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

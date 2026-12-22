@@ -1,0 +1,795 @@
+<chunk chapter="slf/LibSepReference" n="7" of="8">
+<seg id="226" kind="h2">Evaluation Rules for N-ary Constructs</seg>
+<seg id="227" kind="p"><c1>subst_trm_funs</c1> distributes <c2>subst</c2> over <c3>trm_funs</c3>.</seg>
+<code-context>
+Lemma subst_trm_funs : ∀ xs x v t1,
+
+  ¬ mem x xs →
+
+  subst x v (trm_funs xs t1) = trm_funs xs (subst x v t1).
+
+Proof using.
+
+  intros xs. induction xs as [|x xs']; introv N.
+
+  { auto. }
+
+  { rew_listx in N. rew_logic in N. destruct N. simpl. case_var. fequals*. }
+
+Qed.
+</code-context>
+<seg id="228" kind="p">Evaluation rule for reducing <c1>trm_funs</c1> into <c2>val_funs</c2></seg>
+<code-context>
+Lemma eval_like_trm_funs : ∀ xs t1,
+
+  xs ≠ nil →
+
+  eval_like (val_funs xs t1) (trm_funs xs t1).
+
+Proof using.
+
+  introv N M. destruct xs; tryfalse. simpls. inverts M. applys* eval_fun.
+
+Qed.
+</code-context>
+<seg id="229" kind="p">Auxiliary lemma: evaluation rule for reducing the first argument of a <c1>val_funs</c1> applied to an argument.</seg>
+<code-context>
+Lemma eval_like_app_val_funs_cons : ∀ x xs t1 t0 v,
+
+  eval_like (val_funs (x :: xs) t1) t0 →
+
+  ¬ mem x xs →
+
+  xs ≠ nil →
+
+  eval_like (val_funs xs (subst x v t1)) (t0 v).
+
+Proof using.
+
+  introv R Nx Hx M. unfolds eval_like. applys eval_app_arg1'.
+
+  { applys R. applys eval_val_minimal. }
+
+  { simpl. intros ? ? (-&gt;&amp;-&gt;). applys* eval_app_fun.
+
+    rewrite* subst_trm_funs. applys* eval_like_trm_funs. }
+
+Qed.
+</code-context>
+<seg id="230" kind="p">Auxiliary lemma: evaluation rule for reducing a <c1>val_funs</c1> applied to its last argument.</seg>
+<code-context>
+Lemma eval_like_app_val_funs_one : ∀ x t1 t0 v,
+
+  eval_like ((val_funs (x::nil) t1)) t0 →
+
+  eval_like (subst x v t1) (trm_app t0 v).
+
+Proof using.
+
+  introv R N. applys eval_app_arg1'.
+
+  { applys R. applys eval_val_minimal. }
+
+  { simpl. intros ? ? (-&gt;&amp;-&gt;). applys* eval_app_fun. }
+
+Qed.
+</code-context>
+<seg id="231" kind="p">Evaluation rule for the application of a <c1>val_funs</c1> with <c2>n</c2> variables to a list of <c3>n</c3> values.</seg>
+<code-context>
+Lemma eval_like_trm_apps_funs : ∀ xs t0 vs t1,
+
+  eval_like (val_funs xs t1) t0 →
+
+  var_funs xs (length vs) →
+
+  eval_like (isubst (combine xs vs) t1) (trm_apps t0 (trms_vals vs)).
+
+Proof using.
+
+  introv E (R1&amp;R2&amp;R3). gen t1 t0 vs. induction xs; intros.
+
+  { false*. }
+
+  { inverts R1. destruct vs as [|v vs]; rew_list in *; tryfalse.
+
+    rew_listx. rewrite isubst_cons. simpl.
+
+    tests: (xs = nil).
+
+    { destruct vs as [|]; tryfalse.
+
+      rew_listx. rewrite isubst_nil. simpl.
+
+      applys* eval_like_app_val_funs_one. }
+
+    { applys* IHxs. applys* eval_like_app_val_funs_cons. } }
+
+Qed.
+</code-context>
+<seg id="232" kind="p">Evaluation rule for application of a recursive n-ary function of the form <c1>val_fix f (trm_funs xs t1)</c1> to a list of values of the appropriate length.</seg>
+<code-context>
+Lemma eval_like_trm_apps_fixs : ∀ f xs vs t1 v0,
+
+  v0 = val_fixs f xs t1 →
+
+  var_funs xs (length vs) →
+
+  ¬ mem f xs →
+
+  xs ≠ nil →
+
+  eval_like (isubst (combine (f::xs) (v0::vs)) t1) (trm_apps v0 (trms_vals vs)).
+
+Proof using.
+
+  introv E F N1 N2. rew_listx. rewrite isubst_cons.
+
+  destruct F as (F1&amp;F2&amp;F3).
+
+  destruct xs as [|x xs']; tryfalse.
+
+  destruct vs as [|v vs']; tryfalse.
+
+  tests C: (xs' = nil).
+
+  { destruct vs' as [|]; tryfalse.
+
+    rew_listx. rewrite isubst_cons, isubst_nil. simpl.
+
+    introv M. applys* eval_app_fix. }
+
+  { rew_listx. rewrite isubst_cons. simpl. rew_listx in N1.
+
+    rew_logic in N1. destruct N1 as (Nf&amp;N1). inverts F1 as (Fx&amp;F1).
+
+    applys eval_like_trm_apps_funs.
+
+    { introv M. applys* eval_app_fix.
+
+      inverts M. rewrite* subst_trm_funs. rewrite* subst_trm_funs.
+
+      applys* eval_like_trm_funs. applys* eval_val. }
+
+    { rew_list in F2. splits*. } }
+
+Qed.
+</code-context>
+<seg id="233" kind="h2">Tooling for N-ary Functions and Applications</seg>
+<seg id="234" kind="p"><c1>var_funs_exec xs n</c1> is a computable version of <c2>var_funs xs n</c2>.</seg>
+<code-context>
+Section Var_funs_exec.
+
+Import LibListExec.RewListExec.
+
+Definition var_funs_exec (xs:vars) (n:nat) : bool :=
+
+     LibListExec.noduplicates var_eq xs
+
+  &amp;&amp; (LibNat.beq (LibListExec.length xs) n
+
+  &amp;&amp; LibListExec.is_not_nil xs).
+
+Lemma var_funs_exec_eq : ∀ xs (n:nat),
+
+  var_funs_exec xs n = isTrue (var_funs xs n).
+
+Proof using.
+
+  intros. hint var_eq_spec.
+
+  unfold var_funs_exec, var_funs.
+
+  rewrite LibNat.beq_eq. rew_list_exec; auto.
+
+  extens; rew_istrue. splits*.
+
+Qed.
+
+End Var_funs_exec.
+</code-context>
+<seg id="235" kind="p"><c1>trms_to_vals</c1> is the reciprocal of <c2>trms_vals</c2>, in the sense that <c3>trms_to_vals ts = Some vs</c3> ensurse that <c4>ts = trms_vals vs</c4>.</seg>
+<code-context>
+Fixpoint trms_to_vals (ts:trms) : option vals :=
+
+  match ts with
+
+  | nil ⇒ Some nil
+
+  | (trm_val v)::ts' ⇒
+
+      match trms_to_vals ts' with
+
+      | None ⇒ None
+
+      | Some vs' ⇒ Some (v::vs')
+
+      end
+
+  | _ ⇒ None
+
+  end.
+
+Lemma trms_to_vals_spec : ∀ ts vs,
+
+  trms_to_vals ts = Some vs →
+
+  ts = trms_vals vs.
+
+Proof using.
+
+  intros ts. induction ts as [|t ts']; simpl; introv E.
+
+  { inverts E. auto. }
+
+  { destruct t; inverts E as E. cases (trms_to_vals ts') as C; inverts E.
+
+    rename v0 into vs'. rewrite* (IHts' vs'). }
+
+Qed.
+</code-context>
+<seg id="236" kind="p"><c1>trm_apps_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>trm_apps f ts</c3>, assuming it is possible.</seg>
+<code-context>
+Ltac trm_apps_of_trm t :=
+
+  let rec aux acc t :=
+
+    match t with
+
+    | trm_app ?t0 ?t1 ⇒
+
+        let acc' := constr:(t1::acc) in
+
+        aux acc' t0
+
+    | _ ⇒ constr:(trm_apps t acc)
+
+    end in
+
+  aux (@nil trm) t.
+
+Lemma trm_apps_of_trm_demo : ∀ (f x1 x2 x3:trm) H Q,
+
+  triple (f x1 x2 x3) H Q.
+
+Proof using.
+
+  intros.
+
+  match goal with ⊢ triple ?t _ _ ⇒
+
+    let r := trm_apps_of_trm t in
+
+    change t with r end.
+
+Abort.
+</code-context>
+<seg id="237" kind="p"><c1>prove_eq_trm_apps</c1> applies to a goal of the form <c2>t = trm_apps ?f ?vs</c2>, and solve it by instantiating <c3>f</c3> and <c4>vs</c4>, assuming it is possible.</seg>
+<code-context>
+Ltac prove_eq_trm_apps :=
+
+  match goal with ⊢ ?t = trm_apps _ _ ⇒
+
+    let r := trm_apps_of_trm t in
+
+    apply (refl_equal r) end.
+
+Lemma prove_eq_trm_apps_demo : ∀ (f x1 x2 x3:trm),
+
+  (∀ t ts, f x1 x2 x3 = trm_apps t ts → (t,ts) = (t,ts) → True) →
+
+  True.
+
+Proof using. intros. eapply H. prove_eq_trm_apps. Abort.
+</code-context>
+<seg id="238" kind="p"><c1>trm_funs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>trm_funs xs t1</c3>, assuming it is possible.</seg>
+<code-context>
+Ltac trm_funs_of_trm t :=
+
+  let rec aux t :=
+
+    match t with
+
+    | trm_fun ?x ?t1 ⇒
+
+        match aux t1 with
+
+        | trm_funs ?xs ?t0 ⇒ constr:(trm_funs (x::xs) t0)
+
+        | ?t0 ⇒ constr:(trm_funs (x::nil) t0)
+
+        end
+
+    | _ ⇒ constr:(t)
+
+    end in
+
+  let t := eval hnf in t in
+
+  aux t.
+</code-context>
+<seg id="239" kind="p"><c1>val_funs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>val_funs xs t1</c3>, assuming it is possible.</seg>
+<code-context>
+Ltac val_funs_of_trm t :=
+
+  let t := eval hnf in t in
+
+  match t with
+
+  | val_fun ?x ?t1 ⇒
+
+      match trm_funs_of_trm t1 with
+
+      | trm_funs ?xs ?t0 ⇒ constr:(val_funs (x::xs) t0)
+
+      | ?t0 ⇒ constr:(val_funs (x::nil) t0)
+
+      end
+
+  | _ ⇒ constr:(t)
+
+  end.
+</code-context>
+<seg id="240" kind="p"><c1>prove_eq_val_funs</c1> applies to a goal of the form <c2>v = val_funs ?xs ?t1</c2> and solves it is possible by instantiating <c3>xs</c3> and <c4>t1</c4></seg>
+<code-context>
+Ltac prove_eq_val_funs :=
+
+  match goal with ⊢ ?t = val_funs _ _ ⇒
+
+    let r := val_funs_of_trm t in
+
+    apply (refl_equal r) end.
+
+Lemma prove_eq_val_funs_demo : ∀ (x1 x2:var) (t0:trm),
+
+  (∀ xs t, val_fun x1 (trm_fun x2 t0) = val_funs xs t → (xs,t) = (xs,t) → True) →
+
+  True.
+
+Proof using. intros. eapply H. prove_eq_val_funs. Abort.
+</code-context>
+<seg id="241" kind="p"><c1>val_fixs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>val_fixs xs t1</c3>, if possible.</seg>
+<code-context>
+Ltac val_fixs_of_trm t :=
+
+  let t := eval hnf in t in
+
+  match t with
+
+  | val_fix ?f ?x ?t1 ⇒
+
+      match trm_funs_of_trm t1 with
+
+      | trm_funs ?xs ?t0 ⇒ constr:(val_fixs f (x::xs) t0)
+
+      | _ ⇒ constr:(val_fixs f (x::nil) t1)
+
+      end
+
+  | _ ⇒ constr:(t)
+
+  end.
+</code-context>
+<seg id="242" kind="p"><c1>prove_eq_val_fix_trm_funs</c1> applies to a goal of the form <c2>v = val_fix ?f (trm_funs ?xs ?t1)</c2> and solves it is possible.</seg>
+<code-context>
+Ltac prove_eq_val_fix_trm_funs :=
+
+  match goal with ⊢ ?t = val_fixs _ _ _ ⇒
+
+    let r := val_fixs_of_trm t in
+
+    apply (refl_equal r) end.
+
+Lemma prove_eq_val_fix_trm_funs_demo : ∀ (x1 x2:var) (t0:trm),
+
+  (∀ f xs t, val_fix f x1 (trm_fun x2 t0) = val_fixs f xs t → (f,xs,t) = (f,xs,t) → True) →
+
+  True.
+
+Proof using. intros. eapply H. prove_eq_val_fix_trm_funs. Abort.
+</code-context>
+<seg id="243" kind="h2">Implementation of the Tactic <c1>xwp</c1></seg>
+<code-context>
+Lemma xwp_lemma_funs : ∀ t v0 ts vs xs t1 H Q,
+
+  t = trm_apps v0 ts →
+
+  v0 = val_funs xs t1 →
+
+  trms_to_vals ts = Some vs →
+
+  var_funs_exec xs (LibList.length vs) →
+
+  H ==&gt; (wpgen (LibListExec.combine xs vs) t1) Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv → E M1 F M2. rewrite var_funs_exec_eq in F. rew_bool_eq in F.
+
+  lets HL: (proj32 F). rewrite* LibListExec.combine_eq in M2.
+
+  lets -&gt;: trms_to_vals_spec (rm M1).
+
+  rewrite &lt;- wp_equiv. xchange (rm M2). xchange wpgen_sound.
+
+  applys wp_eval_like. applys* eval_like_trm_apps_funs.
+
+  { subst. introv M. applys M. }
+
+Qed.
+
+Lemma xwp_lemma_fixs : ∀ t v0 ts vs f xs t1 H Q,
+
+  t = trm_apps v0 ts →
+
+  v0 = val_fixs f xs t1 →
+
+  trms_to_vals ts = Some vs →
+
+  var_funs_exec xs (LibList.length vs) →
+
+  negb (LibListExec.mem var_eq f xs) →
+
+  H ==&gt; (wpgen (LibListExec.combine (f::xs) (v0::vs)) t1) Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv → E M1 F N1 M2. rewrite var_funs_exec_eq in F. rew_bool_eq in F.
+
+  lets HL: (proj32 F). rewrite* LibListExec.combine_eq in M2; [|rew_list*].
+
+  lets Nxs: (proj33 F). lets -&gt;: trms_to_vals_spec (rm M1).
+
+  rewrite LibListExec.mem_eq in N1; [| applys var_eq_spec ]. rew_bool_eq in N1.
+
+… (생략: 코드 545자)
+</code-context>
+<seg id="244" kind="h2">Specification of Array Operations</seg>
+<seg id="245" kind="p">See chapter <c1>Array</c1>.</seg>
+<seg id="246" kind="h2">Specification of Record Operations</seg>
+<seg id="247" kind="p">The chapter <c1>Struct</c1> shows how to these specifications may be realized.</seg>
+<code-context>
+Implicit Types k : nat.
+</code-context>
+<seg id="248" kind="h3">Representation of Records</seg>
+<seg id="249" kind="p">A field name is implemented as a natural number</seg>
+<code-context>
+Definition field : Type := nat.
+</code-context>
+<seg id="250" kind="p">A record field is described as the pair of a field and a value stored in that field.</seg>
+<code-context>
+Definition hrecord_field : Type := (field * val).
+</code-context>
+<seg id="251" kind="p">A record consists of a list of fields.</seg>
+<code-context>
+Definition hrecord_fields : Type := list hrecord_field.
+
+Implicit Types kvs : hrecord_fields.
+</code-context>
+<seg id="252" kind="p">Record fields syntax, e.g., <c1>`{ head := x; tail := q }</c1>.</seg>
+<code-context>
+Notation "`{ k1 := v1 }" :=
+
+  ((k1,(v1:val))::nil)
+
+  (at level 0, k1 at level 0, only parsing)
+
+  : val_scope.
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  ((k1,(v1:val))::(k2,(v2:val))::nil)
+
+  (at level 0, k1, k2 at level 0, only parsing)
+
+  : val_scope.
+
+Notation "`{ k1 := v1 ; k2 := v2 ; k3 := v3 }" :=
+
+  ((k1,(v1:val))::(k2,(v2:val))::(k3,(v3:val))::nil)
+
+  (at level 0, k1, k2, k3 at level 0, only parsing)
+
+  : val_scope.
+
+Notation "`{ k1 := v1 }" :=
+
+  ((k1,v1)::nil)
+
+  (at level 0, k1 at level 0, only printing)
+
+  : val_scope.
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  ((k1,v1)::(k2,v2)::nil)
+
+  (at level 0, k1, k2 at level 0, only printing)
+
+  : val_scope.
+
+Notation "`{ k1 := v1 ; k2 := v2 ; k3 := v3 }" :=
+
+  ((k1,v1)::(k2,v2)::(k3,v3)::nil)
+
+  (at level 0, k1, k2, k3 at level 0, only printing)
+
+  : val_scope.
+
+Open Scope val_scope.
+</code-context>
+<seg id="253" kind="p"><c1>hrecord kvs p</c1>, written <c2>p ~~~&gt; kvs</c2>, describes a record at location <c3>p</c3>, with fields described by the list <c4>kvs</c4>.</seg>
+<code-context>
+Parameter hrecord : ∀ (kvs:hrecord_fields) (p:loc), hprop.
+
+Notation "p '~~~&gt;' kvs" := (hrecord kvs p)
+
+  (at level 32) : hprop_scope.
+</code-context>
+<seg id="254" kind="p">The heap predicate <c1>hrecord kvs p</c1> captures in particular the invariant that the location <c2>p</c2> is not null.</seg>
+<code-context>
+Parameter hrecord_not_null : ∀ p kvs,
+
+  hrecord kvs p ==&gt; hrecord kvs p \* \[p ≠ null].
+</code-context>
+<seg id="255" kind="h3">Read Operation on Record Fields</seg>
+<seg id="256" kind="p"><c1>val_get_field k p</c1>, written <c2>p'.k</c2>, reads field <c3>k</c3> from the record at location <c4>p</c4>.</seg>
+<code-context>
+Parameter val_get_field : field → val.
+
+Notation "t1 '`.' k" :=
+
+  (val_get_field k t1)
+
+  (in custom trm at level 56, k at level 0, format "t1 '`.' k" ) : trm_scope.
+</code-context>
+<seg id="257" kind="p">Generator of specifications of <c1>val_get_field</c1>.</seg>
+<code-context>
+Fixpoint hfields_lookup (k:field) (kvs:hrecord_fields) : option val :=
+
+  match kvs with
+
+  | nil ⇒ None
+
+  | (ki,vi)::kvs' ⇒ if Nat.eq_dec k ki
+
+                       then Some vi
+
+                       else hfields_lookup k kvs'
+
+  end.
+</code-context>
+<seg id="258" kind="p">Specification of <c1>val_get_field</c1> in terms of <c2>hrecord</c2>.</seg>
+<code-context>
+Parameter triple_get_field_hrecord : ∀ kvs p k v,
+
+  hfields_lookup k kvs = Some v →
+
+  triple (val_get_field k p)
+
+    (hrecord kvs p)
+
+    (fun r ⇒ \[r = v] \* hrecord kvs p).
+</code-context>
+<seg id="259" kind="h3">Write Operation on Record Fields</seg>
+<seg id="260" kind="p"><c1>val_set_field k p v</c1>, written <c2>Set p'.k ':= v</c2>, update the contents of the field <c3>k</c3> from the record at location <c4>p</c4>, with the value <c5>v</c5>.</seg>
+<code-context>
+Parameter val_set_field : field → val.
+
+Notation "t1 '`.' k ':=' t2" :=
+
+  (val_set_field k t1 t2)
+
+  (in custom trm at level 56,
+
+   k at level 0, format "t1 '`.' k  ':='  t2")
+
+   : trm_scope.
+</code-context>
+<seg id="261" kind="p">Generator of specifications for <c1>val_set_field</c1>.</seg>
+<code-context>
+Fixpoint hfields_update (k:field) (v:val) (kvs:hrecord_fields)
+
+                        : option hrecord_fields :=
+
+  match kvs with
+
+  | nil ⇒ None
+
+  | (ki,vi)::kvs' ⇒ if Nat.eq_dec k ki
+
+                   then Some ((k,v)::kvs')
+
+                   else match hfields_update k v kvs' with
+
+                        | None ⇒ None
+
+                        | Some LR ⇒ Some ((ki,vi)::LR)
+
+                        end
+
+  end.
+</code-context>
+<seg id="262" kind="p">Specification of <c1>val_set_field</c1> in terms of <c2>hrecord</c2>.</seg>
+<code-context>
+Parameter triple_set_field_hrecord : ∀ kvs kvs' k p v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  triple (val_set_field k p v)
+
+    (hrecord kvs p)
+
+    (fun _ ⇒ hrecord kvs' p).
+</code-context>
+<seg id="263" kind="h3">Allocation of Records</seg>
+<seg id="264" kind="p"><c1>val_alloc_hrecord ks</c1> allocates a record with fields <c2>ks</c2>, storing uninitialized contents.</seg>
+<code-context>
+Parameter val_alloc_hrecord : ∀ (ks:list field), trm.
+
+Parameter triple_alloc_hrecord : ∀ ks,
+
+  ks = nat_seq 0 (LibListExec.length ks) →
+
+  triple (val_alloc_hrecord ks)
+
+    \[]
+
+    (funloc p ⇒ hrecord (LibListExec.map (fun k ⇒ (k,val_uninit)) ks) p).
+</code-context>
+<seg id="265" kind="p">An arity-generic version of the definition of allocation combined with initialization is beyond the scope of this course. We only include constructors for arity 2 and 3.</seg>
+<seg id="266" kind="p"><c1>val_new_record_2 k1 k2 v1 v2</c1>, written <c2>`{ k1 := v1 ; k2 := v2 }</c2>, allocates a record with two fields and initialize the fields.</seg>
+<code-context>
+Parameter val_new_hrecord_2 : ∀ (k1:field) (k2:field), val.
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  (val_new_hrecord_2 k1 k2 v1 v2)
+
+  (in custom trm at level 65,
+
+   k1, k2 at level 0,
+
+   v1, v2 at level 65) : trm_scope.
+
+Open Scope trm_scope.
+
+Parameter triple_new_hrecord_2 : ∀ k1 k2 v1 v2,
+
+  k1 = 0%nat →
+
+  k2 = 1%nat →
+
+  triple &lt;{ `{ k1 := v1; k2 := v2 } }&gt;
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ k1 := v1 ; k2 := v2 }).
+
+#[global] Hint Resolve val_new_hrecord_2 : triple.
+</code-context>
+<seg id="267" kind="p"><c1>val_new_record_3 k1 k2 k3 v1 v2 v3</c1>, written <c2>`{ k1 := v1 ; k2 := v2 ; k3 := v3 }</c2>, allocates a record with three fields and initialize the fields.</seg>
+<code-context>
+Parameter val_new_hrecord_3 : ∀ (k1:field) (k2:field) (k3:field), val.
+
+Notation "`{ k1 := v1 ; k2 := v2 ; k3 := v3 }" :=
+
+  (val_new_hrecord_3 k1 k2 k3 v1 v2 v3)
+
+  (in custom trm at level 65,
+
+   k1, k2, k3 at level 0,
+
+   v1, v2, v3 at level 65) : trm_scope.
+
+Parameter triple_new_hrecord_3 : ∀ k1 k2 k3 v1 v2 v3,
+
+  k1 = 0%nat →
+
+  k2 = 1%nat →
+
+  k3 = 2%nat →
+
+  triple &lt;{ `{ k1 := v1; k2 := v2; k3 := v3 } }&gt;
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ k1 := v1 ; k2 := v2 ; k3 := v3 }).
+
+#[global] Hint Resolve val_new_hrecord_3 : triple.
+</code-context>
+<seg id="268" kind="h3">Deallocation of Records</seg>
+<seg id="269" kind="p"><c1>val_dealloc_hrecord p</c1>, written <c2>delete p</c2>, deallocates the record at location <c3>p</c3>.</seg>
+<code-context>
+Parameter val_dealloc_hrecord : val.
+
+Notation "'delete'" :=
+
+  (trm_val val_dealloc_hrecord)
+
+  (in custom trm at level 0) : trm_scope.
+
+Parameter triple_dealloc_hrecord : ∀ kvs p,
+
+  triple (val_dealloc_hrecord p)
+
+    (hrecord kvs p)
+
+    (fun _ ⇒ \[]).
+
+#[global] Hint Resolve triple_dealloc_hrecord : triple.
+</code-context>
+<seg id="270" kind="h3">Extending <c1>xapp</c1> to Support Record Access Operations</seg>
+<seg id="271" kind="p">The tactic <c1>xapp</c1> is refined to automatically invoke the lemmas <c2>triple_get_field_hrecord</c2> and <c3>triple_set_field_hrecord</c3>.</seg>
+<code-context>
+Parameter xapp_get_field_lemma : ∀ H k p Q,
+
+  H ==&gt; \∃ kvs, (hrecord kvs p) \*
+
+     match hfields_lookup k kvs with
+
+     | None ⇒ \[False]
+
+     | Some v ⇒ ((fun r ⇒ \[r = v] \* hrecord kvs p) \−−∗ protect Q) end →
+
+  H ==&gt; wpgen_app (val_get_field k p) Q.
+
+Parameter xapp_set_field_lemma : ∀ H k p v Q,
+
+  H ==&gt; \∃ kvs, (hrecord kvs p) \*
+
+     match hfields_update k v kvs with
+
+     | None ⇒ \[False]
+
+     | Some kvs' ⇒ ((fun _ ⇒ hrecord kvs' p) \−−∗ protect Q) end →
+
+  H ==&gt; wpgen_app (val_set_field k p v) Q.
+
+Ltac xapp_nosubst_for_records tt ::=
+
+  first [ applys xapp_set_field_lemma; xsimpl; simpl; xapp_simpl
+
+        | applys xapp_get_field_lemma; xsimpl; simpl; xapp_simpl ].
+</code-context>
+<seg id="272" kind="h3">Extending <c1>xsimpl</c1> to Simplify Record Equalities</seg>
+<seg id="273" kind="p"><c1>fequals_fields</c1> simplifies equalities between values of types <c2>hrecord_fields</c2>, i.e. list of pairs of field names and values.</seg>
+<code-context>
+Ltac fequals_fields :=
+
+  match goal with
+
+  | ⊢ nil = nil ⇒ reflexivity
+
+  | ⊢ cons _ _ = cons _ _ ⇒ applys args_eq_2; [ fequals | fequals_fields ]
+
+  end.
+</code-context>
+<seg id="274" kind="p">At this point, the tactic <c1>xsimpl</c1> is refined to take into account simplifications of predicates of the form <c2>p ~~~&gt; kvs</c2>. The idea is to find a matching predicate of the form <c3>p ~~~&gt; kvs'</c3> on the right-hand side of the entailment, then to simplify the list equality <c4>kvs = kvs'</c4>.</seg>
+<code-context>
+Ltac xsimpl_hook_hrecord p :=
+
+  xsimpl_pick_st ltac:(fun H' ⇒
+
+    match H' with hrecord ?kvs' p ⇒
+
+      constr:(true) end);
+
+  apply xsimpl_lr_cancel_eq;
+
+  [ fequal; first [ reflexivity | try fequals_fields ] | ].
+
+Ltac xsimpl_hook H ::=
+
+  match H with
+
+  | hsingle ?p ?v ⇒ xsimpl_hook_hsingle p
+
+  | hrecord ?kvs ?p ⇒ xsimpl_hook_hrecord p
+
+  end.
+</code-context>
+</chunk>

@@ -1,0 +1,238 @@
+<chunk chapter="plf/UseTactics" n="2" of="4">
+<seg id="49" kind="h1">Tactics for N-ary Connectives</seg>
+<seg id="50" kind="p">Because Rocq encodes conjunctions and disjunctions using binary constructors <c1>∧</c1> and <c2>∨</c2>, working with a conjunction or a disjunction of <c3>N</c3> facts can sometimes be quite cumbursome. For this reason, "LibTactics" provides tactics offering direct support for n-ary conjunctions and disjunctions. It also provides direct support for n-ary existententials.</seg>
+<seg id="51" kind="p">This section presents the following tactics:</seg>
+<seg id="52" kind="p"><c1>splits</c1> for decomposing n-ary conjunctions,</seg>
+<seg id="53" kind="p"><c1>branch</c1> for decomposing n-ary disjunctions</seg>
+<code-context>
+Module NaryExamples.
+
+  Import References.
+
+  Import Smallstep.
+
+  Import STLCRef.
+</code-context>
+<seg id="54" kind="h2">The Tactic <c1>splits</c1></seg>
+<seg id="55" kind="p">The tactic <c1>splits</c1> applies to a goal made of a conjunction of <c2>n</c2> propositions and it produces <c3>n</c3> subgoals. For example, it decomposes the goal <c4>G1 ∧ G2 ∧ G3</c4> into the three subgoals <c5>G1</c5>, <c6>G2</c6> and <c7>G3</c7>.</seg>
+<code-context>
+Lemma demo_splits : ∀ n m,
+
+  n &gt; 0 ∧ n &lt; m ∧ m &lt; n+10 ∧ m ≠ 3.
+
+Proof.
+
+  intros. splits.
+
+Abort.
+</code-context>
+<seg id="56" kind="p">Note that <c1>splits</c1> is less agressive than <c2>repeat split</c2>, which might unfold predicates unexpectedly.</seg>
+<seg id="57" kind="h2">The Tactic <c1>branch</c1></seg>
+<seg id="58" kind="p">The tactic <c1>branch k</c1> can be used to prove a n-ary disjunction. For example, if the goal takes the form <c2>G1 ∨ G2 ∨ G3</c2>, the tactic <c3>branch 2</c3> leaves only <c4>G2</c4> as subgoal. The following example illustrates the behavior of the <c5>branch</c5> tactic.</seg>
+<code-context>
+Lemma demo_branch : ∀ n m,
+
+  n &lt; m ∨ n = m ∨ m &lt; n.
+
+Proof.
+
+  intros.
+
+  destruct (lt_eq_lt_dec n m) as [ [H1|H2]|H3].
+
+  - branch 1. apply H1.
+
+  - branch 2. apply H2.
+
+  - branch 3. apply H3.
+
+Qed.
+
+End NaryExamples.
+</code-context>
+<seg id="59" kind="h1">Tactics for Working with Equality</seg>
+<seg id="60" kind="p">One of the major weaknesses of Rocq compared with other interactive proof assistants is its relatively poor support for reasoning with equalities. The tactics described next aims at simplifying pieces of proof scripts manipulating equalities.</seg>
+<seg id="61" kind="p">This section presents the following tactics:</seg>
+<seg id="62" kind="p"><c1>asserts_rewrite</c1> for introducing an equality to rewrite with,</seg>
+<seg id="63" kind="p"><c1>fequals</c1> for improving the <c2>f_equal</c2> tactic,</seg>
+<seg id="64" kind="p"><c1>applys_eq</c1> for proving <c2>P x y</c2> using an hypothesis <c3>P x z</c3>, automatically producing an equality <c4>y = z</c4> as subgoal.</seg>
+<code-context>
+Module EqualityExamples.
+</code-context>
+<seg id="65" kind="h2">The Tactic <c1>asserts_rewrite</c1></seg>
+<seg id="66" kind="p">The tactic <c1>asserts_rewrite</c1> is an enhanced version of <c2>replace</c2>. A call to <c3>asserts_rewrite (E1 = E2)</c3> first produces the goal <c4>E1 = E2</c4>, then replaces <c5>E1</c5> with <c6>E2</c6> in the goal.</seg>
+<code-context>
+Theorem mult_0_plus : ∀ n m : nat,
+
+  (0 + n) × m = n × m.
+
+Proof.
+
+  dup.
+
+  (* The old proof: *)
+
+  intros n m.
+
+  assert (H: 0 + n = n). reflexivity. rewrite → H.
+
+  reflexivity.
+
+  (* The new proof: *)
+
+  intros n m.
+
+  asserts_rewrite (0 + n = n).
+
+    reflexivity. (* subgoal 0+n = n *)
+
+    reflexivity. (* subgoal n×m = n×m *)
+
+Qed.
+</code-context>
+<seg id="67" kind="comment">(* subgoal 0+n = n *)</seg>
+<seg id="68" kind="comment">(* subgoal n×m = n×m *)</seg>
+<seg id="69" kind="p">Unlike <c1>replace</c1>, the tactic <c2>asserts_rewrite</c2> can be provided a lemma statement as argument. For example, one can write <c3>asserts_rewrite (∀ a b, a*(S b) = a×b+a)</c3>. This formulation is useful when <c4>a</c4> and <c5>b</c5> are big terms, since there is no need to repeat their statements.</seg>
+<code-context>
+Theorem mult_0_plus'' : ∀ u v w x y z: nat,
+
+  (u + v) × (S (w × x + y)) = z.
+
+Proof.
+
+  intros. asserts_rewrite (∀ a b, a*(S b) = a×b+a).
+
+    (* first subgoal:  ∀ a b, a*(S b) = a×b+a *)
+
+    (* second subgoal: (u + v) × (w × x + y) + (u + v) = z *)
+
+Abort.
+</code-context>
+<seg id="70" kind="comment">(* first subgoal:  ∀ a b, a*(S b) = a×b+a *)</seg>
+<seg id="71" kind="comment">(* second subgoal: (u + v) × (w × x + y) + (u + v) = z *)</seg>
+<seg id="72" kind="p">The syntax <c1>asserts_rewrite (E1 = E2) in H</c1> allows rewriting in an hypothesis <c2>H</c2> rather than in the goal. The tactic <c3>cuts_rewrite</c3> is similar to <c4>asserts_write</c4> except that it the two subgoals produced are swapped.</seg>
+<seg id="73" kind="h2">The Tactic <c1>fequals</c1></seg>
+<seg id="74" kind="p">The tactic <c1>fequals</c1> is similar to <c2>f_equal</c2> except that it directly discharges all the trivial subgoals produced. Moreover, the tactic <c3>fequals</c3> features an enhanced treatment of equalities between tuples.</seg>
+<code-context>
+Lemma demo_fequals : ∀ (a b c d e : nat) (f : nat→nat→nat→nat→nat),
+
+  a = 1 →
+
+  b = e →
+
+  e = 2 →
+
+  f a b c d = f 1 2 c 4.
+
+Proof.
+
+  intros. fequals.
+
+  (* subgoals a = 1, b = 2 and c = c are proved, d = 4 remains *)
+
+Abort.
+</code-context>
+<seg id="75" kind="comment">(* subgoals a = 1, b = 2 and c = c are proved, d = 4 remains *)</seg>
+<seg id="76" kind="h2">The Tactic <c1>applys_eq</c1></seg>
+<seg id="77" kind="p">The tactic <c1>applys_eq</c1> is a variant of <c2>eapply</c2> that introduces equalities for subterms that do not unify. For example, assume the goal is the proposition <c3>P x y</c3> and assume we have the assumption <c4>H</c4> asserting that <c5>P x z</c5> holds. We know that we can prove <c6>y</c6> to be equal to <c7>z</c7>. So, we could call the tactic <c8>assert_rewrite (y = z)</c8> and change the goal to <c9>P x z</c9>, but this would require copy-pasting the values of <c10>y</c10> and <c11>z</c11>. With the tactic <c12>applys_eq</c12>, we can call <c13>applys_eq H</c13>, which proves the goal and leaves only the subgoal <c14>y = z</c14>.</seg>
+<code-context>
+Axiom big_expression_using : nat→nat. (* Used in the example *)
+
+Lemma demo_applys_eq_1 : ∀ (P:nat→nat→Prop) x y z,
+
+  P x (big_expression_using z) →
+
+  P x (big_expression_using y).
+
+Proof.
+
+  introv H. dup.
+
+  (* The old proof: *)
+
+  assert (Eq: big_expression_using y = big_expression_using z).
+
+    admit. (* Assume we can prove this equality somehow. *)
+
+  rewrite Eq. apply H.
+
+  (* The new proof: *)
+
+  applys_eq H.
+
+    admit. (* Assume we can prove this equality somehow. *)
+
+Abort.
+</code-context>
+<seg id="78" kind="comment">(* Used in the example *)</seg>
+<seg id="79" kind="comment">(* Assume we can prove this equality somehow. *)</seg>
+<seg id="80" kind="p">When we have a mismatch on two arguments, the tactic <c1>applys_eq</c1> produces two equalities. Consider the following example.</seg>
+<code-context>
+Lemma demo_applys_eq_2 : ∀ (P:nat→nat→Prop) x1 x2 y1 y2,
+
+  P (big_expression_using x2) (big_expression_using y2) →
+
+  P (big_expression_using x1) (big_expression_using y1).
+
+Proof.
+
+  introv H. applys_eq H.
+
+  (* produces two subgoals:
+
+     big_expression_using x1 = big_expression_using x2
+
+     big_expression_using y1 = big_expression_using y2 *)
+
+Abort.
+
+End EqualityExamples.
+</code-context>
+<seg id="81" kind="comment">(* produces two subgoals:
+
+     big_expression_using x1 = big_expression_using x2
+
+     big_expression_using y1 = big_expression_using y2 *)</seg>
+<seg id="82" kind="h1">Some Convenient Shorthands</seg>
+<seg id="83" kind="p">This section of the tutorial introduces a few tactics that help make proof scripts shorter and more readable:</seg>
+<seg id="84" kind="p"><c1>unfolds</c1> (without argument) for unfolding the head definition,</seg>
+<seg id="85" kind="p"><c1>false</c1> for replacing the goal with <c2>False</c2>,</seg>
+<seg id="86" kind="p"><c1>gen</c1> as a shorthand for <c2>generalize dependent</c2>,</seg>
+<seg id="87" kind="p"><c1>admits</c1> for naming an admitted fact,</seg>
+<seg id="88" kind="p"><c1>admit_rewrite</c1> for rewriting using an admitted equality,</seg>
+<seg id="89" kind="p"><c1>admit_goal</c1> to set up a proof by induction by skipping the justification that some order decreases,</seg>
+<seg id="90" kind="p"><c1>sort</c1> for re-ordering the proof context by moving all propositions at the bottom.</seg>
+<seg id="91" kind="h2">The Tactic <c1>unfolds</c1></seg>
+<code-context>
+Module UnfoldsExample.
+
+  Import Hoare.
+</code-context>
+<seg id="92" kind="p">The tactic <c1>unfolds</c1> (without any argument) unfolds the head constant of the goal. This tactic saves the need to name the constant explicitly.</seg>
+<code-context>
+Lemma bexp_eval_true : ∀ b st,
+
+  beval st b = true →
+
+  (bassertion b) st.
+
+Proof.
+
+  intros b st Hbe. dup.
+
+  (* The old proof: *)
+
+  unfold bassertion. assumption.
+
+  (* The new proof: *)
+
+  unfolds. assumption.
+
+Qed.
+</code-context>
+<seg id="93" kind="p">Remark: contrary to the tactic <c1>hnf</c1>, which may unfold several constants, <c2>unfolds</c2> performs only a single step of unfolding.</seg>
+<seg id="94" kind="p">Remark: the tactic <c1>unfolds in H</c1> can be used to unfold the head definition of the hypothesis <c2>H</c2>.</seg>
+<code-context>
+End UnfoldsExample.
+</code-context>
+</chunk>

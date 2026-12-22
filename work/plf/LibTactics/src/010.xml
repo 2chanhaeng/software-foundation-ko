@@ -1,0 +1,549 @@
+<chunk chapter="plf/LibTactics" n="10" of="11">
+<seg id="317" kind="h1">Tactics to Prove Typeclass Instances</seg>
+<seg id="318" kind="p"><c1>typeclass</c1> is an automation tactic specialized for finding typeclass instances.</seg>
+<code-context>
+Tactic Notation "typeclass" :=
+
+  let go _ := eauto with typeclass_instances in
+
+  solve [ go tt | constructor; go tt ].
+</code-context>
+<seg id="319" kind="p"><c1>solve_typeclass</c1> is a simpler version of <c2>typeclass</c2>, to use in hint tactics for resolving instances</seg>
+<code-context>
+Tactic Notation "solve_typeclass" :=
+
+  solve [ eauto with typeclass_instances ].
+</code-context>
+<seg id="320" kind="h1">Tactics to Invoke Automation</seg>
+<seg id="321" kind="h2">Definitions for Parsing Compatibility</seg>
+<code-context>
+Tactic Notation "f_equal" :=
+
+  f_equal.
+
+Tactic Notation "constructor" :=
+
+  constructor.
+
+Tactic Notation "simple" :=
+
+  simpl.
+
+Tactic Notation "split" :=
+
+  split.
+
+Tactic Notation "right" :=
+
+  right.
+
+Tactic Notation "left" :=
+
+  left.
+</code-context>
+<seg id="322" kind="h2"><c1>hint</c1> to Add Hints Local to a Lemma</seg>
+<seg id="323" kind="p"><c1>hint E</c1> adds <c2>E</c2> as an hypothesis so that automation can use it. Syntax <c3>hint E1,..,EN</c3> is available</seg>
+<code-context>
+Tactic Notation "hint" constr(E) :=
+
+  let H := fresh "Hint" in lets H: E.
+
+Tactic Notation "hint" constr(E1) "," constr(E2) :=
+
+  hint E1; hint E2.
+
+Tactic Notation "hint" constr(E1) "," constr(E2) "," constr(E3) :=
+
+  hint E1; hint E2; hint(E3).
+
+Tactic Notation "hint" constr(E1) "," constr(E2) "," constr(E3) "," constr(E4) :=
+
+  hint E1; hint E2; hint(E3); hint(E4 ).
+</code-context>
+<seg id="324" kind="h2"><c1>jauto</c1>, a New Automation Tactic</seg>
+<seg id="325" kind="p"><c1>jauto</c1> is better at <c2>intuition eauto</c2> because it can open existentials from the context. In the same time, <c3>jauto</c3> can be faster than <c4>intuition eauto</c4> because it does not destruct disjunctions from the context. The strategy of <c5>jauto</c5> can be summarized as follows:</seg>
+<seg id="326" kind="p">open all the existentials and conjunctions from the context</seg>
+<seg id="327" kind="p">call esplit and split on the existentials and conjunctions in the goal</seg>
+<seg id="328" kind="p">call eauto.</seg>
+<code-context>
+Tactic Notation "jauto" :=
+
+  try solve [ jauto_set; eauto ].
+
+Tactic Notation "jauto_fast" :=
+
+  try solve [ auto | eauto | jauto ].
+</code-context>
+<seg id="329" kind="p"><c1>iauto</c1> is a shorthand for <c2>intuition eauto</c2></seg>
+<code-context>
+Tactic Notation "iauto" := try solve [intuition eauto].
+</code-context>
+<seg id="330" kind="h2">Definitions of Automation Tactics</seg>
+<seg id="331" kind="p">The two following tactics defined the default behaviour of "light automation" and "strong automation". These tactics may be redefined at any time using the syntax <c1>Ltac .. ::= ..</c1>.</seg>
+<seg id="332" kind="p"><c1>auto_tilde</c1> is the tactic which will be called each time a symbol <c2>¬</c2> is used after a tactic.</seg>
+<code-context>
+Ltac auto_tilde_default := auto.
+
+Ltac auto_tilde := auto_tilde_default.
+</code-context>
+<seg id="333" kind="p"><c1>auto_star</c1> is the tactic which will be called each time a symbol <c2>×</c2> is used after a tactic.</seg>
+<code-context>
+Ltac auto_star_default := try solve [ auto | eauto | intuition eauto ].
+
+  (* --todo: should be jauto *)
+
+Ltac auto_star := try solve [ jauto ]. (* SPECIAL VERSION FOR SF *)
+</code-context>
+<seg id="334" kind="comment">(* --todo: should be jauto *)</seg>
+<seg id="335" kind="comment">(* SPECIAL VERSION FOR SF *)</seg>
+<seg id="336" kind="p"><c1>autos¬</c1> is a notation for tactic <c2>auto_tilde</c2>. It may be followed by lemmas (or proofs terms) which auto will be able to use for solving the goal. <c3>autos</c3> is an alias for <c4>autos¬</c4></seg>
+<code-context>
+Tactic Notation "autos" :=
+
+  auto_tilde.
+
+Tactic Notation "autos" "~" :=
+
+  auto_tilde.
+
+Tactic Notation "autos" "~" constr(E1) :=
+
+  lets: E1; auto_tilde.
+
+Tactic Notation "autos" "~" constr(E1) constr(E2) :=
+
+  lets: E1; autos¬E2.
+
+Tactic Notation "autos" "~" constr(E1) constr(E2) constr(E3) :=
+
+  lets: E1; autos¬E2 E3.
+
+Tactic Notation "autos" "~" constr(E1) constr(E2) constr(E3) constr(E4) :=
+
+  lets: E1; autos¬E2 E3 E4.
+
+Tactic Notation "autos" "~" constr(E1) constr(E2) constr(E3) constr(E4)
+
+ constr(E5):=
+
+  lets: E1; autos¬E2 E3 E4 E5.
+
+(* New syntax using coma *)
+
+Tactic Notation "autos" :=
+
+  auto_tilde.
+
+Tactic Notation "autos" "~" :=
+
+  auto_tilde.
+
+Tactic Notation "autos" "~" constr(E1) :=
+
+  lets: E1; auto_tilde.
+
+Tactic Notation "autos" "~" constr(E1) "," constr(E2) :=
+
+  lets: E1; autos¬E2.
+
+Tactic Notation "autos" "~" constr(E1) "," constr(E2) "," constr(E3) :=
+
+  lets: E1; autos¬E2 E3.
+
+Tactic Notation "autos" "~" constr(E1) "," constr(E2) "," constr(E3) "," constr(E4) :=
+
+  lets: E1; autos¬E2 E3 E4.
+
+Tactic Notation "autos" "~" constr(E1) "," constr(E2) "," constr(E3) "," constr(E4) ","
+
+ constr(E5):=
+
+  lets: E1; autos¬E2 E3 E4 E5.
+</code-context>
+<seg id="337" kind="comment">(* New syntax using coma *)</seg>
+<seg id="338" kind="p"><c1>autos×</c1> is a notation for tactic <c2>auto_star</c2>. It may be followed by lemmas (or proofs terms) which auto will be able to use for solving the goal.</seg>
+<code-context>
+Tactic Notation "autos" "*" :=
+
+  auto_star.
+
+Tactic Notation "autos" "*" constr(E1) :=
+
+  lets: E1; auto_star.
+
+Tactic Notation "autos" "*" constr(E1) constr(E2) :=
+
+  lets: E1; autos× E2.
+
+Tactic Notation "autos" "*" constr(E1) constr(E2) constr(E3) :=
+
+  lets: E1; autos× E2 E3.
+
+Tactic Notation "autos" "*" constr(E1) constr(E2) constr(E3) constr(E4) :=
+
+  lets: E1; autos× E2 E3 E4.
+
+Tactic Notation "autos" "*" constr(E1) constr(E2) constr(E3) constr(E4)
+
+ constr(E5):=
+
+  lets: E1; autos× E2 E3 E4 E5.
+
+(* New syntax using coma *)
+
+Tactic Notation "autos" "*" :=
+
+  auto_star.
+
+Tactic Notation "autos" "*" constr(E1) :=
+
+  lets: E1; auto_star.
+
+Tactic Notation "autos" "*" constr(E1) "," constr(E2) :=
+
+  lets: E1; autos× E2.
+
+Tactic Notation "autos" "*" constr(E1) "," constr(E2) "," constr(E3) :=
+
+  lets: E1; autos× E2 E3.
+
+Tactic Notation "autos" "*" constr(E1) "," constr(E2) "," constr(E3) "," constr(E4) :=
+
+  lets: E1; autos× E2 E3 E4.
+
+Tactic Notation "autos" "*" constr(E1) "," constr(E2) "," constr(E3) "," constr(E4) ","
+
+ constr(E5):=
+
+  lets: E1; autos× E2 E3 E4 E5.
+</code-context>
+<seg id="339" kind="p"><c1>auto_false</c1> is a version of <c2>auto</c2> able to spot some contradictions. There is an ad-hoc support for goals in <c3>↔</c3>: split is called first. <c4>auto_false¬</c4> and <c5>auto_false×</c5> are also available.</seg>
+<code-context>
+Ltac auto_false_base cont :=
+
+  try solve [
+
+    intros_all; try match goal with ⊢ _ ↔ _ ⇒ split end;
+
+    solve [ cont tt | intros_all; false; cont tt ] ].
+
+Tactic Notation "auto_false" :=
+
+   auto_false_base ltac:(fun tt ⇒ auto).
+
+Tactic Notation "auto_false" "~" :=
+
+   auto_false_base ltac:(fun tt ⇒ auto_tilde).
+
+Tactic Notation "auto_false" "*" :=
+
+   auto_false_base ltac:(fun tt ⇒ auto_star).
+
+Tactic Notation "dauto" :=
+
+  dintuition eauto.
+</code-context>
+<seg id="340" kind="h2">Parsing for Light Automation</seg>
+<seg id="341" kind="p">Any tactic followed by the symbol <c1>¬</c1> will have <c2>auto_tilde</c2> called on all of its subgoals. Three exceptions:</seg>
+<seg id="342" kind="p"><c1>cuts</c1> and <c2>asserts</c2> only call <c3>auto</c3> on their first subgoal,</seg>
+<seg id="343" kind="p"><c1>apply¬</c1> relies on <c2>sapply</c2> rather than <c3>apply</c3>,</seg>
+<seg id="344" kind="p"><c1>tryfalse¬</c1> is defined as <c2>tryfalse by auto_tilde</c2>.</seg>
+<seg id="345" kind="p">Some builtin tactics are not defined using tactic notations and thus cannot be extended, e.g., <c1>simpl</c1> and <c2>unfold</c2>. For these, notation such as <c3>simpl¬</c3> will not be available.</seg>
+<code-context>
+Tactic Notation "equates" "~" constr(E) :=
+
+   equates E; auto_tilde.
+
+Tactic Notation "equates" "~" constr(n1) constr(n2) :=
+
+  equates n1 n2; auto_tilde.
+
+Tactic Notation "equates" "~" constr(n1) constr(n2) constr(n3) :=
+
+  equates n1 n2 n3; auto_tilde.
+
+Tactic Notation "equates" "~" constr(n1) constr(n2) constr(n3) constr(n4) :=
+
+  equates n1 n2 n3 n4; auto_tilde.
+
+Tactic Notation "applys_eq" "~" constr(H) :=
+
+  applys_eq H; auto_tilde.
+
+Tactic Notation "applys_eq" "~" constr(H) constr(E) :=
+
+  applys_eq H E; auto_tilde.
+
+Tactic Notation "applys_eq" "~" constr(H) constr(n1) constr(n2) :=
+
+  applys_eq H n1 n2; auto_tilde.
+
+Tactic Notation "applys_eq" "~" constr(H) constr(n1) constr(n2) constr(n3) :=
+
+  applys_eq H n1 n2 n3; auto_tilde.
+
+Tactic Notation "applys_eq" "~" constr(H) constr(n1) constr(n2) constr(n3) constr(n4) :=
+
+  applys_eq H n1 n2 n3 n4; auto_tilde.
+
+Tactic Notation "apply" "~" constr(H) :=
+
+  sapply H; auto_tilde.
+
+Tactic Notation "destruct" "~" constr(H) :=
+
+  destruct H; auto_tilde.
+
+Tactic Notation "destruct" "~" constr(H) "as" simple_intropattern(I) :=
+
+  destruct H as I; auto_tilde.
+
+Tactic Notation "f_equal" "~" :=
+
+  f_equal; auto_tilde.
+
+… (생략: 코드 13311자)
+</code-context>
+<seg id="346" kind="comment">(*todo?*)</seg>
+<seg id="347" kind="h2">Parsing for Strong Automation</seg>
+<seg id="348" kind="p">Any tactic followed by the symbol <c1>×</c1> will have <c2>auto×</c2> called on all of its subgoals. The exceptions to these rules are the same as for light automation.</seg>
+<seg id="349" kind="p">Exception: use <c1>subs×</c1> instead of <c2>subst×</c2> if you import the library <c3>Rocq.Classes.Equivalence</c3>.</seg>
+<code-context>
+Tactic Notation "equates" "*" constr(E) :=
+
+   equates E; auto_star.
+
+Tactic Notation "equates" "*" constr(n1) constr(n2) :=
+
+  equates n1 n2; auto_star.
+
+Tactic Notation "equates" "*" constr(n1) constr(n2) constr(n3) :=
+
+  equates n1 n2 n3; auto_star.
+
+Tactic Notation "equates" "*" constr(n1) constr(n2) constr(n3) constr(n4) :=
+
+  equates n1 n2 n3 n4; auto_star.
+
+Tactic Notation "applys_eq" "*" constr(H) :=
+
+  applys_eq H; auto_star.
+
+Tactic Notation "applys_eq" "*" constr(H) constr(E) :=
+
+  applys_eq H E; auto_star.
+
+Tactic Notation "applys_eq" "*" constr(H) constr(n1) constr(n2) :=
+
+  applys_eq H n1 n2; auto_star.
+
+Tactic Notation "applys_eq" "*" constr(H) constr(n1) constr(n2) constr(n3) :=
+
+  applys_eq H n1 n2 n3; auto_star.
+
+Tactic Notation "applys_eq" "*" constr(H) constr(n1) constr(n2) constr(n3) constr(n4) :=
+
+  applys_eq H n1 n2 n3 n4; auto_star.
+
+Tactic Notation "apply" "*" constr(H) :=
+
+  sapply H; auto_star.
+
+Tactic Notation "destruct" "*" constr(H) :=
+
+  destruct H; auto_star.
+
+Tactic Notation "destruct" "*" constr(H) "as" simple_intropattern(I) :=
+
+  destruct H as I; auto_star.
+
+Tactic Notation "f_equal" "*" :=
+
+  f_equal; auto_star.
+
+… (생략: 코드 13155자)
+</code-context>
+<seg id="350" kind="h1">Tactics to Sort Out the Proof Context</seg>
+<seg id="351" kind="h2">Hiding Hypotheses</seg>
+<code-context>
+(* Implementation *)
+
+Definition ltac_something (P:Type) (e:P) := e.
+
+Notation "'Something'" :=
+
+  (@ltac_something _ _).
+
+Lemma ltac_something_eq : ∀ (e:Type),
+
+  e = (@ltac_something _ e).
+
+Proof using. auto. Qed.
+
+Lemma ltac_something_hide : ∀ (e:Type),
+
+  e → (@ltac_something _ e).
+
+Proof using. auto. Qed.
+
+Lemma ltac_something_show : ∀ (e:Type),
+
+  (@ltac_something _ e) → e.
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="352" kind="comment">(* Implementation *)</seg>
+<seg id="353" kind="p"><c1>hide_def x</c1> and <c2>show_def x</c2> can be used to hide/show the body of the definition <c3>x</c3>.</seg>
+<code-context>
+Tactic Notation "hide_def" hyp(x) :=
+
+  let x' := constr:(x) in
+
+  let T := eval unfold x in x' in
+
+  change T with (@ltac_something _ T) in x.
+
+Tactic Notation "show_def" hyp(x) :=
+
+  let x' := constr:(x) in
+
+  let U := eval unfold x in x' in
+
+  match U with @ltac_something _ ?T ⇒
+
+    change U with T in x end.
+</code-context>
+<seg id="354" kind="p"><c1>show_def</c1> unfolds <c2>Something</c2> in the goal</seg>
+<code-context>
+Tactic Notation "show_def" :=
+
+  unfold ltac_something.
+
+Tactic Notation "show_def" "in" hyp(H) :=
+
+  unfold ltac_something in H.
+
+Tactic Notation "show_def" "in" "*" :=
+
+  unfold ltac_something in ×.
+</code-context>
+<seg id="355" kind="p"><c1>hide_defs</c1> and <c2>show_defs</c2> applies to all definitions</seg>
+<code-context>
+Tactic Notation "hide_defs" :=
+
+  repeat match goal with H := ?T ⊢ _ ⇒
+
+    match T with
+
+    | @ltac_something _ _ ⇒ fail 1
+
+    | _ ⇒ change T with (@ltac_something _ T) in H
+
+    end
+
+  end.
+
+Tactic Notation "show_defs" :=
+
+  repeat match goal with H := (@ltac_something _ ?T) ⊢ _ ⇒
+
+    change (@ltac_something _ T) with T in H end.
+</code-context>
+<seg id="356" kind="p"><c1>hide_hyp H</c1> replaces the type of <c2>H</c2> with the notation <c3>Something</c3> and <c4>show_hyp H</c4> reveals the type of the hypothesis. Note that the hidden type of <c5>H</c5> remains convertible the real type of <c6>H</c6>.</seg>
+<code-context>
+Tactic Notation "show_hyp" hyp(H) :=
+
+  apply ltac_something_show in H.
+
+Tactic Notation "hide_hyp" hyp(H) :=
+
+  apply ltac_something_hide in H.
+</code-context>
+<seg id="357" kind="p"><c1>hide_hyps</c1> and <c2>show_hyps</c2> can be used to hide/show all hypotheses of type <c3>Prop</c3>.</seg>
+<code-context>
+Tactic Notation "show_hyps" :=
+
+  repeat match goal with
+
+    H: @ltac_something _ _ ⊢ _ ⇒ show_hyp H end.
+
+Tactic Notation "hide_hyps" :=
+
+  repeat match goal with H: ?T ⊢ _ ⇒
+
+    match type of T with
+
+    | Prop ⇒
+
+      match T with
+
+      | @ltac_something _ _ ⇒ fail 2
+
+      | _ ⇒ hide_hyp H
+
+      end
+
+    | _ ⇒ fail 1
+
+    end
+
+  end.
+</code-context>
+<seg id="358" kind="p"><c1>hide H</c1> and <c2>show H</c2> automatically select between <c3>hide_hyp</c3> or <c4>hide_def</c4>, and <c5>show_hyp</c5> or <c6>show_def</c6>. Similarly <c7>hide_all</c7> and <c8>show_all</c8> apply to all.</seg>
+<code-context>
+Tactic Notation "hide" hyp(H) :=
+
+  first [hide_def H | hide_hyp H].
+
+Tactic Notation "show" hyp(H) :=
+
+  first [show_def H | show_hyp H].
+
+Tactic Notation "hide_all" :=
+
+  hide_hyps; hide_defs.
+
+Tactic Notation "show_all" :=
+
+  unfold ltac_something in ×.
+</code-context>
+<seg id="359" kind="p"><c1>hide_term E</c1> can be used to hide a term from the goal. <c2>show_term</c2> or <c3>show_term E</c3> can be used to reveal it. <c4>hide_term E in H</c4> can be used to specify an hypothesis.</seg>
+<code-context>
+Tactic Notation "hide_term" constr(E) :=
+
+  change E with (@ltac_something _ E).
+
+Tactic Notation "show_term" constr(E) :=
+
+  change (@ltac_something _ E) with E.
+
+Tactic Notation "show_term" :=
+
+  unfold ltac_something.
+
+Tactic Notation "hide_term" constr(E) "in" hyp(H) :=
+
+  change E with (@ltac_something _ E) in H.
+
+Tactic Notation "show_term" constr(E) "in" hyp(H) :=
+
+  change (@ltac_something _ E) with E in H.
+
+Tactic Notation "show_term" "in" hyp(H) :=
+
+  unfold ltac_something in H.
+</code-context>
+<seg id="360" kind="p"><c1>show_unfold R</c1> unfolds the definition of <c2>R</c2> and reveals the hidden definition of R. --todo:test, and implement using unfold simply</seg>
+<code-context>
+    (* --todo: change "unfolds" *)
+
+Tactic Notation "show_unfold" constr(R1) :=
+
+  unfold R1; show_def.
+
+Tactic Notation "show_unfold" constr(R1) "," constr(R2) :=
+
+  unfold R1, R2; show_def.
+</code-context>
+<seg id="361" kind="comment">(* --todo: change "unfolds" *)</seg>
+</chunk>

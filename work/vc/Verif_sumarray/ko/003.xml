@@ -1,0 +1,77 @@
+<seg id="62">Gprog와 Vprog 묶기</seg>
+<seg id="63">SEE ALSO: VC.pdf 9장(<i>Proof of the sumarray program</i>)</seg>
+<seg id="64">프로그램 전체의 정확성을 증명하려면 다음과 같이 합니다.</seg>
+<seg id="65">1. 함수 API 명세들을 <c1>Gprog</c1>에 모읍니다.</seg>
+<seg id="66">2. 각 함수가 자신의 API 명세를 만족함을 (<c1>semax_body</c1> 증명으로) 증명합니다.</seg>
+<seg id="67">3. <c1>semax_func</c1> 증명으로 모든 것을 하나로 묶습니다.</seg>
+<seg id="68">첫 번째 단계는 쉽습니다.</seg>
+<seg id="69">(* API 명세를 모두 한데 묶습니다. *)</seg>
+<seg id="70"><c1>Gprog</c1>에 들어 있는 것은 우리가 <c2>DECLARE</c2>로 만든 funspec들입니다. (여러 모듈로 이루어진 프로그램이라면 다른 곳에서 가져온 funspec도 포함할 것입니다.)</seg>
+<seg id="71">API 명세에는 <c1>Gprog</c1> 외에도 전역 변수의 타입 명세 리스트인 <c2>Vprog</c2>가 들어 있습니다. 이것은 위의 "상용구" 코드에서 <c3>mk_varspecs</c3> 택틱이 자동으로 계산해 둔 것입니다.</seg>
+<seg id="72">(*   = (_four, tarray tuint 4)  : varspecs *)</seg>
+<seg id="73">(*   = list (ident * type) *)</seg>
+<seg id="74">즉, <c1>Vprog</c1>는 C 언어의 각 전역 변수에 대해 그 이름과 C 언어 타입을 알려 줍니다.</seg>
+<seg id="75">sumarray 프로그램의 증명</seg>
+<seg id="76">이제 <c2>sumarray()</c2> 함수의 본문인 <c1>f_sumarray</c1>가 전역 문맥 <c4>(Vprog,Gprog)</c4>에서 <c3>sumarray_spec</c3>을 만족한다는 증명을 할 차례입니다.</seg>
+<seg id="77">여기서 <c1>f_sumarray</c1>는 <c2>clightgen</c2>이 파싱한 실제 함수 본문(C 코드의 AST)이며, <c3>sumarray.v</c3>에서 읽어 볼 수 있습니다. <c4>body_sumarray</c4>는 다음을 주장하는 것으로 읽을 수 있습니다. <c5>Vprog</c5>와 <c6>Gprog</c6>라는 문맥에서 함수 본문 <c7>f_sumarray</c7>는 자신의 명세 <c8>sumarray_spec</c8>을 만족한다. 문맥이 필요한 이유는 sumarray 함수가 전역 변수를 참조하거나(<c9>Vprog</c9>가 그 변수의 타입을 제공합니다) 전역 함수를 호출하는(<c10>Gprog</c10>가 그 함수의 API 명세를 제공합니다) 경우에 대비하기 위해서입니다.</seg>
+<seg id="78">이제 <c1>body_sumarray</c1>의 증명입니다.</seg>
+<seg id="79">이 내용을 정적인 문서로 읽고 있다면, 좋아하는 Rocq 개발 환경으로 옮겨 가는 것을 고려해 보세요. 그러면 이 장의 나머지 부분을 택틱 하나하나 단계별로 실행하면서 각 지점의 증명 상태를 살펴볼 수 있습니다.</seg>
+<seg id="80">start_function</seg>
+<seg id="81">SEE ALSO: VC.pdf 10장(<i>start_function</i>)</seg>
+<seg id="82">술어 <c1>semax_body</c1>는 함수 본문의 호어 삼중쌍 <c2>Delta ⊢ {Pre} c {Post}</c2>를 진술합니다. 여기서 <c3>Pre</c3>와 <c4>Post</c4>는 <c5>funspec</c5>에서 가져오고, <c6>c</c6>는 함수의 본문이며, 타입 문맥 <c7>Delta</c7>는 전역 타입 문맥 위에 함수의 매개변수 타입과 지역 변수 타입을 덧씌워 계산합니다.</seg>
+<seg id="83">이를 증명하기 위해 <c1>start_function</c1> 택틱으로 시작합니다. 이 택틱은 간단한 사전 정리 작업을 처리하고 증명해야 할 호어 삼중쌍을 드러내 줍니다.</seg>
+<seg id="84">(* semax_body 증명을 시작할 때는 항상 이렇게 합니다 *)</seg>
+<seg id="85">이제 줄 위에 보이는 가정 가운데 일부는 다음과 같습니다.</seg>
+<seg id="86"><c1>a, sh, contents, size</c1>: <c2>sumarray_spec</c2>의 WITH 절에서 바로 가져온 것입니다.</seg>
+<seg id="87"><c1>Delta_specs</c1>: Floyd의 증명 택틱이 전역 함수의 명세를 조회하는 문맥입니다.</seg>
+<seg id="88"><c1>Delta</c1>: Floyd가 지역 변수와 전역 변수의 타입을 조회하는 문맥입니다.</seg>
+<seg id="89"><c1>SH,H,H0</c1>: <c3>sumarray_spec</c3> 사전 조건의 <c2>PROP</c2> 절에서 그대로 가져온 것입니다.</seg>
+<seg id="90">줄 위에는 <i>약어</i>도 두 개 있는데, 바로 <c1>POSTCONDITION</c1>과 <c2>MORE_COMMANDS</c2>입니다. 이에 대해서는 아래에서 다룹니다.</seg>
+<seg id="91">순방향 기호 실행</seg>
+<seg id="92">SEE ALSO: VC.pdf 11장(<i>forward</i>).</seg>
+<seg id="93">우리는 순방향 기호 실행으로 호어 논리 증명을 합니다. 이 함수 본문의 시작 지점에서 증명 목표는 문 <c1>(i=0; ...more commands...)</c1>에 대한 호어 삼중쌍입니다. <c2>{P}(i=0;...more...){R}</c2>의 순방향 호어 논리 증명에서는 먼저 다음 순차 규칙을 적용할 수 있을 것입니다.</seg>
+<seg id="94">    {P}(i=0;){Q}  {Q}(...more...){R}
+    ---------------------------------
+    {P}(i=0;...more...){R}</seg>
+<seg id="95">단, 이는 적절한 단언 <c1>Q</c1>를 유도할 수 있다고 가정할 때의 이야기입니다. 여러 종류의 문(대입, return, break, continue)에 대해서는 <c3>forward</c3> 택틱이 <c2>Q</c2>를 자동으로 유도해 주는데, 이 택틱은 최강 사후 조건 방식의 증명 규칙을 적용합니다. 이제 <c4>forward</c4> 택틱을 적용해 봅시다.</seg>
+<seg id="96">현재 증명 목표의 사전 조건, 즉 <c1>semax</c1>의 두 번째 인자를 보세요. 이것은 <c2>PROP(...) LOCAL(...) SEP(...)</c2> 형태입니다. 이 사전 조건은 <c3>i=0;</c3>의 <i>사후 조건</i>이기도 합니다. 이것은 <c4>i=0;</c4>의 <i>사전 조건</i>과 거의 같지만 한 가지가 다릅니다. 이제 우리는 <c5>i</c5>가 <c6>0</c6>과 같다는 것을 알고 있으며, 이 사실은 <c7>LOCAL</c7> 부분에 <c8>temp _i (Vint (Int.repr 0))</c8>로 표현되어 있습니다.</seg>
+<seg id="97">(* : Z,   수학적 정수 0. *)</seg>
+<seg id="98">(* : int,   0을 나타내는 32비트 정수. *)</seg>
+<seg id="99">(* : val,   CompCert 값의 타입 *)</seg>
+<seg id="100">(* : localdef,  LOCAL 단언의 타입 *)</seg>
+<seg id="101">abbreviate, MORE_COMMANDS, POSTCONDITION</seg>
+<seg id="102">큰 함수를 따라 순방향 기호 실행(순방향 Floyd/호어 증명)을 할 때는 보통 증명의 하위 목표에 함수 본문 전체가 보이기를 원하지 않습니다. 그래서 시스템은 Rocq의 암묵적 인자라는 마법을 이용해 몇 가지를 약어로 줄여 줍니다.</seg>
+<seg id="103">(*   : forall A : Type, A -&gt; A *)</seg>
+<seg id="104">(*   Arguments A, x are implicit and maximally inserted  . . . *)</seg>
+<seg id="105">여기서 <c1>abbreviate</c1>는 그저 항등 함수인데, 인자 <i>두 개 모두</i> 암묵적임을 알 수 있습니다!</seg>
+<seg id="106">MORE_COMMANDS의 실제 내용을 살펴보려면 이렇게 하면 됩니다.</seg>
+<seg id="107">또는 다음과 같이 해도 됩니다.</seg>
+<seg id="108">마찬가지로 POSTCONDITION을 보려면 이렇게 하면 됩니다.</seg>
+<seg id="109">힌트</seg>
+<seg id="110">VST 증명 상태 어디에서든 <c1>hint</c1> 택틱은 증명을 진척시키는 데 도움이 될 제안을 (가능하다면) 출력합니다. 이 장의 사례 연구를 단계별로 실행하면서 아무 지점에나 <c2>hint</c2>를 넣어 무엇이라고 하는지 보세요.</seg>
+<seg id="111">그런 다음 힌트는 지우세요! (증명을 다시 실행하는 속도를 느리게 하니까요.)</seg>
+<seg id="112">여기서 힌트는 <c1>abbreviate_semax</c1>를 사용하라고 제안하는데, 이 택틱은 위에서 한 <c2>unfold abbreviate</c2>를 되돌립니다. 사실 이것은 선택 사항입니다. <c3>abbreviate_semax</c3>를 하지 않으면 다음 <c4>forward</c4> 택틱이 대신 해 줍니다.</seg>
+<seg id="113">이번에는 힌트가 'forward'를 시도해 보라고 제안합니다.</seg>
+<seg id="114">또 하나의 대입문을 forward로 지나가기</seg>
+<seg id="115"><c1>forward</c1> 택틱은 대입문, break, continue, return에 대해 동작합니다.</seg>
+<seg id="116">while 루프와 forward_while</seg>
+<seg id="117">SEE ALSO: VC.pdf 13장(<i>if, while, for</i>)과 14장(<i>while loops</i>).</seg>
+<seg id="118"><c1>while</c1> 루프를 따라 기호 실행을 하려면 <c2>forward_while</c2> 택틱을 사용합니다. 이때 루프 불변식을 제공해야 합니다.</seg>
+<seg id="119">루프 불변식은 단언이며, 거의 항상 <c1>EX...PROP(...)LOCAL(...)SEP(...)</c1>처럼 존재 양화사의 형태를 띱니다. 루프의 각 반복은 어떤 반복 변수(들)의 서로 다른 값으로 특징지어지는 상태를 가지며, <c2>EX</c2>가 그 값을 속박합니다.</seg>
+<seg id="120"><c1>forward_while</c1>은 하위 목표 네 개를 남깁니다. 여기서는 각각에 - 불릿을 붙여 구분합니다.</seg>
+<seg id="121">첫 번째 하위 목표는 현재 단언(사전 조건)이 루프 불변식을 함축함을 증명하는 것입니다.</seg>
+<seg id="122">분리 논리 함축 증명하기</seg>
+<seg id="123">SEE ALSO: VC.pdf 15장(<i>PROP LOCAL SEP</i>)과 16장(<i>Entailments</i>)</seg>
+<seg id="124">이 증명 목표는 <i>함축</i>(entailment) <c1>ENTAIL Delta, P |-- Q</c1>이며, "문맥 <c2>Delta</c2>에서 <c3>P</c3>를 만족하는 모든 상태는 <c4>Q</c4>도 만족한다"는 뜻입니다.</seg>
+<seg id="125">이 경우 함축의 오른쪽은 존재 양화되어 있습니다. 즉, (다른 것들과 더불어) <c2>temp _i (Vint (Int.repr i))</c2>를 만족하는, 다시 말해 C 변수 <c3>_i</c3>가 값 <c4>i</c4>를 담고 있게 하는 값 <c1>i</c1>가 존재한다고 말합니다. 그런데 함축의 왼쪽은 <c5>temp _i (Vint (Int.repr 0))</c5>, 즉 C 변수 <c6>_i</c6>가 0을 담고 있다고 말합니다.</seg>
+<seg id="126">이는 다음 상황과 비슷합니다.</seg>
+<seg id="127">이런 목표를 증명하려면 Rocq의 "exists" 택틱을 사용해 <c1>i</c1>에 해당하는 값을 제시합니다.</seg>
+<seg id="128">분리 논리 함축에서는 <c2>Exists</c2> 택틱으로 양화된 변수에 해당하는 값을 제시해 오른쪽의 <c1>EX</c1>를 증명할 수 있습니다.</seg>
+<seg id="129">(* |-- 오른쪽의 존재 양화를 인스턴스화합니다   *)</seg>
+<seg id="130">이제 오른쪽에서 <c1>i</c1>가 <c2>0</c2>으로 바뀌었음에 유의하세요.</seg>
+<seg id="131">함축을 증명할 때는 보통 <c1>entailer!</c1> 택틱을 사용해 함축을 최대한 단순화합니다. 많은 경우에는 이것만으로 함축이 완전히 증명되기도 합니다.</seg>
+<seg id="132">이 경우에는 완전히 해결되지만, 다른 경우에는 entailer!가 여러분이 증명해야 할 하위 목표를 남깁니다.</seg>
+<seg id="133">루프 조건식의 타입 검사</seg>
+<seg id="134"><c1>forward_while</c1>의 두 번째 하위 목표는 언제나 루프 조건식이 비정상 종료 없이 평가될 수 있음을 증명하는 것입니다. 즉, 조건식이 참조하는 모든 변수가 존재하고 초기화되어 있으며, 0으로 나누지 않는다는 것 등입니다.</seg>
+<seg id="135">우리는 이것을 "타입 검사 조건"이라고 부르며, 술어 <c1>tc_expr</c1>로 나타냅니다. 이 경우 실행되어야 하는 것은 while 루프 조건식 <c2>i&lt;n</c2>이므로, 함축의 오른쪽에 <c3>tc_expr Delta (! (_i &lt; _n))</c3>이 보입니다.</seg>
+<seg id="136">이런 <c1>tc_expr</c1> 목표는 <c2>entailer!</c2>로 자동으로 해결되는 경우가 아주 많습니다.</seg>

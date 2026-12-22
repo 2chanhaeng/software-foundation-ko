@@ -1,0 +1,135 @@
+<chunk chapter="slf/Records" n="4" of="4">
+<seg id="74" kind="h2">Implementation of Record Allocation with Initialization</seg>
+<seg id="75" kind="p">We now show the implementation of record initialization in the particular case of records with exactly 2 fields. Recall that <c1>val_new_hrecord_2 k1 k2</c1> denotes a Rocq value of type <c2>val</c2>, which may be applied in the grammar of terms to two arguments, <c3>x1</c3> and <c4>x2</c4>. The definition below shows an implementation for <c5>val_new_hrecord_2</c5>. In this definition, the expression in braces <c6>val_alloc_hrecord (k1::k2::nil)</c6> refers to a Rocq term, embedded in the syntax of program terms.</seg>
+<code-context>
+Definition val_new_hrecord_2 (k1:field) (k2:field) : val :=
+
+  &lt;{ fun 'x1 'x2 ⇒
+
+       let 'p = {val_alloc_hrecord (k1::k2::nil)} () in
+
+       'p`.k1 := 'x1;
+
+       'p`.k2 := 'x2;
+
+       'p }&gt;.
+</code-context>
+<seg id="76" kind="p">To improve readability, we introduce notation to allow writing, e.g., <c1>`{ head := x; tail := q }</c1> for the allocation and initialization of a list cell.</seg>
+<code-context>
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  (val_new_hrecord_2 k1 k2 v1 v2)
+
+  (in custom trm at level 65,
+
+   k1, k2 at level 0,
+
+   v1, v2 at level 65) : trm_scope_ext.
+</code-context>
+<seg id="77" kind="p">This operation is specified as follows.</seg>
+<code-context>
+Lemma triple_new_hrecord_2 : ∀ k1 k2 v1 v2,
+
+  k1 = 0%nat →
+
+  k2 = 1%nat →
+
+  triple &lt;{ `{ k1 := v1; k2 := v2 } }&gt;
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ k1 := v1 ; k2 := v2 }).
+
+Proof using.
+
+  introv → →. xwp. xapp triple_alloc_hrecord. { reflexivity. }
+
+  intros p. simpl.
+
+  xapp triple_set_field_hrecord. { reflexivity. }
+
+  xapp triple_set_field_hrecord. { reflexivity. }
+
+  xval. xsimpl*.
+
+Qed.
+
+End Realization.
+</code-context>
+<seg id="78" kind="p">This completes the verification of the implementation of record operations in terms of block allocation and pointer arithmetic. The generalization of <c1>val_new_hrecord_2</c1> to handle arbitrary arities involves more technical meta-programming, beyond the scope of this course.</seg>
+<seg id="79" kind="h2">Extending <c1>xapp</c1> to Support Record Access Operations</seg>
+<seg id="80" kind="p">This section generalizes the tactic <c1>xapp</c1> to enable it to automatically reason about read and write on records specified using <c2>hrecord</c2>. The lemma <c3>xapp_get_field_lemma</c3> reformulates the specification <c4>triple_get_field_hrecord</c4> in weakest-precondition form. Its statement takes the form: <c5>H ==&gt; \∃ kvs, (hrecord kvs p) \* (match ... with Some .. ⇒ ..)</c5>, where the <c6>match</c6> construct reflects the preconditions <c7>hfields_lookup k kvs = Some v</c7>.</seg>
+<code-context>
+Lemma xapp_get_field_lemma : ∀ H k p Q,
+
+  H ==&gt; \∃ kvs, (hrecord kvs p) \*
+
+     match hfields_lookup k kvs with
+
+     | None ⇒ \[False]
+
+     | Some v ⇒ ((fun r ⇒ \[r = v] \* hrecord kvs p) \−−∗ protect Q) end →
+
+  H ==&gt; wpgen_app (val_get_field k p) Q.
+
+Proof using.
+
+  introv N. xchange N. intros kvs. cases (hfields_lookup k kvs).
+
+  { unfold wpgen_app. xsimpl.
+
+    applys* triple_conseq_frame triple_get_field_hrecord.
+
+    { xsimpl. }
+
+    { xpull. intros r →. xchange (qwand_specialize v).
+
+      rewrite* hwand_hpure_l. } }
+
+  { xpull. }
+
+Qed.
+</code-context>
+<seg id="81" kind="p">Likewise, the lemma <c1>xapp_set_field_lemma</c1> reformulates the specification <c2>triple_set_field_hrecord</c2>. The assumption <c3>hfields_update k v kvs = Some ks'</c3> is also captured by a pattern matching.</seg>
+<code-context>
+Lemma xapp_set_field_lemma : ∀ H k p v Q,
+
+  H ==&gt; \∃ kvs, (hrecord kvs p) \*
+
+     match hfields_update k v kvs with
+
+     | None ⇒ \[False]
+
+     | Some kvs' ⇒ ((fun _ ⇒ hrecord kvs' p) \−−∗ protect Q) end →
+
+  H ==&gt; wpgen_app (val_set_field k p v) Q.
+
+Proof using.
+
+  introv N. xchange N. intros kvs. cases (hfields_update k v kvs).
+
+  { unfold wpgen_app. xsimpl.
+
+    applys* triple_conseq_frame triple_set_field_hrecord.
+
+    { xsimpl. }
+
+    { xpull. intros r. xchange (qwand_specialize r). } }
+
+  { xpull. }
+
+Qed.
+</code-context>
+<seg id="82" kind="p">The hook <c1>xapp_nosubst_for_records</c1>, invoked by <c2>xapp</c2>, is then implemented by exploiting the two lemmas above, in conjunction with <c3>xsimpl</c3>.</seg>
+<code-context>
+Ltac xapp_nosubst_for_records tt ::=
+
+  first [ applys xapp_set_field_lemma; xsimpl; simpl; xapp_simpl
+
+        | applys xapp_get_field_lemma; xsimpl; simpl; xapp_simpl ].
+</code-context>
+<seg id="83" kind="p">The above definition is the one used in <c1>LibSepReference</c1>. It was put to practice in the chapters <c2>Basic</c2> and <c3>Repr</c3>.</seg>
+<code-context>
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

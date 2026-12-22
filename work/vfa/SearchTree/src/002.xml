@@ -1,0 +1,339 @@
+<chunk chapter="vfa/SearchTree" n="2" of="4">
+<seg id="50" kind="h1">BSTs vs. Higher-order Functions (Optional)</seg>
+<seg id="51" kind="p">The three theorems we just proved for <c1>lookup</c1> should seem familiar: we proved equivalent theorems in <c2>Maps</c2> for maps defined as higher-order functions.</seg>
+<seg id="52" kind="p"><c1>lookup_empty</c1> and <c2>t_apply_empty</c2> both state that the empty map binds all keys to the default value.</seg>
+<code-context>
+Check lookup_empty : ∀ (V : Type) (d : V) (k : key),
+
+    lookup d k empty_tree = d.
+
+Check t_apply_empty : ∀ (V : Type) (k : key) (d : V),
+
+    t_empty d k = d.
+</code-context>
+<seg id="53" kind="p"><c1>lookup_insert_eq</c1> and <c2>t_update_eq</c2> both state that updating a map then looking for the updated key produces the updated value.</seg>
+<code-context>
+Check lookup_insert_eq : ∀ (V : Type) (t : tree V) (d : V) (k : key) (v : V),
+
+    lookup d k (insert k v t) = v.
+
+Check t_update_eq : ∀ (V : Type) (m : total_map V) (k : key) (v : V),
+
+    (t_update m k v) k = v.
+</code-context>
+<seg id="54" kind="p"><c1>lookup_insert_neq</c1> and <c2>t_update_neq</c2> both state that updating a map then looking for a different key produces the same value as the original map.</seg>
+<code-context>
+Check lookup_insert_neq :
+
+  ∀ (V : Type) (t : tree V) (d : V) (k k' : key) (v : V),
+
+    k ≠ k' → lookup d k' (insert k v t) = lookup d k' t.
+
+Check t_update_neq : ∀ (V : Type) (v : V) (k k' : key) (m : total_map V),
+
+    k ≠ k' → (t_update m k v) k' = m k'.
+</code-context>
+<seg id="55" kind="p">In <c1>Maps</c1>, we also proved three other theorems about the behavior of functional maps on various combinations of updates and lookups:</seg>
+<code-context>
+Check t_update_shadow : ∀ (V : Type) (m : total_map V) (v1 v2 : V) (k : key),
+
+    t_update (t_update m k v1) k v2 = t_update m k v2.
+
+Check t_update_same : ∀ (V : Type) (k : key) (m : total_map V),
+
+    t_update m k (m k) = m.
+
+Check t_update_permute :
+
+  ∀ (V : Type) (v1 v2 : V) (k1 k2 : key) (m : total_map V),
+
+    k2 ≠ k1 →
+
+    t_update (t_update m k2 v2) k1 v1 = t_update (t_update m k1 v1) k2 v2.
+</code-context>
+<seg id="56" kind="p">Let's prove analogues to these three theorems for search trees.</seg>
+<seg id="57" kind="p">Hint: you do not need to unfold the definitions of <c1>empty_tree</c1>, <c2>insert</c2>, or <c3>lookup</c3>. Instead, use <c4>lookup_insert_eq</c4> and <c5>lookup_insert_neq</c5>.</seg>
+<code-context>
+Lemma lookup_insert_shadow :
+
+  ∀ (V : Type) (t : tree V) (v v' d: V) (k k' : key),
+
+    lookup d k' (insert k v (insert k v' t)) = lookup d k' (insert k v t).
+
+Proof.
+
+  intros. bdestruct (k =? k').
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma lookup_insert_same :
+
+  ∀ (V : Type) (k k' : key) (d : V) (t : tree V),
+
+    lookup d k' (insert k (lookup d k t) t) = lookup d k' t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma lookup_insert_permute :
+
+  ∀ (V : Type) (v1 v2 d : V) (k1 k2 k': key) (t : tree V),
+
+    k1 ≠ k2 →
+
+    lookup d k' (insert k1 v1 (insert k2 v2 t))
+
+    = lookup d k' (insert k2 v2 (insert k1 v1 t)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="61" kind="p">Our ability to prove these lemmas without reference to the underlying tree implementation demonstrates they hold for any map implementation that satisfies the three basic equations.</seg>
+<seg id="62" kind="p">Each of these lemmas just proved was phrased as an equality between the results of looking up an arbitrary key <c1>k'</c1> in two maps. But the lemmas for the function-based maps were phrased as direct equalities between the maps themselves.</seg>
+<seg id="63" kind="p">Could we state the tree lemmas with direct equalities? For <c1>insert_shadow</c1>, the answer is yes:</seg>
+<code-context>
+Lemma insert_shadow_equality : ∀ (V : Type) (t : tree V) (k : key) (v v' : V),
+
+    insert k v (insert k v' t) = insert k v t.
+
+Proof.
+
+  induction t; intros; bdall.
+
+  - rewrite IHt1; auto.
+
+  - rewrite IHt2; auto.
+
+Qed.
+</code-context>
+<seg id="64" kind="p">But the other two direct equalities on BSTs do not necessarily hold.</seg>
+<seg id="66" kind="p">Prove that the other equalities do not hold. Hint: find a counterexample first on paper, then use the <c1>∃</c1> tactic to instantiate the theorem on your counterexample. The simpler your counterexample, the simpler the rest of the proof will be.</seg>
+<code-context>
+Lemma insert_same_equality_breaks :
+
+  ∃ (V : Type) (d : V) (t : tree V) (k : key),
+
+      insert k (lookup d k t) t ≠ t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Lemma insert_permute_equality_breaks :
+
+  ∃ (V : Type) (v1 v2 : V) (k1 k2 : key) (t : tree V),
+
+    k1 ≠ k2 ∧ insert k1 v1 (insert k2 v2 t) ≠ insert k2 v2 (insert k1 v1 t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="67" kind="h1">Converting a BST to a List</seg>
+<seg id="68" kind="p">Let's add a new operation to our BST: converting it to an <i>association list</i> that contains the key--value bindings from the tree stored as pairs. If that list is sorted by the keys, then any two trees that represent the same map would be converted to the same list. Here's a function that does so with an in-order traversal of the tree:</seg>
+<code-context>
+Fixpoint elements {V : Type} (t : tree V) : list (key × V) :=
+
+  match t with
+
+  | E ⇒ []
+
+  | T l k v r ⇒ elements l ++ [(k, v)] ++ elements r
+
+  end.
+
+Example elements_ex :
+
+    elements ex_tree = [(2, "two"); (4, "four"); (5, "five")]%string.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="69" kind="p">Here are three desirable properties for <c1>elements</c1>:</seg>
+<seg id="70" kind="p">1. The list has the same bindings as the tree.</seg>
+<seg id="71" kind="p">2. The list is sorted by keys.</seg>
+<seg id="72" kind="p">3. The list contains no duplicate keys.</seg>
+<seg id="73" kind="p">Let's formally specify and verify them.</seg>
+<seg id="74" kind="h2">Part 1: Same Bindings</seg>
+<seg id="75" kind="p">We want to show that a binding is in <c1>elements t</c1> iff it's in <c2>t</c2>. We'll prove the two directions of that bi-implication separately:</seg>
+<seg id="76" kind="p"><c1>elements</c1> is <i>complete</i>: if a binding is in <c2>t</c2> then it's in <c3>elements t</c3>.</seg>
+<seg id="77" kind="p"><c1>elements</c1> is <i>correct</i>: if a binding is in <c2>elements t</c2> then it's in <c3>t</c3>.</seg>
+<seg id="78" kind="p">Getting the specification of completeness right is a little tricky. It's tempting to start off with something too simple like this:</seg>
+<code-context>
+Definition elements_complete_broken_spec :=
+
+  ∀ (V : Type) (k : key) (v d : V) (t : tree V),
+
+    BST t →
+
+    lookup d k t = v →
+
+    In (k, v) (elements t).
+</code-context>
+<seg id="79" kind="p">The problem with that specification is how it handles the default element <c1>d</c1>: the specification would incorrectly require <c2>elements t</c2> to contain a binding <c3>(k, d)</c3> for all keys <c4>k</c4> unbound in <c5>t</c5>. That would force <c6>elements t</c6> to be infinitely long, since it would have to contain a binding for every natural number. We can observe this problem right away if we begin the proof:</seg>
+<code-context>
+Theorem elements_complete_broken : elements_complete_broken_spec.
+
+Proof.
+
+  unfold elements_complete_broken_spec. intros. induction t.
+
+  - (* t = E *) simpl.
+</code-context>
+<seg id="80" kind="p">We have nothing to work with, since <c1>elements E</c1> is <c2>[]</c2>.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="81" kind="p">The solution is to check first to see whether <c1>k</c1> is bound in <c2>t</c2>. Only bound keys need be in the list of elements:</seg>
+<code-context>
+Definition elements_complete_spec :=
+
+  ∀ (V : Type) (k : key) (v d : V) (t : tree V),
+
+    bound k t = true →
+
+    lookup d k t = v →
+
+    In (k, v) (elements t).
+</code-context>
+<seg id="83" kind="p">Prove that <c1>elements</c1> is complete. Proceed by induction on <c2>t</c2>.</seg>
+<code-context>
+Theorem elements_complete : elements_complete_spec.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="84" kind="p">The specification for correctness likewise mentions that the key must be bound:</seg>
+<code-context>
+Definition elements_correct_spec :=
+
+  ∀ (V : Type) (k : key) (v d : V) (t : tree V),
+
+    BST t →
+
+    In (k, v) (elements t) →
+
+    bound k t = true ∧ lookup d k t = v.
+</code-context>
+<seg id="85" kind="p">Proving correctness requires more work than completeness.</seg>
+<seg id="86" kind="p"><c1>BST</c1> uses <c2>ForallT</c2> to say that all nodes in the left/right subtree have smaller/greater keys than the root. We need to relate <c3>ForallT</c3>, which expresses that all nodes satisfy a property, to <c4>Forall</c4>, which expresses that all list elements satisfy a property.</seg>
+<seg id="87" kind="p">The standard library contains a helpful lemma about <c1>Forall</c1>:</seg>
+<code-context>
+Check Forall_app.
+</code-context>
+<seg id="89" kind="p">Prove that if a property <c1>P</c1> holds of every node in a tree <c2>t</c2>, then that property holds of every pair in <c3>elements t</c3>. Proceed by induction on <c4>t</c4>.</seg>
+<seg id="90" kind="p">There is a little mismatch between the type of <c1>P</c1> in <c2>ForallT</c2> and the type of the property accepted by <c3>Forall</c3>, so we have to <i>uncurry</i> <c4>P</c4> when we pass it to <c5>Forall</c5>. (See <c6>Poly</c6> for more about uncurrying.) The single quote used below is the Coq syntax for doing a pattern match in the function arguments.</seg>
+<code-context>
+Definition uncurry {X Y Z : Type} (f : X → Y → Z) '(a, b) :=
+
+  f a b.
+
+Hint Transparent uncurry : core.
+
+Lemma elements_preserves_forall : ∀ (V : Type) (P : key → V → Prop) (t : tree V),
+
+    ForallT P t →
+
+    Forall (uncurry P) (elements t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="92" kind="p">Prove that if all the keys in <c1>t</c1> are in a relation <c2>R</c2> with a distinguished key <c3>k'</c3>, then any key <c4>k</c4> in <c5>elements t</c5> is also related by <c6>R</c6> to <c7>k'</c7>. For example, <c8>R</c8> could be <c9>&lt;</c9>, in which case the lemma says that if all the keys in <c10>t</c10> are less than <c11>k'</c11>, then all the keys in <c12>elements t</c12> are also less than <c13>k'</c13>.</seg>
+<seg id="93" kind="p">Hint: you don't need induction. Immediately look for a way to use <c1>elements_preserves_forall</c1> and library theorem <c2>Forall_forall</c2>.</seg>
+<code-context>
+Lemma elements_preserves_relation :
+
+  ∀ (V : Type) (k k' : key) (v : V) (t : tree V) (R : key → key → Prop),
+
+    ForallT (fun y _ ⇒ R y k') t
+
+    → In (k, v) (elements t)
+
+    → R k k'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="95" kind="p">Prove that <c1>elements</c1> is correct. Proceed by induction on the evidence that <c2>t</c2> is a BST.</seg>
+<code-context>
+Theorem elements_correct : elements_correct_spec.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="96" kind="p">The inverses of completeness and correctness also should hold:</seg>
+<seg id="97" kind="p">inverse completeness: if a binding is not in <c1>t</c1> then it's not in <c2>elements t</c2>.</seg>
+<seg id="98" kind="p">inverse correctness: if a binding is not in <c1>elements t</c1> then it's not in <c2>t</c2>.</seg>
+<code-context>
+(* Let's prove that they do. *)
+</code-context>
+<seg id="99" kind="comment">(* Let's prove that they do. *)</seg>
+<seg id="101" kind="p">This inverse doesn't require induction. Look for a way to use <c1>elements_correct</c1> to quickly prove the result.</seg>
+<code-context>
+Theorem elements_complete_inverse :
+
+  ∀ (V : Type) (k : key) (v : V) (t : tree V),
+
+    BST t →
+
+    bound k t = false →
+
+    ¬ In (k, v) (elements t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="103" kind="p">Prove the inverse. First, prove this helper lemma by induction on <c1>t</c1>.</seg>
+<code-context>
+Lemma bound_value : ∀ (V : Type) (k : key) (t : tree V),
+
+    bound k t = true → ∃ v, ∀ d, lookup d k t = v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="104" kind="p">Prove the main result. You don't need induction.</seg>
+<code-context>
+Theorem elements_correct_inverse :
+
+  ∀ (V : Type) (k : key) (t : tree V),
+
+    (∀ v, ¬ In (k, v) (elements t)) →
+
+    bound k t = false.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

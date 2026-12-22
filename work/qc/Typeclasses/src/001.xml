@@ -1,0 +1,191 @@
+<chunk chapter="qc/Typeclasses" n="1" of="7">
+<seg id="1" kind="subtitle">A Tutorial on Typeclasses in Rocq</seg>
+<seg id="2" kind="p">In real-world programming, it is often necessary to convert various kinds of data structures into strings so that they can be printed out, written to files, marshalled for sending over the network, or whatever. This can be accomplished by writing string converters for each basic type</seg>
+<seg id="3" kind="p">etc.</seg>
+<seg id="4" kind="p">plus combinators for structured types like <c1>list</c1> and pairs</seg>
+<seg id="5" kind="p">that take string converters for their element types as arguments. Once we've done this, we can build string converters for more complex structured types by assembling them from these pieces:</seg>
+<seg id="6" kind="p">While this idiom gets the job done, it feels a bit clunky in at least two ways. First, it demands that we give names to all these string converters (which must later be remembered!) whereas it seems the names could really just be generated in a uniform way from the types involved. Moreover, the definitions of converters like <c1>showListOfPairsOfNats</c1> are always derived in a quite mechanical way from their types, together with a small collection of primitive converters and converter combinators.</seg>
+<seg id="7" kind="p">The designers of Haskell addressed this clunkiness through <i>typeclasses</i>, a mechanism by which the typechecker is instructed to automatically construct "type-driven" functions <c1>[Wadler and Blott 1989]</c1>. (Readers not already familiar with typeclasses should note that, although the word sounds a bit like "classes" from object-oriented programming, this apparent connection is rather misleading. A better analogy is actually with <i>interfaces</i> from languages like Java. But best of all is to set aside object-oriented preconceptions and try to approach typeclasses with an empty mind!)</seg>
+<seg id="8" kind="p">Many other modern language designs have followed Haskell's lead, and Rocq is no exception. However, because Rocq's type system is so much richer than that of Haskell, and because typeclasses in Rocq are used to automatically construct not only programs but also proofs, Rocq's presentation of typeclasses is quite a bit less "transparent": to use typeclasses effectively, one must have a fairly detailed understanding of how they are implemented. Rocq typeclasses are a power tool: they can make complex developments much more elegant and easy to manage when used properly, and they can cause a great deal of trouble when things go wrong!</seg>
+<seg id="9" kind="p">This tutorial introduces the core features of Rocq's typeclasses, explains how they are implemented, surveys some useful typeclasses that can be found in Rocq's standard library and other contributed libraries, and collects some advice about the pragmatics of using typeclasses.</seg>
+<seg id="10" kind="h1">Basics</seg>
+<seg id="11" kind="h2">Classes and Instances</seg>
+<seg id="12" kind="p">To automate converting various kinds of data into strings, we begin by defining a typeclass called <c1>Show</c1>.</seg>
+<code-context>
+Class Show A : Type :=
+
+  {
+
+    show : A → string
+
+  }.
+</code-context>
+<seg id="13" kind="p">The <c1>Show</c1> typeclass can be thought of as "classifying" types whose values can be converted to strings -- that is, types <c2>A</c2> such that we can define a function <c3>show</c3> of type <c4>A → string</c4>.</seg>
+<seg id="14" kind="p">We can declare that <c1>bool</c1> is such a type by giving an <c2>Instance</c2> declaration that witnesses this function:</seg>
+<code-context>
+#[export] Instance showBool : Show bool :=
+
+  {
+
+    show := fun b:bool ⇒ if b then "true" else "false"
+
+  }.
+</code-context>
+<seg id="15" kind="p">Here, the <c1>export</c1> pragma instructs Rocq to export this instance whenever this module is loaded. Other options are <c2>local</c2> (which never exports the instance), and <c3>global</c3> (which always does).</seg>
+<code-context>
+Compute (show true).
+</code-context>
+<seg id="16" kind="p">Other types can similarly be equipped with <c1>Show</c1> instances -- including, of course, new types that we define.</seg>
+<code-context>
+Inductive primary := Red | Green | Blue.
+
+#[export] Instance showPrimary : Show primary :=
+
+  {
+
+    show :=
+
+      fun c:primary ⇒
+
+        match c with
+
+        | Red ⇒ "Red"
+
+        | Green ⇒ "Green"
+
+        | Blue ⇒ "Blue"
+
+        end
+
+  }.
+
+Compute (show Green).
+</code-context>
+<seg id="17" kind="p">The <c1>show</c1> function is sometimes said to be <i>overloaded</i>, since it can be applied to arguments of many types, with potentially radically different behavior depending on the type of its argument.</seg>
+<seg id="18" kind="p">Converting natural numbers to strings is conceptually similar, though it requires a tiny bit of programming:</seg>
+<code-context>
+Fixpoint string_of_nat_aux (time n : nat) (acc : string) : string :=
+
+  let d := match n mod 10 with
+
+           | 0 ⇒ "0" | 1 ⇒ "1" | 2 ⇒ "2" | 3 ⇒ "3" | 4 ⇒ "4" | 5 ⇒ "5"
+
+           | 6 ⇒ "6" | 7 ⇒ "7" | 8 ⇒ "8" | _ ⇒ "9"
+
+           end in
+
+  let acc' := d ++ acc in
+
+  match time with
+
+    | 0 ⇒ acc'
+
+    | S time' ⇒
+
+      match n / 10 with
+
+        | 0 ⇒ acc'
+
+        | n' ⇒ string_of_nat_aux time' n' acc'
+
+      end
+
+  end.
+
+Definition string_of_nat (n : nat) : string :=
+
+  string_of_nat_aux n n "".
+
+#[export] Instance showNat : Show nat :=
+
+  {
+
+    show := string_of_nat
+
+  }.
+
+Compute (show 42).
+</code-context>
+<seg id="20" kind="p">Write a <c1>Show</c1> instance for pairs of a nat and a bool.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="22" kind="p">Next, we can define functions that use the overloaded function <c1>show</c1> like this:</seg>
+<code-context>
+Definition showOne {A : Type} `{Show A} (a : A) : string :=
+
+  "The value is " ++ show a.
+
+Compute (showOne true).
+
+Compute (showOne 42).
+</code-context>
+<seg id="23" kind="p">The parameter <c1>`{Show A}</c1> is a <i>class constraint</i>, which states that the function <c2>showOne</c2> is expected to be applied only to types <c3>A</c3> that belong to the <c4>Show</c4> class.</seg>
+<seg id="24" kind="p">Concretely, this constraint should be thought of as an extra parameter to <c1>showOne</c1> supplying <i>evidence</i> that <c2>A</c2> is an instance of <c3>Show</c3> -- i.e., it is essentially just a <c4>show</c4> function for <c5>A</c5>, which is implicitly invoked by the expression <c6>show a</c6>.</seg>
+<seg id="25" kind="p">More interestingly, a single function can come with multiple class constraints:</seg>
+<code-context>
+Definition showTwo {A B : Type}
+
+           `{Show A} `{Show B} (a : A) (b : B) : string :=
+
+  "First is " ++ show a ++ " and second is " ++ show b.
+
+Compute (showTwo true 42).
+
+Compute (showTwo Red Green).
+</code-context>
+<seg id="26" kind="p">In the body of <c1>showTwo</c1>, the type of the argument to each instance of <c2>show</c2> determines which of the implicitly supplied show functions (for <c3>A</c3> or <c4>B</c4>) gets invoked.</seg>
+<seg id="28" kind="p">What happens if we forget the class constraints in the definitions of <c1>showOne</c1> or <c2>showTwo</c2>? Try deleting them and see what happens. <c3>☐</c3></seg>
+<seg id="29" kind="p">Of course, <c1>Show</c1> is not the only interesting typeclass. There are many other situations where it is useful to be able to choose (and construct) specific functions depending on the type of an argument that is supplied to a generic function like <c2>show</c2>. Another typical example is equality checkers.</seg>
+<seg id="30" kind="p">Here is another basic example of typeclasses: a class <c1>Eq</c1> describing types with a (boolean) test for equality.</seg>
+<code-context>
+Class Eq A :=
+
+  {
+
+    eqb: A → A → bool;
+
+  }.
+
+Notation "x =? y" := (eqb x y) (at level 70).
+</code-context>
+<seg id="31" kind="p">And here are some basic instances:</seg>
+<code-context>
+#[export] Instance eqBool : Eq bool :=
+
+  {
+
+    eqb := fun (b c : bool) ⇒
+
+       match b, c with
+
+         | true, true ⇒ true
+
+         | true, false ⇒ false
+
+         | false, true ⇒ false
+
+         | false, false ⇒ true
+
+       end
+
+  }.
+
+#[export] Instance eqNat : Eq nat :=
+
+  {
+
+    eqb := Nat.eqb
+
+  }.
+</code-context>
+<seg id="32" kind="p">One possible confusion should be addressed here: Why should we need to define a typeclass for boolean equality when Rocq's <i>propositional</i> equality (<c1>x = y</c1>) is completely generic? The answer is that, while it makes sense to <i>claim</i> that two values <c2>x</c2> and <c3>y</c3> are equal no matter what their type is, it is not possible to write a decidable equality <i>checker</i> for arbitrary types. In particular, equality at types like <c4>nat→nat</c4> is undecidable.</seg>
+<seg id="34" kind="p">There are some function types, like <c1>bool→bool</c1>, for which checking equality makes perfect sense. Write an <c2>Eq</c2> instance for this type.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

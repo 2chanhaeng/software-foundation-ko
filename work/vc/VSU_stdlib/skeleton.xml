@@ -1,0 +1,118 @@
+<main>
+
+<h1 class="libtitle">VSU_stdlib<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="code">
+
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.VSU.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.stdlib.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.Spec_stdlib.<br /><hr class="doublespaceincode" />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">CompSpecs</span> : <span class="r">compspecs</span>. <span class="v">make_compspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Axiom</span> M: <span class="r">MallocFreeAPD</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Axiom</span> make_mem_mgr: <span class="k">∀</span> gv, <span class="d">emp</span> <span class="nowrap">|--</span> <span class="d">mem_mgr</span> M <span class="v">gv</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="5"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Axiom</span> body_malloc:<br />
+ <span class="k">∀</span> {Espec: <span class="r">OracleKind</span>} {cs: <span class="r">compspecs</span>} ,<br />
+   <span class="d">VST.floyd.library.body_lemma_of_funspec</span> <span class="c">EF_malloc</span> (<span class="d">snd</span> (<span class="d">malloc_spec_sz</span> M)).<br /><hr class="doublespaceincode" />
+<span class="k">Axiom</span> body_free:<br />
+ <span class="k">∀</span> {Espec: <span class="r">OracleKind</span>} {cs: <span class="r">compspecs</span>} ,<br />
+   <span class="d">VST.floyd.library.body_lemma_of_funspec</span> <span class="c">EF_free</span> (<span class="d">snd</span> (<span class="d">free_spec_sz</span> M)).<br /><hr class="doublespaceincode" />
+<span class="k">Axiom</span> body_exit:<br />
+ <span class="k">∀</span> {Espec: <span class="r">OracleKind</span>},<br />
+  <span class="d">VST.floyd.library.body_lemma_of_funspec</span><br />
+    (<span class="c">EF_external</span> "exit" (<span class="c">mksignature</span> (<span class="c">Xint</span> :: <span class="c">nil</span>) <span class="c">Xvoid</span> <span class="d">cc_default</span>))<br />
+    (<span class="d">snd</span> (<span class="d">exit_spec</span>)).<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab200"><sfseg n="6"></sfseg></h2><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> <span class="d">placeholder_spec</span> :=<br />
+  <span class="comment"><sfseg n="8"></sfseg></span><br />
+    (<span class="d">_placeholder</span>, <span class="d">vacuous_funspec</span> (<span class="c">Internal</span> <span class="d">f_placeholder</span>)).<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab201"><sfseg n="9"></sfseg></h2><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+
+  <span class="k">Definition</span> <span class="d">MF_ASI</span>: <span class="d">funspecs</span> := <span class="d">MallocFreeASI</span> M.<br />
+  <span class="k">Definition</span> <span class="d">MF_imported_specs</span>:<span class="d">funspecs</span> :=  <span class="c">nil</span>.<br />
+  <span class="k">Definition</span> <span class="d">MF_internal_specs</span>: <span class="d">funspecs</span> := <span class="d">placeholder_spec</span>::<span class="d">MF_ASI</span>.<br />
+  <span class="k">Definition</span> <span class="d">MF_globals</span>: <span class="d">globals</span> → <span class="d">mpred</span>:= <span class="d">Spec_stdlib.mem_mgr</span> M.<br />
+  <span class="k">Definition</span> <span class="d">MFVprog</span> : <span class="d">varspecs</span>. <span class="v">mk_varspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+  <span class="k">Definition</span> <span class="d">MFGprog</span>: <span class="d">funspecs</span> := <span class="d">MF_imported_specs</span> ++ <span class="d">MF_internal_specs</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab202"><sfseg n="11"></sfseg></h1><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">semax_func_cons_malloc_aux</span> {cs: <span class="r">compspecs</span>} (gv: <span class="d">globals</span>)<br />
+         (gx : <span class="d">genviron</span>) (ret : <span class="t">option</span> <span class="t">val</span>) n:<br />
+ (EX x : <span class="t">val</span>,<br />
+  (PROP ( )<br />
+   RETURN (<span class="v">x</span>) SEP (<span class="d">mem_mgr</span> M <span class="v">gv</span>;<br />
+             <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">x</span> <span class="d">nullval</span><br />
+             <span class="k">then</span> <span class="d">emp</span><br />
+             <span class="k">else</span> <span class="d">malloc_token_sz</span> M <span class="d">Ews</span> <span class="v">n</span> <span class="v">x</span> × <span class="d">memory_block</span> <span class="d">Ews</span> <span class="v">n</span> <span class="v">x</span>))<br />
+    (make_ext_rval gx (rettype_of_type (tptr tvoid)) ret)) &amp;&amp;<br />
+  !! <span class="d">Builtins0.val_opt_has_rettype</span> <span class="v">ret</span><br />
+     (<span class="d">rettype_of_type</span> (<span class="d">tptr</span> <span class="d">tvoid</span>))<br />
+ <span class="nowrap">|--</span> !! <span class="d">tc_option_val</span> (<span class="d">tptr</span> <span class="d">tvoid</span>) <span class="v">ret</span>.<br />
+<span class="k">Proof</span>.<br />
+ intros.<br />
+ <span class="v">Intros</span> <span class="v">p</span>.<br />
+ rewrite &lt;- <span class="d">insert_local</span>.<br />
+ rewrite <span class="d">lower_andp</span>.<br />
+ apply <span class="d">derives_extract_prop</span>; intro.<br />
+ red <span class="k">in</span> <span class="v">H<sub>0</sub></span>; <span class="v">unfold_lift</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>; destruct <span class="v">H<sub>0</sub></span>.<br />
+ destruct <span class="v">ret</span>; try <span class="v">contradiction</span>.<br />
+ unfold <span class="d">eval_id</span> <span class="k">in</span> <span class="v">H<sub>0</sub></span>; simpl <span class="k">in</span> <span class="v">H<sub>0</sub></span>. subst <span class="v">v</span>.<br />
+ <span class="v">if_tac</span>. rewrite <span class="v">H<sub>0</sub></span>; <span class="v">entailer</span>!.<br />
+ <span class="v">renormalize</span>. <span class="v">entailer</span>!.<br />
+ simpl. auto.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+  <span class="k">Definition</span> <span class="d">MF_E</span> : <span class="d">funspecs</span> := <span class="d">MF_ASI</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">initialize</span>: <span class="d">VSU_initializer</span> <span class="d">prog</span> <span class="d">MF_globals</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">InitGPred_tac</span>.<br />
+apply make_mem_mgr.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">MallocFreeVSU</span>: @<span class="d">VSU</span> <span class="d">NullExtension.Espec</span><br />
+         <span class="d">MF_E</span> <span class="d">MF_imported_specs</span> <span class="k">ltac</span>:(<span class="v">QPprog</span> <span class="d">prog</span>) <span class="d">MF_ASI</span> <span class="d">MF_globals</span>.<br />
+  <span class="k">Proof</span>.<br />
+  <span class="v">mkVSU</span> <span class="d">prog</span> <span class="d">MF_internal_specs</span>.<br />
+    - <span class="v">solve_SF_external</span> (@body_malloc <span class="d">NullExtension.Espec</span> <span class="d">CompSpecs</span>).<br />
+       apply (<span class="d">semax_func_cons_malloc_aux</span> <span class="v">gv</span> <span class="v">gx</span> <span class="v">ret</span> <span class="v">n</span>).<br />
+    - <span class="v">solve_SF_external</span> (@body_free <span class="d">NullExtension.Espec</span> <span class="d">CompSpecs</span>).<br />
+    - <span class="v">solve_SF_external</span> (@body_exit <span class="d">NullExtension.Espec</span>).<br />
+    - apply <span class="d">initialize</span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab203"><sfseg n="15"></sfseg></h2></div>
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

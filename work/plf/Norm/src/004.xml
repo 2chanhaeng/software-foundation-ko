@@ -1,0 +1,494 @@
+<chunk chapter="plf/Norm" n="4" of="6">
+<seg id="112" kind="p">We now proceed to prove various properties of these definitions.</seg>
+<seg id="113" kind="h3">More Substitution Facts</seg>
+<seg id="114" kind="p">First we need some additional lemmas on (ordinary) substitution. These will ultimately support lemmas about how single substitutions and multi-substitutions commute.</seg>
+<seg id="116" kind="p">Show that substituting for a variable which doesn't appear (free) has no effect.</seg>
+<code-context>
+Lemma vacuous_substitution : ∀ {t x},
+
+     ¬ appears_free_in x t  →
+
+     ∀ t', &lt;{ [x:=t']t }&gt; = t.
+
+
+
+Proof with eauto.
+
+  induction t; intros; simpl...
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="117" kind="p">Substituting over a closed term has no effect.</seg>
+<code-context>
+Lemma subst_closed: ∀ {t},
+
+     closed t  →
+
+     ∀ x t', &lt;{ [x:=t']t }&gt; = t.
+
+
+
+Proof.
+
+  intros. apply vacuous_substitution; auto.
+
+Qed.
+</code-context>
+<seg id="119" kind="p">Show that after substituting for a variable (with a closed term), that variable is no longer free. Proof is by induction on <c1>t</c1>.</seg>
+<code-context>
+Lemma subst_not_afi : ∀ {t x v},
+
+    closed v →  ¬ appears_free_in x &lt;{ [x:=v]t }&gt;.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="120" kind="p">Substituting for the same variable twice has no effect.</seg>
+<code-context>
+Lemma duplicate_subst : ∀ {t' x t v},
+
+  closed v → &lt;{ [x:=t]([x:=v]t') }&gt; = &lt;{ [x:=v]t' }&gt;.
+
+
+
+Proof.
+
+  intros.
+
+  eapply vacuous_substitution.
+
+  apply subst_not_afi; auto.
+
+Qed.
+</code-context>
+<seg id="122" kind="p">Changing the order of two (closed) substitutions for different variables has no effect. Complete the following proof.</seg>
+<code-context>
+Lemma swap_subst : ∀ {t x x1 v v1},
+
+    x ≠ x1 →
+
+    closed v → closed v1 →
+
+    &lt;{ [x1:=v1]([x:=v]t) }&gt; = &lt;{ [x:=v]([x1:=v1]t) }&gt;.
+
+
+
+Proof with eauto.
+
+ induction t; intros; simpl.
+
+  - (* var *)
+
+   destruct (eqb_spec x s); destruct (eqb_spec x1 s).
+
+   + subst. exfalso...
+
+   + subst. simpl. rewrite eqb_refl. apply subst_closed...
+
+   + subst. simpl. rewrite eqb_refl. symmetry. apply subst_closed...
+
+   + simpl. rewrite &lt;- eqb_neq in n; rewrite n.
+
+     rewrite &lt;- eqb_neq in n0; rewrite n0...
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="123" kind="h3">Properties of Multi-Substitutions</seg>
+<seg id="124" kind="p">We can distribute <c1>msubst</c1> over <c2>subst</c2> provided that all substituted terms are closed. But we need to adjust the environment on the right-hand side to account for the possibility that the multi-substitution has duplicate variable names.</seg>
+<code-context>
+Fixpoint closed_env (e:env) :=
+
+  match e with
+
+  | nil ⇒ True
+
+  | (_,t)::e' ⇒ closed t ∧ closed_env e'
+
+  end.
+
+Fixpoint remove (n:string) (e: env) : env :=
+
+  match e with
+
+    | nil ⇒ nil
+
+    | ((n',x)::nxs') ⇒
+
+        if n' =? n then remove n nxs'
+
+        else (n',x)::(remove n nxs')
+
+  end.
+</code-context>
+<seg id="126" kind="p">Complete the following proof by induction on <c1>e</c1>. Hint: Use the lemmas about substitution proved above!</seg>
+<code-context>
+Lemma msubst_subst: ∀ {e x v t},
+
+    closed v →
+
+    closed_env e →
+
+    msubst e &lt;{ [x:=v]t }&gt; = &lt;{ [x:=v]  { msubst (remove x e) t }  }&gt; .
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="127" kind="p">Multi-substituting into a closed term has no effect.</seg>
+<code-context>
+Lemma msubst_closed: ∀ {t},
+
+    closed t →
+
+    ∀ {ss}, msubst ss t = t.
+
+
+
+Proof.
+
+  induction ss.
+
+  - reflexivity.
+
+  - destruct a. simpl. rewrite subst_closed; assumption.
+
+Qed.
+</code-context>
+<seg id="128" kind="p">Next come a series of easy lemmas characterizing how <c1>msubst</c1> distributes over each term form</seg>
+<code-context>
+Lemma msubst_abs: ∀ {ss x T t},
+
+  msubst ss &lt;{ \ x : T, t }&gt; = &lt;{ \x : T, {msubst (remove x ss) t} }&gt;.
+
+
+
+Proof.
+
+  induction ss; intros.
+
+  - reflexivity.
+
+  - destruct a. simpl. destruct (s =? x); simpl; auto.
+
+Qed.
+</code-context>
+<code-context>
+Lemma msubst_app : ∀ {ss t1 t2},
+
+    msubst ss &lt;{ t1 t2 }&gt; = &lt;{ {msubst ss t1} ({msubst ss t2}) }&gt;.
+
+
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="130" kind="p">To complete the product cases of the main lemma below, you'll want similar results on all the other term constructors; the proofs are extremely similar to <c1>msubst_app</c1>.</seg>
+<seg id="131" kind="h3">General Properties of Instantiations</seg>
+<seg id="132" kind="p">These don't depend on the underlying predicate R, and their proofs are straightforward.</seg>
+<seg id="134" kind="p">Applying the multi-substitution from an instantiation of R to a variable of type <c1>T</c1> yields a term <c2>t</c2> such that R T t.</seg>
+<code-context>
+Lemma instantiation_msubst : ∀ {R RC c e},
+
+    instantiation R RC c e →
+
+    ∀ x T,
+
+      tass_context c x = Some T →
+
+      R T (msubst e x).
+
+
+
+Proof.
+
+  intros R RC c e V.
+
+  induction V; intros x' T' G.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="136" kind="p">The environment of an instantiation is always closed.</seg>
+<code-context>
+Lemma instantiation_env_closed : ∀ {R RC c e},
+
+    instantiation R RC c e →
+
+    closed_env e.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="137" kind="h2">Properties of N Instantiations</seg>
+<seg id="138" kind="p">The key lemma about preservation of typing under substitution can be lifted to N-specific instantiations.</seg>
+<code-context>
+Lemma N_closed: R_closed N.
+
+
+
+Proof.
+
+  unfold R_closed. intros.
+
+  eapply typable_empty__closed.
+
+  eapply N_typable_empty; eauto.
+
+Qed.
+</code-context>
+<code-context>
+Lemma N_instantiation_preserves_typing : ∀ {c e},
+
+     instantiation N N_closed c e →
+
+     ∀ Gamma t S, (mupdate Gamma c) |-- t \in S →
+
+     Gamma |-- { (msubst e t) } \in S.
+
+
+
+Proof.
+
+    (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="140" kind="h2">Congruence Lemmas on Multistep</seg>
+<seg id="142" kind="p">If we can reduce the right-hand side of an application, we can reduce the whole application.</seg>
+<code-context>
+Lemma multistep_App2 : ∀ {v t t'},
+
+  value v → (t --&gt;* t') → &lt;{ v t }&gt; --&gt;* &lt;{ v t' }&gt;.
+
+
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="143" kind="p">To complete the conditional and product cases of the main lemma below, you'll want similar lemmas; add them as the demand arises (the proofs are essentially identical).</seg>
+<seg id="144" kind="h2">Completed Proof using N</seg>
+<seg id="146" kind="p">At long last, the main lemma! The conditional and product cases are left for you.</seg>
+<code-context>
+Lemma typable_N : ∀ c {t T},
+
+    tass_context c |-- t \in T →
+
+    ∀ e,
+
+    instantiation N N_closed c e →
+
+    N T (msubst e t).
+
+
+
+Proof.
+
+  intros c t T HT.
+
+  (* We need to generalize the form of the
+
+     hypothesis a bit before invoking induction *)
+
+  remember (tass_context c) as Gamma.
+
+  generalize dependent c.
+
+  induction HT; intros c HeqGamma e V;
+
+    try rewrite HeqGamma in *; clear HeqGamma.
+
+  - (* T_Var *)
+
+    eapply instantiation_msubst; eauto.
+
+  - (* T_Abs *)
+
+    simpl.
+
+    split;[|split].
+
+    + eapply N_instantiation_preserves_typing; eauto.
+
+    + rewrite msubst_abs. apply value_halts. apply v_abs.
+
+    + intros.
+
+      destruct (N_halts H) as [v [P Q]].
+
+      pose proof (multistep_preserves_N P H).
+
+      apply multistep_preserves_N' with (msubst ((x,v)::e) t1).
+
+      × eapply T_App.
+
+        -- eapply N_instantiation_preserves_typing; eauto.
+
+        -- eapply N_typable_empty; auto.
+
+      × rewrite msubst_abs.
+
+        eapply multi_trans.
+
+        -- eapply multistep_App2; eauto.
+
+        -- eapply multi_R.
+
+           simpl. rewrite msubst_subst.
+
+           ++ eapply ST_AppAbs; eauto.
+
+           ++ eapply typable_empty__closed.
+
+… (생략: 코드 345자)
+</code-context>
+<seg id="147" kind="comment">(* We need to generalize the form of the
+
+     hypothesis a bit before invoking induction *)</seg>
+<seg id="148" kind="p">And the final theorem:</seg>
+<code-context>
+Theorem normalization : ∀ t T, empty |-- t \in T → halts t.
+
+
+
+Proof.
+
+  intros.
+
+  replace t with (msubst nil t) by reflexivity.
+
+  eapply N_halts.
+
+  apply (typable_N nil); eauto.
+
+Qed.
+</code-context>
+<seg id="149" kind="h1">Type Safety via a Logical Predicate (Optional)</seg>
+<seg id="150" kind="p">In this section, we further illustrate the proof technique of logical predicates by developing a proof of type safety for the simply typed lambda calculus which works rather differently than the standard one based on progress and preservation that we studied in <c1>StlcProp</c1>. In this alternative approach, we define a notion of <i>semantic</i> type safety as a logical predicate over terms that trivially implies the property that evaluation cannot get stuck. Then we prove that syntactically well-typed terms obey this predicate.</seg>
+<seg id="151" kind="p">The overall shape of this proof will be similar to that of the normalization proof. The logical predicate definition will again give us a stronger induction hypothesis for reasoning about functions (and booleans and pairs), although the technical details will be a bit different. To deal with open terms, we will be able to re-use the machinery of multi-substitutions and instantiations that we developed earlier in this chapter. Studying and completing the proof should give you an deeper understanding of how logical predicates (and, more generally, logical relations) can be used.</seg>
+<seg id="152" kind="p">In addition, this proof provides an introduction to the idea of "semantic typing," Semantic typing allows us to type many terms that don't have valid syntactic types; we'll see some examples below. And while the semantic safety proof for STLC is undoubtedly more complicated than the standard syntactic one using progress and preservation, it may generalize better to complex real-world languages, such as Rust, that support encapsulated <i>unsafe</i> computations (although these are beyond the scope of this chapter).</seg>
+<seg id="153" kind="p">We begin by giving a compact characterization of what it means for a term to be <i>safe</i>, namely that it never gets stuck.</seg>
+<code-context>
+Definition safe  (t:tm) : Prop :=
+
+  ∀ t', t --&gt;* t' → step_normal_form t' → value t'.
+</code-context>
+<seg id="154" kind="h2">First Proof Attempt</seg>
+<seg id="155" kind="p">Our ultimate goal is to show that every syntactically well-typed term is safe in this sense. We know this can be done by alternating uses of progress and preservation, but it is once again instructive to attempt a direct inductive proof and see where the argument fails to go through.</seg>
+<seg id="156" kind="p">Actually, we'll temporarily assume we have separately proved preservation, so really this theorem can be viewed as an alternative to the progress lemma which deals with entire normalizing sequences of steps rather than just a single step at a time.</seg>
+<code-context>
+Theorem type_soundness_try1: ∀ t T, empty |-- t \in T → safe t.
+
+Proof.
+
+  remember empty as Gamma. (* As before, we must do this to induct
+
+                              over HT. *)
+
+  intros t T HT.
+
+  unfold safe.
+
+  induction HT; subst Gamma; intros t' ST.
+
+  - (* T_Var *)
+
+    (* This case is impossible because t is typable in an empty
+
+       environment. *)
+
+    inv H.
+
+  - (* T_Abs *)
+
+    (* This case is immediate because t is already a value (and
+
+       cannot step further). *)
+
+    inv ST.
+
+    + econstructor.
+
+    + inv H.
+
+  - (* T_App *)
+
+    intros NFt'.
+
+    (* This is the hard case. The only way t' can be a value is if
+
+       the ST sequence somehow uses the ST_AppAbs rule (otherwise it
+
+       gets stuck at some kind of application term, which is never a
+
+       value).  To make that rule applicable, t1 must reduce to an
+
+       abstraction term and t2 must reduce to a value.  With some effort,
+
+       we can establish these facts... *)
+
+    (* First, we can analyze ST to see that t1 must step to a
+
+       normal form somewhere along the way to t' (by zero or more
+
+       uses of ST_App1). *)
+
+    assert (N1: ∃ t1', t1 --&gt;* t1'
+
+… (생략: 코드 1704자)
+</code-context>
+<seg id="157" kind="comment">(* As before, we must do this to induct
+
+                              over HT. *)</seg>
+<seg id="158" kind="comment">(* This case is impossible because t is typable in an empty
+
+       environment. *)</seg>
+<seg id="159" kind="comment">(* This case is immediate because t is already a value (and
+
+       cannot step further). *)</seg>
+<seg id="160" kind="comment">(* This is the hard case. The only way t' can be a value is if
+
+       the ST sequence somehow uses the ST_AppAbs rule (otherwise it
+
+       gets stuck at some kind of application term, which is never a
+
+       value).  To make that rule applicable, t1 must reduce to an
+
+       abstraction term and t2 must reduce to a value.  With some effort,
+
+       we can establish these facts... *)</seg>
+<seg id="161" kind="comment">(* First, we can analyze ST to see that t1 must step to a
+
+       normal form somewhere along the way to t' (by zero or more
+
+       uses of ST_App1). *)</seg>
+<seg id="162" kind="comment">(* this is provable by induction on ST *)</seg>
+<seg id="163" kind="comment">(* The first induction hypothesis says t1' must be a value. *)</seg>
+<seg id="164" kind="comment">(* We can now use preservation to show that t1' has type Ty_Arrow. *)</seg>
+<seg id="165" kind="comment">(* And a value of type Ty_Arrow must be an abstraction term. *)</seg>
+<seg id="166" kind="comment">(* Now, analyzing RST1, we can see that t2 must step to a
+
+       normal form somewhere along the way to t1' (by zero or more
+
+       uses of ST_App2). *)</seg>
+<seg id="167" kind="comment">(* this is provable by induction on RST1 *)</seg>
+<seg id="168" kind="comment">(* And by the second induction hypothesis, t2' must be a value. *)</seg>
+<seg id="169" kind="comment">(* Now we finally have enough facts to apply the St_AppAbs
+
+       rule. *)</seg>
+<seg id="170" kind="comment">(* But unfortunately, we have no induction hypothesis that tells
+
+       us anything about the behavior of t0, much less [x := t2'] t0
+
+       (which is not even a syntactic subterm of our original t).
+
+       So we cannot proceed any further with this case.  (The
+
+       remaining cases actually go through successfully.) *)</seg>
+</chunk>

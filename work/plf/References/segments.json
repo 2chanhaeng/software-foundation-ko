@@ -1,0 +1,2048 @@
+{
+ "volume": "plf",
+ "chapter": "References",
+ "title_name": "References",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Typing Mutable References",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "Up to this point, we have considered a variety of <i>pure</i> language features, including functional abstraction, basic types such as numbers and booleans, and structured types such as records and variants. These features form the backbone of most programming languages -- including purely functional languages such as Haskell and \"mostly functional\" languages such as ML, as well as imperative languages such as C and object-oriented languages such as Java, C<c1>#</c1>, and Scala.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">#</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Most practical languages also include various <i>impure</i> features that cannot be described in the simple semantic framework we have used so far. In particular, besides just yielding results, computation in these languages may assign to mutable variables (reference cells, arrays, mutable record fields, etc.); perform input and output to files, displays, or network connections; make non-local transfers of control via exceptions, jumps, or continuations; engage in inter-process synchronization and communication; and so on. In the literature on programming languages, such \"side effects\" of computation are collectively referred to as <i>computational effects</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "In this chapter, we'll see how one sort of computational effect -- mutable references -- can be added to the calculi we have studied. The main extension will be dealing explicitly with a <i>store</i> (or <i>heap</i>) and <i>pointers</i> that name store locations. This extension is fairly straightforward to define; the most interesting part is the refinement we need to make to the statement of the type preservation theorem.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "h1",
+   "src": "Definitions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Pretty much every programming language provides some form of assignment operation that changes the contents of a previously allocated piece of storage. (Rocq's internal language Gallina is a rare exception!)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "In some languages -- notably ML and its relatives -- the mechanisms for name binding and those for assignment are kept separate. We can have a variable <c1>x</c1> whose <i>value</i> is the number <c2>5</c2>, or we can have a variable <c3>y</c3> whose value is a <i>reference</i> (or <i>pointer</i>) to a mutable cell whose current contents is <c4>5</c4>. These are different things, and the difference is visible to the programmer. We can add <c5>x</c5> to another number, but not assign to it. We can use <c6>y</c6> to assign a new value to the cell that it points to (by writing <c7>y:=84</c7>), but we cannot use <c8>y</c8> directly as an argument to an operation like <c9>+</c9>. Instead, we must explicitly <i>dereference</i> it, writing <c10>!y</c10> to obtain its current contents.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">5</span>",
+    "c3": "<span class=\"inlinecode\">y</span>",
+    "c4": "<span class=\"inlinecode\">5</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">y</span>",
+    "c7": "<span class=\"inlinecode\">y:=84</span>",
+    "c8": "<span class=\"inlinecode\">y</span>",
+    "c9": "<span class=\"inlinecode\">+</span>",
+    "c10": "<span class=\"inlinecode\">!y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "In most other languages -- in particular, in all members of the C family, including Java -- <i>every</i> variable name refers to a mutable cell, and the operation of dereferencing a variable to obtain its current contents is implicit.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "For purposes of formal study, it is useful to keep these mechanisms separate. The development in this chapter will closely follow ML's model. Applying the lessons learned here to C-like languages is a straightforward matter of collapsing some distinctions and rendering some operations such as dereferencing implicit instead of explicit.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "h1",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "In this chapter, we study adding mutable references to the simply-typed lambda calculus with natural numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "The basic operations on references are <i>allocation</i>, <i>dereferencing</i>, and <i>assignment</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "To allocate a reference, we use the <c1>ref</c1> operator, providing an initial value for the new cell.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "For example, <c1>ref 5</c1> creates a new cell containing the value <c2>5</c2> and reduces to a reference to that cell.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">5</span>",
+    "c2": "<span class=\"inlinecode\">5</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "To read the current value of this cell, we use the dereferencing operator <c1>!</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">!</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "For example, <c1>!(ref 5)</c1> reduces to <c2>5</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">!(ref</span> <span class=\"inlinecode\">5)</span>",
+    "c2": "<span class=\"inlinecode\">5</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "To change the value stored in a cell, we use the assignment operator.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "If <c1>r</c1> is a reference, <c2>r := 7</c2> will store the value <c3>7</c3> in the cell referenced by <c4>r</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>",
+    "c2": "<span class=\"inlinecode\">r</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">7</span>",
+    "c3": "<span class=\"inlinecode\">7</span>",
+    "c4": "<span class=\"inlinecode\">r</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "h3",
+   "src": "Types",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "We start with the simply typed lambda calculus over the natural numbers. Besides the base natural-number type and arrow types, we add two more types to deal with references. First, we need the <i>unit type</i>, which we will use as the result type of an assignment operation. We then add <i>reference types</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "If <c1>T</c1> is a type, then <c2>Ref T</c2> is the type of references to cells holding values of type <c3>T</c3>. <br/> <c4>T ::= Nat | Unit | T → T | Ref T</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">      T <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span> Nat<br />\n          | Unit<br />\n          | T → T<br />\n          | Ref T\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "h3",
+   "src": "Terms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "Besides the usual variables, abstractions, applications, terms related to natural numbers, and <c1>unit</c1>, we need four more sorts of terms to handle mutable references:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "pre",
+   "src": "      t ::= ...              Terms\n          | ref t              allocation\n          | !t                 dereference\n          | t := t             assignment\n          | l                  location",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* STLC with numbers: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* New terms: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "Intuitively:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "<c1>ref t</c1> (formally, <c2>ref t</c2>) allocates a new reference cell with the value <c3>t</c3> and reduces to the location of the newly allocated cell;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "<c1>!t</c1> (formally, <c2>deref t</c2>) reduces to the contents of the cell referenced by <c3>t</c3>;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">!t</span>",
+    "c2": "<span class=\"inlinecode\">deref</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "<c1>t1 := t2</c1> (formally, <c2>assign t1 t2</c2>) assigns <c3>t2</c3> to the cell referenced by <c4>t1</c4>; and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">assign</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "<c1>l</c1> (formally, <c2>loc l</c2>) is a reference to the cell at location <c3>l</c3>. We'll discuss locations later.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>",
+    "c2": "<span class=\"inlinecode\">loc</span> <span class=\"inlinecode\">l</span>",
+    "c3": "<span class=\"inlinecode\">l</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "In informal examples, we'll also freely use the extensions of the STLC developed in the <c1>MoreStlc</c1> chapter; however, to keep the proofs small, we won't bother formalizing them again here. (It would be easy to do so, since there are no very interesting interactions between those features and references.)",
+   "table": {
+    "c1": "<a href=\"MoreStlc.html\"><span class=\"inlineref\">MoreStlc</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "h3",
+   "src": "Typing (Preview)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "Informally, the typing rules for allocation, dereferencing, and assignment look roughly like this:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "The rule for locations will require a bit more machinery, and this will motivate some changes to the other rules; we'll come back to this later.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "h3",
+   "src": "Values and Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Besides abstractions, numbers, and the unit value, we have one new type of value: locations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "A location is a concrete pointer value -- think of it like an address in memory. Locations should never be written directly by programmers; they are used to keep track of the intermediate states of programs involving references. In particular, the result of a <c1>ref</c1> expression is a location.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Extending substitution to handle the new syntax of terms is straightforward: substituting into a pointer leaves it unchanged.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "comment",
+   "src": "(* pure STLC *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "comment",
+   "src": "(* numbers *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "comment",
+   "src": "(* unit *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "comment",
+   "src": "(* references *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "h1",
+   "src": "Pragmatics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h2",
+   "src": "Side Effects and Sequencing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "The fact that we've chosen the result of an assignment expression to be the trivial value <c1>unit</c1> allows a nice abbreviation for <i>sequencing</i>. For example, we can write",
+   "table": {
+    "c1": "<span class=\"inlinecode\">unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "pre",
+   "src": "       r:=succ(!r); !r",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "as an abbreviation for",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "pre",
+   "src": "       (\\x:Unit, !r) (r:=succ(!r)).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "This has the effect of reducing two expressions in order and returning the value of the second. Restricting the type of the first expression to <c1>Unit</c1> helps the typechecker to catch some silly errors by permitting us to throw away the first value only if it is really guaranteed to be trivial.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "Notice that, if the second expression is also an assignment, then the type of the whole sequence will be <c1>Unit</c1>, so we can validly place it to the left of another <c2>;</c2> to build longer sequences of assignments:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Unit</span>",
+    "c2": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "pre",
+   "src": "       r:=succ(!r); r:=succ(!r); r:=succ(!r); r:=succ(!r); !r",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Formally, we introduce sequencing as a <i>derived form</i> <c1>tseq</c1> that expands into an abstraction and an application.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">tseq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "h2",
+   "src": "References and Aliasing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "It is important to bear in mind the difference between the <i>reference</i> that is bound to some variable <c1>r</c1> and the <i>cell</i> in the store that is pointed to by this reference.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "If we make a copy of <c1>r</c1>, for example by binding its value to another variable <c2>s</c2>, what gets copied is only the reference, not the contents of the cell itself.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>",
+    "c2": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "For example, after reducing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "pre",
+   "src": "      let r = ref 5 in\n      let s = r in\n      s := 82;\n      (!r)+1",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "the cell referenced by <c1>r</c1> will contain the value <c2>82</c2>, while the result of the whole expression will be <c3>83</c3>. The references <c4>r</c4> and <c5>s</c5> are said to be <i>aliases</i> for the same cell.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>",
+    "c2": "<span class=\"inlinecode\">82</span>",
+    "c3": "<span class=\"inlinecode\">83</span>",
+    "c4": "<span class=\"inlinecode\">r</span>",
+    "c5": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "The possibility of aliasing can make programs with references quite tricky to reason about. For example, the expression",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "assigns <c1>5</c1> to <c2>r</c2> and then immediately overwrites it with <c3>s</c3>'s current value; this has exactly the same effect as the single assignment",
+   "table": {
+    "c1": "<span class=\"inlinecode\">5</span>",
+    "c2": "<span class=\"inlinecode\">r</span>",
+    "c3": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "<i>unless</i> we happen to do it in a context where <c1>r</c1> and <c2>s</c2> are aliases for the same cell!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>",
+    "c2": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "pre",
+   "src": "      let r = ref 0 in\n      let s = r in\n      r := 5; r := !s",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "h2",
+   "src": "Shared State",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Of course, aliasing is also a large part of what makes references useful. In particular, it allows us to set up \"implicit communication channels\" -- shared state -- between different parts of a program. For example, suppose we define a reference cell and two functions that manipulate its contents:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "pre",
+   "src": "      let c = ref 0 in\n      let incc = \\_:Unit, (c := succ (!c); !c) in\n      let decc = \\_:Unit, (c := pred (!c); !c) in\n      ...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Note that, since their argument types are <c1>Unit</c1>, the arguments to the abstractions in the definitions of <c2>incc</c2> and <c3>decc</c3> are not providing any useful information to the bodies of these functions (using the wildcard <c4>_</c4> as the name of the bound variable is a reminder of this). Instead, their purpose of these abstractions is to \"slow down\" the execution of the function bodies. Since function abstractions are values, the two <c5>let</c5>s are executed simply by binding these functions to the names <c6>incc</c6> and <c7>decc</c7>, rather than by actually incrementing or decrementing <c8>c</c8>. Later, each call to one of these functions results in its body being executed once and performing the appropriate mutation on <c9>c</c9>. Such functions are often called <i>thunks</i>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Unit</span>",
+    "c2": "<span class=\"inlinecode\">incc</span>",
+    "c3": "<span class=\"inlinecode\">decc</span>",
+    "c4": "<span class=\"inlinecode\">_</span>",
+    "c5": "<span class=\"inlinecode\">let</span>",
+    "c6": "<span class=\"inlinecode\">incc</span>",
+    "c7": "<span class=\"inlinecode\">decc</span>",
+    "c8": "<span class=\"inlinecode\">c</span>",
+    "c9": "<span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "In the context of these declarations, calling <c1>incc</c1> results in changes to <c2>c</c2> that can be observed by calling <c3>decc</c3>. For example, if we replace the <c4>...</c4> with <c5>(incc unit; incc unit; decc unit)</c5>, the result of the whole program will be <c6>1</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incc</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">decc</span>",
+    "c4": "<span class=\"inlinecode\">...</span>",
+    "c5": "<span class=\"inlinecode\">(incc</span> <span class=\"inlinecode\">unit;</span> <span class=\"inlinecode\">incc</span> <span class=\"inlinecode\">unit;</span> <span class=\"inlinecode\">decc</span> <span class=\"inlinecode\">unit)</span>",
+    "c6": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "h2",
+   "src": "Objects",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "We can go a step further and write a <i>function</i> that creates <c1>c</c1>, <c2>incc</c2>, and <c3>decc</c3>, packages <c4>incc</c4> and <c5>decc</c5> together into a record, and returns this record:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c</span>",
+    "c2": "<span class=\"inlinecode\">incc</span>",
+    "c3": "<span class=\"inlinecode\">decc</span>",
+    "c4": "<span class=\"inlinecode\">incc</span>",
+    "c5": "<span class=\"inlinecode\">decc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "pre",
+   "src": "      newcounter =\n          \\_:Unit,\n             let c = ref 0 in\n             let incc = \\_:Unit, (c := succ (!c); !c) in\n             let decc = \\_:Unit, (c := pred (!c); !c) in\n             {i=incc, d=decc}",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "Now, each time we call <c1>newcounter</c1>, we get a new record of functions that share access to the same storage cell <c2>c</c2>. The caller of <c3>newcounter</c3> can't get at this storage cell directly, but can affect it indirectly by calling the two functions. In other words, we've created a simple form of <i>object</i>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">newcounter</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">newcounter</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "pre",
+   "src": "      let c1 = newcounter unit in\n      let c2 = newcounter unit in\n      // we've allocated two separate storage cells now!\n      let r1 = c1.i unit in\n      let r2 = c2.i unit in\n      r2  // yields 1, not 2!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard, optional (store_draw)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준, 선택 (store_draw)"
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "Draw (on paper) the contents of the store at the point in execution where the first two <c1>let</c1>s have finished and the third one is about to begin.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">let</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 77,
+   "kind": "h2",
+   "src": "References to Compound Types",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "A reference cell need not contain just a number: the primitives we've defined above allow us to create references to values of any type, including functions. For example, we can use references to functions to give a(n inefficient) implementation of arrays of numbers as follows.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "Write <c1>NatArray</c1> for the type <c2>Ref (Nat→Nat)</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">NatArray</span>",
+    "c2": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">(Nat→Nat)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "Recall the <c1>equal</c1> function from the <c2>MoreStlc</c2> chapter:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">equal</span>",
+    "c2": "<a href=\"MoreStlc.html\"><span class=\"inlineref\">MoreStlc</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "pre",
+   "src": "      equal =\n        fix\n          (\\eq:Nat-&gt;Nat-&gt;Bool,\n             \\m:Nat, \\n:Nat,\n               if m=0 then iszero n\n               else if n=0 then false\n               else eq (pred m) (pred n))",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "To build a new array, we allocate a reference cell and fill it with a function that, when given an index, always returns <c1>0</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "pre",
+   "src": "      newarray = \\_:Unit, ref (\\n:Nat,0)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "To look up an element of an array, we apply the function to the desired index.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "pre",
+   "src": "      lookup = \\a:NatArray, \\n:Nat, (!a) n",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "The interesting part of the encoding is the <c1>update</c1> function. It takes an array, an index, and a new value to be stored at that index, and it does its job by creating (and storing in the reference) a new function that, when it is asked for the value at this very index, returns the new value that was given to <c2>update</c2>, while on all other indices it passes the lookup to the function that was previously stored in the reference.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">update</span>",
+    "c2": "<span class=\"inlinecode\">update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "pre",
+   "src": "      update = \\a:NatArray, \\m:Nat, \\v:Nat,\n                   let oldf = !a in\n                   a := (\\n:Nat, if equal m n then v else oldf n);",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "References to values containing other references can also be very useful, allowing us to define data structures such as mutable lists and trees.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, especially useful (compact_update)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 특히 유용 (compact_update)"
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "If we defined <c1>update</c1> more compactly like this",
+   "table": {
+    "c1": "<span class=\"inlinecode\">update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "pre",
+   "src": "      update = \\a:NatArray, \\m:Nat, \\v:Nat,\n                  a := (\\n:Nat, if equal m n then v else (!a) n)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "would it behave the same?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 94,
+   "kind": "h2",
+   "src": "Null References",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "There is one final significant difference between our references and C-style mutable variables: in C-like languages, variables holding pointers into the heap may sometimes have the value <c1>NULL</c1>. Dereferencing such a \"null pointer\" is an error, and results either in a clean exception (Java and C<c2>#</c2>) or in arbitrary and possibly insecure behavior (C and relatives like C++). Null pointers cause significant trouble in C-like languages: the fact that any pointer might be null means that any dereference operation in the program can potentially fail.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">NULL</span>",
+    "c2": "<span class=\"inlinecode\">#</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "Even in ML-like languages, there are sometimes situations where we may or may not have a valid pointer in our hands. Fortunately, there is no need to extend the basic mechanisms of references to represent such situations: the sum types introduced in the <c1>MoreStlc</c1> chapter already give us what we need.",
+   "table": {
+    "c1": "<a href=\"MoreStlc.html\"><span class=\"inlineref\">MoreStlc</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "First, we can use sums to build an analog of the <c1>option</c1> types introduced in the <c2>Lists</c2> chapter of <i>Logical Foundations</i>. Define <c3>Option T</c3> to be an abbreviation for <c4>Unit + T</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">option</span>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Lists.html\"><span class=\"inlineref\">Lists</span></a>",
+    "c3": "<span class=\"inlinecode\">Option</span> <span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">Unit</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "Then a \"nullable reference to a <c1>T</c1>\" is simply an element of the type <c2>Option (Ref T)</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">Option</span> <span class=\"inlinecode\">(Ref</span> <span class=\"inlinecode\">T)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "h2",
+   "src": "Garbage Collection",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "A last issue that we should mention before we move on with formalizing references is storage <i>de</i>-allocation. We have not provided any primitives for freeing reference cells when they are no longer needed. Instead, like many modern languages (including OCaml, Haskell, Java, etc.) we rely on the run-time system to perform <i>garbage collection</i>, automatically identifying and reusing cells that can no longer be reached by the program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "This is <i>not</i> just a question of taste in language design: it is extremely difficult to achieve type safety in the presence of an explicit deallocation operation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "One reason for this is the familiar <i>dangling reference</i> problem: we allocate a cell holding a number, save a reference to it in some data structure, use it for a while, then deallocate it and allocate a new cell holding a boolean, possibly reusing the same storage. Now we can have two names for the same storage cell -- one with type <c1>Ref Nat</c1> and the other with type <c2>Ref Bool</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">Nat</span>",
+    "c2": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (type_safety_violation)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (type_safety_violation)"
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "Show how this can lead to a violation of type safety.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "h1",
+   "src": "Operational Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "h2",
+   "src": "Locations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "The most subtle aspect of the treatment of references appears when we consider how to formalize their operational behavior. One way to see why is to ask, \"What should be the <i>values</i> of type <c1>Ref T</c1>?\" The crucial observation that we need to take into account is that reducing a <c2>ref</c2> operator should <i>do</i> something -- namely, allocate some storage -- and the result of the operation should be a reference to this storage.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">ref</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "What, then, is a reference?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "The run-time store in most programming-language implementations is essentially just a big array of bytes. The run-time system keeps track of which parts of this array are currently in use. When we need to allocate a new reference cell, we allocate a large enough segment from the free region of the store (4 bytes for integer cells, 8 bytes for cells storing <c1>Float</c1>s, etc.), record somewhere that it is being used, and return the index (typically, a 32- or 64-bit integer) of the start of the newly allocated region. These indices are references.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Float</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "For present purposes, there is no need to be quite so concrete. We can think of the store as an array of <i>values</i>, rather than an array of bytes, abstracting away from the different sizes of the run-time representations of different values. A reference, then, is simply an index into the store. (If we like, we can even abstract away from the fact that these indices are numbers, but for purposes of formalization in Rocq it is convenient to use numbers.) We use the word <i>location</i> instead of <i>reference</i> or <i>pointer</i> to emphasize this abstract quality.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "Treating locations abstractly in this way will prevent us from modeling the <i>pointer arithmetic</i> found in low-level languages such as C. This limitation is intentional. While pointer arithmetic is occasionally very useful, especially for implementing low-level services such as garbage collectors, it cannot be tracked by most type systems: knowing that location <c1>n</c1> in the store contains a <c2>float</c2> doesn't tell us anything useful about the type of location <c3>n+4</c3>. In C, pointer arithmetic is a notorious source of type-safety violations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">float</span>",
+    "c3": "<span class=\"inlinecode\">n+4</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "h2",
+   "src": "Stores",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "Recall that, in the small-step operational semantics for Imp, the step relation needed to carry along an auxiliary state in addition to the program being executed. In the same way, once we have added reference cells to the STLC, our step relation must carry along a store to keep track of the contents of reference cells.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "We could re-use the same functional representation we used for states in Imp, but for carrying out the proofs in this chapter it is actually more convenient to represent a store simply as a <i>list</i> of values. (The reason we didn't use this representation before is that, in Imp, a program could modify any location at any time, so states had to be ready to map <i>any</i> variable to a value. However, in the STLC with references, the only way to create a reference cell is with <c1>ref t1</c1>, which puts the value of <c2>t1</c2> in a new reference cell and reduces to the location of the newly created reference cell. When reducing such an expression, we can just add a new reference cell to the end of the list representing the store.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "We use <c1>store_lookup n st</c1> to retrieve the value of the reference cell at location <c2>n</c2> in the store <c3>st</c3>. Note that we must give a default value to <c4>nth</c4> in case we try looking up an index which is too large. (In fact, we never actually do this, but <i>proving</i> that we don't will require a bit of work.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">store_lookup</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">nth</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "To update the store, we use the <c1>replace</c1> function, which replaces the contents of a cell at a particular index.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">replace</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "As might be expected, we will also need some technical lemmas about <c1>replace</c1>; they are straightforward to prove.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">replace</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "comment",
+   "src": "(* st =  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "comment",
+   "src": "(* st = t' :: st' *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "comment",
+   "src": "(* st = _ :: _ *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "comment",
+   "src": "(* st = t2 :: st2 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h2",
+   "src": "Reduction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "Now we can give the rules for the new constructs:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "Next, we need to extend the operational semantics to take stores into account. Since the result of reducing an expression will in general depend on the contents of the store in which it is reduced, the evaluation rules should take not just a term but also a store as argument. Furthermore, since the reduction of a term can cause side effects on the store, and these may affect the reduction of other terms in the future, the reduction rules need to return a new store. Thus, the shape of the single-step reduction relation needs to change from <c1>t --&gt; t'</c1> to <c2>t / st --&gt; t' / st'</c2>, where <c3>st</c3> and <c4>st'</c4> are the starting and ending states of the store.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span> <span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span></span> <span class=\"inlinecode\">t'</span>",
+    "c2": "<span class=\"inlinecode\">t</span> <span class=\"inlinecode\">/</span> <span class=\"inlinecode\">st</span> <span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span></span> <span class=\"inlinecode\">t'</span> <span class=\"inlinecode\">/</span> <span class=\"inlinecode\">st'</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">st'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "To carry through this change, we first need to augment all of our existing reduction rules with stores:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "Note that the first rule here returns the store unchanged, since function application, in itself, has no side effects. The other two rules simply propagate side effects from premise to conclusion.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "Now, the result of reducing a <c1>ref</c1> expression will be a fresh location; this is why we included locations in the syntax of terms and in the set of values. It is crucial to note that making this extension to the syntax of terms does not mean that we intend <i>programmers</i> to write terms involving explicit, concrete locations: such terms will arise only as intermediate results during reduction. This may seem odd, but it follows naturally from our design decision to represent the result of every reduction step by a modified <i>term</i>. If we had chosen a more \"machine-like\" model, e.g., with an explicit stack to contain values of bound identifiers, then the idea of adding locations to the set of allowed values might seem more obvious.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "In terms of this expanded syntax, we can state reduction rules for the new constructs that manipulate locations and the store. First, to reduce a dereferencing expression <c1>!t1</c1>, we must first reduce <c2>t1</c2> until it becomes a value:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">!t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "Once <c1>t1</c1> has finished reducing, we should have an expression of the form <c2>!l</c2>, where <c3>l</c3> is some location. (A term that attempts to dereference any other sort of value, such as a function or <c4>unit</c4>, is erroneous, as is a term that tries to dereference a location that is larger than the size <c5>|st|</c5> of the currently allocated store; the reduction rules simply get stuck in this case. The type-safety properties established below assure us that well-typed terms will never misbehave in this way.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">!l</span>",
+    "c3": "<span class=\"inlinecode\">l</span>",
+    "c4": "<span class=\"inlinecode\">unit</span>",
+    "c5": "<span class=\"inlinecode\">|st|</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Next, to reduce an assignment expression <c1>t1:=t2</c1>, we must first reduce <c2>t1</c2> until it becomes a value (a location), and then reduce <c3>t2</c3> until it becomes a value (of any sort):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub>:=t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "Once we have finished with <c1>t1</c1> and <c2>t2</c2>, we have an expression of the form <c3>l:=v</c3>, which we execute by updating the store to make location <c4>l</c4> contain <c5>v</c5>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">l:=v</span>",
+    "c4": "<span class=\"inlinecode\">l</span>",
+    "c5": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "The notation <c1>[l:=v]st</c1> means \"the store that maps <c2>l</c2> to <c3>v</c3> and maps all other locations to the same thing as <c4>st.</c4>\" Note that the term resulting from this reduction step is just <c5>unit</c5>; the interesting result is the updated store.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[l:=v]st</span>",
+    "c2": "<span class=\"inlinecode\">l</span>",
+    "c3": "<span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">st.</span>",
+    "c5": "<span class=\"inlinecode\">unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "Finally, to reduct an expression of the form <c1>ref t1</c1>, we first reduce <c2>t1</c2> until it becomes a value:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "Then, to reduce the <c1>ref</c1> itself, we choose a fresh location at the end of the current store -- i.e., location <c2>|st|</c2> -- and yield a new store that extends <c3>st</c3> with the new value <c4>v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span>",
+    "c2": "<span class=\"inlinecode\">|st|</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "The value resulting from this step is the newly allocated location itself. (Formally, <c1>st,v</c1> means <c2>st ++ v::nil</c2> -- i.e., to add a new reference cell to the store, we append it to the end.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st,v</span>",
+    "c2": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">v::nil</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "Note that these reduction rules do not perform any kind of garbage collection: we simply allow the store to keep growing without bound as reduction proceeds. This does not affect the correctness of the results of reduction (after all, the definition of \"garbage\" is precisely parts of the store that are no longer reachable and so cannot play any further role in reduction), but it means that a naive implementation of our evaluator might run out of memory where a more sophisticated evaluator would be able to continue by reusing locations whose contents have become garbage.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "Here are the rules again, formally:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "p",
+   "src": "One slightly ugly point should be noted here: In the <c1>ST_RefValue</c1> rule, we extend the state by writing <c2>st ++ v::nil</c2> rather than the more natural <c3>st ++ [v]</c3>. The reason for this is that the notation we've defined for substitution uses square brackets, which clash with the standard library's notation for lists.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST_RefValue</span>",
+    "c2": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">v::nil</span>",
+    "c3": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">[v]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "h1",
+   "src": "Typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "The contexts assigning types to free variables are exactly the same as for the STLC: partial maps from identifiers to types.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "h2",
+   "src": "Store typings",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "Having extended our syntax and reduction rules to accommodate references, our last job is to write down typing rules for the new constructs (and, of course, to check that these rules are sound!).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "Naturally, the key question is, \"What is the type of a location?\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "First of all, notice that this question doesn't arise when typechecking terms that programmers actually write. Concrete location constants arise only in terms that are the intermediate results of reduction; they are not in the language that programmers write. So we only need to determine the type of a location when we're in the middle of a reduction sequence, e.g., trying to apply the progress or preservation lemmas. Thus, even though we normally think of typing as a <i>static</i> program property, it makes sense for the typing of locations to depend on the <i>dynamic</i> progress of the program too.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "As a first try, note that when we reduce a term containing concrete locations, the type of the result depends on the contents of the store that we start with. For example, if we reduce the term <c1>!(loc 1)</c1> in the store <c2>[unit, unit]</c2>, the result is <c3>unit</c3>; if we reduce the same term in the store <c4>[unit, \\x:Unit,x]</c4>, the result is <c5>\\x:Unit,x</c5>. With respect to the former store, the location <c6>1</c6> has type <c7>Unit</c7>, and with respect to the latter it has type <c8>Unit→Unit</c8>. This observation leads us immediately to a first attempt at a typing rule for locations:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">!(loc</span> <span class=\"inlinecode\">1)</span>",
+    "c2": "<span class=\"inlinecode\">[unit,</span> <span class=\"inlinecode\">unit]</span>",
+    "c3": "<span class=\"inlinecode\">unit</span>",
+    "c4": "<span class=\"inlinecode\">[unit,</span> <span class=\"inlinecode\">\\x:Unit,x]</span>",
+    "c5": "<span class=\"inlinecode\">\\x:Unit,x</span>",
+    "c6": "<span class=\"inlinecode\">1</span>",
+    "c7": "<span class=\"inlinecode\">Unit</span>",
+    "c8": "<span class=\"inlinecode\">Unit→Unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "That is, to find the type of a location <c1>l</c1>, we look up the current contents of <c2>l</c2> in the store and calculate the type <c3>T1</c3> of the contents. The type of the location is then <c4>Ref T1</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>",
+    "c2": "<span class=\"inlinecode\">l</span>",
+    "c3": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">Ref</span> <span class=\"inlinecode\">T<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "Having begun in this way, we need to go a little further to reach a consistent state. In effect, by making the type of a term depend on the store, we have changed the typing relation from a three-place relation (between contexts, terms, and types) to a four-place relation (between contexts, <i>stores</i>, terms, and types). Since the store is, intuitively, part of the context in which we calculate the type of a term, let's write this four-place relation with the store to the left of the turnstile: <c1>Gamma; st |-- t : T</c1>. Our rule for typing references now has the form",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma;</span> <span class=\"inlinecode\">st</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "and all the rest of the typing rules in the system are extended similarly with stores. (The other rules do not need to do anything interesting with their stores -- just pass them from premise to conclusion.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "p",
+   "src": "However, this rule will not quite do. For one thing, typechecking is rather inefficient, since calculating the type of a location <c1>l</c1> involves calculating the type of the current contents <c2>v</c2> of <c3>l</c3>. If <c4>l</c4> appears many times in a term <c5>t</c5>, we will re-calculate the type of <c6>v</c6> many times in the course of constructing a typing derivation for <c7>t</c7>. Worse, if <c8>v</c8> itself contains locations, then we will have to recalculate <i>their</i> types each time they appear. Worse yet, the proposed typing rule for locations may not allow us to derive anything at all if the store contains a <i>cycle</i>. For example, there is no finite typing derivation for the location <c9>0</c9> with respect to this store:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>",
+    "c2": "<span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">l</span>",
+    "c4": "<span class=\"inlinecode\">l</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">v</span>",
+    "c7": "<span class=\"inlinecode\">t</span>",
+    "c8": "<span class=\"inlinecode\">v</span>",
+    "c9": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "pre",
+   "src": "   [\\x:Nat, (!(loc 1)) x, \\x:Nat, (!(loc 0)) x]",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (cyclic_store)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (cyclic_store)"
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "Can you find a term whose reduction will create this particular cyclic store?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "These problems arise from the fact that our proposed typing rule for locations requires us to recalculate the type of a location every time we mention it in a term. But this, intuitively, should not be necessary. After all, when a location is first created, we know the type of the initial value that we are storing into it. Suppose we are willing to enforce the invariant that the type of the value contained in a given location <i>never changes</i>; that is, although we may later store other values into this location, those other values will always have the same type as the initial one. In other words, we always have in mind a single, definite type for every location in the store, which is fixed when the location is allocated. Then these intended types can be collected together as a <i>store typing</i> -- a finite function mapping locations to types.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "p",
+   "src": "As with the other type systems we've seen, this conservative typing restriction on allowed updates means that we will rule out as ill-typed some programs that could reduce perfectly well without getting stuck.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "Just as we did for stores, we will represent a store type simply as a list of types: the type at index <c1>i</c1> records the type of the values that we expect to be stored in cell <c2>i</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "The <c1>store_Tlookup</c1> function retrieves the type at a particular index.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">store_Tlookup</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "Suppose we are given a store typing <c1>ST</c1> describing the store <c2>st</c2> in which some term <c3>t</c3> will be reduced. Then we can use <c4>ST</c4> to calculate the type of the result of <c5>t</c5> without ever looking directly at <c6>st</c6>. For example, if <c7>ST</c7> is <c8>[Unit, Unit→Unit]</c8>, then we can immediately infer that <c9>!(loc 1)</c9> has type <c10>Unit→Unit</c10>. More generally, the typing rule for locations can be reformulated in terms of store typings like this:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST</span>",
+    "c2": "<span class=\"inlinecode\">st</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">ST</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">st</span>",
+    "c7": "<span class=\"inlinecode\">ST</span>",
+    "c8": "<span class=\"inlinecode\">[Unit,</span> <span class=\"inlinecode\">Unit→Unit]</span>",
+    "c9": "<span class=\"inlinecode\">!(loc</span> <span class=\"inlinecode\">1)</span>",
+    "c10": "<span class=\"inlinecode\">Unit→Unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "That is, as long as <c1>l</c1> is a valid location, we can compute the type of <c2>l</c2> just by looking it up in <c3>ST</c3>. Typing is again a four-place relation, but it is parameterized on a store <i>typing</i> rather than a concrete store. The rest of the typing rules are analogously augmented with store typings.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>",
+    "c2": "<span class=\"inlinecode\">l</span>",
+    "c3": "<span class=\"inlinecode\">ST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "h2",
+   "src": "The Typing Relation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "p",
+   "src": "We can now formalize the typing relation for the STLC with references. Here, again, are the rules we're adding to the base STLC (with numbers and <c1>Unit</c1>):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "Of course, these typing rules will accurately predict the results of reduction only if the concrete store used during reduction actually conforms to the store typing that we assume for purposes of typechecking. This proviso exactly parallels the situation with free variables in the basic STLC: the substitution lemma promises that, if <c1>Gamma |-- t : T</c1>, then we can replace the free variables in <c2>t</c2> with values of the types listed in <c3>Gamma</c3> to obtain a closed term of type <c4>T</c4>, which, by the type preservation theorem will reduce to a final result of type <c5>T</c5> if it yields any result at all. We will see below how to formalize an analogous intuition for stores and store typings.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">Gamma</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "However, for purposes of typechecking the terms that programmers actually write, we do not need to do anything tricky to guess what store typing we should use. Concrete locations arise only in terms that are the intermediate results of reduction; they are not in the language that programmers write. Thus, we can simply typecheck the programmer's terms with respect to the <i>empty</i> store typing. As reduction proceeds and new locations are created, we will always be able to see how to extend the store typing by looking at the type of the initial values being placed in newly allocated cells; this intuition is formalized in the statement of the type preservation theorem below.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "h1",
+   "src": "Properties",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "Our final task is to check that standard type safety properties continue to hold for the STLC with references. The progress theorem (\"well-typed terms are not stuck\") can be stated and proved almost as for the STLC; we just need to add a few straightforward cases to the proof to deal with the new constructs. The preservation theorem is a bit more interesting, so let's look at it first.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "h2",
+   "src": "Well-Typed Stores",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "Since we have extended both the reduction relation (with initial and final stores) and the typing relation (with a store typing), we need to change the statement of preservation to include these parameters. But clearly we cannot just add stores and store typings without saying anything about how they are related -- i.e., this is wrong:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "If we typecheck with respect to some set of assumptions about the types of the values in the store and then reduce with respect to a store that violates these assumptions, the result will be disaster. We say that a store <c1>st</c1> is <i>well typed</i> with respect a store typing <c2>ST</c2> if the term at each location <c3>l</c3> in <c4>st</c4> has the type at location <c5>l</c5> in <c6>ST</c6>. Since only closed terms ever get stored in locations (why?), it suffices to type them in the empty context. The following definition of <c7>store_well_typed</c7> formalizes this.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>",
+    "c3": "<span class=\"inlinecode\">l</span>",
+    "c4": "<span class=\"inlinecode\">st</span>",
+    "c5": "<span class=\"inlinecode\">l</span>",
+    "c6": "<span class=\"inlinecode\">ST</span>",
+    "c7": "<span class=\"inlinecode\">store_well_typed</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "Informally, we will write <c1>ST |-- st</c1> for <c2>store_well_typed ST st</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">store_well_typed</span> <span class=\"inlinecode\">ST</span> <span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "Intuitively, a store <c1>st</c1> is consistent with a store typing <c2>ST</c2> if every value in the store has the type predicted by the store typing. The only subtle point is the fact that, when typing the values in the store, we supply the very same store typing to the typing relation. This allows us to type circular stores like the one we saw above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (store_not_unique)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (store_not_unique)"
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "Can you find a store <c1>st</c1>, and two different store typings <c2>ST1</c2> and <c3>ST2</c3> such that both <c4>ST1 |-- st</c4> and <c5>ST2 |-- st</c5>?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">ST<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">ST<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">ST<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">st</span>",
+    "c5": "<span class=\"inlinecode\">ST<sub>2</sub></span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "We can now state something closer to the desired preservation property:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "p",
+   "src": "This statement is fine for all of the reduction rules except the allocation rule <c1>ST_RefValue</c1>. The problem is that this rule yields a store with a larger domain than the initial store, which falsifies the conclusion of the above statement: if <c2>st'</c2> includes a binding for a fresh location <c3>l</c3>, then <c4>l</c4> cannot be in the domain of <c5>ST</c5>, and it will not be the case that <c6>t'</c6> (which definitely mentions <c7>l</c7>) is typable under <c8>ST</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST_RefValue</span>",
+    "c2": "<span class=\"inlinecode\">st'</span>",
+    "c3": "<span class=\"inlinecode\">l</span>",
+    "c4": "<span class=\"inlinecode\">l</span>",
+    "c5": "<span class=\"inlinecode\">ST</span>",
+    "c6": "<span class=\"inlinecode\">t'</span>",
+    "c7": "<span class=\"inlinecode\">l</span>",
+    "c8": "<span class=\"inlinecode\">ST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "p",
+   "src": "For example, the term <c1>ref 5</c1> is typeable in the empty context and empty store typing, but it steps to <c2>loc 0</c2>, which is not typeable with an empty store typing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">5</span>",
+    "c2": "<span class=\"inlinecode\">loc</span> <span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "h2",
+   "src": "Extending Store Typings",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "Evidently, since the store can increase in size during reduction, we need to allow the store <i>typing</i> to grow during reduction as well. This motivates the following definition. We say that the store type <c1>ST'</c1> <i>extends</i> <c2>ST</c2> if <c3>ST'</c3> is just <c4>ST</c4> with some new types added to the end.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST'</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>",
+    "c3": "<span class=\"inlinecode\">ST'</span>",
+    "c4": "<span class=\"inlinecode\">ST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "For example, the store typing <c1>[Nat]</c1> with a single location of type <c2>Nat</c2> extends the empty store typing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\"></span> <span class=\"inlinecode\">[Nat]</span> <span class=\"inlinecode\"></span>",
+    "c2": "<span class=\"inlinecode\">Nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "We'll need a few technical lemmas about extended contexts.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "First, looking up a type in an extended store typing yields the same result as in the original:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "comment",
+   "src": "(* nil *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "comment",
+   "src": "(* cons *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "comment",
+   "src": "(* ST' = nil *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "comment",
+   "src": "(* ST' = a' :: ST'2 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "Next, if <c1>ST'</c1> extends <c2>ST</c2>, the length of <c3>ST'</c3> is at least that of <c4>ST</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST'</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>",
+    "c3": "<span class=\"inlinecode\">ST'</span>",
+    "c4": "<span class=\"inlinecode\">ST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "Finally, <c1>ST ++ T</c1> extends <c2>ST</c2>, and <c3>extends</c3> is reflexive.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>",
+    "c3": "<span class=\"inlinecode\">extends</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "h2",
+   "src": "Preservation, Finally",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "We can now give the final, correct statement of the type preservation property:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "Note that the preservation theorem merely asserts that there is <i>some</i> store typing <c1>ST'</c1> extending <c2>ST</c2> (i.e., agreeing with <c3>ST</c3> on the values of all the old locations) such that the new term <c4>t'</c4> is well typed with respect to <c5>ST'</c5>; it does not tell us exactly what <c6>ST'</c6> is. It is intuitively clear, of course, that <c7>ST'</c7> is either <c8>ST</c8> or else exactly <c9>ST ++ T1::nil</c9>, where <c10>T1</c10> is the type of the value <c11>v1</c11> in the extended store <c12>st ++ v1::nil</c12>, but stating this explicitly would complicate the statement of the theorem without making it any more useful: the weaker version above is already in the right form (because its conclusion implies its hypothesis) to \"turn the crank\" repeatedly and conclude that every <i>sequence</i> of reduction steps preserves well-typedness. Combining this with the progress property, we obtain the usual guarantee that \"well-typed programs never go wrong.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST'</span>",
+    "c2": "<span class=\"inlinecode\">ST</span>",
+    "c3": "<span class=\"inlinecode\">ST</span>",
+    "c4": "<span class=\"inlinecode\">t'</span>",
+    "c5": "<span class=\"inlinecode\">ST'</span>",
+    "c6": "<span class=\"inlinecode\">ST'</span>",
+    "c7": "<span class=\"inlinecode\">ST'</span>",
+    "c8": "<span class=\"inlinecode\">ST</span>",
+    "c9": "<span class=\"inlinecode\">ST</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">T<sub>1</sub>::nil</span>",
+    "c10": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c11": "<span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c12": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">v<sub>1</sub>::nil</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "In order to prove this, we'll need a few lemmas, as usual.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "h2",
+   "src": "Substitution Lemma",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "First, we need an easy extension of the standard substitution lemma, along with the same machinery about context invariance that we used in the proof of the substitution lemma for the STLC.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "comment",
+   "src": "(* in each case, we'll want to get at the derivation of H *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "comment",
+   "src": "(* var *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "comment",
+   "src": "(* abs *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "h2",
+   "src": "Assignment Preserves Store Typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "Next, we must show that replacing the contents of a cell in the store with a new value of appropriate type does not change the overall type of the store. (This is needed for the <c1>ST_Assign</c1> rule.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ST_Assign</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "h2",
+   "src": "Weakening for Stores",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "Finally, we need a lemma on store typings, stating that, if a store typing is extended with a new location, the extended one still allows us to assign the same types to the same terms as the original.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "p",
+   "src": "We can use the <c1>store_weakening</c1> lemma to prove that if a store is well typed with respect to a store typing, then the store extended with a new term <c2>t</c2> will still be well typed with respect to the store typing extended with <c3>t</c3>'s type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">store_weakening</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "comment",
+   "src": "(* types match. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "comment",
+   "src": "(* l &lt; length st *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "comment",
+   "src": "(* l = length st *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "h2",
+   "src": "Preservation!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "p",
+   "src": "Now that we've got everything set up right, the proof of preservation is actually quite straightforward.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "p",
+   "src": "Begin with one technical lemma:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "p",
+   "src": "And here, at last, is the preservation theorem:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (preservation_informal)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (preservation_informal)"
+  },
+  {
+   "id": 208,
+   "kind": "p",
+   "src": "Write a careful informal proof of the preservation theorem, concentrating on the <c1>T_App</c1>, <c2>T_Deref</c2>, <c3>T_Assign</c3>, and <c4>T_Ref</c4> cases.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T_App</span>",
+    "c2": "<span class=\"inlinecode\">T_Deref</span>",
+    "c3": "<span class=\"inlinecode\">T_Assign</span>",
+    "c4": "<span class=\"inlinecode\">T_Ref</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "p",
+   "src": "<g1>(* FILL IN HERE *)</g1><br/>",
+   "table": {
+    "g1": [
+     "span",
+     {
+      "class": "comment"
+     }
+    ]
+   },
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "h2",
+   "src": "Progress",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "As we've said, progress for this system is pretty easy to prove; the proof is very similar to the proof of progress for the STLC, with a few new cases for the new syntactic constructs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "comment",
+   "src": "(* t1 is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "comment",
+   "src": "(* t2 steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "comment",
+   "src": "(* t1 steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "comment",
+   "src": "(* t1 is a const *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "comment",
+   "src": "(* t2 is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "h1",
+   "src": "References and Nontermination",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "p",
+   "src": "An important fact about the STLC (proved in chapter <c1>Norm</c1>) is that it is is <i>normalizing</i> -- that is, every well-typed term can be reduced to a value in a finite number of steps.",
+   "table": {
+    "c1": "<a href=\"Norm.html\"><span class=\"inlineref\">Norm</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "p",
+   "src": "What about STLC + references? Surprisingly, adding references causes us to lose the normalization property: there exist well-typed terms in the STLC + references which can continue to reduce forever, without ever reaching a normal form!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "p",
+   "src": "How can we construct such a term? The main idea is to make a function which calls itself. We first make a function which calls another function stored in a reference cell; the trick is that we then smuggle in a reference to itself!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "pre",
+   "src": "   (\\r:Ref (Unit -&gt; Unit),\n        r := (\\x:Unit,(!r) unit); (!r) unit)\n   (ref (\\x:Unit,unit))",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "p",
+   "src": "First, <c1>ref (\\x:Unit,unit)</c1> creates a reference to a cell of type <c2>Unit → Unit</c2>. We then pass this reference as the argument to a function which binds it to the name <c3>r</c3>, and assigns to it the function <c4>\\x:Unit,(!r) unit</c4> -- that is, the function which ignores its argument and calls the function stored in <c5>r</c5> on the argument <c6>unit</c6>; but of course, that function is itself! To start the divergent loop, we execute the function stored in the cell by evaluating <c7>(!r) unit</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ref</span> <span class=\"inlinecode\">(\\x:Unit,unit)</span>",
+    "c2": "<span class=\"inlinecode\">Unit</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Unit</span>",
+    "c3": "<span class=\"inlinecode\">r</span>",
+    "c4": "<span class=\"inlinecode\">\\x:Unit,(!r)</span> <span class=\"inlinecode\">unit</span>",
+    "c5": "<span class=\"inlinecode\">r</span>",
+    "c6": "<span class=\"inlinecode\">unit</span>",
+    "c7": "<span class=\"inlinecode\">(!r)</span> <span class=\"inlinecode\">unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "p",
+   "src": "Here is the divergent term in Rocq:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "This term is well typed:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "To show formally that the term diverges, we first define the <c1>step_closure</c1> of the single-step reduction relation, written <c2>--&gt;+</c2>. This is just like the reflexive step closure of single-step reduction (which we're been writing <c3>--&gt;*</c3>), except that it is not reflexive: <c4>t --&gt;+ t'</c4> means that <c5>t</c5> can reach <c6>t'</c6> by <i>one or more</i> steps of reduction.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">step_closure</span>",
+    "c2": "<span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>+</span>",
+    "c3": "<span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span></span>",
+    "c4": "<span class=\"inlinecode\">t</span> <span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>+</span> <span class=\"inlinecode\">t'</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">t'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "p",
+   "src": "Now, we can show that the expression <c1>loop</c1> reduces to the expression <c2>!(loc 0) unit</c2> and the size-one store <c3>[r:=(loc 0)]loop_fun</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">loop</span>",
+    "c2": "<span class=\"inlinecode\">!(loc</span> <span class=\"inlinecode\">0)</span> <span class=\"inlinecode\">unit</span>",
+    "c3": "<span class=\"inlinecode\">[r:=(loc</span> <span class=\"inlinecode\">0)]loop_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "As a convenience, we introduce a slight variant of the <c1>normalize</c1> tactic, called <c2>reduce</c2>, which tries solving the goal with <c3>multi_refl</c3> at each step, instead of waiting until the goal can't be reduced any more. Of course, the whole point is that <c4>loop</c4> doesn't normalize, so the old <c5>normalize</c5> tactic would just go into an infinite loop reducing it forever!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">normalize</span>",
+    "c2": "<span class=\"inlinecode\">reduce</span>",
+    "c3": "<span class=\"inlinecode\">multi_refl</span>",
+    "c4": "<span class=\"inlinecode\">loop</span>",
+    "c5": "<span class=\"inlinecode\">normalize</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "p",
+   "src": "Next, we use <c1>reduce</c1> to show that <c2>loop</c2> steps to <c3>!(loc 0) unit</c3>, starting from the empty store.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">reduce</span>",
+    "c2": "<span class=\"inlinecode\">loop</span>",
+    "c3": "<span class=\"inlinecode\">!(loc</span> <span class=\"inlinecode\">0)</span> <span class=\"inlinecode\">unit</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "p",
+   "src": "Finally, we show that the latter expression reduces in two steps to itself!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (factorial_ref)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (factorial_ref)"
+  },
+  {
+   "id": 231,
+   "kind": "p",
+   "src": "Use the above ideas to implement a factorial function in STLC with references. (There is no need to prove formally that it really behaves like the factorial. Just uncomment the example below to make sure it gives the correct result when applied to the argument <c1>4</c1>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">4</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 232,
+   "kind": "comment",
+   "src": "(* REPLACE THIS LINE WITH \":= _your_definition_ .\" *)",
+   "table": {},
+   "auto": "(* 이 줄을 \":= _여러분의_정의_ .\" 로 바꾸세요 *)"
+  },
+  {
+   "id": 233,
+   "kind": "p",
+   "src": "If your definition is correct, you should be able to just uncomment the example below; the proof should be fully automatic using the <c1>reduce</c1> tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">reduce</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "comment",
+   "src": "(* \n\nLemma factorial_4 : exists st,\n\n  &lt;{ factorial 4 }&gt; / nil --&gt;* tm_const 24 / st.\n\nProof.\n\n  eexists. unfold factorial. reduce.\n\nQed.\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "h1",
+   "src": "Additional Exercises",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "h4",
+   "src": "Exercise: 5 stars, standard, optional (garbage_collector)",
+   "table": {},
+   "auto": "연습문제: 별 5개, 표준, 선택 (garbage_collector)"
+  },
+  {
+   "id": 237,
+   "kind": "p",
+   "src": "Challenge problem: modify our formalization to include an account of garbage collection, and prove that it satisfies whatever nice properties you can think to prove about it. <c1>☐</c1>",
+   "table": {
+    "c1": "<span class=\"qed\">☐</span>"
+   },
+   "auto": null
+  }
+ ]
+}

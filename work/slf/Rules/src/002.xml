@@ -1,0 +1,215 @@
+<chunk chapter="slf/Rules" n="2" of="4">
+<seg id="47" kind="h2">Primitive Arithmetic Operations</seg>
+<seg id="48" kind="h3">Addition</seg>
+<seg id="49" kind="p">Consider a term of the form <c1>val_add n1 n2</c1>, which is short for <c2>trm_app (trm_app (trm_val val_add) (val_int n1)) (val_int n2)</c2>, if we unfold the coercion <c3>val_int</c3>.</seg>
+<seg id="50" kind="p">The addition operation may execute in an empty state. It does not modify the state, and returns the value <c1>val_int (n1+n2)</c1>. Recall the statement of the evaluation rule, in omni-big-step style.</seg>
+<code-context>
+Parameter eval_add : ∀ s n1 n2 Q,
+
+  Q (val_int (n1 + n2)) s →
+
+  eval s (val_add (val_int n1) (val_int n2)) Q.
+</code-context>
+<seg id="51" kind="p">In the specification shown below, the precondition is written <c1>\[]</c1> and the postcondition binds a return value <c2>r</c2> of type <c3>val</c3> specified to be equal to <c4>val_int (n1+n2)</c4>.</seg>
+<code-context>
+Lemma triple_add : ∀ n1 n2,
+
+  triple (val_add n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (n1 + n2)]).
+
+Proof using.
+
+  introv Hs. applys* eval_add. lets -&gt;: hempty_inv Hs.
+
+  applys hpure_intro. auto.
+
+Qed.
+</code-context>
+<seg id="52" kind="p">Technically, for a simple function such as addition, we could state a specification in a similar form as <c1>triple_val</c1>, with an entailment of the form <c2>H ==&gt; Q v</c2>, as shown below.</seg>
+<code-context>
+Lemma triple_add' : ∀ H Q n1 n2,
+
+  H ==&gt; Q (val_int (n1 + n2)) →
+
+  triple (val_add n1 n2) H Q.
+
+Proof using.
+
+  introv M. applys triple_conseq_frame.
+
+  { applys triple_add. }
+
+  { xsimpl. }
+
+  { xpull. intros ? →. auto. }
+
+Qed.
+</code-context>
+<seg id="53" kind="p">Yet, this pattern does not generalize well to more complex functions with nonempty preconditions. Instead, for specifying functions, we follow by convention the pattern of "minimal footprint specifications", where the precondition of the function covers no more than what the function needs to access. For example:</seg>
+<seg id="54" kind="p">the <c1>add</c1> operation does not access the memory state, so it should be specified with <c2>\[]</c2> as precondition;</seg>
+<seg id="55" kind="p">the <c1>get</c1> operation on a reference accesses exactly one cell, so it should be specified using a precondition of the form <c2>p ~~&gt; v</c2>;</seg>
+<seg id="56" kind="p">the <c1>mlist_length</c1> operation traverses one mutable linked list, so it should be specified using a precondition of the form <c2>MList p L</c2>.</seg>
+<seg id="57" kind="p">There are a few situations where the precondition of a function may be an over-approximation, to avoid complications. For example, a function that gives the index of the first occurrence of a value <c1>v</c1> in a mutable list at address <c2>p</c2> would typically be specified with a precondition of the form <c3>MList p L</c3> describing the full linked list, rather than a precondition describing the the smallest prefix of the list that reaches a cell with value <c4>v</c4>.</seg>
+<seg id="58" kind="h3">Division</seg>
+<seg id="59" kind="p">The specification of the division operation <c1>val_div n1 n2</c1> is similar, yet with the extra requirement that the argument <c2>n2</c2> must be nonzero. This requirement <c3>n2 ≠ 0</c3> appears in the evaluation rule as well as in the reasoning rule.</seg>
+<code-context>
+Parameter eval_div : ∀ s n1 n2 Q,
+
+  n2 ≠ 0 →
+
+  Q (val_int (Z.quot n1 n2)) s →
+
+  eval s (val_div (val_int n1) (val_int n2)) Q.
+
+Lemma triple_div : ∀ n1 n2,
+
+  n2 ≠ 0 →
+
+  triple (val_div n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+
+Proof using.
+
+  introv Hn2 Hs. applys* eval_div. lets -&gt;: hempty_inv Hs.
+
+  applys hpure_intro. auto.
+
+Qed.
+</code-context>
+<seg id="60" kind="h3">Random-Number Generation</seg>
+<seg id="61" kind="p">The evaluation of <c1>val_rand n</c1> is particularly interesting because it involves nondeterminism. Assume <c2>n &gt; 0</c2>. The output value may be any <c3>n1</c3> in the range <c4>0 ≤ n1 &lt; n</c4>. The statement <c5>eval s (val_rand n) Q</c5> should capture the fact that <c6>Q s n1</c6> holds, for any possible output integer <c7>n1</c7>. This condition is captured by <c8>∀ n1, 0 ≤ n1 &lt; n → Q n1 s</c8>.</seg>
+<code-context>
+Parameter eval_rand : ∀ s n Q,
+
+  n &gt; 0 →
+
+  (∀ n1, 0 ≤ n1 &lt; n → Q n1 s) →
+
+  eval s (val_rand (val_int n)) Q.
+</code-context>
+<seg id="62" kind="p">The postcondition of the triple for <c1>val_rand n</c1> asserts that the output value <c2>r</c2> corresponds to an integer <c3>n1</c3> in the range <c4>0 ≤ n1 &lt; n</c4>.</seg>
+<seg id="64" kind="p">Prove the reasoning rule for calls to the random number generator.</seg>
+<code-context>
+Lemma triple_rand : ∀ n,
+
+  n &gt; 0 →
+
+  triple (val_rand n)
+
+    \[]
+
+    (fun r ⇒ \[∃ n1, r = val_int n1 ∧ 0 ≤ n1 &lt; n]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="65" kind="h2">Primitive Heap-Manipulating Operations</seg>
+<seg id="66" kind="p">Establishing triples for the operations <c1>ref</c1>, <c2>get</c2>, <c3>set</c3> and <c4>free</c4> requires reasoning about the definitions of certain primitive heap predicates. This reasoning is carried out using the introduction and elimination lemmas introduced in chapter <c5>Hprop</c5>. For example, <c6>hsingle_intro</c6> proves <c7>(p ~~&gt; v) (Fmap.single p v)</c7>. Also, the lemma <c8>hstar_hpure_l</c8> establishing <c9>(\[P] \* H) h = (P ∧ H h)</c9> will be used pervasively.</seg>
+<seg id="67" kind="h3">Allocation</seg>
+<seg id="68" kind="p">Recall that <c1>val_ref v</c1> allocates a cell with contents <c2>v</c2>. A call to <c3>val_ref v</c3> does not depend on the current contents of the state. The operation extends the state with a fresh singleton cell, at some location <c4>p</c4>, assigning it <c5>v</c5> as contents. This fresh cell is described by the heap predicate <c6>p ~~&gt; v</c6>. The evaluation of <c7>val_ref v</c7> produces the value <c8>val_loc p</c8>. Thus, if <c9>r</c9> denotes the result value, we have <c10>r = val_loc p</c10> for some <c11>p</c11>. In the corresponding specification shown below, observe how the location <c12>p</c12> is existentially quantified in the postcondition.</seg>
+<code-context>
+Lemma triple_ref : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (fun r ⇒ \∃ p, \[r = val_loc p] \* p ~~&gt; v).
+
+Proof using.
+
+  intros. intros s1 K. applys eval_ref. intros p D.
+
+  lets -&gt;: hempty_inv K. rewrite Fmap.update_empty.
+
+  applys hexists_intro p. rewrite hstar_hpure_l. split*.
+
+  applys hsingle_intro.
+
+Qed.
+</code-context>
+<seg id="69" kind="p">Using the notation <c1>funloc p ⇒ H</c1> as a shorthand for <c2>fun (r:val) ⇒ \∃ (p:loc), \[r = val_loc p] \* H</c2>, the specification for <c3>val_ref</c3> becomes more concise.</seg>
+<code-context>
+Lemma triple_ref' : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (funloc p ⇒ p ~~&gt; v).
+
+Proof using. apply triple_ref. Qed.
+</code-context>
+<seg id="70" kind="h3">Deallocation</seg>
+<seg id="71" kind="p">Recall that <c1>val_free</c1> denotes the operation for deallocating a cell at a given address. A call of the form <c2>val_free p</c2> executes safely in a state described by <c3>p ~~&gt; v</c3>. The operation leaves an empty state, and asserts that the return value, named <c4>r</c4>, is equal to unit.</seg>
+<seg id="73" kind="p">Prove the reasoning rule for deallocation of a single cell. Hint: use <c1>Fmap.indom_single</c1> and <c2>Fmap.remove_single</c2>.</seg>
+<code-context>
+Lemma triple_free' : ∀ p v,
+
+  triple (val_free (val_loc p))
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = val_unit]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="74" kind="p">In practice, the information <c1>r = val_unit</c1> is generally useless. Thus, we state <c2>triple_free</c2> with an empty postcondition.</seg>
+<code-context>
+Lemma triple_free : ∀ p v,
+
+  triple (val_free (val_loc p))
+
+    (p ~~&gt; v)
+
+    (fun _ ⇒ \[]).
+
+Proof using. intros. applys triple_conseq triple_free'; xsimpl*. Qed.
+</code-context>
+<seg id="75" kind="h3">Read</seg>
+<seg id="76" kind="p">Recall that <c1>val_get</c1> denotes the operation for reading a memory cell. A call of the form <c2>val_get v'</c2> executes safely if its argument <c3>v'</c3> is a value of the form <c4>val_loc p</c4> for some location <c5>p</c5>, in a state that features a memory cell at location <c6>p</c6>, storing some contents <c7>v</c7>. Such a state is described as <c8>p ~~&gt; v</c8>. The read operation returns a value <c9>r</c9> such that <c10>r = v</c10>, and the memory state of the operation remains unchanged. The specification of <c11>val_get</c11> is thus expressed as follows.</seg>
+<code-context>
+Lemma triple_get : ∀ v p,
+
+  triple (val_get p)
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = v] \* (p ~~&gt; v)).
+
+Proof using.
+
+  intros. intros s K. lets -&gt;: hsingle_inv K. applys eval_get.
+
+  { applys* Fmap.indom_single. }
+
+  { rewrite hstar_hpure_l. split*. rewrite* Fmap.read_single. }
+
+Qed.
+</code-context>
+<seg id="77" kind="h3">Write</seg>
+<seg id="78" kind="p">Recall that <c1>val_set</c1> denotes the operation for writing a memory cell. A call of the form <c2>val_set v' w</c2> executes safely if <c3>v'</c3> is of the form <c4>val_loc p</c4> for some location <c5>p</c5>, in a state <c6>p ~~&gt; v</c6>. The write operation updates this state to <c7>p ~~&gt; w</c7>, and returns the unit value, which can be ignored. Hence, <c8>val_set</c8> is specified as follows.</seg>
+<seg id="80" kind="p">Prove the reasoning rule for a write operation. Hint: use <c1>Fmap.update_single</c1>.</seg>
+<code-context>
+Lemma triple_set : ∀ w p v,
+
+  triple (val_set (val_loc p) v)
+
+    (p ~~&gt; w)
+
+    (fun r ⇒ \[r = val_unit] \* (p ~~&gt; v)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

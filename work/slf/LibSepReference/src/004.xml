@@ -1,0 +1,706 @@
+<chunk chapter="slf/LibSepReference" n="4" of="8">
+<seg id="120" kind="h2">Rules for Terms</seg>
+<code-context>
+Lemma triple_eval_like : ∀ t1 t2 H Q,
+
+  eval_like t1 t2 →
+
+  triple t1 H Q →
+
+  triple t2 H Q.
+
+Proof using. introv E M1 Hv. applys* E. Qed.
+
+Lemma triple_val : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  triple (trm_val v) H Q.
+
+Proof using. introv M Hs. applys* eval_val. Qed.
+
+Lemma triple_val_minimal : ∀ v,
+
+  triple (trm_val v) \[] (fun r ⇒ \[r = v]).
+
+Proof using. intros. applys triple_val. xsimpl*. Qed.
+
+Lemma triple_fun : ∀ x t1 H Q,
+
+  H ==&gt; Q (val_fun x t1) →
+
+  triple (trm_fun x t1) H Q.
+
+Proof using. introv M Hs. applys* eval_fun. Qed.
+
+Lemma triple_fix : ∀ f x t1 H Q,
+
+  H ==&gt; Q (val_fix f x t1) →
+
+  triple (trm_fix f x t1) H Q.
+
+Proof using. introv M Hs. applys* eval_fix. Qed.
+
+Lemma triple_seq : ∀ t1 t2 H Q H1,
+
+  triple t1 H (fun v ⇒ H1) →
+
+  triple t2 H1 Q →
+
+  triple (trm_seq t1 t2) H Q.
+
+Proof using. introv M1 M2 Hs. applys* eval_seq. Qed.
+
+Lemma triple_let : ∀ x t1 t2 Q1 H Q,
+
+  triple t1 H Q1 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+
+Proof using. introv M1 M2 Hs. applys* eval_let. Qed.
+
+Lemma triple_let_val : ∀ x v1 t2 H Q,
+
+  triple (subst x v1 t2) H Q →
+
+  triple (trm_let x v1 t2) H Q.
+
+Proof using.
+
+… (생략: 코드 1093자)
+</code-context>
+<seg id="121" kind="h2">Rules for Heap-Manipulating Primitive Operations</seg>
+<code-context>
+Lemma triple_ref : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (fun r ⇒ \∃ p, \[r = val_loc p] \* p ~~&gt; v).
+
+Proof using.
+
+  intros. intros s1 K. applys eval_ref. intros p D.
+
+  lets -&gt;: hempty_inv K. rewrite Fmap.update_empty.
+
+  applys hexists_intro p. rewrite hstar_hpure_l. split*.
+
+  applys hsingle_intro.
+
+Qed.
+
+Lemma triple_get : ∀ v p,
+
+  triple (val_get p)
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = v] \* (p ~~&gt; v)).
+
+Proof using.
+
+  intros. intros s K. lets -&gt;: hsingle_inv K.
+
+  applys eval_get.
+
+  { applys* Fmap.indom_single. }
+
+  { rewrite hstar_hpure_l. split*. rewrite* Fmap.read_single. }
+
+Qed.
+
+Lemma triple_set : ∀ w p v,
+
+  triple (val_set (val_loc p) v)
+
+    (p ~~&gt; w)
+
+    (fun r ⇒ \[r = val_unit] \* (p ~~&gt; v)).
+
+Proof using.
+
+  intros. intros s1 K. lets -&gt;: hsingle_inv K. lets Hp: indom_single p v.
+
+  applys eval_set.
+
+  { applys* Fmap.indom_single. }
+
+  { rewrite hstar_hpure_l. split*. rewrite Fmap.update_single. applys hsingle_intro. }
+
+Qed.
+
+Lemma triple_free' : ∀ p v,
+
+  triple (val_free (val_loc p))
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = val_unit]).
+
+Proof using.
+
+  intros. intros s1 K. lets -&gt;: hsingle_inv K. lets Hp: indom_single p v.
+
+  applys eval_free.
+
+… (생략: 코드 263자)
+</code-context>
+<seg id="122" kind="h2">Rules for Other Primitive Operations</seg>
+<code-context>
+Lemma triple_unop' : ∀ op v1 (P:val→Prop) Q, (* DEPRECATED? *)
+
+  evalunop op v1 P →
+
+  (∀ v, P v → Q v Fmap.empty) → (* purepostin heap_empty P Q -&gt;*)
+
+  triple (op v1) \[] Q.
+
+Proof using.
+
+  introv M R Hs. lets -&gt;: hempty_inv Hs. applys eval_unop M. hnfs*.
+
+Qed.
+
+Lemma triple_binop' : ∀ op v1 v2 (P:val→Prop) Q, (* DEPRECATED? *)
+
+  evalbinop op v1 v2 P →
+
+  (∀ v, P v → Q v Fmap.empty) →
+
+  triple (op v1 v2) \[] Q.
+
+Proof using.
+
+  introv M R Hs. lets -&gt;: hempty_inv Hs. applys eval_binop M. hnfs*.
+
+Qed.
+
+Lemma triple_unop : ∀ op v1 (P:val→Prop),
+
+  evalunop op v1 P →
+
+  triple (op v1) \[] (fun r ⇒ \[P r]).
+
+Proof using.
+
+  introv M Hs. lets -&gt;: hempty_inv Hs.
+
+  applys eval_conseq (fun v s ⇒ P v ∧ s = Fmap.empty).
+
+  { applys* eval_unop M. hnfs*. }
+
+  { intros v s (?&amp;-&gt;). applys* hpure_intro. }
+
+Qed.
+
+Lemma triple_binop : ∀ op v1 v2 (P:val→Prop),
+
+  evalbinop op v1 v2 P →
+
+  triple (op v1 v2) \[] (fun r ⇒ \[P r]).
+
+Proof using.
+
+  introv M Hs. lets -&gt;: hempty_inv Hs.
+
+  applys eval_conseq (fun v s ⇒ P v ∧ s = Fmap.empty).
+
+  { applys* eval_binop M. hnfs*. }
+
+  { intros v s (?&amp;-&gt;). applys* hpure_intro. }
+
+Qed.
+
+Lemma triple_add : ∀ n1 n2,
+
+  triple (val_add n1 n2)
+
+    \[]
+
+… (생략: 코드 2966자)
+</code-context>
+<seg id="123" kind="comment">(* DEPRECATED? *)</seg>
+<seg id="124" kind="comment">(* purepostin heap_empty P Q -&gt;*)</seg>
+<seg id="125" kind="h3">Structural Rule for <c1>wp</c1></seg>
+<seg id="126" kind="p">Definition of <c1>wp</c1></seg>
+<code-context>
+Definition wp (t:trm) (Q:val→hprop) : hprop :=
+
+  fun s ⇒ eval s t Q.
+</code-context>
+<seg id="127" kind="p">Equivalence between <c1>wp</c1> and <c2>triple</c2></seg>
+<code-context>
+Lemma wp_equiv : ∀ t H Q,
+
+  (H ==&gt; wp t Q) ↔ (triple t H Q).
+
+Proof using. intros. unfold wp, triple. iff*. Qed.
+</code-context>
+<seg id="128" kind="p">Consequence rule for <c1>wp</c1>.</seg>
+<code-context>
+Lemma wp_conseq : ∀ t Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  wp t Q1 ==&gt; wp t Q2.
+
+Proof using. unfold wp. introv M. intros s Hs. applys* eval_conseq. Qed.
+</code-context>
+<seg id="129" kind="p">Frame rule for <c1>wp</c1>.</seg>
+<code-context>
+Lemma wp_frame : ∀ t H Q,
+
+  (wp t Q) \* H ==&gt; wp t (Q \*+ H).
+
+Proof using.
+
+  intros. unfold wp. intros h HF.
+
+  lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv (rm HF).
+
+  subst. applys eval_conseq.
+
+  { applys eval_frame M1 MD. }
+
+  { xsimpl. intros h' →. applys M2. }
+
+Qed.
+</code-context>
+<seg id="130" kind="p">Corollaries, including ramified frame rule.</seg>
+<code-context>
+Lemma wp_ramified : ∀ t Q1 Q2,
+
+  (wp t Q1) \* (Q1 \−−∗ Q2) ==&gt; (wp t Q2).
+
+Proof using.
+
+  intros. applys himpl_trans.
+
+  { applys wp_frame. }
+
+  { applys wp_conseq. xsimpl. }
+
+Qed.
+
+Lemma wp_conseq_frame : ∀ t H Q1 Q2,
+
+  Q1 \*+ H ===&gt; Q2 →
+
+  (wp t Q1) \* H ==&gt; (wp t Q2).
+
+Proof using.
+
+  introv M. rewrite &lt;- qwand_equiv in M. xchange M. applys wp_ramified.
+
+Qed.
+
+Lemma wp_ramified_trans : ∀ t H Q1 Q2,
+
+  H ==&gt; (wp t Q1) \* (Q1 \−−∗ Q2) →
+
+  H ==&gt; (wp t Q2).
+
+Proof using. introv M. xchange M. applys wp_ramified. Qed.
+</code-context>
+<seg id="131" kind="h3">Weakest-Precondition Style Reasoning Rules for Terms.</seg>
+<code-context>
+Lemma wp_eval_like : ∀ t1 t2 Q,
+
+  eval_like t1 t2 →
+
+  wp t1 Q ==&gt; wp t2 Q.
+
+Proof using. introv E Hs. applys* E Hs. Qed.
+
+Lemma wp_val : ∀ v Q,
+
+  Q v ==&gt; wp (trm_val v) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_val. Qed.
+
+Lemma wp_fun : ∀ x t Q,
+
+  Q (val_fun x t) ==&gt; wp (trm_fun x t) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_fun. Qed.
+
+Lemma wp_fix : ∀ f x t Q,
+
+  Q (val_fix f x t) ==&gt; wp (trm_fix f x t) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_fix. Qed.
+
+Lemma wp_app_fun : ∀ x v1 v2 t1 Q,
+
+  v1 = val_fun x t1 →
+
+  wp (subst x v2 t1) Q ==&gt; wp (trm_app v1 v2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_app_fun. Qed.
+
+Lemma wp_app_fix : ∀ f x v1 v2 t1 Q,
+
+  v1 = val_fix f x t1 →
+
+  wp (subst x v2 (subst f v1 t1)) Q ==&gt; wp (trm_app v1 v2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_app_fix. Qed.
+
+Lemma wp_seq : ∀ t1 t2 Q,
+
+  wp t1 (fun r ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_seq. Qed.
+
+Lemma wp_let : ∀ x t1 t2 Q,
+
+  wp t1 (fun v ⇒ wp (subst x v t2) Q) ==&gt; wp (trm_let x t1 t2) Q.
+
+… (생략: 코드 381자)
+</code-context>
+<seg id="132" kind="h1">WP Generator</seg>
+<seg id="133" kind="p">This section defines a "weakest-precondition style characteristic formula generator". This technology adapts the technique of "characteristic formulae" (originally developed in CFML 1.0) to produce weakest preconditions. (The formulae, their manipulation, and their correctness proofs are simpler in wp-style.)</seg>
+<seg id="134" kind="p">The goal of the section is to define a function <c1>wpgen t</c1>, recursively over the structure of <c2>t</c2>, such that <c3>wpgen t Q</c3> entails <c4>wp t Q</c4>. Unlike <c5>wp t Q</c5>, which is defined semantically, <c6>wpgen t Q</c6> is defined following the syntax of <c7>t</c7>.</seg>
+<seg id="135" kind="p">Technically, we define <c1>wpgen E t</c1>, where <c2>E</c2> is a list of bindings, to compute a formula that entails <c3>wp (isubst E t)</c3>, where <c4>isubst E t</c4> denotes the iterated substitution of bindings from <c5>E</c5> inside <c6>t</c6>.</seg>
+<seg id="136" kind="h2">Definition of Context as List of Bindings</seg>
+<seg id="137" kind="p">In order to define a structurally recursive and relatively efficient characteristic formula generator, we need to introduce contexts, that essentially serve to apply substitutions lazily.</seg>
+<code-context>
+Open Scope liblist_scope.
+</code-context>
+<seg id="138" kind="p">A context is an association list from variables to values.</seg>
+<code-context>
+Definition ctx : Type := list (var*val).
+</code-context>
+<seg id="139" kind="p"><c1>lookup x E</c1> returns <c2>Some v</c2> if <c3>x</c3> is bound to a value <c4>v</c4>, and <c5>None</c5> otherwise.</seg>
+<code-context>
+Fixpoint lookup (x:var) (E:ctx) : option val :=
+
+  match E with
+
+  | nil ⇒ None
+
+  | (y,v)::E1 ⇒ if var_eq x y
+
+                   then Some v
+
+                   else lookup x E1
+
+  end.
+</code-context>
+<seg id="140" kind="p"><c1>rem x E</c1> denotes the removal of bindings on <c2>x</c2> from <c3>E</c3>.</seg>
+<code-context>
+Fixpoint rem (x:var) (E:ctx) : ctx :=
+
+  match E with
+
+  | nil ⇒ nil
+
+  | (y,v)::E1 ⇒
+
+      let E1' := rem x E1 in
+
+      if var_eq x y then E1' else (y,v)::E1'
+
+  end.
+</code-context>
+<seg id="141" kind="p"><c1>ctx_disjoint E1 E2</c1> asserts that the two contexts have disjoint domains.</seg>
+<code-context>
+Definition ctx_disjoint (E1 E2:ctx) : Prop :=
+
+  ∀ x v1 v2, lookup x E1 = Some v1 → lookup x E2 = Some v2 → False.
+</code-context>
+<seg id="142" kind="p"><c1>ctx_equiv E1 E2</c1> asserts that the two contexts bind same keys to same values.</seg>
+<code-context>
+Definition ctx_equiv (E1 E2:ctx) : Prop :=
+
+  ∀ x, lookup x E1 = lookup x E2.
+</code-context>
+<seg id="143" kind="p">Basic properties of context operations follow.</seg>
+<code-context>
+Section CtxOps.
+
+Lemma lookup_app : ∀ E1 E2 x,
+
+  lookup x (E1 ++ E2) = match lookup x E1 with
+
+                         | None ⇒ lookup x E2
+
+                         | Some v ⇒ Some v
+
+                         end.
+
+Proof using.
+
+  introv. induction E1 as [|(y,w) E1']; rew_list; simpl; intros.
+
+  { auto. } { case_var¬. }
+
+Qed.
+
+Lemma lookup_rem : ∀ x y E,
+
+  lookup x (rem y E) = If x = y then None else lookup x E.
+
+Proof using.
+
+  intros. induction E as [|(z,v) E'].
+
+  { simpl. case_var¬. }
+
+  { simpl. case_var~; simpl; case_var¬. }
+
+Qed.
+
+Lemma rem_app : ∀ x E1 E2,
+
+  rem x (E1 ++ E2) = rem x E1 ++ rem x E2.
+
+Proof using.
+
+  intros. induction E1 as [|(y,w) E1']; rew_list; simpl. { auto. }
+
+  { case_var¬. { rew_list. fequals. } }
+
+Qed.
+
+Lemma ctx_equiv_rem : ∀ x E1 E2,
+
+  ctx_equiv E1 E2 →
+
+  ctx_equiv (rem x E1) (rem x E2).
+
+Proof using.
+
+  introv M. unfolds ctx_equiv. intros y.
+
+  do 2 rewrite lookup_rem. case_var¬.
+
+Qed.
+
+Lemma ctx_disjoint_rem : ∀ x E1 E2,
+
+  ctx_disjoint E1 E2 →
+
+  ctx_disjoint (rem x E1) (rem x E2).
+
+Proof using.
+
+  introv D. intros y v1 v2 K1 K2. rewrite lookup_rem in *.
+
+  case_var¬. applys* D K1 K2.
+
+Qed.
+
+Lemma ctx_disjoint_equiv_app : ∀ E1 E2,
+
+… (생략: 코드 232자)
+</code-context>
+<seg id="144" kind="h2">Multi-Substitution</seg>
+<seg id="145" kind="h3">Definition of Multi-Substitution</seg>
+<seg id="146" kind="p">The specification of the characteristic formula generator is expressed using the multi-substitution function, which substitutes a list of bindings inside a term.</seg>
+<code-context>
+Fixpoint isubst (E:ctx) (t:trm) : trm :=
+
+  match t with
+
+  | trm_val v ⇒
+
+       v
+
+  | trm_var x ⇒
+
+       match lookup x E with
+
+       | None ⇒ t
+
+       | Some v ⇒ v
+
+       end
+
+  | trm_fun x t1 ⇒
+
+       trm_fun x (isubst (rem x E) t1)
+
+  | trm_fix f x t1 ⇒
+
+       trm_fix f x (isubst (rem x (rem f E)) t1)
+
+  | trm_if t0 t1 t2 ⇒
+
+       trm_if (isubst E t0) (isubst E t1) (isubst E t2)
+
+  | trm_seq t1 t2 ⇒
+
+       trm_seq (isubst E t1) (isubst E t2)
+
+  | trm_let x t1 t2 ⇒
+
+       trm_let x (isubst E t1) (isubst (rem x E) t2)
+
+  | trm_app t1 t2 ⇒
+
+       trm_app (isubst E t1) (isubst E t2)
+
+  end.
+</code-context>
+<seg id="147" kind="h3">Properties of Multi-Substitution</seg>
+<seg id="148" kind="p">The goal of this entire section is only to establish <c1>isubst_nil</c1> and <c2>isubst_rem</c2>, which assert: <br/> <c3>isubst nil t = t and isubst ((x,v)::E) t = subst x v (isubst (rem x E) t)</c3></seg>
+<seg id="149" kind="p"><c1>isubst_nil</c1> explains that the empty substitution is the identity.</seg>
+<code-context>
+Lemma isubst_nil : ∀ t,
+
+  isubst nil t = t.
+
+Proof using. intros t. induction t; simpl; fequals. Qed.
+</code-context>
+<seg id="150" kind="p"><c1>subst_eq_isubst_one</c1> relates <c2>subst</c2> and <c3>isubst</c3>.</seg>
+<code-context>
+Lemma subst_eq_isubst_one : ∀ x v t,
+
+  subst x v t = isubst ((x,v)::nil) t.
+
+Proof using.
+
+  intros. induction t; simpl.
+
+  { fequals. }
+
+  { case_var¬. }
+
+  { fequals. case_var¬. { rewrite¬isubst_nil. } }
+
+  { fequals. case_var; try case_var; simpl; try case_var; try rewrite isubst_nil; auto. }
+
+  { fequals*. }
+
+  { fequals*. }
+
+  { fequals*. case_var¬. { rewrite¬isubst_nil. } }
+
+  { fequals*. }
+
+Qed.
+</code-context>
+<seg id="151" kind="p">The next lemma shows that equivalent contexts produce equal results for <c1>isubst</c1>.</seg>
+<code-context>
+Lemma isubst_ctx_equiv : ∀ t E1 E2,
+
+  ctx_equiv E1 E2 →
+
+  isubst E1 t = isubst E2 t.
+
+Proof using.
+
+  hint ctx_equiv_rem.
+
+  intros t. induction t; introv EQ; simpl; fequals¬.
+
+  { rewrite¬EQ. }
+
+Qed.
+</code-context>
+<seg id="152" kind="p"><c1>isubst_app</c1> asserts that <c2>isubst</c2> distribute over concatenation.</seg>
+<code-context>
+Lemma isubst_app : ∀ t E1 E2,
+
+  isubst (E1 ++ E2) t = isubst E2 (isubst E1 t).
+
+Proof using.
+
+  hint ctx_disjoint_rem.
+
+  intros t. induction t; simpl; intros.
+
+  { fequals. }
+
+  { rename v into x. rewrite¬lookup_app.
+
+    case_eq (lookup x E1); introv K1; case_eq (lookup x E2); introv K2; auto.
+
+    { simpl. rewrite¬K2. }
+
+    { simpl. rewrite¬K2. } }
+
+  { fequals. rewrite* rem_app. }
+
+  { fequals. do 2 rewrite* rem_app. }
+
+  { fequals*. }
+
+  { fequals*. }
+
+  { fequals*. { rewrite* rem_app. } }
+
+  { fequals*. }
+
+Qed.
+</code-context>
+<seg id="153" kind="p"><c1>isubst_cons</c1> is a corollary</seg>
+<code-context>
+Lemma isubst_cons : ∀ x v xvs t,
+
+  isubst ((x,v)::xvs) t = isubst xvs (subst x v t).
+
+Proof using.
+
+  intros. rewrite &lt;- app_cons_one_r. rewrite isubst_app.
+
+  rewrite* &lt;- subst_eq_isubst_one.
+
+Qed.
+</code-context>
+<seg id="154" kind="p">The next lemma asserts that the concatenation order is irrelevant in a substitution if the contexts have disjoint domains.</seg>
+<code-context>
+Lemma isubst_app_swap : ∀ t E1 E2,
+
+  ctx_disjoint E1 E2 →
+
+  isubst (E1 ++ E2) t = isubst (E2 ++ E1) t.
+
+Proof using.
+
+  introv D. applys isubst_ctx_equiv. applys¬ctx_disjoint_equiv_app.
+
+Qed.
+</code-context>
+<seg id="155" kind="p">We are ready to derive the second targeted property of <c1>isubst</c1>.</seg>
+<code-context>
+Lemma isubst_rem : ∀ x v E t,
+
+  isubst ((x, v)::E) t = subst x v (isubst (rem x E) t).
+
+Proof using.
+
+  intros. rewrite subst_eq_isubst_one. rewrite &lt;- isubst_app.
+
+  rewrite isubst_app_swap.
+
+  { applys isubst_ctx_equiv. intros y. rew_list. simpl. rewrite lookup_rem. case_var¬. }
+
+  { intros y v1 v2 K1 K2. simpls. rewrite lookup_rem in K1. case_var. }
+
+Qed.
+</code-context>
+<seg id="156" kind="p">A variant useful for <c1>trm_fix</c1> is proved next.</seg>
+<code-context>
+Lemma isubst_rem_2 : ∀ f x vf vx E t,
+
+  isubst ((f,vf)::(x,vx)::E) t = subst x vx (subst f vf (isubst (rem x (rem f E)) t)).
+
+Proof using.
+
+  intros. do 2 rewrite subst_eq_isubst_one. do 2 rewrite &lt;- isubst_app.
+
+  rewrite isubst_app_swap.
+
+  { applys isubst_ctx_equiv. intros y. rew_list. simpl. do 2 rewrite lookup_rem. case_var¬. }
+
+  { intros y v1 v2 K1 K2. rew_listx in *. simpls. do 2 rewrite lookup_rem in K1. case_var. }
+
+Qed.
+</code-context>
+</chunk>

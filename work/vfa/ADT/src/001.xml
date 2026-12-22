@@ -1,0 +1,391 @@
+<chunk chapter="vfa/ADT" n="1" of="4">
+<seg id="1" kind="subtitle">Abstract Data Types</seg>
+<seg id="2" kind="p">An <i>abstract data type</i> (ADT) can be defined as a set of values together with some operations. From the perspective of formal verification, the specifications of those operations should also be a part of an ADT.</seg>
+<seg id="3" kind="p">When we implemented BSTs in <c1>SearchTree</c1>, we saw that maintaining a representation invariant was important to rule out trees that could never be constructed through operations of the data structure. That invariant became a precondition for many operations, though there was no need for <i>clients</i> of the data structure to know any details of the invariant.</seg>
+<seg id="4" kind="p">In this chapter we'll study a little of Coq's <i>module system</i>, which enables hiding some details of the implementation of an ADT, while also exposing the formal specification of the ADT.</seg>
+<seg id="5" kind="p">Some prior knowledge of an ML-style module system, especially OCaml's, will be helpful. Here are some sources that cover it:</seg>
+<seg id="6" kind="p"><i>Introduction to Objective Caml</i>, chapters 12 and 13. Jason Hickey, 2008. Available from <a1>https://ocaml.org/learn/books.html</a1>.</seg>
+<seg id="7" kind="p">The OCaml System Manual, chapter 2. Xavier Leroy et al., 2020. Available from <a1>http://caml.inria.fr/pub/docs/manual-ocaml/</a1>.</seg>
+<seg id="8" kind="h1">The Table ADT</seg>
+<seg id="9" kind="p">An <i>association table</i> is an ADT that binds keys to values. There are many other names for this concept, including <i>map</i>. We've already used that name before, though, for a specific data structure using higher-order functions. So for clarity in this chapter we use <i>table</i>.</seg>
+<seg id="10" kind="p">Below is a Coq <c1>Module Type</c1> that declares an <i>interface</i> for the table ADT. A <i>parameter</i> is like a definition, except it declares only the type of an identifier, not the value to which it is bound. An <i>axiom</i> is similarly like a theorem, except no proof is provided.</seg>
+<code-context>
+Module Type Table.
+</code-context>
+<seg id="11" kind="p">A <c1>table</c1> is a binding from keys to values. It is <i>total</i>, meaning it binds all keys.</seg>
+<code-context>
+  Parameter table : Type.
+</code-context>
+<seg id="12" kind="p">Keys are natural numbers.</seg>
+<code-context>
+  Definition key := nat.
+</code-context>
+<seg id="13" kind="p">Values are an arbitrary type <c1>V</c1>.</seg>
+<code-context>
+  Parameter V : Type.
+</code-context>
+<seg id="14" kind="p">The default value to which keys are bound.</seg>
+<code-context>
+  Parameter default : V.
+</code-context>
+<seg id="15" kind="p"><c1>empty</c1> is the table that binds all keys to the default value.</seg>
+<code-context>
+  Parameter empty : table.
+</code-context>
+<seg id="16" kind="p"><c1>get k t</c1> is the value <c2>v</c2> to which <c3>k</c3> is bound in <c4>t</c4>.</seg>
+<code-context>
+  Parameter get : key → table → V.
+</code-context>
+<seg id="17" kind="p"><c1>set k v t</c1> is the table that binds <c2>k</c2> to <c3>v</c3> and otherwise has the same bindings as <c4>t</c4>.</seg>
+<code-context>
+  Parameter set : key → V → table → table.
+</code-context>
+<seg id="18" kind="p">The following three axioms are an equational specification for the table ADT.</seg>
+<code-context>
+  Axiom get_empty_default : ∀ (k : key),
+
+      get k empty = default.
+
+  Axiom get_set_same : ∀ (k : key) (v : V) (t : table),
+
+      get k (set k v t) = v.
+
+  Axiom get_set_other : ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → get k' (set k v t) = get k' t.
+
+End Table.
+</code-context>
+<seg id="19" kind="h1">Implementing <c1>Table</c1> with Functions</seg>
+<seg id="20" kind="p">We can <i>implement</i> <c1>Table</c1> with a <c2>Module</c2> that is parameterized on the type of values -- or, rather, parameterized on a module that contains such a type. A parameterized module is also called a <i>functor</i>.</seg>
+<seg id="21" kind="p">Module type <c1>ValType</c1> says that there must be a type named <c2>V</c2>, with a default value provided:</seg>
+<code-context>
+Module Type ValType.
+
+  Parameter V : Type.
+
+  Parameter default : V.
+
+End ValType.
+</code-context>
+<seg id="22" kind="p">Functor <c1>FunTable</c1> takes as input a module of type <c2>ValType</c2>, which must therefore contain a type <c3>V</c3>. As output, <c4>FunTable</c4> produces a module of type <c5>Table</c5>. By writing <c6>&lt;: Table</c6>, below, we ask Coq to check that the output module contains all the components required by <c7>Table</c7>.</seg>
+<code-context>
+Module FunTable (VT : ValType) &lt;: Table.
+
+  Definition V := VT.V.
+
+  Definition default := VT.default.
+
+  Definition key := nat.
+</code-context>
+<seg id="23" kind="p">A <c1>table</c1> is a function from keys to values.</seg>
+<code-context>
+  Definition table := key → V.
+
+  Definition empty : table :=
+
+    fun _ ⇒ default.
+
+  Definition get (k : key) (t : table) : V :=
+
+    t k.
+
+  Definition set (k : key) (v : V) (t : table) : table :=
+
+    fun k' ⇒ if k =? k' then v else t k'.
+</code-context>
+<seg id="24" kind="p">The implementation must prove the theorems that the interface specified as axioms.</seg>
+<code-context>
+  Theorem get_empty_default: ∀ (k : key),
+
+      get k empty = default.
+
+  Proof. intros. unfold get, empty. reflexivity. Qed.
+
+  Theorem get_set_same: ∀ (k : key) (v : V) (t : table),
+
+      get k (set k v t) = v.
+
+  Proof. intros. unfold get, set. bdall. Qed.
+
+  Theorem get_set_other: ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → get k' (set k v t) = get k' t.
+
+  Proof. intros. unfold get, set. bdall. Qed.
+
+End FunTable.
+</code-context>
+<seg id="25" kind="p">As an example, let's instantiate <c1>FunTable</c1> with strings as values.</seg>
+<code-context>
+Module StringVal.
+
+  Definition V := string.
+
+  Definition default := ""%string.
+
+End StringVal.
+
+Module FunTableExamples.
+
+  Module StringFunTable := FunTable StringVal.
+
+  Import StringFunTable.
+
+  Open Scope string_scope.
+
+  Example ex1 : get 0 empty = "".
+
+  Proof. reflexivity. Qed.
+
+  Example ex2 : get 0 (set 0 "A" empty) = "A".
+
+  Proof. reflexivity. Qed.
+
+  Example ex3 : get 1 (set 0 "A" empty) = "".
+
+  Proof. reflexivity. Qed.
+
+End FunTableExamples.
+</code-context>
+<seg id="27" kind="p">Define a module that uses <c1>FunTable</c1> to implement a table mapping keys to values, where the values have type <c2>nat</c2>, with a default of <c3>0</c3>. Write unit tests to check the operation of <c4>get</c4> and <c5>set</c5>.</seg>
+<code-context>
+Module NatFunTableExamples.
+
+  (* FILL IN HERE *)
+
+End NatFunTableExamples.
+
+☐
+</code-context>
+<seg id="29" kind="h1">Implementing <c1>Table</c1> with Lists</seg>
+<seg id="31" kind="p">Use association lists to implement <c1>Table</c1>.</seg>
+<code-context>
+Module ListsTable (VT : ValType) &lt;: Table.
+
+  Definition V := VT.V.
+
+  Definition default := VT.default.
+
+  Definition key := nat.
+
+  Definition table := list (key × V).
+
+  Definition empty : table := [].
+
+  Fixpoint get (k : key) (t : table) : V
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition set (k : key) (v : V) (t : table) : table
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Theorem get_empty_default: ∀ (k : key),
+
+      get k empty = default.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem get_set_same: ∀ (k : key) (v : V) (t : table),
+
+      get k (set k v t) = v.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem get_set_other: ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → get k' (set k v t) = get k' t.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+End ListsTable.
+</code-context>
+<seg id="33" kind="p">Instantiate your table and prove the following facts.</seg>
+<code-context>
+Module StringListsTableExamples.
+
+  Module StringListsTable := ListsTable StringVal.
+
+  Import StringListsTable.
+
+  Open Scope string_scope.
+
+  Example ex1 : get 0 empty = "".
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Example ex2 : get 0 (set 0 "A" empty) = "A".
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Example ex3 : get 1 (set 0 "A" empty) = "".
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+End StringListsTableExamples.
+
+☐
+</code-context>
+<seg id="34" kind="h1">Implementing <c1>Table</c1> with BSTs</seg>
+<seg id="35" kind="p">Tables implemented with functions and association lists are, of course, inefficient. For a more efficient implementation, we can use BSTs.</seg>
+<code-context>
+Module TreeTable (VT : ValType) &lt;: Table.
+
+  Definition V := VT.V.
+
+  Definition default := VT.default.
+
+  Definition key := nat.
+
+  Definition table := tree V.
+
+  Definition empty : table :=
+
+    @empty_tree V.
+
+  Definition get (k : key) (t: table) : V :=
+
+    lookup default k t.
+
+  Definition set (k : key) (v : V) (t : table) : table :=
+
+    insert k v t.
+</code-context>
+<seg id="36" kind="p">The three basic equations we proved about <c1>tree</c1> in <c2>SearchTree</c2> make short work of the theorems we need to prove for <c3>Table</c3>.</seg>
+<code-context>
+  Theorem get_empty_default: ∀ (k : key),
+
+      get k empty = default.
+
+  Proof.
+
+    apply lookup_empty.
+
+  Qed.
+
+  Theorem get_set_same: ∀ (k : key) (v : V) (t : table),
+
+      get k (set k v t) = v.
+
+  Proof.
+
+    intros. unfold get, set. apply lookup_insert_eq.
+
+  Qed.
+
+  Theorem get_set_other: ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → get k' (set k v t) = get k' t.
+
+  Proof.
+
+    intros. unfold get, set. apply lookup_insert_neq. assumption.
+
+  Qed.
+
+End TreeTable.
+</code-context>
+<seg id="37" kind="h1">Tables with an <c1>elements</c1> Operation</seg>
+<seg id="38" kind="p">Now let's consider a richer interface <c1>ETable</c1> for Tables that support <c2>bound</c2> and <c3>elements</c3> operation.</seg>
+<seg id="39" kind="h2">A First Attempt at <c1>ETable</c1></seg>
+<code-context>
+Module Type ETable_first_attempt.
+</code-context>
+<seg id="40" kind="p"><c1>Include</c1>, as the name suggests, includes all the declarations from <c2>Table</c2>. Not only does that save keystrokes, it also means if we ever update <c3>Table</c3> to have new operations or new types, they automatically get included here, too.</seg>
+<code-context>
+  Include Table.
+
+  Parameter bound : key → table → bool.
+
+  Parameter elements : table → list (key × V).
+
+  Axiom elements_complete : ∀ (k : key) (v : V) (t : table),
+
+      bound k t = true →
+
+      get k t = v →
+
+      In (k, v) (elements t).
+
+  Axiom elements_correct : ∀ (k : key) (v : V) (t : table),
+
+      In (k, v) (elements t) →
+
+      bound k t = true ∧ get k t = v.
+
+End ETable_first_attempt.
+</code-context>
+<seg id="41" kind="p">We proved in <c1>SearchTree</c1> that the BST <c2>elements</c2> operation is correct and complete. So we ought to be able to implement <c3>ETable</c3> with BSTs. Let's try.</seg>
+<code-context>
+Module TreeETable_first_attempt (VT : ValType) &lt;: ETable_first_attempt.
+</code-context>
+<seg id="42" kind="p">Include all the definitions from <c1>TreeTable</c1>, instantiated on <c2>VT</c2>.</seg>
+<code-context>
+  Include TreeTable VT.
+</code-context>
+<seg id="43" kind="p">Thanks to the <c1>Include</c1>, we now have all the tree operations defined "for free" in this module. For example:</seg>
+<code-context>
+  Check get : key → table → V.
+
+  Definition bound (k : key) (t : table) : bool :=
+
+    SearchTree.bound k t.
+
+  Definition elements (t : table) : list (key × V) :=
+
+    SearchTree.elements t.
+
+  Theorem elements_complete : ∀ (k : key) (v : V) (t : table),
+
+      bound k t = true →
+
+      get k t = v →
+
+      In (k, v) (elements t).
+
+  Proof.
+
+    intros k v t Hbound Hlookup.
+
+    eapply SearchTree.elements_complete; eauto.
+
+  Qed.
+
+  Theorem elements_correct : ∀ (k : key) (v : V) (t : table),
+
+      In (k, v) (elements t) →
+
+      bound k t = true ∧ get k t = v.
+
+  Proof.
+
+    intros k v t Hin.
+
+    pose proof (SearchTree.elements_correct) as Hcorrect.
+
+    unfold elements_correct_spec in Hcorrect.
+
+    apply Hcorrect.
+
+    - 
+</code-context>
+<seg id="44" kind="p">Stuck! We don't know that <c1>t</c1> satisfies the BST invariant.</seg>
+<code-context>
+  Admitted.
+
+End TreeETable_first_attempt.
+</code-context>
+</chunk>

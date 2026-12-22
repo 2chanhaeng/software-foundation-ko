@@ -1,0 +1,48 @@
+<seg id="97">상태</seg>
+<seg id="98">TImp의 <i>상태</i>는 식별자에서 값으로 가는 맵일 뿐입니다.</seg>
+<seg id="99">어떤 상태가 문맥에 대해 타입이 올바른 경우(즉 그 상태의 모든 변수가 알맞은 타입의 값으로 매핑되는 경우)를 명세하는 귀납적 관계를 도입합니다.</seg>
+<seg id="100">이를 원소 하나하나를 따라가는 방식의 귀납적 관계로 인코딩합니다. 빈 상태는 빈 문맥에 대해서만 타입이 올바르고, 비어 있지 않은 상태는 머리에 있는 식별자를 알맞은 타입의 값으로 매핑해야 합니다(그리고 꼬리도 마찬가지로 타입이 올바라야 합니다).</seg>
+<seg id="101">문맥 <c1>Gamma</c1>가 주어졌을 때 타입이 올바른 상태를 위한 생성기를 작성하려면 QuickChick 조합기 <c2>sequenceGen : list (G A) → G (list A)</c2>를 씁니다. 이 조합기는 생성기의 리스트를 받아 리스트를 위한 생성기를 만들어 냅니다.</seg>
+<seg id="102">문맥을 따라 순회하며(<c1>map</c1>) 각 쌍 <c2>(x,T)</c2>에 대해 알맞은 타입의 임의의 값을 만들어 내기만 하면 됩니다. 그러면 <c3>sequenceGen</c3> 조합기가 그 생성기들을 모두 차례로 연결해, 타입이 올바른 상태를 위한 생성기를 만들어 냅니다.</seg>
+<seg id="103">평가</seg>
+<seg id="104">평가 함수는 상태와 식을 받아 옵션 값을 반환합니다. 식이 불리언에 덧셈을 하려는 것과 같은 동적 타입 오류를 만나면 그 값은 <c1>None</c1>이 될 수 있습니다.</seg>
+<seg id="105">(* 여기에 어처구니없는 버그를 하나 넣어 봅시다! *)</seg>
+<seg id="106">(*  | Some (VBool b1), Some (VBool b2) =&gt; Some (VBool (andb b1 b2)) *)</seg>
+<seg id="107">QuickChick을 써서 이런 <i>변이</i>를 집어넣고 자동으로 검사받는 방법은 뒤의 장(<c1>QuickChickTool</c1>)에서 보겠습니다.</seg>
+<seg id="108"><i>타입 건전성</i>은, 주어진 타입 <c2>T</c2>를 가진 식 <c1>e</c1>와 타입이 올바른 상태 <c3>st</c3>가 있으면 <c5>st</c5>에서 <c4>e</c4>를 평가하는 일이 결코 실패하지 않는다는 성질입니다.</seg>
+<seg id="109">이 속성을 테스트하기 위해 알맞은 검사기를 만듭니다.</seg>
+<seg id="110">(* QuickChick expression_soundness_exec. *)</seg>
+<seg id="111">     ===&gt;
+       QuickChecking expression_soundness_exec
+       [(1,TNat), (2,TNat), (3,TBool), (4,TNat)]
+       [(1,VNat 0), (2,VNat 0), (3,VBool true), (4,VNat 0)]
+       TBool
+       Some EAnd (EAnd (EEq (EVar 4) (EVar 1)) (EEq (ENum 0) (EVar 4))) EFalse
+       *** Failed after 8 tests and 0 shrinks. (0 discards)</seg>
+<seg id="112">버그가 어디 있는 걸까요?? 축소가 좀 필요해 보입니다!</seg>
+<seg id="113">식의 축소</seg>
+<seg id="114">식에 대한 기본 축소기를 아무 생각 없이 쓰면 어떻게 되는지 봅시다.</seg>
+<seg id="115">(* QuickChick expression_soundness_exec_firstshrink. *)</seg>
+<seg id="116">     ===&gt;
+       QuickChecking expression_soundness_exec_firsttry
+       [(1,TBool), (2,TNat), (3,TBool), (4,TBool)]
+       [(1,VBool false), (2,VNat 0), (3,VBool true), (4,VBool false)]
+       TBool
+       Some EAnd (ENum 0) ETrue
+       *** Failed after 28 tests and 7 shrinks. (0 discards)</seg>
+<seg id="117">식이 타입이 잘못된 무언가로 축소되어 버렸습니다! 이 식 때문에 검사기가 실패하므로, QuickChick은 이것을 성공적인 축소로 봅니다. 실제로는 우리 생성기가 만들어 낼 수 없는 식이고 사전 조건도 만족하지 않는데도 말이지요! 한 가지 해결책은 Checker 안에서 사전 조건을 검사해 축소 결과를 걸러 내는 것입니다. 하지만 그렇게 하면 비효율적입니다.</seg>
+<seg id="118">식을 축소하기만 해서는 안 되고, 타입이 보존되도록 축소해야 합니다! 이렇게 하려면 직관적으로 생성기 때 했던 절차의 반대를 따라야 합니다. 타이핑 유도를 살펴보면서, 전체의 타입이 보존되도록 각 부분의 타입을 유지한 채 어떤 부분을 무엇으로 축소할 수 있는지 알아보는 것입니다.</seg>
+<seg id="119"><c1>gen_exp_typed</c1>의 경우처럼 완전한 축소기를 단계별로 쌓아 올리겠습니다. 상수 축소부터 시작해 봅시다.</seg>
+<seg id="120">어떤 <c2>x</c2>에 대해 <c1>e = ENum x</c1>라면, 할 수 있는 일은 <c3>x</c3>를 축소해 보는 것뿐입니다.</seg>
+<seg id="121"><c1>e = ETrue</c1> 또는 <c2>e = EFalse</c2>인 경우에는 다른 쪽으로 축소할 수 있습니다. 하지만 기억하세요. 두 방향을 다 하면 축소가 무한 루프에 빠지므로 그러면 안 됩니다! 여기서는 <c3>EFalse</c3>를 <c4>ETrue</c4>로 축소하기로 합니다.</seg>
+<seg id="122">다음 경우인 <c1>EVar</c1>는 보존해야 할 타입 <c2>T</c2>를 고려해야 합니다. <c3>EVar</c3>를 축소하려면 안에 든 식별자를 축소해 볼 수도 있겠지만, 식별자를 그 자연수 표현을 축소하는 식으로 축소하는 것은 별 의미가 없습니다. 그보다는 <c4>EVar</c4>를 알맞은 타입의 상수로 축소해 보는 편이 낫습니다.</seg>
+<seg id="123">마지막으로 재귀적인 경우를 축소할 수 있어야 합니다. <c1>EPlus e1 e2</c1>를 생각해 봅시다.</seg>
+<seg id="124"><c1>e1</c1>이나 <c2>e2</c2>를 그 <c3>TNat</c3> 타입을 보존하면서 (재귀적으로) 축소해 볼 수 있습니다.</seg>
+<seg id="125"><c1>e1</c1>이나 <c2>e2</c2>는 타입이 <c3>EPlus e1 e2</c3>와 같으므로, 곧바로 그것들로 축소해 볼 수도 있습니다.</seg>
+<seg id="126">반면 <c1>EEq e1 e2</c1>를 생각해 봅시다.</seg>
+<seg id="127">이번에도 <c1>e1</c1>이나 <c2>e2</c2>를 재귀적으로 축소할 수 있습니다.</seg>
+<seg id="128">하지만 <c1>e1</c1>이나 <c2>e2</c2>는 타입이 다르므로 그것들<i>로</i> 축소할 수는 없습니다.</seg>
+<seg id="129">더 빨리 축소하기 위해, 이런 식을 곧바로 불리언 상수로 축소해 볼 수도 있습니다.</seg>
+<seg id="130">이 모두를 합치면 다음과 같은 똑똑한 축소기를 얻습니다.</seg>
+<seg id="131">생성기에서 보았듯이 축소기에 대해서도 기본적인 정상 여부 검사를 할 수 있습니다. 여기서는 주어진 타입의 식에 축소기를 적용했을 때, 그 결과가 모두 같은 타입이어야 합니다.</seg>
+<seg id="132">(* QuickChick shrink_typed_has_type. *)</seg>

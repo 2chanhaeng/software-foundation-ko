@@ -1,0 +1,454 @@
+<chunk chapter="slf/Triples" n="5" of="7">
+<seg id="126" kind="h2">Proof of the Extraction Rules</seg>
+<seg id="127" kind="p">The extraction rules are proved by unfolding the definition of <c1>triple</c1> and inverting the hypothesis capturing the fact that the input state satisfies the precondition.</seg>
+<code-context>
+Lemma triple_hpure : ∀ t (P:Prop) H Q,
+
+  (P → triple t H Q) →
+
+  triple t (\[P] \* H) Q.
+
+Proof using.
+
+  introv M. intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (M1&amp;HP).
+
+  lets E: hempty_inv HP. subst. rewrite Fmap.union_empty_l. applys¬M.
+
+Qed.
+</code-context>
+<seg id="129" kind="p">Prove <c1>triple_hexists</c1>.</seg>
+<code-context>
+Lemma triple_hexists : ∀ t (A:Type) (J:A→hprop) Q,
+
+  (∀ (x:A), triple t (J x) Q) →
+
+  triple t (hexists J) Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="130" kind="h2">Rule for Naming Heaps</seg>
+<seg id="131" kind="p">To prove <c1>triple t H Q</c1>, it suffices to show that, for any heap <c2>h</c2> satisfying <c3>H</c3>, the triple <c4>triple t (= h) Q</c4> holds. In other words, even though the predicate <c5>triple</c5> abstracts away from the input heap, it remains technically possible to introduce an entity, namely <c6>h</c6>, that refers to the specific heap at hand during the evaluation of <c7>t</c7>. (An example use case will appear in a later chapter (<c8>WPsem</c8>, lemma <c9>wp_equiv_2</c9>).</seg>
+<seg id="133" kind="p">Prove the reasoning rule <c1>hoare_named_heap</c1>.</seg>
+<code-context>
+Lemma triple_named_heap : ∀ t H Q,
+
+  (∀ h, H h → triple t (= h) Q) →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="134" kind="h1">Optional Material</seg>
+<seg id="135" kind="h2">An Alternative Structural Rule for Existentials</seg>
+<code-context>
+Module AlternativeExistentialRule.
+</code-context>
+<seg id="136" kind="p">Traditional papers on Separation Logic do not include <c1>triple_hexists</c1>, but instead include a rule called here <c2>triple_hexists2</c2>, which features an existential quantifier both in the precondition and in the postcondition. As we show next, in the presence of the consequence rule, the two rules are equivalent.</seg>
+<seg id="138" kind="p">Using <c1>triple_hexists</c1> and <c2>triple_conseq</c2>, as well as the tactic <c3>xsimpl</c3>, prove that <c4>triple_hexists2</c4> is derivable.</seg>
+<code-context>
+Lemma triple_hexists2 : ∀ A (Hof:A→hprop) (Qof:A→val→hprop) t,
+
+  (∀ x, triple t (Hof x) (Qof x)) →
+
+  triple t (\∃ x, Hof x) (fun v ⇒ \∃ x, Qof x v).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+(*  *)
+</code-context>
+<seg id="140" kind="p">Reciprocally, using <c1>triple_hexists2</c1> and <c2>triple_conseq</c2>, as well as the tactic <c3>xsimpl</c3>, prove that <c4>triple_hexists</c4> is derivable. Of course, you may not use <c5>triple_hexists</c5> in this proof.)</seg>
+<code-context>
+Lemma triple_hexists_of_triple_hexists2 : ∀ t (A:Type) (Hof:A→hprop) Q,
+
+  (∀ x, triple t (Hof x) Q) →
+
+  triple t (\∃ x, Hof x) Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+(*  *)
+</code-context>
+<seg id="141" kind="p">Compared with <c1>triple_hexists2</c1>, the formulation of <c2>triple_hexists</c2> is more concise, and is easier to exploit in practice.</seg>
+<code-context>
+End AlternativeExistentialRule.
+</code-context>
+<seg id="142" kind="h2">Small-Step Semantics</seg>
+<seg id="143" kind="p">Suppose we have a language with a formal semantics written not in big-step stype but in small-step style. What are the options for formalizing total correctness triples? We discuss two approaches. The first one consists of formally relating the small-step judgment with the omni-big-step judgment. The second consists of directly defining triples in terms of the small-step judgment. Before explaining the two approaches, let us present the formalization of the small-step semantics.</seg>
+<seg id="144" kind="p">The judgment <c1>step s t s' t'</c1> describes the small-step reduction relation: it asserts that the program configuration <c2>(s,t)</c2> can take one reduction step to reach the program configuration <c3>(s',t')</c3>. Its definition is standard.</seg>
+<code-context>
+Inductive step : heap → trm → heap → trm → Prop :=
+
+
+
+(* Context rules *)
+
+| step_seq_ctx : ∀ s1 s2 t1 t1' t2,
+
+    step s1 t1 s2 t1' →
+
+    step s1 (trm_seq t1 t2) s2 (trm_seq t1' t2)
+
+| step_let_ctx : ∀ s1 s2 x t1 t1' t2,
+
+    step s1 t1 s2 t1' →
+
+    step s1 (trm_let x t1 t2) s2 (trm_let x t1' t2)
+
+
+
+(* Reductions *)
+
+| step_fun : ∀ s x t1,
+
+    step s (trm_fun x t1) s (val_fun x t1)
+
+| step_fix : ∀ s f x t1,
+
+    step s (trm_fix f x t1) s (val_fix f x t1)
+
+| step_app_fun : ∀ s v1 v2 x t1,
+
+    v1 = val_fun x t1 →
+
+    step s (trm_app v1 v2) s (subst x v2 t1)
+
+| step_app_fix : ∀ s v1 v2 f x t1,
+
+    v1 = val_fix f x t1 →
+
+    step s (trm_app v1 v2) s (subst x v2 (subst f v1 t1))
+
+| step_if : ∀ s b t1 t2,
+
+    step s (trm_if (val_bool b) t1 t2) s (if b then t1 else t2)
+
+| step_seq : ∀ s t2 v1,
+
+    step s (trm_seq v1 t2) s t2
+
+| step_let : ∀ s x t2 v1,
+
+    step s (trm_let x v1 t2) s (subst x v1 t2)
+
+
+
+(* Primitive operations *)
+
+| step_add : ∀ s n1 n2,
+
+    step s (val_add (val_int n1) (val_int n2)) s (val_int (n1 + n2))
+
+| step_div : ∀ s n1 n2,
+
+    n2 ≠ 0 →
+
+    step s (val_div (val_int n1) (val_int n2)) s (Z.quot n1 n2)
+
+| step_rand : ∀ s n n1,
+
+    0 ≤ n1 &lt; n →
+
+… (생략: 코드 464자)
+</code-context>
+<seg id="145" kind="comment">(* Context rules *)</seg>
+<seg id="146" kind="comment">(* Reductions *)</seg>
+<seg id="147" kind="comment">(* Primitive operations *)</seg>
+<seg id="148" kind="p">The judgment <c1>steps s t s' t'</c1> corresponds to the reflexive and transitive closure of <c2>step</c2>. Concretely, it asserts that the configuration <c3>(s,t)</c3> can reduce in zero, one, or several steps to <c4>(s',t')</c4>.</seg>
+<code-context>
+Inductive steps : heap → trm → heap → trm → Prop :=
+
+  | steps_refl : ∀ s t,
+
+      steps s t s t
+
+  | steps_step : ∀ s1 s2 s3 t1 t2 t3,
+
+      step s1 t1 s2 t2 →
+
+      steps s2 t2 s3 t3 →
+
+      steps s1 t1 s3 t3.
+
+Lemma steps_of_step : ∀ s1 s2 t1 t2,
+
+  step s1 t1 s2 t2 →
+
+  steps s1 t1 s2 t2.
+
+Proof using. introv M. applys steps_step M. applys steps_refl. Qed.
+
+Lemma steps_trans : ∀ s1 s2 s3 t1 t2 t3,
+
+  steps s1 t1 s2 t2 →
+
+  steps s2 t2 s3 t3 →
+
+  steps s1 t1 s3 t3.
+
+Proof using.
+
+  introv M1. induction M1; introv M2. { auto. } { constructors*. }
+
+Qed.
+</code-context>
+<seg id="149" kind="p">The predicate <c1>trm_is_val t</c1> asserts that <c2>t</c2> is a value.</seg>
+<code-context>
+Definition trm_is_val (t:trm) : Prop :=
+
+  match t with trm_val v ⇒ True | _ ⇒ False end.
+</code-context>
+<seg id="150" kind="p">Consider a configuration <c1>(s,t)</c1>, where <c2>t</c2> is not a value. If this configuration cannot take any reduction step, it is said to be <i>stuck</i>. Conversely, a configuration <c3>(s,t)</c3> that can take a step is said to be <i>reducible</i>.</seg>
+<code-context>
+Definition reducible (s:heap) (t:trm) : Prop :=
+
+  ∃ s' t', step s t s' t'.
+</code-context>
+<seg id="151" kind="p">Values are not reducible.</seg>
+<code-context>
+Lemma reducible_val_inv : ∀ s v,
+
+  ¬ reducible s v.
+
+Proof using. introv (s'&amp;t'&amp;M). inverts M. Qed.
+</code-context>
+<seg id="152" kind="p">The predicate <c1>notstuck s t</c1> asserts that either <c2>t</c2> is a value or <c3>t</c3> is reducible.</seg>
+<code-context>
+Definition notstuck (s:heap) (t:trm) : Prop :=
+
+  trm_is_val t ∨ reducible s t.
+</code-context>
+<seg id="153" kind="h2">Equivalence Between Small-Step and Omni-Big-Step</seg>
+<seg id="154" kind="p">If we consider the omni-big-step semantics to be the starting point of a development, then the definition of <c1>triple</c1> is obviously sound with respect to that semantics, as it concludes <c2>eval s t Q</c2>. If, however, we consider the small-step semantics to be the starting point, then to establish soundness it is required to prove that <c3>triple t H Q</c3> ensures that all possible evaluations of <c4>t</c4> in a heap satisfying <c5>H</c5> are: (1) terminating, and (2) guaranteed to reach a value; moreover, (3) this value and the final state obtained must satisfy the postconditon <c6>Q</c6>. We begin by formalizing each of these properties.</seg>
+<seg id="155" kind="p">The judgment <c1>terminates s t</c1> is defined inductively. The execution starting from <c2>(s,t)</c2> terminates if any possible step leads to a configuration that terminates. Note that a configuration that has reached a value cannot take a step, hence is considered terminating.</seg>
+<code-context>
+Inductive terminates : heap→trm→Prop :=
+
+  | terminates_step : ∀ s t,
+
+      (∀ s' t', step s t s' t' → terminates s' t') →
+
+      terminates s t.
+</code-context>
+<seg id="156" kind="p">The judgment <c1>safe s t</c1> asserts that no execution may reach a stuck term. In other words, for any configuration <c2>(s',t')</c2> reachable from <c3>(s,t)</c3>, it is the case that the configuration <c4>(s',t')</c4> is either a value or is reducible.</seg>
+<code-context>
+Definition safe (s:heap) (t:trm) : Prop :=
+
+  ∀ s' t', steps s t s' t' → notstuck s' t'.
+</code-context>
+<seg id="157" kind="p">The judgment <c1>correct s t Q</c1> asserts that if the execution of <c2>(s,t)</c2> reaches a final configuration, then this final configuration satisfies <c3>Q</c3>.</seg>
+<code-context>
+Definition correct (s:heap) (t:trm) (Q:val→hprop) : Prop :=
+
+  ∀ s' v, steps s t s' v → Q v s'.
+</code-context>
+<seg id="158" kind="p">The conjunction of <c1>safe</c1> and <c2>correct</c2> corresponds to "partial correctness". The conjunction of <c3>safe</c3>, <c4>correct</c4> and <c5>terminates</c5> corresponds to "total correctness". The soundness theorem that we aim for establishes that <c6>triple t H Q</c6> entails total correctness. <br/> <c7>triple t H Q → ∀ s, H s → terminates s t ∧ safe s t ∧ correct s t Q.</c7></seg>
+<seg id="159" kind="p">To prove soundness, we introduce an inductively predicate, named <c1>seval</c1>, which captures total correctness in small-step style. On the one hand, we prove that <c2>seval</c2> entails <c3>safe</c3>, <c4>correct</c4>, and <c5>terminates</c5>. On the other hand, we prove that <c6>seval</c6> is related to the omni-big-step judgment, <c7>eval</c7>.</seg>
+<seg id="160" kind="p">The judgment <c1>seval s t Q</c1> asserts that any execution of <c2>(s,t)</c2> terminates and reaches a configuration satisfying <c3>Q</c3>. In the "base" case, <c4>seval s v Q</c4> holds if the terminal configuration <c5>(s,v)</c5> satisfies <c6>Q</c6>. In the "step" case, <c7>seval s t Q</c7> holds if (1) the configuration <c8>(s,t)</c8> is reducible, and (2) if for any step that <c9>(s,t)</c9> may take to <c10>(s',t')</c10>, the predicate <c11>seval s' t' Q</c11> holds.</seg>
+<code-context>
+Inductive seval : heap→trm-&gt;(val→hprop)-&gt;Prop :=
+
+  | seval_val : ∀ s v Q,
+
+      Q v s →
+
+      seval s v Q
+
+  | seval_step : ∀ s t Q,
+
+      reducible s t → (* (exists s' t', step s t s' t') *)
+
+      (∀ s' t', step s t s' t' → seval s' t' Q) →
+
+      seval s t Q.
+</code-context>
+<seg id="161" kind="comment">(* (exists s' t', step s t s' t') *)</seg>
+<seg id="163" kind="p">As a warm-up to get some familiary with <c1>seval</c1>, prove the following inversion lemma, which asserts that, given a value <c2>v</c2>, the property <c3>seval s v Q</c3> implies <c4>Q s v</c4>.</seg>
+<code-context>
+Lemma seval_val_inv : ∀ s v Q,
+
+  seval s v Q →
+
+  Q v s.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="164" kind="p">We begin with the three key properties of <c1>seval</c1>: termination, safety, and correctness.</seg>
+<seg id="166" kind="p">Prove that <c1>seval</c1> captures termination.</seg>
+<code-context>
+Lemma seval_terminates : ∀ s t Q,
+
+  seval s t Q →
+
+  terminates s t.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="168" kind="p">Prove that <c1>seval</c1> captures safety.</seg>
+<code-context>
+Lemma seval_safe : ∀ s t Q,
+
+  seval s t Q →
+
+  safe s t.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="170" kind="p">Prove that <c1>seval</c1> captures correctness.</seg>
+<code-context>
+Lemma seval_correct : ∀ s t Q,
+
+  seval s t Q →
+
+  correct s t Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="171" kind="p">We can group the three results into a soundness theorem for <c1>seval</c1>.</seg>
+<code-context>
+Lemma seval_sound : ∀ s t Q,
+
+  seval s t Q →
+
+  terminates s t ∧ safe s t ∧ correct s t Q.
+
+Proof using.
+
+  introv M. splits.
+
+  { applys* seval_terminates. }
+
+  { applys* seval_safe. }
+
+  { applys* seval_correct. }
+
+Qed.
+</code-context>
+<seg id="172" kind="p">We now establish that the omni-big-step evaluation judgment entails the small-step-based <c1>seval</c1> judgment. The proof is carried out by induction on the omni-big-step relation. It relies on a number of auxiliary results establishing that, for each term construct, the <c2>seval</c2> judgment admits an evaluation rule that mimics the omni-big-step evaluation rule. We begin with the statements of the auxiliary lemmas.</seg>
+<code-context>
+Lemma seval_fun : ∀ s x t1 Q,
+
+  Q (val_fun x t1) s →
+
+  seval s (trm_fun x t1) Q.
+
+Proof using.
+
+  introv M. applys seval_step.
+
+  { do 2 esplit. constructor. }
+
+  { introv R. inverts R. { applys seval_val. applys M. } }
+
+Qed.
+
+Lemma seval_fix : ∀ s f x t1 Q,
+
+  Q (val_fix f x t1) s →
+
+  seval s (trm_fix f x t1) Q.
+
+Proof using.
+
+  introv M. applys seval_step.
+
+  { do 2 esplit. constructor. }
+
+  { introv R. inverts R. { applys seval_val. applys M. } }
+
+Qed.
+
+Lemma seval_app_fun : ∀ s x v1 v2 t1 Q,
+
+  v1 = val_fun x t1 →
+
+  seval s (subst x v2 t1) Q →
+
+  seval s (trm_app v1 v2) Q.
+
+Proof using.
+
+  introv E M. applys seval_step.
+
+  { do 2 esplit. applys* step_app_fun. }
+
+  { introv R. invert R; try solve [intros; false]. introv → → → → → R. inverts E. applys M. }
+
+Qed.
+
+Lemma seval_app_fix : ∀ s f x v1 v2 t1 Q,
+
+  v1 = val_fix f x t1 →
+
+  seval s (subst x v2 (subst f v1 t1)) Q →
+
+  seval s (trm_app v1 v2) Q.
+
+Proof using.
+
+  introv E M. applys seval_step.
+
+  { do 2 esplit. applys* step_app_fix. }
+
+  { introv R. invert R; try solve [intros; false]. introv → → → → → R. inverts E. applys M. }
+
+Qed.
+</code-context>
+<seg id="174" kind="p">Prove the big-step reasoning rule for sequence for <c1>seval</c1>.</seg>
+<code-context>
+Lemma seval_seq : ∀ s t1 t2 Q1 Q,
+
+  seval s t1 Q1 →
+
+  (∀ s1 v1, Q1 v1 s1 → seval s1 t2 Q) →
+
+  seval s (trm_seq t1 t2) Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="176" kind="p">The proof of <c1>seval_let</c1> is the same as that of <c2>seval_seq</c2>. We also present it as an exercise to avoid giving away the solution.</seg>
+<code-context>
+Lemma seval_let : ∀ s x t1 t2 Q1 Q,
+
+  seval s t1 Q1 →
+
+  (∀ s1 v1, Q1 v1 s1 → seval s1 (subst x v1 t2) Q) →
+
+  seval s (trm_let x t1 t2) Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma seval_if : ∀ s b t1 t2 Q,
+
+  seval s (if b then t1 else t2) Q →
+
+  seval s (trm_if b t1 t2) Q.
+
+Proof using.
+
+  introv M. applys seval_step.
+
+  { do 2 esplit. constructors*. }
+
+  { introv R. inverts R; tryfalse. { applys M. } }
+
+Qed.
+</code-context>
+<seg id="177" kind="p">We are now ready to prove by induction that the omni-big-step judgment entails the small-step-based judgment <c1>seval</c1>. Note that the reciprocal entailment also holds, however it is not needed for establishing soundness.</seg>
+</chunk>

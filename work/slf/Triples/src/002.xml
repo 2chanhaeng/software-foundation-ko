@@ -1,0 +1,210 @@
+<chunk chapter="slf/Triples" n="2" of="7">
+<seg id="32" kind="p">The semantics of the evaluation of a program function is described by means of a substitution function, written <c1>subst y w t</c1>, which replaces all occurrences of a variable <c2>y</c2> with a value <c3>w</c3> inside a term <c4>t</c4>.</seg>
+<seg id="33" kind="p">The substitution function is always the identity on values, because our language only considers closed values. In other words, we define <c1>subst y w (trm_val v) = (trm_val v)</c1>.</seg>
+<seg id="34" kind="p">When it reaches a variable, substitution performs a comparison between two variables. To that end, it exploits the comparison function <c1>var_eq x y</c1>, which produces a boolean value indicating whether <c2>x</c2> and <c3>y</c3> denote the same variable.</seg>
+<seg id="35" kind="p">The remainder of this subsection describes the implementation of the substitution function <c1>subst</c1>. This operation traverses all other language constructs in a structural manner. It takes care of avoiding "variable capture" when traversing binders: <c2>subst y w t</c2> does not recurse below the scope of binders whose bound name is equal to <c3>y</c3>. For example, the result of <c4>subst y w (trm_let x t1 t2)</c4> is <c5>trm_let x (subst y w t1) (if var_eq x y then t2 else (subst y w t2))</c5>.</seg>
+<seg id="36" kind="p">The auxiliary function <c1>if_y_eq</c1>, which appears in the definition of <c2>subst</c2>, helps factorizing the comparisons required to prevent variable capture.</seg>
+<code-context>
+Fixpoint subst (y:var) (w:val) (t:trm) : trm :=
+
+  let aux t := subst y w t in
+
+  let if_y_eq x t1 t2 := if var_eq x y then t1 else t2 in
+
+  match t with
+
+  | trm_val v ⇒ trm_val v
+
+  | trm_var x ⇒ if_y_eq x (trm_val w) t
+
+  | trm_fun x t1 ⇒ trm_fun x (if_y_eq x t1 (aux t1))
+
+  | trm_fix f x t1 ⇒ trm_fix f x (if_y_eq f t1 (if_y_eq x t1 (aux t1)))
+
+  | trm_app t1 t2 ⇒ trm_app (aux t1) (aux t2)
+
+  | trm_seq t1 t2 ⇒ trm_seq  (aux t1) (aux t2)
+
+  | trm_let x t1 t2 ⇒ trm_let x (aux t1) (if_y_eq x t2 (aux t2))
+
+  | trm_if t0 t1 t2 ⇒ trm_if (aux t0) (aux t1) (aux t2)
+
+  end.
+</code-context>
+<seg id="37" kind="h3">Implicit Types and Coercions</seg>
+<seg id="38" kind="p">To improve the readability of the evaluation rules below, we take advantage of Rocq's <i>implicit types</i> and <i>coercions</i>.</seg>
+<seg id="39" kind="p">First off, we give several Implicit Types declarations. For example, the first command indicates that variables whose name begins with the letter 'b' are, by default, of type <c1>bool</c1>.</seg>
+<code-context>
+Implicit Types b : bool.
+
+Implicit Types v r : val.
+
+Implicit Types t : trm.
+</code-context>
+<seg id="40" kind="p">Next, we give a collection of coercions. Coercions correspond to implicit function calls, which aim to make statements more concise. For example, <c1>val_loc</c1> is declared as a coercion, so that a location <c2>p</c2> of type <c3>loc</c3> can be viewed as the value <c4>val_loc p</c4> where an expression of type <c5>val</c5> is expected. Likewise, a boolean <c6>b</c6> may be viewed as the value <c7>val_bool b</c7>, and an integer <c8>n</c8> may be viewed as the value <c9>val_int n</c9>.</seg>
+<code-context>
+Coercion val_loc : loc &gt;-&gt; val.
+
+Coercion val_bool : bool &gt;-&gt; val.
+
+Coercion val_int : Z &gt;-&gt; val.
+</code-context>
+<seg id="41" kind="p">The constructor <c1>trm_val</c1> is also declared as a coercion. Thus, instead of writing <c2>trm_val v</c2> at a place where a term is expected, we can write just <c3>v</c3>.</seg>
+<code-context>
+Coercion trm_val : val &gt;-&gt; trm.
+</code-context>
+<seg id="42" kind="p">The constructor <c1>trm_app</c1> is declared as a "Funclass" coercion. This bit of magic enables us to write <c2>t1 t2</c2> as a shorthand for <c3>trm_app t1 t2</c3>. The idea of associating <c4>trm_app</c4> as the "Funclass" coercion for the type <c5>trm</c5> is that if a term <c6>t1</c6> of type <c7>trm</c7> is applied like a function to an argument, then <c8>t1</c8> should be interpreted as <c9>trm_app t1</c9>.</seg>
+<code-context>
+Coercion trm_app : trm &gt;-&gt; Funclass.
+</code-context>
+<seg id="43" kind="p">The "Funclass" coercion for <c1>trm_app</c1> can be iterated. The expression <c2>t1 t2 t3</c2> is parsed by Rocq as <c3>(t1 t2) t3</c3>. The first application <c4>t1 t2</c4> is interpreted as <c5>trm_app t1 t2</c5>. This expression, which itself has type <c6>trm</c6>, is applied to <c7>t3</c7>. Hence, <c8>t1 t2 t3</c8> is interpreted as <c9>trm_app (trm_app t1 t2) t3</c9>.</seg>
+<seg id="44" kind="h3">Loading Definitions from LibSepReference</seg>
+<seg id="45" kind="p">As announced earlier, we will carry out proofs not with respect to the above definitions, but with respect to the definitions from <c1>LibSepReference.v</c1>.</seg>
+<seg id="46" kind="p">Concretely, we close the scope of the module <c1>Syntax</c1>, and re-enter the scope of the definitions from <c2>LibSepReference</c2>.</seg>
+<code-context>
+End Syntax.
+
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types p : loc.
+
+Implicit Types n : int.
+
+Implicit Types v w r : val.
+
+Implicit Types t : trm.
+
+Implicit Types h s : heap.
+
+Implicit Types H : hprop.
+</code-context>
+<seg id="47" kind="h2">Formalized Semantics of the Programming Language</seg>
+<seg id="48" kind="h3">Standard Big-Step Semantics</seg>
+<seg id="49" kind="p">We are now ready to present a formal semantics for the language. To begin with, we present a big-step evaluation judgment, written <c1>big s t s' v</c1>. This judgment asserts that, starting from state <c2>s</c2>, the evaluation of the term <c3>t</c3> terminates in a state <c4>s'</c4>, and produces an output value <c5>v</c5>.</seg>
+<seg id="50" kind="p">For simplicity, we assume terms to be in "A-normal form": the arguments of applications and of conditionals are restricted to variables and values. Such a requirement does not limit expressiveness, but it simplifies the statement of the evaluation rules.</seg>
+<seg id="51" kind="p">For example, if a source program includes a conditional <c1>trm_if t0 t1 t2</c1>, then it is required that <c2>t0</c2> be either a variable or a value. This is not a real restriction, because <c3>trm_if t0 t1 t2</c3> can always be encoded as <c4>let x = t0 in if x then t1 else t2</c4>.</seg>
+<seg id="52" kind="p">The big-step judgment is inductively defined as follows. By convention, we let <c1>s</c1> range over entire memory states, and let <c2>h</c2> range over pieces of states thay may correspond to a subset of the entire state.</seg>
+<code-context>
+Inductive big : heap → trm → heap → val → Prop :=
+</code-context>
+<seg id="53" kind="p">1. <c1>big</c1> for values and function definitions.</seg>
+<seg id="54" kind="p">A value evaluates to itself. A term function evaluates to a value function. Likewise for a recursive function.</seg>
+<code-context>
+  | big_val : ∀ s v,
+
+      big s (trm_val v) s v
+
+  | big_fun : ∀ s x t1,
+
+      big s (trm_fun x t1) s (val_fun x t1)
+
+  | big_fix : ∀ s f x t1,
+
+      big s (trm_fix f x t1) s (val_fix f x t1)
+</code-context>
+<seg id="55" kind="p">2. <c1>big</c1> for function applications.</seg>
+<seg id="56" kind="p">The beta-reduction rule asserts that <c1>(val_fun x t1) v2</c1> evaluates to the same result as <c2>subst x v2 t1</c2>. Likewise, <c3>(val_fix f x t1) v2</c3> evaluates to <c4>subst x v2 (subst f v1 t1)</c4>, where <c5>v1</c5> denotes the recursive function itself, that is, <c6>val_fix f x t1</c6>.</seg>
+<code-context>
+  | big_app_fun : ∀ s1 s2 v1 v2 x t1 v,
+
+      v1 = val_fun x t1 →
+
+      big s1 (subst x v2 t1) s2 v →
+
+      big s1 (trm_app v1 v2) s2 v
+
+  | big_app_fix : ∀ s1 s2 v1 v2 f x t1 v,
+
+      v1 = val_fix f x t1 →
+
+      big s1 (subst x v2 (subst f v1 t1)) s2 v →
+
+      big s1 (trm_app v1 v2) s2 v
+</code-context>
+<seg id="57" kind="p">3. <c1>big</c1> for structural constructs.</seg>
+<seg id="58" kind="p">A sequence <c1>trm_seq t1 t2</c1> first evaluates <c2>t1</c2>, taking the state from <c3>s1</c3> to <c4>s2</c4>, then drops the result of <c5>t1</c5> and evaluates <c6>t2</c6>, taking the state from <c7>s2</c7> to <c8>s3</c8>.</seg>
+<seg id="59" kind="p">The let-binding <c1>trm_let x t1 t2</c1> is similar, except that the variable <c2>x</c2> gets substituted with the result of <c3>t1</c3> inside <c4>t2</c4>.</seg>
+<code-context>
+  | big_seq : ∀ s1 s2 s3 t1 t2 v1 v,
+
+      big s1 t1 s2 v1 →
+
+      big s2 t2 s3 v →
+
+      big s1 (trm_seq t1 t2) s3 v
+
+  | big_let : ∀ s1 s2 s3 x t1 t2 v1 r,
+
+      big s1 t1 s2 v1 →
+
+      big s2 (subst x v1 t2) s3 r →
+
+      big s1 (trm_let x t1 t2) s3 r
+</code-context>
+<seg id="60" kind="p">4. <c1>big</c1> for conditionals.</seg>
+<seg id="61" kind="p">A conditional in a source program is assumed to be of the form <c1>if t0 then t1 else t2</c1>, where <c2>t0</c2> is either a variable or a value. If <c3>t0</c3> is a variable, then, by the time it reaches an evaluation position, the variable must have been substituted by a value. Thus, the evaluation rule only considers the form <c4>if v0 then t1 else t2</c4>. The value <c5>v0</c5> must be a boolean value, otherwise evaluation gets stuck.</seg>
+<seg id="62" kind="p">The term <c1>trm_if (val_bool true) t1 t2</c1> behaves like <c2>t1</c2>, whereas the term <c3>trm_if (val_bool false) t1 t2</c3> behaves like <c4>t2</c4>. This behavior is described by a single rule, leveraging Rocq's "if" constructor to factor out the two cases.</seg>
+<code-context>
+  | big_if : ∀ s1 s2 b v t1 t2,
+
+      big s1 (if b then t1 else t2) s2 v →
+
+      big s1 (trm_if (val_bool b) t1 t2) s2 v
+</code-context>
+<seg id="63" kind="p">5. <c1>big</c1> for primitive stateless operations.</seg>
+<seg id="64" kind="p">For similar reasons, the behavior of applied primitive functions only needs to be described for the case of value arguments.</seg>
+<seg id="65" kind="p">An arithmetic operation expects integer arguments. The addition of <c1>val_int n1</c1> and <c2>val_int n2</c2> produces <c3>val_int (n1 + n2)</c3>.</seg>
+<seg id="66" kind="p">The division operation, on the same arguments, produces the quotient <c1>n1 / n2</c1>, under the assumption that the divisor <c2>n2</c2> is non-zero. In other words, if a program performs a division by zero, then it cannot satisfy the <c3>big</c3> judgment.</seg>
+<seg id="67" kind="p">The random number generator <c1>val_rand n</c1> produces an integer <c2>n1</c2> in the range from <c3>0</c3> (inclusive) to <c4>n</c4> (exclusive).</seg>
+<code-context>
+  | big_add : ∀ s n1 n2,
+
+      big s (val_add (val_int n1) (val_int n2)) s (val_int (n1 + n2))
+
+  | big_div : ∀ s n1 n2,
+
+      n2 ≠ 0 →
+
+      big s (val_div (val_int n1) (val_int n2)) s (val_int (Z.quot n1 n2))
+
+  | big_rand : ∀ s n n1,
+
+      0 ≤ n1 &lt; n →
+
+      big s (val_rand (val_int n)) s (val_int n1)
+</code-context>
+<seg id="68" kind="p">6. <c1>big</c1> for primitive operations on memory.</seg>
+<seg id="69" kind="p">The term <c1>val_ref v</c1> allocates a fresh cell with contents <c2>v</c2> and returns the location, <c3>p</c3>, of the new cell. This location must not be previously in the domain of the store <c4>s</c4>.</seg>
+<seg id="70" kind="p">The term <c1>val_get (val_loc p)</c1> reads the value in the store <c2>s</c2> at location <c3>p</c3>. The location must be bound to a value in the store, otherwise evaluation is stuck.</seg>
+<seg id="71" kind="p">The term <c1>val_set (val_loc p) v</c1> updates the store at a location <c2>p</c2> assumed to be bound in the store <c3>s</c3>. The operation modifies the store and returns the unit value.</seg>
+<seg id="72" kind="p">The term <c1>val_free (val_loc p)</c1> deallocates the cell at location <c2>p</c2>.</seg>
+<code-context>
+  | big_ref : ∀ s v p,
+
+      ¬ Fmap.indom s p →
+
+      big s (val_ref v) (Fmap.update s p v) (val_loc p)
+
+  | big_get : ∀ s p,
+
+      Fmap.indom s p →
+
+      big s (val_get (val_loc p)) s (Fmap.read s p)
+
+  | big_set : ∀ s p v,
+
+      Fmap.indom s p →
+
+      big s (val_set (val_loc p) v) (Fmap.update s p v) val_unit
+
+  | big_free : ∀ s p,
+
+      Fmap.indom s p →
+
+      big s (val_free (val_loc p)) (Fmap.remove s p) val_unit.
+</code-context>
+<seg id="73" kind="h3">Omni-Big-Step Semantics</seg>
+<seg id="74" kind="p">A triple of the form <c1>triple t H Q</c1> aims to capture the property that, for any input state <c2>s</c2> satisfying the precondition <c3>H</c3>, any possible execution of the program starting from the initial configuration <c4>(s,t)</c4> will terminate and reach a final configuration satisfying the postcondition <c5>Q</c5>.</seg>
+</chunk>

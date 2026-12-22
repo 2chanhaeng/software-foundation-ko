@@ -1,0 +1,173 @@
+<chunk chapter="lf/Induction" n="2" of="3">
+<seg id="46" kind="p">Consider the following function, which doubles its argument:</seg>
+<code-context>
+Fixpoint double (n:nat) :=
+
+  match n with
+
+  | O ⇒ O
+
+  | S n' ⇒ S (S (double n'))
+
+  end.
+</code-context>
+<seg id="47" kind="p">Use induction to prove this simple fact about <c1>double</c1>:</seg>
+<code-context>
+Lemma double_plus : ∀ n, double n = n + n .
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="49" kind="p">The following theorem relates the computational equality <c1>=?</c1> on <c2>nat</c2> with the definitional equality <c3>=</c3> on <c4>bool</c4>.</seg>
+<code-context>
+Theorem eqb_refl : ∀ n : nat,
+
+  (n =? n) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="51" kind="p">One inconvenient aspect of our definition of <c1>even n</c1> is the recursive call on <c2>n - 2</c2>. This makes proofs about <c3>even n</c3> harder when done by induction on <c4>n</c4>, since we may need an induction hypothesis about <c5>n - 2</c5>. The following lemma gives an alternative characterization of <c6>even (S n)</c6> that works better with induction:</seg>
+<code-context>
+Theorem even_S : ∀ n : nat,
+
+  even (S n) = negb (even n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="52" kind="h1">Proofs Within Proofs</seg>
+<seg id="53" kind="p">In Rocq, as in informal mathematics, large proofs are often broken into a sequence of theorems, with later proofs referring to earlier theorems. But sometimes a proof will involve some miscellaneous fact that is too trivial and of too little general interest to bother giving it its own top-level name. In such cases, it is convenient to be able to simply use the required fact "in place" and then prove it as a separate step. The <c1>replace</c1> tactic allows us to do this.</seg>
+<code-context>
+Theorem mult_0_plus' : ∀ n m : nat,
+
+  (n + 0 + 0) × m = n × m.
+
+Proof.
+
+  intros n m.
+
+  replace (n + 0 + 0) with n.
+
+  - reflexivity.
+
+  - rewrite add_comm. simpl. rewrite add_comm. reflexivity.
+
+Qed.
+</code-context>
+<seg id="54" kind="p">The tactic <c1>replace e1 with e2</c1> tactic introduces two subgoals.</seg>
+<seg id="55" kind="p">The first subgoal is the same as the one at the point where we invoke <c1>replace</c1>, except that <c2>e1</c2> is replaced by <c3>e2</c3>. The second subgoal is the equality <c4>e1 = e2</c4> itself.</seg>
+<seg id="56" kind="p">As another example, suppose we want to prove that <c1>(n + m) + (p + q) = (m + n) + (p + q)</c1>. The only difference between the two sides of the <c2>=</c2> is that the arguments <c3>m</c3> and <c4>n</c4> to the first inner <c5>+</c5> are swapped, so it seems we should be able to use the commutativity of addition (<c6>add_comm</c6>) to rewrite one into the other. However, the <c7>rewrite</c7> tactic is not very smart about <i>where</i> it applies the rewrite. There are three uses of <c8>+</c8> here, and it turns out that doing <c9>rewrite → add_comm</c9> will affect only the <i>outer</i> one...</seg>
+<code-context>
+Theorem plus_rearrange_firsttry : ∀ n m p q : nat,
+
+  (n + m) + (p + q) = (m + n) + (p + q).
+
+Proof.
+
+  intros n m p q.
+
+  (* We just need to swap (n + m) for (m + n)... seems
+
+    like add_comm should do the trick! *)
+
+  rewrite add_comm.
+
+  (* Doesn't work... Rocq rewrites the wrong plus! :-( *)
+
+Abort.
+</code-context>
+<seg id="57" kind="comment">(* We just need to swap (n + m) for (m + n)... seems
+
+    like add_comm should do the trick! *)</seg>
+<seg id="58" kind="comment">(* Doesn't work... Rocq rewrites the wrong plus! :-( *)</seg>
+<seg id="59" kind="p">To use <c1>add_comm</c1> at the point where we need it, we can rewrite <c2>n + m</c2> to <c3>m + n</c3> using <c4>replace</c4> and then prove <c5>n + m = m + n</c5> using <c6>add_comm</c6>.</seg>
+<code-context>
+Theorem plus_rearrange : ∀ n m p q : nat,
+
+  (n + m) + (p + q) = (m + n) + (p + q).
+
+Proof.
+
+  intros n m p q.
+
+  replace (n + m) with (m + n).
+
+  - reflexivity.
+
+  - rewrite add_comm. reflexivity.
+
+Qed.
+</code-context>
+<seg id="60" kind="h1">Formal vs. Informal Proof</seg>
+<seg id="61" kind="p">"Informal proofs are algorithms; formal proofs are code."</seg>
+<seg id="62" kind="p">What constitutes a successful proof of a mathematical claim?</seg>
+<seg id="63" kind="p">The question has challenged philosophers for millennia, but a rough and ready answer could be this: A proof of a mathematical proposition <c1>P</c1> is a written (or spoken) text that instills in the reader or hearer the certainty that <c2>P</c2> is true -- an unassailable argument for the truth of <c3>P</c3>. That is, a proof is an act of communication.</seg>
+<seg id="64" kind="p">Acts of communication may involve different sorts of readers. On one hand, the "reader" can be a program like Rocq, in which case the "belief" that is instilled is that <c1>P</c1> can be mechanically derived from a certain set of formal logical rules, and the proof is a recipe that guides the program in checking this fact. Such recipes are <i>formal</i> proofs.</seg>
+<seg id="65" kind="p">Alternatively, the reader can be a human being, in which case the proof will probably be written in English or some other natural language and will thus necessarily be <i>informal</i>. Here, the criteria for success are less clearly specified. A "valid" proof is one that makes the reader believe <c1>P</c1>. But the same proof may be read by many different readers, some of whom may be convinced by a particular way of phrasing the argument, while others may not be. Some readers may be particularly pedantic, inexperienced, or just plain thick-headed; the only way to convince them will be to make the argument in painstaking detail. Other readers, more familiar in the area, may find all this detail so overwhelming that they lose the overall thread; all they want is to be told the main ideas, since it is easier for them to fill in the details for themselves than to wade through a written presentation of them. Ultimately, there is no universal standard, because there is no single way of writing an informal proof that will convince every conceivable reader.</seg>
+<seg id="66" kind="p">In practice, however, mathematicians have developed a rich set of conventions and idioms for writing about complex mathematical objects that -- at least within a certain community -- make communication fairly reliable. The conventions of this stylized form of communication give a reasonably clear standard for judging proofs good or bad.</seg>
+<seg id="67" kind="p">Because we are using Rocq in this course, we will be working heavily with formal proofs. But this doesn't mean we can completely forget about informal ones! Formal proofs are useful in many ways, but they are <i>not</i> very efficient ways of communicating ideas between human beings.</seg>
+<seg id="68" kind="p">For example, here is a proof that addition is associative:</seg>
+<code-context>
+Theorem add_assoc' : ∀ n m p : nat,
+
+  n + (m + p) = (n + m) + p.
+
+Proof. intros n m p. induction n as [| n' IHn']. reflexivity.
+
+  simpl. rewrite IHn'. reflexivity. Qed.
+</code-context>
+<seg id="69" kind="p">Rocq is perfectly happy with this. For a human, however, it is difficult to make much sense of it. We can use comments and bullets to show the structure a little more clearly...</seg>
+<code-context>
+Theorem add_assoc'' : ∀ n m p : nat,
+
+  n + (m + p) = (n + m) + p.
+
+Proof.
+
+  intros n m p. induction n as [| n' IHn'].
+
+  - (* n = 0 *)
+
+    reflexivity.
+
+  - (* n = S n' *)
+
+    simpl. rewrite IHn'. reflexivity. Qed.
+</code-context>
+<seg id="70" kind="p">... and if you're used to Rocq you might be able to step through the tactics one after the other in your mind and imagine the state of the context and goal stack at each point, but if the proof were even a little bit more complicated this would be next to impossible.</seg>
+<seg id="71" kind="p">A (pedantic) mathematician might write the proof something like this:</seg>
+<seg id="72" kind="p"><i>Theorem</i>: For any <c1>n</c1>, <c2>m</c2> and <c3>p</c3>, <br/> <c4>n + (m + p) = (n + m) + p.</c4> <i>Proof</i>: By induction on <c5>n</c5>.</seg>
+<seg id="73" kind="p">First, suppose <c1>n = 0</c1>. We must show that <br/> <c2>0 + (m + p) = (0 + m) + p.</c2> This follows directly from the definition of <c3>+</c3>.</seg>
+<seg id="74" kind="p">Next, suppose <c1>n = S n'</c1>, where <br/> <c2>n' + (m + p) = (n' + m) + p.</c2> We must now show that <br/> <c3>(S n') + (m + p) = ((S n') + m) + p.</c3> By the definition of <c4>+</c4>, this follows from <br/> <c5>S (n' + (m + p)) = S ((n' + m) + p),</c5> which is immediate from the induction hypothesis. <i>Qed</i>.</seg>
+<seg id="75" kind="p">The overall form of the proof is basically similar, and of course this is no accident: Rocq has been designed so that its <c1>induction</c1> tactic generates the same sub-goals, in the same order, as the bullet points that a mathematician would usually write. But there are significant differences of detail: the formal proof is much more explicit in some ways (e.g., the use of <c2>reflexivity</c2>) but much less explicit in others (in particular, the "proof state" at any given point in the Rocq proof is completely implicit, whereas the informal proof reminds the reader several times where things stand).</seg>
+<seg id="77" kind="p">Translate your solution for <c1>add_comm</c1> into an informal proof:</seg>
+<seg id="78" kind="p">Theorem: Addition is commutative.</seg>
+<seg id="79" kind="p">Proof: <g1>(* FILL IN HERE *)</g1><br/></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_add_comm_informal : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="82" kind="p">Write an informal proof of the following theorem, using the informal proof of <c1>add_assoc</c1> as a model. Don't just paraphrase the Rocq tactics into English!</seg>
+<seg id="83" kind="p">Theorem: <c1>(n =? n) = true</c1> for any <c2>n</c2>.</seg>
+<seg id="84" kind="p">Proof: <g1>(* FILL IN HERE *)</g1><br/></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_eqb_refl_informal : option (nat×string) := None.
+
+☐
+</code-context>
+</chunk>

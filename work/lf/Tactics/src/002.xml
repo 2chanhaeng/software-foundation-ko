@@ -1,0 +1,233 @@
+<chunk chapter="lf/Tactics" n="2" of="5">
+<seg id="56" kind="p">The injectivity of constructors allows us to reason that <c1>∀ (n m : nat), S n = S m → n = m</c1>. The converse of this implication is an instance of a more general fact about both constructors and functions, which we will find useful below:</seg>
+<code-context>
+Theorem f_equal : ∀ (A B : Type) (f: A → B) (x y: A),
+
+  x = y → f x = f y.
+
+Proof. intros A B f x y eq. rewrite eq. reflexivity. Qed.
+
+Theorem eq_implies_succ_equal : ∀ (n m : nat),
+
+  n = m → S n = S m.
+
+Proof. intros n m H. apply f_equal. apply H. Qed.
+</code-context>
+<seg id="57" kind="p">Indeed, there is also a tactic named `f_equal` that can prove such theorems directly. Given a goal of the form <c1>f a1 ... an = g b1 ... bn</c1>, the tactic <c2>f_equal</c2> will produce subgoals of the form <c3>f = g</c3>, <c4>a1 = b1</c4>, ..., <c5>an = bn</c5>. At the same time, any of these subgoals that are simple enough (e.g., immediately provable by <c6>reflexivity</c6>) will be automatically discharged.</seg>
+<code-context>
+Theorem eq_implies_succ_equal' : ∀ (n m : nat),
+
+  n = m → S n = S m.
+
+Proof. intros n m H. f_equal. apply H. Qed.
+</code-context>
+<seg id="58" kind="h1">Using Tactics on Hypotheses</seg>
+<seg id="59" kind="p">By default, most tactics work on the goal formula and leave the context unchanged. However, most tactics also have a variant that performs a similar operation on a statement in the context.</seg>
+<seg id="60" kind="p">For example, the tactic "<c1>simpl in H</c1>" performs simplification on the hypothesis <c2>H</c2> in the context.</seg>
+<code-context>
+Theorem S_inj : ∀ (n m : nat) (b : bool),
+
+  ((S n) =? (S m)) = b  →
+
+  (n =? m) = b.
+
+Proof.
+
+  intros n m b H. simpl in H. apply H. Qed.
+</code-context>
+<seg id="61" kind="p">Similarly, <c1>apply L in H</c1> matches some conditional statement <c2>L</c2> (of the form <c3>X → Y</c3>, say) against a hypothesis <c4>H</c4> in the context. However, unlike ordinary <c5>apply</c5> (which rewrites a goal matching <c6>Y</c6> into a subgoal <c7>X</c7>), <c8>apply L in H</c8> matches <c9>H</c9> against <c10>X</c10> and, if successful, replaces it with <c11>Y</c11>.</seg>
+<seg id="62" kind="p">In other words, <c1>apply L in H</c1> gives us a form of "forward reasoning": given <c2>X → Y</c2> and a hypothesis matching <c3>X</c3>, it produces a hypothesis matching <c4>Y</c4>.</seg>
+<seg id="63" kind="p">By contrast, <c1>apply L</c1> is "backward reasoning": it says that if we know <c2>X → Y</c2> and we are trying to prove <c3>Y</c3>, it suffices to prove <c4>X</c4>.</seg>
+<seg id="64" kind="p">Here is a variant of a proof from above, using forward reasoning throughout instead of backward reasoning.</seg>
+<code-context>
+Theorem silly4 : ∀ (n m p q : nat),
+
+  (n = m → p = q) →
+
+  m = n →
+
+  q = p.
+
+Proof.
+
+  intros n m p q EQ H.
+
+  symmetry in H. apply EQ in H. symmetry in H.
+
+  apply H. Qed.
+</code-context>
+<seg id="65" kind="p">Forward reasoning starts from what is <i>given</i> (premises, previously proven theorems) and iteratively draws conclusions from them until the goal is reached. Backward reasoning starts from the <i>goal</i> and iteratively reasons about what would imply the goal, until premises or previously proven theorems are reached.</seg>
+<seg id="66" kind="p">The informal proofs seen in math or computer science classes tend to use forward reasoning. By contrast, idiomatic use of Rocq generally favors backward reasoning, though in some situations the forward style can be easier to think about.</seg>
+<seg id="67" kind="h1">Specializing Hypotheses</seg>
+<seg id="68" kind="p">Another handy tactic for manipulating hypotheses is <c1>specialize</c1>. It is essentially just a combination of <c2>assert</c2> and <c3>apply</c3>, but it often provides a pleasingly smooth way to nail down overly general assumptions. It works like this:</seg>
+<seg id="69" kind="p">If <c1>H</c1> is a quantified hypothesis in the current context -- i.e., <c2>H : ∀ (x:T), P</c2> -- then <c3>specialize H with (x := e)</c3> will change <c4>H</c4> so that it looks like <c5>P</c5> with <c6>x</c6> replaced by <c7>e</c7>.</seg>
+<seg id="70" kind="p">For example:</seg>
+<code-context>
+Theorem specialize_example: ∀ n,
+
+     (∀ m, m×n = 0)
+
+  → n = 0.
+
+Proof.
+
+  intros n H.
+
+  specialize H with (m := 1).
+
+  rewrite mult_1_l in H.
+
+  apply H. Qed.
+</code-context>
+<seg id="72" kind="p">Use <c1>specialize</c1> to prove the the following lemma, following the model of <c2>specialize_example</c2> above. Do not use <c3>induction</c3>.</seg>
+<code-context>
+Lemma nth_error_always_none: ∀ (l : list nat),
+
+  (∀ i, nth_error l i = None) →
+
+  l = [].
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="73" kind="p">Using <c1>specialize</c1> before <c2>apply</c2> gives us yet another way to control where <c3>apply</c3> does its work.</seg>
+<code-context>
+Example trans_eq_example''' : ∀ (a b c d e f : nat),
+
+     [a;b] = [c;d] →
+
+     [c;d] = [e;f] →
+
+     [a;b] = [e;f].
+
+Proof.
+
+  intros a b c d e f eq1 eq2.
+
+  specialize trans_eq with (y:=[c;d]) as H.
+
+  apply H.
+
+  apply eq1.
+
+  apply eq2. Qed.
+</code-context>
+<seg id="74" kind="p">Things to note:</seg>
+<seg id="75" kind="p">We can <c1>specialize</c1> facts in the global context, not just local hypotheses.</seg>
+<seg id="76" kind="p">The <c1>as...</c1> clause at the end tells <c2>specialize</c2> how to name the new hypothesis in this case.</seg>
+<seg id="77" kind="h1">Varying the Induction Hypothesis</seg>
+<seg id="78" kind="p">Sometimes it is important to control the exact form of the induction hypothesis when carrying out inductive proofs in Rocq. In particular, we may need to be careful about which of the assumptions we move (using <c1>intros</c1>) from the goal to the context before invoking the <c2>induction</c2> tactic.</seg>
+<seg id="79" kind="p">For example, suppose we want to show that <c1>double</c1> is injective -- i.e., that it maps different arguments to different results: <br/> <c2>Theorem double_injective: ∀ n m, double n = double m → n = m.</c2> The way we start this proof is a bit delicate: if we begin it with <br/> <c3>intros n. induction n.</c3> then all will be well. But if we begin it with introducing <i>both</i> variables <br/> <c4>intros n m. induction n.</c4> we get stuck in the middle of the inductive case...</seg>
+<code-context>
+Theorem double_injective_FAILED : ∀ n m,
+
+  double n = double m →
+
+  n = m.
+
+Proof.
+
+  intros n m. induction n as [| n' IHn'].
+
+  - (* n = O *) simpl. intros eq. destruct m as [| m'] eqn:E.
+
+    + (* m = O *) reflexivity.
+
+    + (* m = S m' *) discriminate eq.
+
+  - (* n = S n' *) intros eq. destruct m as [| m'] eqn:E.
+
+    + (* m = O *) discriminate eq.
+
+    + (* m = S m' *) f_equal.
+</code-context>
+<seg id="80" kind="p">At this point, the induction hypothesis (<c1>IHn'</c1>) does <i>not</i> give us <c2>n' = m'</c2> -- there is an extra <c3>S</c3> in the way -- so the goal is not provable.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="81" kind="p">What went wrong?</seg>
+<seg id="82" kind="p">The problem is that, at the point where we invoke the induction hypothesis, we have already introduced <c1>m</c1> into the context -- intuitively, we have told Rocq, "Let's consider some particular <c2>n</c2> and <c3>m</c3>..." and we now have to prove that, if <c4>double n = double m</c4> for <i>these particular</i> <c5>n</c5> and <c6>m</c6>, then <c7>n = m</c7>.</seg>
+<seg id="83" kind="p">The next tactic, <c1>induction n</c1> says to Rocq: We are going to show the goal by induction on <c2>n</c2>. That is, we are going to prove, for <i>all</i> <c3>n</c3>, that the proposition</seg>
+<seg id="84" kind="p"><c1>P n</c1> = "if <c2>double n = double m</c2>, then <c3>n = m</c3>"</seg>
+<seg id="85" kind="p">holds, by showing</seg>
+<seg id="86" kind="p">(i.e., "if <c1>double O = double m</c1> then <c2>O = m</c2>") and</seg>
+<seg id="87" kind="p">(i.e., "if <c1>double n = double m</c1> then <c2>n = m</c2>" implies "if <c3>double (S n) = double m</c3> then <c4>S n = m</c4>").</seg>
+<seg id="88" kind="p">If we look closely at the second statement, it is saying something rather strange: that, for a <i>particular</i> <c1>m</c1>, if we know</seg>
+<seg id="89" kind="p">"if <c1>double n = double m</c1> then <c2>n = m</c2>"</seg>
+<seg id="90" kind="p">then we can prove</seg>
+<seg id="91" kind="p">"if <c1>double (S n) = double m</c1> then <c2>S n = m</c2>".</seg>
+<seg id="92" kind="p">To see why this is strange, let's think of a particular <c1>m</c1> -- say, <c2>5</c2>. The statement is then saying that, if we know</seg>
+<seg id="93" kind="p"><c1>Q</c1> = "if <c2>double n = 10</c2> then <c3>n = 5</c3>"</seg>
+<seg id="94" kind="p">then we can prove</seg>
+<seg id="95" kind="p"><c1>R</c1> = "if <c2>double (S n) = 10</c2> then <c3>S n = 5</c3>".</seg>
+<seg id="96" kind="p">But knowing <c1>Q</c1> doesn't give us any help at all with proving <c2>R</c2>! If we tried to prove <c3>R</c3> from <c4>Q</c4>, we would start with something like "Suppose <c5>double (S n) = 10</c5>..." but then we'd be stuck: knowing that <c6>double (S n)</c6> is <c7>10</c7> tells us nothing helpful about whether <c8>double n</c8> is <c9>10</c9> (indeed, it strongly suggests that <c10>double n</c10> is <i>not</i> <c11>10</c11>!!), so <c12>Q</c12> is useless.</seg>
+<seg id="97" kind="p">Trying to carry out this proof by induction on <c1>n</c1> when <c2>m</c2> is already in the context doesn't work because we are then trying to prove a statement involving <i>every</i> <c3>n</c3> but just a <i>particular</i> <c4>m</c4>.</seg>
+<seg id="98" kind="p">A successful proof of <c1>double_injective</c1> keeps <c2>m</c2> universally quantified in the goal statement at the point where the <c3>induction</c3> tactic is invoked on <c4>n</c4>:</seg>
+<code-context>
+Theorem double_injective : ∀ n m,
+
+  double n = double m →
+
+  n = m.
+
+Proof.
+
+  intros n. induction n as [| n' IHn'].
+
+  - (* n = O *) simpl. intros m eq. destruct m as [| m'] eqn:E.
+
+    + (* m = O *) reflexivity.
+
+    + (* m = S m' *) discriminate eq.
+
+  - (* n = S n' *)
+</code-context>
+<seg id="99" kind="p">Notice that both the goal and the induction hypothesis are different this time: the goal asks us to prove something more general (i.e., we must prove the statement for <i>every</i> <c1>m</c1>), but the induction hypothesis <c2>IH'</c2> is correspondingly more flexible, allowing us to choose any <c3>m</c3> we like when we apply it.</seg>
+<code-context>
+    intros m eq.
+</code-context>
+<seg id="100" kind="p">Now we've chosen a particular <c1>m</c1> and introduced the assumption that <c2>double n = double m</c2>. Since we are doing a case analysis on <c3>n</c3>, we also need a case analysis on <c4>m</c4> to keep the two in sync.</seg>
+<code-context>
+    destruct m as [| m'] eqn:E.
+
+    + (* m = O *)
+</code-context>
+<seg id="101" kind="p">The 0 case is trivial:</seg>
+<code-context>
+    discriminate eq.
+
+    + (* m = S m' *)
+
+      f_equal.
+</code-context>
+<seg id="102" kind="p">Since we are now in the second branch of the <c1>destruct m</c1>, the <c2>m'</c2> mentioned in the context is the predecessor of the <c3>m</c3> we started out talking about. Since we are also in the <c4>S</c4> branch of the induction, this is perfect: if we instantiate the generic <c5>m</c5> in the IH with the current <c6>m'</c6> (this instantiation is performed automatically by the <c7>apply</c7> in the next step), then <c8>IHn'</c8> gives us exactly what we need to finish the proof.</seg>
+<code-context>
+      apply IHn'. simpl in eq. injection eq as goal. apply goal. Qed.
+</code-context>
+<seg id="103" kind="p">The thing to take away from all this is that you need to be careful, when using induction, that you are not trying to prove something too specific: When proving a property quantified over variables <c1>n</c1> and <c2>m</c2> by induction on <c3>n</c3>, it is sometimes crucial to leave <c4>m</c4> "generic."</seg>
+<seg id="104" kind="p">The following exercise, which further strengthens the link between <c1>=?</c1> and <c2>=</c2>, follows the same pattern.</seg>
+<code-context>
+Theorem eqb_true : ∀ n m,
+
+  n =? m = true → n = m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="107" kind="p">Give a careful informal proof of <c1>eqb_true</c1>, stating the induction hypothesis explicitly and being as explicit as possible about quantifiers, everywhere.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_informal_proof : option (nat×string) := None.
+
+☐
+</code-context>
+</chunk>

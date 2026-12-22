@@ -1,0 +1,356 @@
+<chunk chapter="plf/UseAuto" n="6" of="8">
+<seg id="177" kind="p">The proof case for <c1>ref</c1> from the preservation theorem then becomes much easier to prove, because <c2>rewrite nth_eq_last'</c2> now succeeds.</seg>
+<code-context>
+Lemma preservation_ref : ∀ (st:store) (ST : store_ty) T1,
+
+  length ST = length st →
+
+  &lt;{{ Ref T1 }}&gt; = &lt;{{ Ref $(store_Tlookup (length st) (ST ++ T1::nil)) }}&gt;.
+
+Proof.
+
+  intros. dup.
+
+  (* A first proof, with an explicit unfold *)
+
+  unfold store_Tlookup. rewrite× nth_eq_last'.
+
+  (* A second proof, with a call to fequal *)
+
+  fequal. symmetry. apply× nth_eq_last'.
+
+Qed.
+</code-context>
+<seg id="178" kind="comment">(* A first proof, with an explicit unfold *)</seg>
+<seg id="179" kind="comment">(* A second proof, with a call to fequal *)</seg>
+<seg id="180" kind="p">The optimized proof of preservation is summarized next.</seg>
+<code-context>
+Theorem preservation' : ∀ ST t t' T st st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  t / st --&gt; t' / st' →
+
+  ∃ ST',
+
+     extends ST' ST ∧
+
+     &lt;{ empty / ST' |-- t' \in T }&gt; ∧
+
+     store_well_typed ST' st'.
+
+Proof.
+
+  remember empty as Gamma.
+
+  introv Ht. gen t'.
+
+  induction Ht; introv HST Hstep; subst Gamma; inverts Hstep; eauto.
+
+  - ∃ ST. inverts Ht1. splits×. applys× substitution_preserves_typing.
+
+  - forwards*: IHHt1.
+
+  - forwards*: IHHt2.
+
+  - forwards*: IHHt.
+
+  - forwards*: IHHt.
+
+  - forwards*: IHHt1.
+
+  - forwards*: IHHt2.
+
+  - forwards*: IHHt1.
+
+  - ∃ (ST ++ T1::nil). inverts keep HST. splits.
+
+    apply extends_app.
+
+    applys_eq T_Loc.
+
+      unfold store_Tlookup. rewrite× nth_eq_last'.
+
+      rewrite length_app. simpl. lia.
+
+    apply× store_well_typed_app.
+
+  - forwards*: IHHt.
+
+  - ∃ ST. splits×. lets [_ Hsty]: HST.
+
+    applys_eq× Hsty. inverts× Ht.
+
+  - forwards*: IHHt.
+
+  - ∃ ST. splits×. applys× assign_pres_store_typing. inverts× Ht1.
+
+  - forwards*: IHHt1.
+
+  - forwards*: IHHt2.
+
+Qed.
+</code-context>
+<seg id="181" kind="h2">Progress for STLCRef</seg>
+<seg id="182" kind="p">The proof of progress for <c1>STLCRef</c1> can be found in chapter <c2>References</c2>. The optimized proof script is, here again, about half the length.</seg>
+<code-context>
+Theorem progress : ∀ ST t T st,
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  (value t ∨ ∃ t' st', t / st --&gt; t' / st').
+
+Proof.
+
+  introv Ht HST. remember empty as Gamma.
+
+  induction Ht; subst Gamma; tryfalse; try solve [left*].
+
+  - right. destruct× IHHt1 as [K|].
+
+    inverts K; inverts Ht1.
+
+     destruct× IHHt2.
+
+  - right. destruct× IHHt as [K|].
+
+    inverts K; try solve [inverts Ht]. eauto.
+
+  - right. destruct× IHHt as [K|].
+
+    inverts K; try solve [inverts Ht]. eauto.
+
+  - right. destruct× IHHt1 as [K|].
+
+    inverts K; try solve [inverts Ht1].
+
+     destruct× IHHt2 as [M|].
+
+      inverts M; try solve [inverts Ht2]. eauto.
+
+  - right. destruct× IHHt1 as [K|].
+
+    inverts K; try solve [inverts Ht1]. destruct× n.
+
+  - right. destruct× IHHt.
+
+  - right. destruct× IHHt as [K|].
+
+    inverts K; inverts Ht as M.
+
+      inverts HST as N. rewrite× N in M.
+
+  - right. destruct× IHHt1 as [K|].
+
+    destruct× IHHt2.
+
+     inverts K; inverts Ht1 as M.
+
+     inverts HST as N. rewrite× N in M.
+
+Qed.
+
+End PreservationProgressReferences.
+</code-context>
+<seg id="183" kind="h2">Subtyping</seg>
+<code-context>
+From PLF Require Sub.
+
+Module SubtypingInversion.
+
+Import Sub.STLCSub.
+</code-context>
+<seg id="184" kind="p">Consider the inversion lemma for typing judgment of abstractions in a type system with subtyping.</seg>
+<code-context>
+Lemma abs_arrow : ∀ x S1 s2 T1 T2,
+
+  &lt;{ empty |-- \x:S1,s2 \in T1→T2 }&gt; →
+
+     T1 &lt;: S1
+
+  ∧ &lt;{ x ⊢&gt; S1 |-- s2 \in T2 }&gt;.
+
+
+
+Proof with eauto.
+
+  intros x S1 s2 T1 T2 Hty.
+
+  apply typing_inversion_abs in Hty.
+
+  destruct Hty as [S2 [Hsub Hty1]].
+
+  apply sub_inversion_arrow in Hsub.
+
+  destruct Hsub as [U1 [U2 [Heq [Hsub1 Hsub2]]]].
+
+  injection Heq as Heq; subst...
+
+Qed.
+</code-context>
+<seg id="185" kind="p">Exercise: optimize the proof script, using <c1>introv</c1>, <c2>lets</c2> and <c3>inverts×</c3>. In particular, you will find it useful to replace the pattern <c4>apply K in H. destruct H as I</c4> with <c5>lets I: K H</c5>. The solution fits on 3 lines.</seg>
+<code-context>
+Lemma abs_arrow' : ∀ x S1 s2 T1 T2,
+
+  &lt;{ empty |-- \x:S1,s2 \in T1→T2 }&gt; →
+
+     T1 &lt;: S1
+
+  ∧ &lt;{ x ⊢&gt; S1 |-- s2 \in T2 }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+
+End SubtypingInversion.
+</code-context>
+<seg id="186" kind="h1">Advanced Topics in Proof Search</seg>
+<seg id="187" kind="h2">Stating Lemmas in the Right Way</seg>
+<seg id="188" kind="p">Due to its depth-first strategy, <c1>eauto</c1> can get exponentially slower as the depth search increases, even when a short proof exists. In general, to make proof search run reasonably fast, one should avoid using a depth search greater than 5 or 6. Moreover, one should try to minimize the number of applicable lemmas, and usually put first the hypotheses whose proof usefully instantiates the existential variables.</seg>
+<seg id="189" kind="p">In fact, the ability for <c1>eauto</c1> to solve certain goals actually depends on the order in which the hypotheses are stated. This point is illustrated through the following example, in which <c2>P</c2> is a property of natural numbers. This property is such that <c3>P n</c3> holds for any <c4>n</c4> as soon as <c5>P m</c5> holds for at least one <c6>m</c6> different from zero. The goal is to prove that <c7>P 2</c7> implies <c8>P 1</c8>. When the hypothesis about <c9>P</c9> is stated in the form <c10>∀ n m, P m → m ≠ 0 → P n</c10>, then <c11>eauto</c11> works. However, with <c12>∀ n m, m ≠ 0 → P m → P n</c12>, the tactic <c13>eauto</c13> fails.</seg>
+<code-context>
+Lemma order_matters_1 : ∀ (P : nat→Prop),
+
+  (∀ n m, P m → m ≠ 0 → P n) →
+
+  P 5 →
+
+  P 1.
+
+Proof.
+
+  eauto. (* Success *)
+
+  (* The proof: intros P H K. eapply H. apply K. auto. *)
+
+Qed.
+
+Lemma order_matters_2 : ∀ (P : nat→Prop),
+
+  (∀ n m, m ≠ 0 → P m → P n) →
+
+  P 5 →
+
+  P 1.
+
+Proof.
+
+  eauto. (* Failure *)
+
+  (* To understand why, let us replay the previous proof *)
+
+  intros P H K.
+
+  eapply H.
+
+  (* The application of eapply has left two subgoals,
+
+     ?X ≠ 0 and P ?X, where ?X is an existential variable. *)
+
+  (* Solving the first subgoal is easy for eauto: it suffices
+
+     to instantiate ?X as the value 1, which is the simplest
+
+     value that satisfies ?X ≠ 0. *)
+
+  eauto.
+
+  (* But then the second goal becomes P 1, which is where we
+
+     started from. So, eauto gets stuck at this point. *)
+
+Abort.
+</code-context>
+<seg id="190" kind="comment">(* Success *)</seg>
+<seg id="191" kind="comment">(* The proof: intros P H K. eapply H. apply K. auto. *)</seg>
+<seg id="192" kind="comment">(* Failure *)</seg>
+<seg id="193" kind="comment">(* To understand why, let us replay the previous proof *)</seg>
+<seg id="194" kind="comment">(* The application of eapply has left two subgoals,
+
+     ?X ≠ 0 and P ?X, where ?X is an existential variable. *)</seg>
+<seg id="195" kind="comment">(* Solving the first subgoal is easy for eauto: it suffices
+
+     to instantiate ?X as the value 1, which is the simplest
+
+     value that satisfies ?X ≠ 0. *)</seg>
+<seg id="196" kind="comment">(* But then the second goal becomes P 1, which is where we
+
+     started from. So, eauto gets stuck at this point. *)</seg>
+<seg id="197" kind="p">It is very important to understand that the hypothesis <c1>∀ n m, P m → m ≠ 0 → P n</c1> is eauto-friendly, whereas <c2>∀ n m, m ≠ 0 → P m → P n</c2> really isn't. Guessing a value of <c3>m</c3> for which <c4>P m</c4> holds and then checking that <c5>m ≠ 0</c5> holds works well because there are few values of <c6>m</c6> for which <c7>P m</c7> holds. So, it is likely that <c8>eauto</c8> comes up with the right one. On the other hand, guessing a value of <c9>m</c9> for which <c10>m ≠ 0</c10> and then checking that <c11>P m</c11> holds does not work well, because there are many values of <c12>m</c12> that satisfy <c13>m ≠ 0</c13> but not <c14>P m</c14>.</seg>
+<seg id="198" kind="h2">Unfolding of Definitions During Proof-Search</seg>
+<seg id="199" kind="p">The use of intermediate definitions is generally encouraged in a formal development as it usually leads to more concise and more readable statements. Yet, definitions can make it a little harder to automate proofs. The problem is that it is not obvious for a proof search mechanism to know when definitions need to be unfolded. Note that a naive strategy that consists in unfolding all definitions before calling proof search does not scale up to large proofs, so we avoid it. This section introduces a few techniques for avoiding to manually unfold definitions before calling proof search.</seg>
+<seg id="200" kind="p">To illustrate the treatment of definitions, let <c1>P</c1> be an abstract property on natural numbers, and let <c2>myFact</c2> be a definition denoting the proposition <c3>P x</c3> holds for any <c4>x</c4> less than or equal to 3.</seg>
+<code-context>
+Axiom P : nat → Prop.
+
+Definition myFact := ∀ x, x ≤ 3 → P x.
+</code-context>
+<seg id="201" kind="p">Proving that <c1>myFact</c1> under the assumption that <c2>P x</c2> holds for any <c3>x</c3> should be trivial. Yet, <c4>auto</c4> fails to prove it unless we unfold the definition of <c5>myFact</c5> explicitly.</seg>
+<code-context>
+Lemma demo_hint_unfold_goal_1 :
+
+  (∀ x, P x) →
+
+  myFact.
+
+Proof.
+
+  auto. (* Proof search doesn't know what to do, *)
+
+  unfold myFact. auto. (* unless we unfold the definition. *)
+
+Qed.
+</code-context>
+<seg id="202" kind="comment">(* Proof search doesn't know what to do, *)</seg>
+<seg id="203" kind="comment">(* unless we unfold the definition. *)</seg>
+<seg id="204" kind="p">To automate the unfolding of definitions that appear as proof obligation, one can use the command <c1>Hint Unfold myFact</c1> to tell Rocq that it should always try to unfold <c2>myFact</c2> when <c3>myFact</c3> appears in the goal.</seg>
+<code-context>
+Hint Unfold myFact : core.
+</code-context>
+<seg id="205" kind="p">This time, automation is able to see through the definition of <c1>myFact</c1>.</seg>
+<code-context>
+Lemma demo_hint_unfold_goal_2 :
+
+  (∀ x, P x) →
+
+  myFact.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="206" kind="p">However, the <c1>Hint Unfold</c1> mechanism only works for unfolding definitions that appear in the goal. In general, proof search does not unfold definitions from the context. For example, assume we want to prove that <c2>P 3</c2> holds under the assumption that <c3>True → myFact</c3>.</seg>
+<code-context>
+Lemma demo_hint_unfold_context_1 :
+
+  (True → myFact) →
+
+  P 3.
+
+Proof.
+
+  intros.
+
+  auto. (* fails *)
+
+  unfold myFact in ×. auto. (* succeeds *)
+
+Qed.
+</code-context>
+<seg id="207" kind="comment">(* fails *)</seg>
+<seg id="208" kind="comment">(* succeeds *)</seg>
+<seg id="209" kind="p">There is actually one exception to the previous rule: a constant occurring in an hypothesis is automatically unfolded if the hypothesis can be directly applied to the current goal. For example, <c1>auto</c1> can prove <c2>myFact → P 3</c2>, as illustrated below.</seg>
+<code-context>
+Lemma demo_hint_unfold_context_2 :
+
+  myFact →
+
+  P 3.
+
+Proof. auto. Qed.
+</code-context>
+</chunk>

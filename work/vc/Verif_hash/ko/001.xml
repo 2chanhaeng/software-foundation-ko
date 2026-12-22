@@ -1,0 +1,57 @@
+<seg id="1">hash.c의 정확성 증명</seg>
+<seg id="2">이 장에서는 C 프로그램 hash.c가 hashfun.v의 함수형 모델을 올바르게 구현한다는 것을 증명합니다. 이 증명을 hashfun.v에서 보인 증명, 즉 함수형 모델이 문자열 키를 가진 키-값 맵으로서 올바르게 동작한다는 증명과 합성하면 hash.c가 올바르게 동작한다는 것이 입증됩니다.</seg>
+<seg id="3">늘 쓰는 준비 코드</seg>
+<seg id="4">(* VST 버전이 맞는지 확인합니다 *)</seg>
+<seg id="5">(* 이 튜토리얼을 위한 특별한 힌트를 가져옵니다. *)</seg>
+<seg id="6">이제 VST.floyd.proofauto에 기본으로 포함되지 않은 VST 라이브러리 몇 개를 가져옵니다.</seg>
+<seg id="7">이제 함수형 모델을 가져옵니다.</seg>
+<seg id="8">함수 명세</seg>
+<seg id="9">C 문자열 라이브러리에서 가져오는 것들(<c1>Verif_strlib</c1> 참고)</seg>
+<seg id="10">문자열 함수: 복사, 해시</seg>
+<seg id="11">해시 테이블을 위한 자료 구조</seg>
+<seg id="12">자주 쓰는 C 구조체 타입의 약칭 몇 가지</seg>
+<seg id="13"><c1>list_cell</c1>은 네 부분으로 이루어집니다.</seg>
+<seg id="14">키 포인터 <c1>kp</c1>, 정수 <c2>count</c2>, 그리고 연결 리스트의 다음(<c3>next</c3>) 원소를 가리키는 포인터를 담은 연결 리스트의 <i>cons</i> 셀</seg>
+<seg id="15">키 포인터는 키를 담은 문자열(널 문자로 끝나는 char 배열)을 가리킵니다.</seg>
+<seg id="16">cons 셀은 <c1>malloc</c1>으로 얻은 것이고 <c2>free</c2>로 해제할 수 있어야 하므로, 그 능력을 부여하는 <c3>malloc_token</c3>이 있습니다.</seg>
+<seg id="17">키 문자열에도 해제할 수 있도록 <c1>malloc-token</c1>이 있습니다.</seg>
+<seg id="21"><c1>listbox</c1>는 cons 셀을 가리키는 포인터를 가리키는 포인터입니다.</seg>
+<seg id="23">해시 테이블의 함수 명세</seg>
+<seg id="24">모든 함수 명세를 한데 모으기</seg>
+<seg id="25"><c1>hash</c1>, <c2>copy_string</c2>, <c3>new_cell</c3> 함수의 증명</seg>
+<seg id="26"><c1>body_hash</c1>를 증명하려 하기 전에 <c2>Verif_strlib</c2>를 적어도 <c3>body_strlen</c3>까지는 풀어 두세요.</seg>
+<seg id="28">루프 불변식의 PROP 부분에서는 <c1>0 ≤ i ≤ Zlength contents</c1>를 유지하는 것이 좋습니다. 루프 불변식의 LOCAL 부분에서는 <br/> <c3>temp _c (Znth i (map Vbyte (...)))</c3> 대신 <br/> <c2>temp _c (Vbyte (Znth i (contents ++ [Byte.zero]))</c2> 같은 형태를 써 보세요. 그 이유는 X가 <c7>val</c7> 타입의 일반적인 식인 <c6>temp _c X</c6>보다 <c4>temp _c (Vint x)</c4>나 <c5>temp _c (Vbyte y)</c5>를 Floyd가 훨씬 쉽게 다루기 때문입니다.</seg>
+<seg id="29">루프 본문 증명의 후반부에서는 <c1>hashfun_snoc</c1> 보조정리가 유용할 것입니다.</seg>
+<seg id="32"><c1>new_table</c1> 함수의 증명</seg>
+<seg id="33">자료 구조 술어에 관한 보조 보조정리</seg>
+<seg id="35">(* 힌트: induction과 sep_apply를 사용하세요. *)</seg>
+<seg id="37">(* 힌트: rewrite (sublist_split LO MID HI) by lia를 쓰되, LO MID HI에
+
+    들어갈 값은 여러분이 고릅니다.
+
+  다음도 유용합니다:  rewrite sublist_len_1    그리고    iter_sepcon_app.
+
+  마지막으로 "*" 연산자의 결합·교환 법칙을 써야 할 것입니다:
+
+  보조정리 sepcon_emp, sepcon_assoc, sepcon_comm 등. *)</seg>
+<seg id="39">(* 이 보조정리는 body_new_table에서 맨 마지막에 할 일로 유용합니다 *)</seg>
+<seg id="40">이 함수의 루프 불변식은 부분적으로 초기화된 배열을 기술합니다. 이를 표현하는 가장 좋은 방법은 <br/> <c1>data_at Ews thashtable (Zrepeat nullval i ++ Zrepeat Vundef (N-i)) p.</c1> 같은 형태를 쓰는 것입니다. 그러면 어느 시점에서 <br/> <c2>data_at Ews thashtable (Zrepeat nullval (i + 1) ++ repeat Vundef (N - (i + 1))) p</c2> 에 관한 무언가를 증명해야 할 것입니다. 특히 <br/> <c3>Zrepeat nullval (i + 1)</c3> 을 <br/> <c4>Zrepeat nullval i ++ Zrepeat nullval 1.</c4> 로 쪼개야 합니다. 그렇게 하는 가장 좋은 방법은 <c5>rewrite &lt;- Zrepeat_app</c5>입니다.</seg>
+<seg id="41"><c1>get</c1> 함수의 증명</seg>
+<seg id="43"><c1>get</c1> 함수의 다음 루프를 생각해 봅시다.</seg>
+<seg id="44">  while (p) {
+    if (strcmp(p-&gt;key, s)==0)
+      return p-&gt;count;
+    p=p-&gt;next;
+  }</seg>
+<seg id="45">분리 논리에서 연결 리스트 순회에 대한 추론은 "Magic Wand as Frame" <a1>https://www.cs.princeton.edu/~appel/papers/wand-frame.pdf</a1>의 방법을 사용합니다.</seg>
+<seg id="46">루프가 연결 리스트를 따라 어느 정도 내려갔을 때, 원래 리스트 중 현재 위치까지를 "구멍이 있는 연결 리스트 자료 구조"로 볼 수 있고, 현재 위치는 그 구멍을 채우는 연결 리스트 자료 구조를 가리킵니다. 이 "구멍이 있는 자료 구조"는 분리 함의, 이른바 "마법 지팡이(magic wand)"로 추론합니다. (hole <c1>−∗</c1> data-structure)는 이 구멍 난 자료 구조에 구멍을 채울 무언가를 결합하면 원래 자료 구조를 얻는다는 뜻입니다. <br/> <c2>hole × (hole −∗ data-structure) |-- data-structure</c2> 루프 전에는 다음과 같은 사전 조건이 있습니다. <br/> <c3>(listrep b0 p0; other_stuff)</c3> 루프를 몇 번 반복하고 나면 다음과 같은 상황이 됩니다. <br/> <c4>(listrep b p; (listrep b p −∗ listrep b0 p0); other_stuff)</c4> 루프가 <c5>p==NULL</c5>에 도달하면 다음을 얻습니다. <br/> <c6>(listrep nil nullval; (listrep nil nullval −∗ listrep b0 p0); other_stuff)</c6> 이 연습문제의 <c7>listrep_traverse_×</c7> 보조정리들은 순회를 시작하는 법, 순회를 한 번 반복하는 법, 순회를 마치는 법을 보여 줍니다.</seg>
+<seg id="47">힌트: <c2>listcell_fold</c2>, <c3>listrep_traverse_step</c3>, <c4>wand_frame_ver</c4>, <c5>modus_ponens_wand</c5> 보조정리와 함께 <c1>sep_apply</c1>를 사용하세요.</seg>
+<seg id="49"><c1>listrep_traverse_×</c1> 보조정리들을 적절히 사용하세요.</seg>
+<seg id="50">다음 명령은 보통의 Verifiable C 증명에는 들어가지 않는 것으로, 더 큰 증명을 진행하도록 여러분을 안내하려고 여기에 넣었을 뿐입니다.</seg>
+<seg id="51">앞 줄의 <c1>autorewrite</c1>는 가설 H가 있기 때문에만 동작합니다. <c2>clear H; autorewrite with norm</c2>을 해 보면 <c3>Int.modu</c3>가 제거되지 않는 것을 볼 수 있습니다.</seg>
+<seg id="52">이 재작성의 목적은 증명에서 약간의 추상화를 유지하려는 것입니다. N_eq가 rep_lia 힌트 데이터베이스에 들어 있으므로 <c1>rep_lia</c1> 택틱은 N=109라는 것을 "알고" 있습니다.</seg>
+<seg id="53">이런 사실을 줄 위(가설 쪽)에 올려 두면 <c1>rep_lia</c1>가 Z와 Int 사이의 변환을 추론하는 데 도움이 됩니다.</seg>
+<seg id="54">이런 등식을 줄 위에 올려 두면 <c1>list_solve</c1>, <c2>rep_lia</c2>, 그리고 이들을 호출하는 <c3>entailer!</c3> 같은 다른 택틱에 도움이 됩니다.</seg>
+<seg id="55">이 증명 목표는 어디서 왔을까요? <c1>denote_tc_assert</c1>는 "타입 검사 단언", 즉 "C 식이 충돌 없이 평가됨을 증명하라"는 것입니다. 이 경우 식은 <c2>table→buckets[b]</c2>였고, 여기서는 <c3>b</c3>가 배열의 범위 안에 있다는 것과 배열의 b번째 원소가 실제로 초기화되어 있다는 것을 증명해야 합니다.</seg>
+<seg id="56">위에서 증명한 가설 H<sub>1</sub>은 대체로 유용하며, 특히 바로 이 증명에서 유용합니다.</seg>
+<seg id="57">다음 줄은 보통의 Verifiable C 증명에는 들어가지 않는 것으로, 더 큰 증명을 진행하도록 여러분을 안내하려고 여기에 넣었을 뿐입니다.</seg>

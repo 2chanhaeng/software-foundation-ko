@@ -1,0 +1,322 @@
+<chunk chapter="plf/LibTactics" n="11" of="11">
+<seg id="362" kind="h2">Sorting Hypotheses</seg>
+<seg id="363" kind="p"><c1>sort</c1> sorts out hypotheses from the context by moving all the propositions (hypotheses of type Prop) to the bottom of the context.</seg>
+<code-context>
+Ltac sort_tactic :=
+
+  try match goal with H: ?T ⊢ _ ⇒
+
+  match type of T with Prop ⇒
+
+    generalizes H; (try sort_tactic); intro
+
+  end end.
+
+Tactic Notation "sort" :=
+
+  sort_tactic.
+</code-context>
+<seg id="364" kind="h2">Clearing Hypotheses</seg>
+<seg id="365" kind="p"><c1>clears X1 ... XN</c1> is a variation on <c2>clear</c2> which clears the variables <c3>X1</c3>..<c4>XN</c4> as well as all the hypotheses which depend on them. Contrary to <c5>clear</c5>, it never fails.</seg>
+<code-context>
+Tactic Notation "clears" ident(X1) :=
+
+  let rec doit _ :=
+
+  match goal with
+
+  | H:context[X1] ⊢ _ ⇒ clear H; try (doit tt)
+
+  | _ ⇒ clear X1
+
+  end in doit tt.
+
+Tactic Notation "clears" ident(X1) ident(X2) :=
+
+  clears X1; clears X2.
+
+Tactic Notation "clears" ident(X1) ident(X2) ident(X3) :=
+
+  clears X1; clears X2; clears X3.
+
+Tactic Notation "clears" ident(X1) ident(X2) ident(X3) ident(X4) :=
+
+  clears X1; clears X2; clears X3; clears X4.
+
+Tactic Notation "clears" ident(X1) ident(X2) ident(X3) ident(X4)
+
+ ident(X5) :=
+
+  clears X1; clears X2; clears X3; clears X4; clears X5.
+
+Tactic Notation "clears" ident(X1) ident(X2) ident(X3) ident(X4)
+
+ ident(X5) ident(X6) :=
+
+  clears X1; clears X2; clears X3; clears X4; clears X5; clears X6.
+</code-context>
+<seg id="366" kind="p"><c1>clears</c1> (without any argument) clears all the unused variables from the context. In other words, it removes any variable which is not a proposition (i.e. not of type Prop) and which does not appear in another hypothesis nor in the goal.</seg>
+<code-context>
+  (* --todo: rename to clears_var ? *)
+
+Ltac clears_tactic :=
+
+  match goal with H: ?T ⊢ _ ⇒
+
+  match type of T with
+
+  | Prop ⇒ generalizes H; (try clears_tactic); intro
+
+  | ?TT ⇒ clear H; (try clears_tactic)
+
+  | ?TT ⇒ generalizes H; (try clears_tactic); intro
+
+  end end.
+
+Tactic Notation "clears" :=
+
+  clears_tactic.
+</code-context>
+<seg id="367" kind="comment">(* --todo: rename to clears_var ? *)</seg>
+<seg id="368" kind="p"><c1>clears_all</c1> clears all the hypotheses from the context that can be cleared. It leaves only the hypotheses that are mentioned in the goal.</seg>
+<code-context>
+Ltac clears_or_generalizes_all_core :=
+
+  repeat match goal with H: _ ⊢ _ ⇒
+
+           first [ clear H | generalizes H] end.
+
+Tactic Notation "clears_all" :=
+
+  generalize ltac_mark;
+
+  clears_or_generalizes_all_core;
+
+  intro_until_mark.
+</code-context>
+<seg id="369" kind="p"><c1>clears_but H1 H2 .. HN</c1> clears all hypotheses except the one that are mentioned and those that cannot be cleared.</seg>
+<code-context>
+Ltac clears_but_core cont :=
+
+  generalize ltac_mark;
+
+  cont tt;
+
+  clears_or_generalizes_all_core;
+
+  intro_until_mark.
+
+Tactic Notation "clears_but" :=
+
+  clears_but_core ltac:(fun _ ⇒ idtac).
+
+Tactic Notation "clears_but" ident(H1) :=
+
+  clears_but_core ltac:(fun _ ⇒ gen H1).
+
+Tactic Notation "clears_but" ident(H1) ident(H2) :=
+
+  clears_but_core ltac:(fun _ ⇒ gen H1 H2).
+
+Tactic Notation "clears_but" ident(H1) ident(H2) ident(H3) :=
+
+  clears_but_core ltac:(fun _ ⇒ gen H1 H2 H3).
+
+Tactic Notation "clears_but" ident(H1) ident(H2) ident(H3) ident(H4) :=
+
+  clears_but_core ltac:(fun _ ⇒ gen H1 H2 H3 H4).
+
+Tactic Notation "clears_but" ident(H1) ident(H2) ident(H3) ident(H4) ident(H5) :=
+
+  clears_but_core ltac:(fun _ ⇒ gen H1 H2 H3 H4 H5).
+
+Lemma demo_clears_all_and_clears_but :
+
+  ∀ x y:nat, y &lt; 2 → x = x → x ≥ 2 → x &lt; 3 → True.
+
+Proof using.
+
+  introv M1 M2 M3. dup 6.
+
+  (* clears_all clears all hypotheses. *)
+
+  clears_all. auto.
+
+  (* clears_but H clears all but H *)
+
+  clears_but M3. auto.
+
+  clears_but y. auto.
+
+  clears_but x. auto.
+
+  clears_but M2 M3. auto.
+
+  clears_but x y. auto.
+
+Qed.
+</code-context>
+<seg id="370" kind="comment">(* clears_all clears all hypotheses. *)</seg>
+<seg id="371" kind="comment">(* clears_but H clears all but H *)</seg>
+<seg id="372" kind="p"><c1>clears_last</c1> clears the last hypothesis in the context. <c2>clears_last N</c2> clears the last <c3>N</c3> hypotheses in the context.</seg>
+<code-context>
+Tactic Notation "clears_last" :=
+
+  match goal with H: ?T ⊢ _ ⇒ clear H end.
+
+Ltac clears_last_base N :=
+
+  match number_to_nat N with
+
+  | 0 ⇒ idtac
+
+  | S ?p ⇒ clears_last; clears_last_base p
+
+  end.
+
+Tactic Notation "clears_last" constr(N) :=
+
+  clears_last_base N.
+</code-context>
+<seg id="373" kind="h1">Tactics for Development Purposes</seg>
+<seg id="374" kind="h2">Skipping Subgoals</seg>
+<seg id="375" kind="p">SF DOES NOT NEED an alternative implementation of the <c1>skip</c1> tactic.</seg>
+<seg id="376" kind="p">The <c1>skip</c1> tactic can be used at any time to admit the current goal. Unlike <c2>admit</c2>, it does not require ending the proof with <c3>Admitted</c3> instead of <c4>Qed</c4>. It thus saves the pain of renaming <c5>Qed</c5> into <c6>Admitted</c6> and vice-versa all the time.</seg>
+<seg id="377" kind="p">The implementation of <c1>skip</c1> relies on an axiom <c2>False</c2>. To obtain a safe development, it suffices to replace <c3>False</c3> with <c4>True</c4> in the statement of that axiom.</seg>
+<seg id="378" kind="p">Note that it is still necessary to instantiate all the existential variables introduced by other tactics in order for <c1>Qed</c1> to be accepted.</seg>
+<seg id="379" kind="p">To obtain a safe development, change to <c1>skip_axiom : True</c1></seg>
+<code-context>
+Axiom skip_axiom : False.
+
+Ltac skip_with_axiom :=
+
+  exfalso; apply skip_axiom.
+
+Tactic Notation "skip" :=
+
+  skip_with_axiom.
+</code-context>
+<seg id="380" kind="p">To use traditional <c1>admit</c1> instead of <c2>skip</c2> in the tactics defined below, uncomment the following definition, to bind <c3>skip</c3> to <c4>admit</c4>.</seg>
+<code-context>
+(*
+
+Tactic Notation "skip" :=
+
+  admit.
+
+*)
+</code-context>
+<seg id="381" kind="comment">(*
+
+Tactic Notation "skip" :=
+
+  admit.
+
+*)</seg>
+<seg id="382" kind="p"><c1>demo</c1> is like <c2>admit</c2> but it documents the fact that admit is intended</seg>
+<code-context>
+Tactic Notation "demo" :=
+
+  skip.
+</code-context>
+<seg id="383" kind="p"><c1>admits H: T</c1> adds an assumption named <c2>H</c2> of type <c3>T</c3> to the current context, blindly assuming that it is true. <c4>admit: T</c4> is another possible syntax. Note that H may be an intro pattern.</seg>
+<code-context>
+Tactic Notation "admits" simple_intropattern(I) ":" constr(T) :=
+
+  asserts I: T; [ skip | ].
+
+Tactic Notation "admits" ":" constr(T) :=
+
+  let H := fresh "TEMP" in admits H: T.
+
+Tactic Notation "admits" "~" ":" constr(T) :=
+
+  admits: T; auto_tilde.
+
+Tactic Notation "admits" "*" ":" constr(T) :=
+
+  admits: T; auto_star.
+</code-context>
+<seg id="384" kind="p"><c1>admit_cuts T</c1> simply replaces the current goal with <c2>T</c2>.</seg>
+<code-context>
+Tactic Notation "admit_cuts" constr(T) :=
+
+  cuts: T; [ skip | ].
+</code-context>
+<seg id="385" kind="p"><c1>admit_goal H</c1> applies to any goal. It simply assumes the current goal to be true. The assumption is named "H". It is useful to set up proof by induction or coinduction. Syntax <c2>admit_goal</c2> is also accepted.</seg>
+<code-context>
+Tactic Notation "admit_goal" ident(H) :=
+
+  match goal with ⊢ ?G ⇒ admits H: G end.
+
+Tactic Notation "admit_goal" :=
+
+  let IH := fresh "IH" in admit_goal IH.
+</code-context>
+<seg id="386" kind="p"><c1>admit_rewrite T</c1> can be applied when <c2>T</c2> is an equality. It blindly assumes this equality to be true, and rewrite it in the goal.</seg>
+<code-context>
+Tactic Notation "admit_rewrite" constr(T) :=
+
+  let M := fresh "TEMP" in admits M: T; rewrite M; clear M.
+</code-context>
+<seg id="387" kind="p"><c1>admit_rewrite T in H</c1> is similar as <c2>admit_rewrite</c2>, except that it rewrites in hypothesis <c3>H</c3>.</seg>
+<code-context>
+Tactic Notation "admit_rewrite" constr(T) "in" hyp(H) :=
+
+  let M := fresh "TEMP" in admits M: T; rewrite M in H; clear M.
+</code-context>
+<seg id="388" kind="p"><c1>admit_rewrites_all T</c1> is similar as <c2>admit_rewrite</c2>, except that it rewrites everywhere (goal and all hypotheses).</seg>
+<code-context>
+Tactic Notation "admit_rewrite_all" constr(T) :=
+
+  let M := fresh "TEMP" in admits M: T; rewrite_all M; clear M.
+</code-context>
+<seg id="389" kind="p"><c1>forwards_nounfold_admit_sides_then E ltac:(fun K ⇒ ..)</c1> is like <c2>forwards: E</c2> but it provides the resulting term to a continuation, under the name <c3>K</c3>, and it admits any side-condition produced by the instantiation of <c4>E</c4>, using the <c5>skip</c5> tactic.</seg>
+<code-context>
+Inductive ltac_goal_to_discard := ltac_goal_to_discard_intro.
+
+Ltac forwards_nounfold_admit_sides_then S cont :=
+
+  let MARK := fresh "TEMP" in
+
+  generalize ltac_goal_to_discard_intro;
+
+  intro MARK;
+
+  forwards_nounfold_then S ltac:(fun K ⇒
+
+    clear MARK;
+
+    cont K);
+
+  match goal with
+
+  | MARK: ltac_goal_to_discard ⊢ _ ⇒ skip
+
+  | _ ⇒ idtac
+
+  end.
+</code-context>
+<seg id="390" kind="h1">Compatibility with standard library</seg>
+<seg id="391" kind="p">The module <c1>Program</c1> contains definitions that conflict with the current module. If you import <c2>Program</c2>, either directly or indirectly (e.g. through <c3>Setoid</c3> or <c4>ZArith</c4>), you will need to import the compability definitions through the top-level command: <c5>Import LibTacticsCompatibility</c5>.</seg>
+<code-context>
+Module LibTacticsCompatibility.
+
+  Tactic Notation "apply" "*" constr(H) :=
+
+    sapply H; auto_star.
+
+  Tactic Notation "subst" "*" :=
+
+    subst; auto_star.
+
+End LibTacticsCompatibility.
+
+Open Scope nat_scope.
+
+
+
+
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

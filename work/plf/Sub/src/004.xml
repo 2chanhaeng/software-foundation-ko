@@ -1,0 +1,255 @@
+<chunk chapter="plf/Sub" n="4" of="6">
+<seg id="167" kind="h2">Canonical Forms</seg>
+<seg id="168" kind="p">The proof of the progress theorem -- that a well-typed non-value can always take a step -- doesn't need to change too much: we just need one small refinement. When we're considering the case where the term in question is an application <c1>t1 t2</c1> where both <c2>t1</c2> and <c3>t2</c3> are values, we need to know that <c4>t1</c4> has the <i>form</i> of a lambda-abstraction, so that we can apply the <c5>ST_AppAbs</c5> reduction rule. In the ordinary STLC, this is obvious: we know that <c6>t1</c6> has a function type <c7>T11→T12</c7>, and there is only one rule that can be used to give a function type to a value -- rule <c8>T_Abs</c8> -- and the form of the conclusion of this rule forces <c9>t1</c9> to be an abstraction.</seg>
+<seg id="169" kind="p">In the STLC with subtyping, this reasoning doesn't quite work because there's another rule that can be used to show that a value has a function type: subsumption. Fortunately, this possibility doesn't change things much: if the last rule used to show <c1>Gamma |-- t1</c1> ∈ <c2>T11→T12</c2> is subsumption, then there is some <i>sub</i>-derivation whose subject is also <c3>t1</c3>, and we can reason by induction until we finally bottom out at a use of <c4>T_Abs</c4>.</seg>
+<seg id="170" kind="p">This bit of reasoning is packaged up in the following lemma, which tells us the possible "canonical forms" (i.e., values) of function type.</seg>
+<code-context>
+Lemma canonical_forms_of_arrow_types : ∀ Gamma s T1 T2,
+
+  &lt;{ Gamma |-- s \in T1→T2 }&gt; →
+
+  value s →
+
+  ∃ x S1 s2,
+
+     s = &lt;{\x:S1,s2}&gt;.
+
+
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="172" kind="p">Similarly, the canonical forms of type <c1>Bool</c1> are the constants <c2>tm_true</c2> and <c3>tm_false</c3>.</seg>
+<code-context>
+Lemma canonical_forms_of_Bool : ∀ Gamma s,
+
+  &lt;{ Gamma |-- s \in Bool }&gt; →
+
+  value s →
+
+  s = tm_true ∨ s = tm_false.
+
+
+
+Proof with eauto.
+
+  intros Gamma s Hty Hv.
+
+  remember &lt;{{ Bool }}&gt; as T.
+
+  induction Hty; try solve_by_invert...
+
+  - (* T_Sub *)
+
+    subst. apply sub_inversion_Bool in H. subst...
+
+Qed.
+</code-context>
+<seg id="173" kind="h2">Progress</seg>
+<seg id="174" kind="p">The proof of progress now proceeds just like the one for the pure STLC, except that in several places we invoke canonical forms lemmas... <i>Theorem</i> (Progress): For any term <c1>t</c1> and type <c2>T</c2>, if <c3>empty |-- t</c3> ∈ <c4>T</c4> then <c5>t</c5> is a value or <c6>t --&gt; t'</c6> for some term <c7>t'</c7>.</seg>
+<seg id="175" kind="p"><i>Proof</i>: Let <c1>t</c1> and <c2>T</c2> be given, with <c3>empty |-- t</c3> ∈ <c4>T</c4>. Proceed by induction on the typing derivation.</seg>
+<seg id="176" kind="p">The cases for <c1>T_Abs</c1>, <c2>T_Unit</c2>, <c3>T_True</c3> and <c4>T_False</c4> are immediate because abstractions, <c5>unit</c5>, <c6>true</c6>, and <c7>false</c7> are already values. The <c8>T_Var</c8> case is vacuous because variables cannot be typed in the empty context. The remaining cases are more interesting:</seg>
+<seg id="177" kind="p">If the last step in the typing derivation uses rule <c1>T_App</c1>, then there are terms <c2>t1 t2</c2> and types <c3>T1</c3> and <c4>T2</c4> such that <c5>t = t1 t2</c5>, <c6>T = T2</c6>, <c7>empty |-- t1</c7> ∈ <c8>T1 → T2</c8>, and <c9>empty |-- t2</c9> ∈ <c10>T1</c10>. Moreover, by the induction hypothesis, either <c11>t1</c11> is a value or it steps, and either <c12>t2</c12> is a value or it steps. There are three possibilities to consider:</seg>
+<seg id="178" kind="p">First, suppose <c1>t1 --&gt; t1'</c1> for some term <c2>t1'</c2>. Then <c3>t1 t2 --&gt; t1' t2</c3> by <c4>ST_App1</c4>.</seg>
+<seg id="179" kind="p">Second, suppose <c1>t1</c1> is a value and <c2>t2 --&gt; t2'</c2> for some term <c3>t2'</c3>. Then <c4>t1 t2 --&gt; t1 t2'</c4> by rule <c5>ST_App2</c5> because <c6>t1</c6> is a value.</seg>
+<seg id="180" kind="p">Third, suppose <c1>t1</c1> and <c2>t2</c2> are both values. By the canonical forms lemma for arrow types, we know that <c3>t1</c3> has the form <c4>\x:S1,s2</c4> for some <c5>x</c5>, <c6>S1</c6>, and <c7>s2</c7>. But then <c8>(\x:S1,s2) t2 --&gt; [x:=t2]s2</c8> by <c9>ST_AppAbs</c9>, since <c10>t2</c10> is a value.</seg>
+<seg id="181" kind="p">If the final step of the derivation uses rule <c1>T_If</c1>, then there are terms <c2>t1</c2>, <c3>t2</c3>, and <c4>t3</c4> such that <c5>t = if t1 then t2 else t3</c5>, with <c6>empty |-- t1</c6> ∈ <c7>Bool</c7> and with <c8>empty |-- t2</c8> ∈ <c9>T</c9> and <c10>empty |-- t3</c10> ∈ <c11>T</c11>. Moreover, by the induction hypothesis, either <c12>t1</c12> is a value or it steps.</seg>
+<seg id="182" kind="p">If <c1>t1</c1> is a value, then by the canonical forms lemma for booleans, either <c2>t1 = true</c2> or <c3>t1 = false</c3>. In either case, <c4>t</c4> can step, using rule <c5>ST_IfTrue</c5> or <c6>ST_IfFalse</c6>.</seg>
+<seg id="183" kind="p">If <c1>t1</c1> can step, then so can <c2>t</c2>, by rule <c3>ST_If</c3>.</seg>
+<seg id="184" kind="p">If the final step of the derivation is by <c1>T_Sub</c1>, then there is a type <c2>T2</c2> such that <c3>T1 &lt;: T2</c3> and <c4>empty |-- t1</c4> ∈ <c5>T1</c5>. The desired result is exactly the induction hypothesis for the typing subderivation.</seg>
+<seg id="185" kind="p">Formally:</seg>
+<code-context>
+Theorem progress : ∀ t T,
+
+     &lt;{ empty |-- t \in T }&gt; →
+
+     value t ∨ ∃ t', t --&gt; t'.
+
+
+
+Proof with eauto.
+
+  intros t T Ht.
+
+  remember empty as Gamma.
+
+  induction Ht; subst Gamma; auto.
+
+  - (* T_Var *)
+
+    discriminate.
+
+  - (* T_App *)
+
+    right.
+
+    destruct IHHt1; subst...
+
+    + (* t1 is a value *)
+
+      destruct IHHt2; subst...
+
+      × (* t2 is a value *)
+
+        eapply canonical_forms_of_arrow_types in Ht1; [|assumption].
+
+        destruct Ht1 as [x [S1 [s2 H1]]]. subst.
+
+        ∃ (&lt;{ [x:=t2]s2 }&gt;)...
+
+      × (* t2 steps *)
+
+        destruct H0 as [t2' Hstp]. ∃ &lt;{ t1 t2' }&gt;...
+
+    + (* t1 steps *)
+
+      destruct H as [t1' Hstp]. ∃ &lt;{ t1' t2 }&gt;...
+
+  - (* T_If *)
+
+    right.
+
+    destruct IHHt1.
+
+    + (* t1 is a value *) eauto.
+
+    + apply canonical_forms_of_Bool in Ht1; [|assumption].
+
+      destruct Ht1; subst...
+
+    + destruct H. rename x into t1'. eauto.
+
+Qed.
+</code-context>
+<seg id="186" kind="comment">(* t1 is a value *)</seg>
+<seg id="187" kind="comment">(* t2 is a value *)</seg>
+<seg id="188" kind="comment">(* t2 steps *)</seg>
+<seg id="189" kind="comment">(* t1 steps *)</seg>
+<seg id="190" kind="h2">Inversion Lemmas for Typing</seg>
+<seg id="191" kind="p">The proof of the preservation theorem also becomes a little more complex with the addition of subtyping. The reason is that, as with the "inversion lemmas for subtyping" above, there are a number of facts about the typing relation that are immediate from the definition in the pure STLC (formally: that can be obtained directly from the <c1>inversion</c1> tactic) but that require real proofs in the presence of subtyping because there are multiple ways to derive the same <c2>has_type</c2> statement.</seg>
+<seg id="192" kind="p">The following inversion lemma tells us that, if we have a derivation of some typing statement <c1>Gamma |-- \x:S1,t2</c1> ∈ <c2>T</c2> whose subject is an abstraction, then there must be some subderivation giving a type to the body <c3>t2</c3>.</seg>
+<seg id="193" kind="p"><i>Lemma</i>: If <c1>Gamma |-- \x:S1,t2</c1> ∈ <c2>T</c2>, then there is a type <c3>S2</c3> such that <c4>x⊢&gt;S1; Gamma |-- t2</c4> ∈ <c5>S2</c5> and <c6>S1 → S2 &lt;: T</c6>.</seg>
+<seg id="194" kind="p">Notice that the lemma does <i>not</i> say, "then <c1>T</c1> itself is an arrow type" -- this is tempting, but false! (Why?)</seg>
+<seg id="195" kind="p"><i>Proof</i>: Let <c1>Gamma</c1>, <c2>x</c2>, <c3>S1</c3>, <c4>t2</c4> and <c5>T</c5> be given as described. Proceed by induction on the derivation of <c6>Gamma |-- \x:S1,t2</c6> ∈ <c7>T</c7>. The cases for <c8>T_Var</c8> and <c9>T_App</c9> are vacuous as those rules cannot be used to give a type to a syntactic abstraction.</seg>
+<seg id="196" kind="p">If the last step of the derivation is a use of <c1>T_Abs</c1> then there is a type <c2>T12</c2> such that <c3>T = S1 → T12</c3> and <c4>x:S1; Gamma |-- t2</c4> ∈ <c5>T12</c5>. Picking <c6>T12</c6> for <c7>S2</c7> gives us what we need, since <c8>S1 → T12 &lt;: S1 → T12</c8> follows from <c9>S_Refl</c9>.</seg>
+<seg id="197" kind="p">If the last step of the derivation is a use of <c1>T_Sub</c1> then there is a type <c2>S</c2> such that <c3>S &lt;: T</c3> and <c4>Gamma |-- \x:S1,t2</c4> ∈ <c5>S</c5>. The IH for the typing subderivation tells us that there is some type <c6>S2</c6> with <c7>S1 → S2 &lt;: S</c7> and <c8>x:S1; Gamma |-- t2</c8> ∈ <c9>S2</c9>. Picking type <c10>S2</c10> gives us what we need, since <c11>S1 → S2 &lt;: T</c11> then follows by <c12>S_Trans</c12>.</seg>
+<seg id="198" kind="p">Formally:</seg>
+<code-context>
+Lemma typing_inversion_abs : ∀ Gamma x S1 t2 T,
+
+     &lt;{ Gamma |-- \x:S1,t2 \in T }&gt; →
+
+     ∃ S2,
+
+       &lt;{{ S1→S2 }}&gt; &lt;: T
+
+       ∧ &lt;{ x ⊢&gt; S1 ; Gamma |-- t2 \in S2 }&gt;.
+
+
+
+Proof with eauto.
+
+  intros Gamma x S1 t2 T H.
+
+  remember &lt;{\x:S1,t2}&gt; as t.
+
+  induction H;
+
+    inversion Heqt; subst; intros; try solve_by_invert.
+
+  - (* T_Abs *)
+
+    ∃ T1...
+
+  - (* T_Sub *)
+
+    destruct IHhas_type as [S2 [Hsub Hty]]...
+
+  Qed.
+</code-context>
+<code-context>
+Lemma typing_inversion_var : ∀ Gamma (x:string) T,
+
+  &lt;{ Gamma |-- x \in T }&gt; →
+
+  ∃ S,
+
+    Gamma x = Some S ∧ S &lt;: T.
+
+
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma typing_inversion_app : ∀ Gamma t1 t2 T2,
+
+  &lt;{ Gamma |-- t1 t2 \in T2 }&gt; →
+
+  ∃ T1,
+
+    &lt;{ Gamma |-- t1 \in T1→T2 }&gt; ∧
+
+    &lt;{ Gamma |-- t2 \in T1 }&gt;.
+
+
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+
+
+
+
+
+Lemma typing_inversion_unit : ∀ Gamma T,
+
+  &lt;{ Gamma |-- unit \in T }&gt; →
+
+  &lt;{{ Unit }}&gt; &lt;: T.
+
+
+
+Proof with eauto.
+
+  intros Gamma T Htyp. remember &lt;{ unit }&gt; as tu.
+
+  induction Htyp;
+
+    inversion Heqtu; subst; intros...
+
+Qed.
+</code-context>
+<seg id="201" kind="p">The inversion lemmas for typing and for subtyping between arrow types can be packaged up as a useful "combination lemma" telling us exactly what we'll actually require below.</seg>
+<code-context>
+Lemma abs_arrow : ∀ x S1 s2 T1 T2,
+
+  &lt;{ empty |-- \x:S1,s2 \in T1→T2 }&gt; →
+
+  T1 &lt;: S1
+
+  ∧ &lt;{ x ⊢&gt; S1 |-- s2 \in T2 }&gt;.
+
+
+
+Proof with eauto.
+
+  intros x S1 s2 T1 T2 Hty.
+
+  apply typing_inversion_abs in Hty.
+
+  destruct Hty as [S2 [Hsub Hty1]].
+
+  apply sub_inversion_arrow in Hsub.
+
+  destruct Hsub as [U1 [U2 [Heq [Hsub1 Hsub2]]]].
+
+  injection Heq as Heq; subst... Qed.
+</code-context>
+</chunk>

@@ -1,0 +1,1174 @@
+{
+ "volume": "plf",
+ "chapter": "Stlc",
+ "title_name": "Stlc",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "The Simply Typed Lambda-Calculus",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "The simply typed lambda-calculus (STLC) is a tiny core calculus embodying the key concept of <i>functional abstraction</i>. This concept shows up in pretty much every real-world programming language in some form (functions, procedures, methods, etc.).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "We will follow exactly the same pattern as in the previous chapter when formalizing this calculus (syntax, small-step semantics, typing rules) and its main properties (progress and preservation). The new technical challenges arise from the mechanisms of <i>variable binding</i> and <i>substitution</i>. It will take some work to deal with these.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "The STLC lives in the lower-left front corner of the famous <i>lambda cube</i> (also called the <i>Barendregt Cube</i>), which visualizes three sets of features that can be added to its simple core: <br/> <c1>Calculus of Constructions type operators +--------+ /| /| / | / | polymorphism +--------+ | | | | | | +-----|--+ | / | / |/ |/ +--------+ dependent types STLC</c1> Moving from bottom to top in the cube corresponds to adding <i>polymorphic types</i> like <c2>∀ X, X → X</c2>. Adding <i>just</i> polymorphism gives us the famous Girard-Reynolds calculus, System F.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">                               Calculus of Constructions<br />\n      type operators +--------+<br />\n                    /|       /|<br />\n                   / |      / |<br />\n     polymorphism +--------+  |<br />\n                  |  |     |  |<br />\n                  |  +-----<span class=\"nowrap\">|--</span>+<br />\n                  | /      | /<br />\n                  |/       |/<br />\n                  +--------+ dependent types<br />\n                STLC\n</span>",
+    "c2": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">X,</span> <span class=\"inlinecode\">X</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "Moving from front to back corresponds to adding <i>type operators</i> like <c1>list</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">list</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Moving from left to right corresponds to adding <i>dependent types</i> like <c1>∀ n, array-of-size n</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">n,</span> <span class=\"inlinecode\">array-of-size</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "The top right corner on the back, which combines all three features, is called the <i>Calculus of Constructions</i>. First studied by Coquand and Huet, it forms the foundation of Rocq's logic.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h1",
+   "src": "Overview",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "The STLC is built on some collection of <i>base types</i>: booleans, numbers, strings, etc. The exact choice of base types doesn't matter much -- the definition of the language as well as its theoretical properties work out the same no matter what we choose -- so for the sake of brevity let's take just <c1>Bool</c1> for the moment. In the next chapter we'll see how to add more base types, and in later chapters we'll enrich the pure STLC with other useful constructs like pairs, records, subtyping, and mutable state.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "Starting from boolean constants and conditionals, we add three things:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "variables",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "function abstractions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "application",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "This gives us the following collection of abstract syntax constructors (written out first in informal BNF notation -- we'll formalize it below). <br/> <c1>t ::= x (variable) | \\x:T,t (abstraction) | t1 t2 (application) | true (constant true) | false (constant false) | if t1 then t2 else t3 (conditional)</c1> The <c2>\\</c2> symbol in a function abstraction <c3>\\x:T,t</c3> is usually written as a Greek letter \"lambda\" (hence the name of the calculus). The variable <c4>x</c4> is called the <i>parameter</i> to the function; the term <c5>t</c5> is its <i>body</i>. The annotation <c6>:T</c6> specifies the type of arguments that the function can be applied to.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       t <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span> x                         (variable)<br />\n           | \\x:T,t                    (abstraction)<br />\n           | t<sub>1</sub> t<sub>2</sub>                     (application)<br />\n           | true                      (constant true)<br />\n           | false                     (constant false)<br />\n           | if t<sub>1</sub> then t<sub>2</sub> else t<sub>3</sub>     (conditional)\n</span>",
+    "c2": "<span class=\"inlinecode\">\\</span>",
+    "c3": "<span class=\"inlinecode\">\\x:T,t</span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">:T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "If you've seen lambda-calculus notation elsewhere, you might be wondering why abstraction is written here as <c1>\\x:T,t</c1> instead of the usual \"<c2>\\x:T.t</c2>\". The reason is that some user interfaces for interacting with Rocq use periods to separate a file into \"sentences\" to be passed separately to the Rocq top level.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:T,t</span>",
+    "c2": "<span class=\"inlinecode\">\\x:T.t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "Some examples:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "The identity function for booleans.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "The identity function for booleans, applied to the boolean <c1>true</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "The boolean \"not\" function.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "The constant function that takes every (boolean) argument to <c1>true</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "A two-argument function that takes two booleans and returns the first one.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "(As in Rocq, a two-argument function in the lambda-calculus is really a one-argument function whose body is also a one-argument function.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "A two-argument function that takes two booleans and returns the first one, applied to the booleans <c1>false</c1> and <c2>true</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "(As in Rocq, application associates to the left -- i.e., this expression is parsed as <c1>((\\x:Bool, \\y:Bool, x) false) true</c1>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">((\\x:Bool,</span> <span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">false)</span> <span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "A higher-order function that takes a <i>function</i> <c1>f</c1> (from booleans to booleans) as an argument, applies <c2>f</c2> to <c3>true</c3>, and applies <c4>f</c4> again to the result.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">true</span>",
+    "c4": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The same higher-order function, applied to the constantly <c1>false</c1> function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "As the last several examples show, the STLC is a language of <i>higher-order</i> functions: we can write down functions that take other functions as arguments and/or return other functions as results.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "The STLC doesn't provide any primitive syntax for defining <i>named</i> functions: i.e., all functions are \"anonymous.\" We'll see in chapter <c1>MoreStlc</c1> that it is easy to add named functions -- indeed, the fundamental naming and binding mechanisms are exactly the same.",
+   "table": {
+    "c1": "<a href=\"MoreStlc.html\"><span class=\"inlineref\">MoreStlc</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "The <i>types</i> of the STLC include <c1>Bool</c1>, which classifies the boolean constants <c2>true</c2> and <c3>false</c3> as well as more complex computations that yield booleans, plus <i>arrow types</i> that classify functions. <br/> <c4>T ::= Bool | T → T</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Bool</span>",
+    "c2": "<span class=\"inlinecode\">true</span>",
+    "c3": "<span class=\"inlinecode\">false</span>",
+    "c4": "<span class=\"inlinecode\">      T <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span> Bool<br />\n          | T → T\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "For example:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "<c1>\\x:Bool, false</c1> has type <c2>Bool→Bool</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">Bool→Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "<c1>\\x:Bool, x</c1> has type <c2>Bool→Bool</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">Bool→Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "<c1>(\\x:Bool, x) true</c1> has type <c2>Bool</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(\\x:Bool,</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">true</span>",
+    "c2": "<span class=\"inlinecode\">Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "<c1>\\x:Bool, \\y:Bool, x</c1> has type <c2>Bool→Bool→Bool</c2> (i.e., <c3>Bool → (Bool→Bool)</c3>)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">Bool→Bool→Bool</span>",
+    "c3": "<span class=\"inlinecode\">Bool</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">(Bool→Bool)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "<c1>(\\x:Bool, \\y:Bool, x) false</c1> has type <c2>Bool→Bool</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(\\x:Bool,</span> <span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">Bool→Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "<c1>(\\x:Bool, \\y:Bool, x) false true</c1> has type <c2>Bool</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(\\x:Bool,</span> <span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">false</span> <span class=\"inlinecode\">true</span>",
+    "c2": "<span class=\"inlinecode\">Bool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "h1",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "We next formalize the syntax of the STLC.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "h2",
+   "src": "Types",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "h2",
+   "src": "Terms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "We need some notation magic to set up the concrete syntax, as we did in the <c1>Imp</c1> chapter...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Imp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "We'll write types inside of <c1>&lt;{{ ... }}&gt;</c1> brackets:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;<span style=\"letter-spacing:-.4em;\">{</span>{</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\"><span style=\"letter-spacing:-.4em;\">}</span>}&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "The upshot of these notation definitions is that we can write STLC terms in these brackets: <c1>&lt;{ .. }&gt;</c1> (similar to how we wrote Imp commands) and STLC types in these brackets: <c2>&lt;{{ .. }}&gt;</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;{</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">}&gt;</span>",
+    "c2": "<span class=\"inlinecode\">&lt;<span style=\"letter-spacing:-.4em;\">{</span>{</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\"><span style=\"letter-spacing:-.4em;\">}</span>}&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "As before, we can use <c1>$(..)</c1> to \"escape\" to arbitrary Rocq notation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">$(..)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "And terms inside of <c1>&lt;{ .. }&gt;</c1> brackets:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;{</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">}&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Examples...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "Note that an abstraction <c1>\\x:T,t</c1> (formally, <c2>tm_abs x T t</c2>) is always annotated with the type <c3>T</c3> of its parameter, in contrast to Rocq (and other functional languages like ML, Haskell, etc.), which use type inference to fill in missing annotations. We're not considering type inference at all here.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:T,t</span>",
+    "c2": "<span class=\"inlinecode\">tm_abs</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">T</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "(We write these as <c1>Notation</c1>s rather than <c2>Definition</c2>s to make things easier for <c3>auto</c3>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Notation</span>",
+    "c2": "<span class=\"inlinecode\">Definition</span>",
+    "c3": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "h1",
+   "src": "Operational Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "To define the small-step semantics of STLC terms, we begin, as always, by defining the set of values. Next, we define the critical notions of <i>free variables</i> and <i>substitution</i>, which are used in the reduction rule for application expressions. And finally we give the small-step relation itself.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "h2",
+   "src": "Values",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "To define the values of the STLC, we have a few cases to consider.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "First, for the boolean part of the language, the situation is clear: <c1>true</c1> and <c2>false</c2> are the only values. An <c3>if</c3> expression is never a value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">true</span>",
+    "c2": "<span class=\"inlinecode\">false</span>",
+    "c3": "<span class=\"inlinecode\">if</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "Second, an application is not a value: it represents a function being invoked on some argument, which clearly still has work left to do.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "Third, for abstractions, we have a choice:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "We can say that <c1>\\x:T, t</c1> is a value only when <c2>t</c2> is a value -- i.e., only if the function's body has been reduced (as much as it can be without knowing what argument it is going to be applied to).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:T,</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Or we can say that <c1>\\x:T, t</c1> is always a value, no matter whether <c2>t</c2> is one or not -- in other words, we can say that reduction stops at abstractions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:T,</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "Our usual way of evaluating expressions in Gallina makes the first choice -- for example, <br/> <c1>Compute (fun x:bool ⇒ 3 + 4)</c1> yields: <br/> <c2>fun x:bool ⇒ 7</c2> But Gallina is rather unusual in this respect. Most functional programming languages make the second choice -- reduction of a function's body only begins when the function is actually applied to an argument.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">         Compute (fun x:bool ⇒ 3 + 4)\n</span>",
+    "c2": "<span class=\"inlinecode\">         fun x:bool ⇒ 7\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "We also make the second choice here.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "Finally, we must consider what constitutes a <i>complete</i> program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Intuitively, a \"complete program\" must not refer to any undefined variables. We'll see shortly how to define the <i>free</i> variables in a STLC term. A complete program, then, is one that is <i>closed</i> -- that is, that contains no free variables.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "(Conversely, a term that may contain free variables is often called an <i>open term</i>.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Having made the choice not to reduce under abstractions, we don't need to worry about whether variables are values, since we'll always be reducing programs \"from the outside in,\" and that means the <c1>step</c1> relation will always be working with closed terms.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">step</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "h2",
+   "src": "Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Now we come to the heart of the STLC: the operation of substituting one term for a variable in another term. This operation is used below to define the operational semantics of function application, where we will need to substitute the argument term for the function parameter in the function's body. For example, we reduce <br/> <c1>(\\x:Bool, if x then true else x) false</c1> to <br/> <c2>if false then true else false</c2> by substituting <c3>false</c3> for the parameter <c4>x</c4> in the body of the function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       (\\x:Bool, if x then true else x) false\n</span>",
+    "c2": "<span class=\"inlinecode\">       if false then true else false\n</span>",
+    "c3": "<span class=\"inlinecode\">false</span>",
+    "c4": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "In general, we need to be able to substitute some given term <c1>s</c1> for occurrences of some variable <c2>x</c2> in another term <c3>t</c3>. Informally, this is written <c4>[x:=s]t</c4> and pronounced \"substitute <c5>s</c5> for <c6>x</c6> in <c7>t</c7>.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\"></span> <span class=\"inlinecode\">[x:=s]t</span> <span class=\"inlinecode\"></span>",
+    "c5": "<span class=\"inlinecode\">s</span>",
+    "c6": "<span class=\"inlinecode\">x</span>",
+    "c7": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Here are some examples:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "<c1>[x:=true] (if x then true else false)</c1> yields <c2>if true then true else false</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(if</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">false)</span>",
+    "c2": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "<c1>[x:=true] x</c1> yields <c2>true</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "<c1>[x:=true] (if x then x else y)</c1> yields <c2>if true then true else y</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(if</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">y)</span>",
+    "c2": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "<c1>[x:=true] y</c1> yields <c2>y</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">y</span>",
+    "c2": "<span class=\"inlinecode\">y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "<c1>[x:=true] false</c1> yields <c2>false</c2> (vacuous substitution)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "<c1>[x:=true] (\\y:Bool, if y then x else false)</c1> yields <c2>\\y:Bool, if y then true else false</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(\\y:Bool,</span> <span class=\"inlinecode\">if</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">false)</span>",
+    "c2": "<span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">if</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "<c1>[x:=true] (\\y:Bool, x)</c1> yields <c2>\\y:Bool, true</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(\\y:Bool,</span> <span class=\"inlinecode\">x)</span>",
+    "c2": "<span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "<c1>[x:=true] (\\y:Bool, y)</c1> yields <c2>\\y:Bool, y</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(\\y:Bool,</span> <span class=\"inlinecode\">y)</span>",
+    "c2": "<span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "<c1>[x:=true] (\\x:Bool, x)</c1> yields <c2>\\x:Bool, x</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[x:=true]</span> <span class=\"inlinecode\">(\\x:Bool,</span> <span class=\"inlinecode\">x)</span>",
+    "c2": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "The last example is key: substituting <c1>x</c1> with <c2>true</c2> in <c3>\\x:Bool, x</c3> does <i>not</i> yield <c4>\\x:Bool, true</c4>! The reason for this is that the <c5>x</c5> in the body of <c6>\\x:Bool, x</c6> is <i>bound</i> by the abstraction: it is a new, local name that just happens to be spelled the same as some global name <c7>x</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">true</span>",
+    "c3": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">true</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">x</span>",
+    "c7": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "Here is the definition, informally... <br/> <c1>[x:=s]x = s [x:=s]y = y if x ≠ y [x:=s](\\x:T, t) = \\x:T, t [x:=s](\\y:T, t) = \\y:T, [x:=s]t if x ≠ y [x:=s](t1 t2) = ([x:=s]t1) ([x:=s]t2) [x:=s]true = true [x:=s]false = false [x:=s](if t1 then t2 else t3) = if [x:=s]t1 then [x:=s]t2 else [x:=s]t3</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       [x:=s]x               = s<br />\n       [x:=s]y               = y                     if x ≠ y<br />\n       [x:=s](\\x:T, t)       = \\x:T, t<br />\n       [x:=s](\\y:T, t)       = \\y:T, [x:=s]t         if x ≠ y<br />\n       [x:=s](t<sub>1</sub> t<sub>2</sub>)         = ([x:=s]t<sub>1</sub>) ([x:=s]t<sub>2</sub>)<br />\n       [x:=s]true            = true<br />\n       [x:=s]false           = false<br />\n       [x:=s](if t<sub>1</sub> then t<sub>2</sub> else t<sub>3</sub>) =<br />\n                       if [x:=s]t<sub>1</sub> then [x:=s]t<sub>2</sub> else [x:=s]t<sub>3</sub>\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "... and formally:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "<i>Technical note</i>: Substitution also becomes trickier to define if we consider the case where <c1>s</c1>, the term being substituted for a variable in some other term, may itself contain free variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "Here is an example of how things would become trickier if one were to substitute <i>open</i> terms. Using the simple definition of substitution above to substitute the open term <br/> <c1>s = \\x:Bool, r</c1> (where <c2>r</c2> is a <i>free</i> reference to some global resource) for the free variable <c3>z</c3> in the term <br/> <c4>t = \\r:Bool, z</c4> where <c5>r</c5> is a bound variable, we would get <br/> <c6>\\r:Bool, \\x:Bool, r</c6> where the free reference to <c7>r</c7> in <c8>s</c8> has been \"captured\" by the binder at the beginning of <c9>t</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      s = \\x:Bool, r\n</span>",
+    "c2": "<span class=\"inlinecode\">r</span>",
+    "c3": "<span class=\"inlinecode\">z</span>",
+    "c4": "<span class=\"inlinecode\">      t = \\r:Bool, z\n</span>",
+    "c5": "<span class=\"inlinecode\">r</span>",
+    "c6": "<span class=\"inlinecode\">      \\r:Bool, \\x:Bool, r\n</span>",
+    "c7": "<span class=\"inlinecode\">r</span>",
+    "c8": "<span class=\"inlinecode\">s</span>",
+    "c9": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "Why would this be bad? Because it violates the principle that the names of bound variables do not matter. For example, if we rename the bound variable in <c1>t</c1>, e.g., let <br/> <c2>t' = \\w:Bool, z</c2> then <c3>[z:=s]t'</c3> is <br/> <c4>\\w:Bool, \\x:Bool, r</c4> which does not behave the same as the substituting in the original t: <br/> <c5>[z:=s]t = \\r:Bool, \\x:Bool, r</c5> That is, renaming a bound variable in <c6>t</c6> would change how <c7>t</c7> behaves under our simple substitution. So substitution gets more complicated in that setting, but fortunately we don't have that problem in our STLC variant.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">      t' = \\w:Bool, z\n</span>",
+    "c3": "<span class=\"inlinecode\">[z:=s]t'</span>",
+    "c4": "<span class=\"inlinecode\">      \\w:Bool, \\x:Bool, r\n</span>",
+    "c5": "<span class=\"inlinecode\">      [z:=s]t = \\r:Bool, \\x:Bool, r\n</span>",
+    "c6": "<span class=\"inlinecode\">t</span>",
+    "c7": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "See, for example, <c1>[Aydemir 2008]</c1> for further discussion of this issue.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Aydemir-2008\"><span class=\"inlineref\">[Aydemir 2008]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "Fortunately, since we are only interested here in defining the <c1>step</c1> relation on <i>closed</i> terms (i.e., terms like <c2>\\x:Bool, x</c2> that include binders for all of the variables they mention), we can sidestep this extra complexity, but it must be dealt with when formalizing richer languages.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">step</span>",
+    "c2": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (substi_correct)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (substi_correct)"
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "The definition that we gave above uses Rocq's <c1>Fixpoint</c1> facility to define substitution as a <i>function</i>. Suppose, instead, we wanted to define substitution as an inductive <i>relation</i> <c2>substi</c2>. We've begun the definition by providing the <c3>Inductive</c3> header and one of the constructors; your job is to fill in the rest of the constructors and prove that the relation you've defined coincides with the function given above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Fixpoint</span>",
+    "c2": "<span class=\"inlinecode\">substi</span>",
+    "c3": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 88,
+   "kind": "h2",
+   "src": "Reduction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "The small-step reduction relation for STLC now follows the same pattern as the ones we have seen before. Intuitively, to reduce a function application, we first reduce its left-hand side (the function) until it becomes an abstraction; then we reduce its right-hand side (the argument) until it is also a value; and finally we substitute the argument for the bound variable in the body of the abstraction. This last rule, written informally as <br/> <c1>(\\x:T,t12) v2 --&gt; [x:=v2] t12</c1> is traditionally called <i>beta-reduction</i>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      (\\x:T,t<sub>12</sub>) v<sub>2</sub> <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span> [x:=v<sub>2</sub>] t<sub>12</sub>\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "... plus the usual rules for conditionals:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "This is <i>call by value</i> reduction: to reduce an application <c1>(t1 t2)</c1>, we",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "first reduce <c1>t1</c1> to a value: a function <c2>\\x:T,t</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">\\x:T,t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "then reduce the argument <c1>t2</c1> to a value <c2>v</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "then reduce the application itself by substituting <c1>v</c1> for the bound variable <c2>x</c2> in the body <c3>t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "Formally:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "h2",
+   "src": "Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "Example: <br/> <c1>(\\x:Bool→Bool, x) (\\x:Bool, x) --&gt;* \\x:Bool, x</c1> i.e., <br/> <c2>idBB idB --&gt;* idB</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      (\\x:Bool→Bool, x) (\\x:Bool, x) <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> \\x:Bool, x\n</span>",
+    "c2": "<span class=\"inlinecode\">      idBB idB <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> idB\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "Example: <br/> <c1>(\\x:Bool→Bool, x) ((\\x:Bool→Bool, x) (\\x:Bool, x)) --&gt;* \\x:Bool, x</c1> i.e., <br/> <c2>(idBB (idBB idB)) --&gt;* idB.</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      (\\x:Bool→Bool, x) ((\\x:Bool→Bool, x) (\\x:Bool, x))<br />\n            <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> \\x:Bool, x\n</span>",
+    "c2": "<span class=\"inlinecode\">      (idBB (idBB idB)) <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> idB.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "Example: <br/> <c1>(\\x:Bool→Bool, x) (\\x:Bool, if x then false else true) true --&gt;* false</c1> i.e., <br/> <c2>(idBB notB) true --&gt;* false.</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      (\\x:Bool→Bool, x)<br />\n         (\\x:Bool, if x then false else true)<br />\n         true<br />\n            <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> false\n</span>",
+    "c2": "<span class=\"inlinecode\">       (idBB notB) true <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> false.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "Example: <br/> <c1>(\\x:Bool → Bool, x) ((\\x:Bool, if x then false else true) true) --&gt;* false</c1> i.e., <br/> <c2>idBB (notB true) --&gt;* false.</c2> (Note that this term doesn't actually typecheck; even so, we can ask how it reduces.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      (\\x:Bool → Bool, x)<br />\n         ((\\x:Bool, if x then false else true) true)<br />\n            <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> false\n</span>",
+    "c2": "<span class=\"inlinecode\">      idBB (notB true) <span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:6%;\"><span style=\"letter-spacing:-.2em;\">-</span><span style=\"letter-spacing:-.2em;\">-</span></span><span style=\"letter-spacing:-.2em;\">&gt;</span><span style=\"vertical-align:15%;\">*</span></span></span> false.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "We can use the <c1>normalize</c1> tactic defined in the <c2>Smallstep</c2> chapter to simplify these proofs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">normalize</span>",
+    "c2": "<a href=\"Smallstep.html\"><span class=\"inlineref\">Smallstep</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (step_example5)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (step_example5)"
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "Try to do this one both with and without <c1>normalize</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">normalize</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "h1",
+   "src": "Typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "Next we consider the typing relation of the STLC, which is meant to prevent reduction from getting stuck.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "For instance, the following two STLC terms are both stuck <c1>if \\x:Bool,x then true else false</c1> (where we branch on a function as a boolean) and <c2>true false</c2> (where we apply a boolean as a function).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">\\x:Bool,x</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">true</span> <span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "h2",
+   "src": "Contexts",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "Although we are primarily interested in the binary relation <c1>|-- t</c1> ∈ <c2>T</c2>, relating a closed term <c3>t</c3> to its type <c4>T</c4>, we need to generalize a bit to make the definitions work.",
+   "table": {
+    "c1": "<span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "Consider checking that <c1>\\x:T11,t12</c1> has type <c2>T11→T12</c2>. Intuitively, we need to check that <c3>t12</c3> has type <c4>T12</c4>. However, we have removed the binder <c5>\\x</c5>, so <c6>x</c6> may occur free in <c7>t12</c7> (that is, <c8>t12</c8> may be <i>open</i>). While checking that <c9>t12</c9> has type <c10>T12</c10>, we must remember that <c11>x</c11> has type <c12>T11</c12>, in order to deal with these free occurrences of <c13>x</c13>. Similarly, <c14>t12</c14> itself could contain abstractions, and typechecking their bodies could require looking up the declared types of yet more free variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:T<sub>11</sub>,t<sub>12</sub></span>",
+    "c2": "<span class=\"inlinecode\">T<sub>11</sub>→T<sub>12</sub></span>",
+    "c3": "<span class=\"inlinecode\">t<sub>12</sub></span>",
+    "c4": "<span class=\"inlinecode\">T<sub>12</sub></span>",
+    "c5": "<span class=\"inlinecode\">\\x</span>",
+    "c6": "<span class=\"inlinecode\">x</span>",
+    "c7": "<span class=\"inlinecode\">t<sub>12</sub></span>",
+    "c8": "<span class=\"inlinecode\">t<sub>12</sub></span>",
+    "c9": "<span class=\"inlinecode\">t<sub>12</sub></span>",
+    "c10": "<span class=\"inlinecode\">T<sub>12</sub></span>",
+    "c11": "<span class=\"inlinecode\">x</span>",
+    "c12": "<span class=\"inlinecode\">T<sub>11</sub></span>",
+    "c13": "<span class=\"inlinecode\">x</span>",
+    "c14": "<span class=\"inlinecode\">t<sub>12</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "To keep track of all this, we add a third element to the relation, a <i>typing context</i> <c1>Gamma</c1>, which records the types of the variables that may occur free in a term -- that is, Gamma is a partial map from variables to types.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "The new <i>typing judgment</i> is written <c1>Gamma |-- t</c1> ∈ <c2>T</c2> and informally read as \"term <c3>t</c3> has type <c4>T</c4>, given the types of free variables in <c5>t</c5> as specified by <c6>Gamma</c6>\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">Gamma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "We'll also write <c1>x ⊢&gt; T ; Gamma</c1> for \"update the partial map <c2>Gamma</c2> so that it maps <c3>x</c3> to <c4>T</c4>,\" following the notation from the <c5>Maps</c5> chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\"><span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">⊢</span><span style=\"font-size:90%;\">&gt;</span></span></span></span></span> <span class=\"inlinecode\">T</span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">Gamma</span>",
+    "c2": "<span class=\"inlinecode\">Gamma</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<a href=\"Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "With these refinements, we are ready to give informal and formal specifications of the typing relation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "h2",
+   "src": "Typing Relation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "We can read the three-place relation <c1>Gamma |-- t</c1> ∈ <c2>T</c2> as: \"under the assumptions in Gamma, the term <c3>t</c3> has the type <c4>T</c4>.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "In the formal development, we write this judgment in <c1>&lt;{ .. }&gt;</c1> brackets, as introduced by the following notational conventions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;{</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">}&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "h2",
+   "src": "Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Note that, since we added the <c1>has_type</c1> constructors to the hints database, <c2>eauto</c2> can solve this one immediately.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type</span>",
+    "c2": "<span class=\"inlinecode\">eauto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "For what it's worth, in this case <c1>auto</c1> works too, since our term contains no application nodes:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "More examples: <br/> <c1>empty |-- \\x:Bool, \\y:Bool→Bool, y (y x) \\in Bool → (Bool→Bool) → Bool.</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       empty <span class=\"nowrap\">|--</span> \\x:Bool, \\y:Bool→Bool, y (y x)<br />\n             \\in Bool → (Bool→Bool) → Bool.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (typing_example_2_full)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (typing_example_2_full)"
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "Prove the same result without using <c1>auto</c1>, <c2>eauto</c2>, or <c3>eapply</c3> (or <c4>...</c4>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">eauto</span>",
+    "c3": "<span class=\"inlinecode\">eapply</span>",
+    "c4": "<span class=\"inlinecode\">...</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (typing_example_3)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (typing_example_3)"
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "Formally prove the following typing derivation holds: <br/> <c1>∃ T, empty |-- \\x:Bool→Bool, \\y:Bool→Bool, \\z:Bool, y (x z) \\in T.</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    ∃ T,<br />\n       empty <span class=\"nowrap\">|--</span> \\x:Bool→Bool, \\y:Bool→Bool, \\z:Bool,<br />\n                   y (x z)<br />\n             \\in T.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "We can also show that some terms are <i>not</i> typable. For example, we can check that there is no typing derivation assigning a type to the term <c1>\\x:Bool, \\y:Bool, x y</c1> -- i.e., <br/> <c2>¬ ∃ T, empty |-- \\x:Bool, \\y:Bool, x y \\in T.</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\x:Bool,</span> <span class=\"inlinecode\">\\y:Bool,</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">y</span>",
+    "c2": "<span class=\"inlinecode\">    ¬ ∃ T,<br />\n        empty <span class=\"nowrap\">|--</span> \\x:Bool, \\y:Bool, x y \\in T.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "comment",
+   "src": "(* The clear tactic is useful here for tidying away bits of\n\n     the context that we're not going to need again. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (typing_nonexample_3)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (typing_nonexample_3)"
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "Another nonexample: <br/> <c1>¬ (∃ S T, empty |-- \\x:S, x x \\in T).</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    ¬ (∃ S T,<br />\n          empty <span class=\"nowrap\">|--</span> \\x:S, x x \\in T).\n</span>"
+   },
+   "auto": null
+  }
+ ]
+}

@@ -1,0 +1,349 @@
+<chunk chapter="vfa/Decide" n="2" of="3">
+<seg id="48" kind="h2"><c1>sumbool</c1> in the Coq Standard Library</seg>
+<code-context>
+Module ScratchPad2.
+
+Locate sumbool. (* Coq.Init.Specif.sumbool *)
+
+Print sumbool.
+</code-context>
+<seg id="49" kind="comment">(* Coq.Init.Specif.sumbool *)</seg>
+<seg id="50" kind="p">The output of <c1>Print sumbool</c1> explains that the first two arguments of <c2>left</c2> and <c3>right</c3> are implicit. We use them as follows (notice that <c4>left</c4> has only one explicit argument <c5>P</c5>:</seg>
+<code-context>
+Definition lt_dec (a: nat) (b: nat) : {a&lt;b}+{~(a&lt;b)} :=
+
+match ltb_reflect a b with
+
+| ReflectT _ P ⇒ left P
+
+| ReflectF _ Q ⇒ right Q
+
+end.
+
+Definition le_dec (a: nat) (b: nat) : {a≤b}+{~(a≤b)} :=
+
+match leb_reflect a b with
+
+| ReflectT _ P ⇒ left P
+
+| ReflectF _ Q ⇒ right Q
+
+end.
+</code-context>
+<seg id="51" kind="p">Now, let's use <c1>le_dec</c1> directly in the implementation of insertion sort, without mentioning <c2>ltb</c2> at all.</seg>
+<code-context>
+Fixpoint insert (x:nat) (l: list nat) := 
+
+  match l with
+
+  | nil ⇒ x::nil
+
+  | h::t ⇒ if le_dec x h then x::h::t else h :: insert x t
+
+ end.
+
+Fixpoint sort (l: list nat) : list nat :=
+
+  match l with
+
+  | nil ⇒ nil
+
+  | h::t ⇒ insert h (sort t)
+
+end.
+
+Inductive sorted: list nat → Prop := 
+
+| sorted_nil:
+
+    sorted nil
+
+| sorted_1: ∀ x,
+
+    sorted (x::nil)
+
+| sorted_cons: ∀ x y l,
+
+   x ≤ y → sorted (y::l) → sorted (x::y::l).
+</code-context>
+<code-context>
+Lemma insert_sorted:
+
+  ∀ a l, sorted l → sorted (insert a l).
+
+Proof.
+
+  intros a l H.
+
+  induction H.
+
+  - constructor.
+
+  - unfold insert.
+
+    destruct (le_dec a x) as [ Hle | Hgt].
+</code-context>
+<seg id="53" kind="p">Look at the proof state now. In the first subgoal, we have above the line, <c1>Hle: a ≤ x</c1>. In the second subgoal, we have <c2>Hgt: ¬ (a &lt; x)</c2>. These are put there automatically by the <c3>destruct (le_dec a x)</c3>. Now, the rest of the proof can proceed as it did in <c4>Sort.v</c4>, but using <c5>destruct (le_dec _ _)</c5> instead of <c6>bdestruct (_ &lt;=? _)</c6>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="55" kind="h1">Decidability and Computability</seg>
+<seg id="56" kind="p">Before studying the rest of this chapter, it is helpful to study the <c1>ProofObjects</c1> chapter of <i>Software Foundations volume 1</i> if you have not done so already.</seg>
+<seg id="57" kind="p">A predicate <c1>P: T→Prop</c1> is <i>decidable</i> if there is a computable function <c2>f: T→bool</c2> such that, forall <c3>x:T</c3>, <c4>f x = true ↔ P x</c4>. The second and most famous example of an <i>undecidable</i> predicate is the Halting Problem (Turing, 1936): <c5>T</c5> is the type of Turing-machine descriptions, and <c6>P(x)</c6> is, Turing machine <c7>x</c7> halts. The first, and not as famous, example is due to Church, 1936 (six months earlier): test whether a lambda-expression has a normal form. In 1936-37, as a first-year PhD student before beginning his PhD thesis work, Turing proved these two problems are equivalent.</seg>
+<seg id="58" kind="p">Classical logic contains the axiom <c1>∀ P, P ∨ ¬P</c1>. This is not provable in core Coq, that is, in the bare Calculus of Inductive Constructions. But its negation is not provable either. You could add this axiom to Coq and the system would still be consistent (i.e., no way to prove <c2>False</c2>).</seg>
+<seg id="59" kind="p">But <c1>P ∨ ¬P</c1> is a weaker statement than <c2>{P}+{~P}</c2>, that is, <c3>sumbool P (~P)</c3>. From <c4>{P}+{~P}</c4> you can actually <i>calculate</i> or <c5>compute</c5> either <c6>left (x:P)</c6> or <c7>right(y: ¬P)</c7>. From <c8>P ∨ ¬P</c8> you cannot <c9>compute</c9> whether <c10>P</c10> is true. Yes, you can <c11>destruct</c11> it in a proof, but not in a calculation.</seg>
+<seg id="60" kind="p">For most purposes its unnecessary to add the axiom <c1>P ∨ ¬P</c1> to Coq, because for specific predicates there's a specific way to prove <c2>P ∨ ¬P</c2> as a theorem. For example, less-than on natural numbers is decidable, and the existence of <c3>ltb_reflect</c3> or <c4>lt_dec</c4> (as a theorem, not as an axiom) is a demonstration of that.</seg>
+<seg id="61" kind="p">Furthermore, in this "book" we are interested in <i>algorithms</i>. An axiom <c1>P ∨ ¬P</c1> does not give us an algorithm to compute whether P is true. As you saw in the definition of <c2>insert</c2> above, we can use <c3>lt_dec</c3> not only as a theorem that either <c4>3&lt;7</c4> or <c5>~(3&lt;7)</c5>, we can use it as a function to compute whether <c6>3&lt;7</c6>. In Coq, you can't compute with axioms! Let's try it:</seg>
+<code-context>
+Axiom lt_dec_axiom_1:  ∀ i j: nat, i&lt;j ∨ ~(i&lt;j).
+</code-context>
+<seg id="62" kind="p">Now, can we use this axiom to compute with?</seg>
+<code-context>
+(* Uncomment and try this: 
+
+Definition max (i j: nat) : nat :=
+
+   if lt_dec_axiom_1 i j then j else i.
+
+*)
+</code-context>
+<seg id="63" kind="comment">(* Uncomment and try this: 
+
+Definition max (i j: nat) : nat :=
+
+   if lt_dec_axiom_1 i j then j else i.
+
+*)</seg>
+<seg id="64" kind="p">That doesn't work, because an <c1>if</c1> statement requires an <c2>Inductive</c2> data type with exactly two constructors; but <c3>lt_dec_axiom_1 i j</c3> has type <c4>i&lt;j ∨ ~(i&lt;j)</c4>, which is not Inductive. But let's try a different axiom:</seg>
+<code-context>
+Axiom lt_dec_axiom_2:  ∀ i j: nat, {i&lt;j} + {~(i&lt;j)}.
+
+Definition max_with_axiom (i j: nat) : nat :=
+
+   if lt_dec_axiom_2 i j then j else i.
+</code-context>
+<seg id="65" kind="p">This typechecks, because <c1>lt_dec_axiom_2 i j</c1> belongs to type <c2>sumbool (i&lt;j) (~(i&lt;j))</c2> (also written <c3>{i&lt;j} + {~(i&lt;j)}</c3>), which does have two constructors.</seg>
+<seg id="66" kind="p">Now, let's use this function:</seg>
+<code-context>
+Eval compute in max_with_axiom 3 7.
+
+  (*  = if lt_dec_axiom_2 3 7 then 7 else 3
+
+     : nat *)
+</code-context>
+<seg id="67" kind="comment">(*  = if lt_dec_axiom_2 3 7 then 7 else 3
+
+     : nat *)</seg>
+<seg id="68" kind="p">This <c1>compute</c1> didn't compute very much! Let's try to evaluate it using <c2>unfold</c2>:</seg>
+<code-context>
+Lemma prove_with_max_axiom:   max_with_axiom 3 7 = 7.
+
+Proof.
+
+unfold max_with_axiom.
+
+try reflexivity. (* does not do anything, reflexivity fails *)
+
+(* uncomment this line and try it: 
+
+   unfold lt_dec_axiom_2.
+
+*)
+
+destruct (lt_dec_axiom_2 3 7).
+
+reflexivity.
+
+contradiction n. lia.
+
+Qed.
+</code-context>
+<seg id="69" kind="comment">(* does not do anything, reflexivity fails *)</seg>
+<seg id="70" kind="comment">(* uncomment this line and try it: 
+
+   unfold lt_dec_axiom_2.
+
+*)</seg>
+<seg id="71" kind="p">It is dangerous to add Axioms to Coq: if you add one that's inconsistent, then it leads to the ability to prove <c1>False</c1>. While that's a convenient way to get a lot of things proved, it's unsound; the proofs are useless.</seg>
+<seg id="72" kind="p">The Axioms above, <c1>lt_dec_axiom_1</c1> and <c2>lt_dec_axiom_2</c2>, are safe enough: they are consistent. But they don't help in computation. Axioms are not useful here.</seg>
+<code-context>
+End ScratchPad2.
+</code-context>
+<seg id="73" kind="h1">Opacity of <c1>Qed</c1></seg>
+<seg id="74" kind="p">This lemma <c1>prove_with_max_axiom</c1> turned out to be <i>provable</i>, but the proof could not go by <i>computation</i>. In contrast, let's use <c2>lt_dec</c2>, which was built without any axioms:</seg>
+<code-context>
+Lemma compute_with_lt_dec:  (if ScratchPad2.lt_dec 3 7 then 7 else 3) = 7.
+
+Proof.
+
+compute.
+
+(* uncomment this line and try it:
+
+   unfold ltb_reflect.
+
+*)
+
+Abort.
+</code-context>
+<seg id="75" kind="comment">(* uncomment this line and try it:
+
+   unfold ltb_reflect.
+
+*)</seg>
+<seg id="76" kind="p">Unfortunately, even though <c1>ltb_reflect</c1> was proved without any axioms, it is an <i>opaque theorem</i> (proved with <c2>Qed</c2> instead of with <c3>Defined</c3>), and one cannot compute with opaque theorems. Not only that, but it is proved with other opaque theorems such as <c4>iff_sym</c4> and <c5>Nat.ltb_lt</c5>. If we want to compute with an implementation of <c6>lt_dec</c6> built from <c7>ltb_reflect</c7>, then we will have to rebuild <c8>ltb_reflect</c8> without using <c9>Qed</c9> anywhere, only <c10>Defined</c10>.</seg>
+<seg id="77" kind="p">Instead, let's use the version of <c1>lt_dec</c1> from the Coq standard library, which <i>is</i> carefully built without any opaque (<c2>Qed</c2>) theorems.</seg>
+<code-context>
+Lemma compute_with_StdLib_lt_dec:  (if lt_dec 3 7 then 7 else 3) = 7.
+
+Proof.
+
+compute.
+
+reflexivity.
+
+Qed.
+</code-context>
+<seg id="78" kind="p">The Coq standard library has many decidability theorems. You can examine them by doing the following <c1>Search</c1> command. The results shown here are only for the subset of the library that's currently imported (by the <c2>Import</c2> commands above); there's even more out there.</seg>
+<code-context>
+Search ({_}+{¬_}).
+
+(*
+
+reflect_dec: forall (P : Prop) (b : bool), reflect P b -&gt; {P} + {~ P}
+
+lt_dec: forall n m : nat, {n &lt; m} + {~ n &lt; m}
+
+list_eq_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall l l' : list A, {l = l'} + {l &lt;&gt; l'}
+
+le_dec: forall n m : nat, {n &lt;= m} + {~ n &lt;= m}
+
+in_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall (a : A) (l : list A), {In a l} + {~ In a l}
+
+gt_dec: forall n m : nat, {n &gt; m} + {~ n &gt; m}
+
+ge_dec: forall n m : nat, {n &gt;= m} + {~ n &gt;= m}
+
+eq_nat_decide: forall n m : nat, {eq_nat n m} + {~ eq_nat n m}
+
+eq_nat_dec: forall n m : nat, {n = m} + {n &lt;&gt; m}
+
+bool_dec: forall b1 b2 : bool, {b1 = b2} + {b1 &lt;&gt; b2}
+
+Zodd_dec: forall n : Z, {Zodd n} + {~ Zodd n}
+
+Zeven_dec: forall n : Z, {Zeven n} + {~ Zeven n}
+
+Z_zerop: forall x : Z, {x = 0Z}
+
+Z_lt_dec: forall x y : Z, {(x &lt; y)Z}
+
+Z_le_dec: forall x y : Z, {(x &lt;= y)Z}
+
+Z_gt_dec: forall x y : Z, {(x &gt; y)Z}
+
+Z_ge_dec: forall x y : Z, {(x &gt;= y)Z}
+
+*)
+</code-context>
+<seg id="79" kind="comment">(*
+
+reflect_dec: forall (P : Prop) (b : bool), reflect P b -&gt; {P} + {~ P}
+
+lt_dec: forall n m : nat, {n &lt; m} + {~ n &lt; m}
+
+list_eq_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall l l' : list A, {l = l'} + {l &lt;&gt; l'}
+
+le_dec: forall n m : nat, {n &lt;= m} + {~ n &lt;= m}
+
+in_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall (a : A) (l : list A), {In a l} + {~ In a l}
+
+gt_dec: forall n m : nat, {n &gt; m} + {~ n &gt; m}
+
+ge_dec: forall n m : nat, {n &gt;= m} + {~ n &gt;= m}
+
+eq_nat_decide: forall n m : nat, {eq_nat n m} + {~ eq_nat n m}
+
+eq_nat_dec: forall n m : nat, {n = m} + {n &lt;&gt; m}
+
+bool_dec: forall b1 b2 : bool, {b1 = b2} + {b1 &lt;&gt; b2}
+
+Zodd_dec: forall n : Z, {Zodd n} + {~ Zodd n}
+
+Zeven_dec: forall n : Z, {Zeven n} + {~ Zeven n}
+
+Z_zerop: forall x : Z, {x = 0Z}
+
+Z_lt_dec: forall x y : Z, {(x &lt; y)Z}
+
+Z_le_dec: forall x y : Z, {(x &lt;= y)Z}
+
+Z_gt_dec: forall x y : Z, {(x &gt; y)Z}
+
+Z_ge_dec: forall x y : Z, {(x &gt;= y)Z}
+
+*)</seg>
+<seg id="80" kind="p">The type of <c1>list_eq_dec</c1> is worth looking at. It says that if you have a decidable equality for an element type <c2>A</c2>, then <c3>list_eq_dec</c3> calculates for you a decidable equality for type <c4>list A</c4>. Try it out:</seg>
+<code-context>
+Definition list_nat_eq_dec: 
+
+    (∀ al bl : list nat, {al=bl}+{al≠bl}) :=
+
+  list_eq_dec eq_nat_dec.
+
+Eval compute in if list_nat_eq_dec [1;3;4] [1;4;3] then true else false.
+
+ (* = false : bool *)
+
+Eval compute in if list_nat_eq_dec [1;3;4] [1;3;4] then true else false.
+
+ (* = true : bool *)
+</code-context>
+<seg id="81" kind="comment">(* = false : bool *)</seg>
+<seg id="83" kind="p">Use <c1>in_dec</c1> to build this function.</seg>
+<code-context>
+Definition list_nat_in: ∀ (i: nat) (al: list nat), {In i al}+{¬ In i al}
+
+ (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example in_4_pi:  (if list_nat_in 4  [3;1;4;1;5;9;2;6] then true else false) = true.
+
+Proof.
+
+simpl.
+
+(* reflexivity. *)
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="85" kind="comment">(* reflexivity. *)</seg>
+<seg id="86" kind="p">In general, beyond <c1>list_eq_dec</c1> and <c2>in_dec</c2>, one can construct a whole programmable calculus of decidability, using the programs-as-proof language of Coq. But is it a good idea? Read on!</seg>
+</chunk>

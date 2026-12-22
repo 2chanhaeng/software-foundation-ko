@@ -1,0 +1,199 @@
+<chunk chapter="lf/Maps" n="2" of="2">
+<seg id="47" kind="h1">Partial maps</seg>
+<seg id="48" kind="p">Lastly, we define <i>partial maps</i> on top of total maps. A partial map with elements of type <c1>A</c1> is simply a total map with elements of type <c2>option A</c2> and default element <c3>None</c3>.</seg>
+<code-context>
+Definition partial_map (A : Type) := total_map (option A).
+
+Definition empty {A : Type} : partial_map A :=
+
+  t_empty None.
+
+Definition update {A : Type} (m : partial_map A)
+
+           (x : string) (v : A) :=
+
+  (x !-&gt; Some v ; m).
+</code-context>
+<seg id="49" kind="p">We introduce a similar notation for partial maps:</seg>
+<code-context>
+Notation "x '⊢&gt;' v ';' m" := (update m x v)
+
+  (at level 0, x constr, v at level 200, right associativity).
+</code-context>
+<seg id="50" kind="p">We can also hide the last case when it is empty.</seg>
+<code-context>
+Notation "x '⊢&gt;' v" := (update empty x v)
+
+  (at level 0, x constr, v at level 200).
+
+Definition examplepmap :=
+
+  ("Church" ⊢&gt; true ; "Turing" ⊢&gt; false).
+</code-context>
+<seg id="51" kind="p">We now straightforwardly lift all of the basic lemmas about total maps to partial maps.</seg>
+<code-context>
+Lemma apply_empty : ∀ (A : Type) (x : string),
+
+  @empty A x = None.
+
+
+
+Proof.
+
+  intros. unfold empty. rewrite t_apply_empty.
+
+  reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma update_eq : ∀ (A : Type) (m : partial_map A) x v,
+
+  (x ⊢&gt; v ; m) x = Some v.
+
+
+
+Proof.
+
+  intros. unfold update. rewrite t_update_eq.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="52" kind="p">The <c1>update_eq</c1> lemma is used very often in proofs. Adding it to Rocq's global "hint database" allows proof-automation tactics such as <c2>auto</c2> to find it.</seg>
+<code-context>
+#[global] Hint Resolve update_eq : core.
+
+Theorem update_neq : ∀ (A : Type) (m : partial_map A) x1 x2 v,
+
+  x2 ≠ x1 →
+
+  (x2 ⊢&gt; v ; m) x1 = m x1.
+
+
+
+Proof.
+
+  intros A m x1 x2 v H.
+
+  unfold update. rewrite t_update_neq.
+
+  - reflexivity.
+
+  - apply H.
+
+Qed.
+
+
+
+
+
+Lemma update_shadow : ∀ (A : Type) (m : partial_map A) x v1 v2,
+
+  (x ⊢&gt; v2 ; x ⊢&gt; v1 ; m) = (x ⊢&gt; v2 ; m).
+
+
+
+Proof.
+
+  intros A m x v1 v2. unfold update. rewrite t_update_shadow.
+
+  reflexivity.
+
+Qed.
+
+
+
+
+
+Theorem update_same : ∀ (A : Type) (m : partial_map A) x v,
+
+  m x = Some v →
+
+  (x ⊢&gt; v ; m) = m.
+
+
+
+Proof.
+
+  intros A m x v H. unfold update. rewrite &lt;- H.
+
+  apply t_update_same.
+
+Qed.
+
+
+
+
+
+Theorem update_permute : ∀ (A : Type) (m : partial_map A)
+
+                                x1 x2 v1 v2,
+
+  x2 ≠ x1 →
+
+  (x1 ⊢&gt; v1 ; x2 ⊢&gt; v2 ; m) = (x2 ⊢&gt; v2 ; x1 ⊢&gt; v1 ; m).
+
+
+
+Proof.
+
+  intros A m x1 x2 v1 v2. unfold update.
+
+  apply t_update_permute.
+
+Qed.
+</code-context>
+<seg id="53" kind="p">One last thing: For partial maps, it's convenient to introduce a notion of map inclusion, stating that all the entries in one map are also present in another:</seg>
+<code-context>
+Definition includedin {A : Type} (m m' : partial_map A) :=
+
+  ∀ x v, m x = Some v → m' x = Some v.
+</code-context>
+<seg id="54" kind="p">We can then show that map update preserves map inclusion, that is:</seg>
+<code-context>
+Lemma includedin_update : ∀ (A : Type) (m m' : partial_map A)
+
+                                 (x : string) (vx : A),
+
+  includedin m m' →
+
+  includedin (x ⊢&gt; vx ; m) (x ⊢&gt; vx ; m').
+
+
+
+Proof.
+
+  unfold includedin.
+
+  intros A m m' x vx H.
+
+  intros y vy.
+
+  destruct (eqb_spec x y) as [Hxy | Hxy].
+
+  - rewrite Hxy.
+
+    rewrite update_eq. rewrite update_eq. intro H1. apply H1.
+
+  - rewrite update_neq.
+
+    + rewrite update_neq.
+
+      × apply H.
+
+      × apply Hxy.
+
+    + apply Hxy.
+
+Qed.
+</code-context>
+<seg id="55" kind="p">This property is quite useful for reasoning about languages with variable binding -- e.g., the Simply Typed Lambda Calculus, which we will see in <i>Programming Language Foundations</i>, where maps are used to keep track of which program variables are defined in a given scope.</seg>
+<code-context>
+(* 2026-08-24 09:55 *)
+</code-context>
+</chunk>

@@ -1,0 +1,108 @@
+<chunk chapter="slf/Basic" n="2" of="7">
+<seg id="37" kind="h2">A Function with a Return Value</seg>
+<seg id="38" kind="p">As a second example, let us specify a function that performs simple arithmetic computations. The function, whose code appears below, expects an integer argument <c1>n</c1> (in <c2>Z</c2>). It evaluates <c3>a</c3> as <c4>n+1</c4>, then evaluates <c5>b</c5> as <c6>n-1</c6>, and finally returns the sum <c7>a+b</c7>. The function thus always returns <c8>2*n</c8>.</seg>
+<code-context>
+Definition example_let : val :=
+
+  &lt;{ fun 'n ⇒
+
+      let 'a = 'n + 1 in
+
+      let 'b = 'n - 1 in
+
+      'a + 'b }&gt;.
+</code-context>
+<seg id="39" kind="p">The specification takes the form <c1>triple (example_let n) H (fun r ⇒ H')</c1>, where <c2>r</c2>, of type <c3>val</c3>, denotes the output value.</seg>
+<seg id="40" kind="p">The precondition <c1>H</c1> describes what we need to assume about the input state. For this function, we need not assume anything, hence we write <c2>\[]</c2> to denote the empty precondition. The program might have allocated data prior to the call to the function <c3>example_let</c3>, but this function will not interfere in any way with this previously allocated data.</seg>
+<seg id="41" kind="p">The postcondition describes what the function produces. More precisely, the postcondition specifies both the output that the function returns and the data from memory that the function has allocated, accessed, or updated. The function <c1>example_let</c1> does not interact with the memory, thus the postcondition could be described using the empty predicate <c2>\[]</c2>.</seg>
+<seg id="42" kind="p">Yet, if we write just <c1>fun (r:val) ⇒ \[]</c1> as postcondition, we would have said nothing about the output value <c2>r</c2> produced by a call <c3>example_let</c3>. Instead, we would like to specify that the result <c4>r</c4> is equal to <c5>2*n</c5>. To that end, we write the postcondition <c6>fun r ⇒ \[r = 2*n]</c6>. Here, we use the predicate format <c7>\[P]</c7>, which allows to embed "pure facts", of type <c8>Prop</c8> in preconditions and postconditions.</seg>
+<seg id="43" kind="p">The equality <c1>r = 2*n</c1> actually resolves to <c2>r = val_int (2*n)</c2>, where <c3>val_int</c3> is a coercion that translates the integer value <c4>2*n</c4> into the corresponding integer value, of type <c5>val</c5>, from the programming language. If you do not know what a coercion is, just ignore the previous sentence.</seg>
+<code-context>
+Lemma triple_example_let : ∀ (n:int),
+
+  triple (example_let n)
+
+    \[]
+
+    (fun r ⇒ \[r = 2*n]).
+</code-context>
+<seg id="44" kind="p">The proof script is quite similar to the previous one: <c1>xwp</c1> begins the proof, <c2>xapp</c2> performs symbolic execution. and <c3>xsimpl</c3> simplifies the entailment. Ultimately, we need to check that the expression computed, <c4>(n + 1) + (n - 1)</c4>, is equal to the specified result, that is, <c5>2*n</c5>. To prove this equality, we invoke the tactic <c6>math</c6> provided by the TLC library. Recall from the preface that this course leverages TLC for enhanced definitions and tactics. (Technically, <c7>math</c7> is a wrapper around the standard Rocq tactic <c8>lia</c8>; this wrapper is needed because TLC uses different definitions for arithmetic inequalities than Rocq's standard library.)</seg>
+<code-context>
+Proof.
+
+  xwp. xapp. xapp. xapp. xsimpl. math.
+
+Qed.
+</code-context>
+<seg id="46" kind="p">Consider the function <c1>quadruple</c1>, which expects an integer <c2>n</c2> and returns its quadruple, that is, the value <c3>4*n</c3>.</seg>
+<code-context>
+Definition quadruple : val :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'm = 'n + 'n in
+
+       'm + 'm }&gt;.
+</code-context>
+<seg id="47" kind="p">Specify and verify the function <c1>quadruple</c1> to express that it returns <c2>4*n</c2>. Follow the pattern of the previous proof.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="50" kind="p">Consider the function <c1>inplace_double</c1>, which expects a reference to an integer, reads its contents, then updates the contents with the double of the original value.</seg>
+<code-context>
+Definition inplace_double : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = !'p in
+
+       let 'm = 'n + 'n in
+
+       'p := 'm }&gt;.
+</code-context>
+<seg id="51" kind="p">Specify and verify the function <c1>inplace_double</c1>, following the pattern of the first example, <c2>triple_incr</c2>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="52" kind="p">From here on, we use the command <c1>Proof using</c1> for introducing a proof instead of writing just <c2>Proof</c2>. Writing <c3>Proof using.</c3> tells Rocq that the proof of the lemma does not depend on section variables others than the ones involved for typechecking the statement of the lemma. The <c4>Proof using.</c4> enables Rocq to compile proofs in parallel when the <c5>-vos</c5> flag is passed. For more details, see the "Need for Proof using" section from: <a6>https://rocq-prover.org/doc/V9.1.0/refman/practical-tools/coq-commands.html</a6></seg>
+<seg id="53" kind="h1">Separation Logic Operators</seg>
+<seg id="54" kind="h2">Increment of Two References</seg>
+<seg id="55" kind="p">Consider the following function, which expects the addresses of two reference cells and increments both of them.</seg>
+<code-context>
+Definition incr_two : val :=
+
+  &lt;{ fun 'p 'q ⇒
+
+       incr 'p;
+
+       incr 'q }&gt;.
+</code-context>
+<seg id="56" kind="p">The specification of this function takes the form <c1>triple (incr_two p q) H (fun _ ⇒ H')</c1>, where again the underscore symbol denotes the unit result value.</seg>
+<seg id="57" kind="p">The precondition describes two references cells: <c1>p ~~&gt; n</c1> and <c2>q ~~&gt; m</c2>. To assert that the two cells are distinct from each other, we separate their description with the operator <c3>\*</c3>. Thus, the precondition is <c4>(p ~~&gt; n) \* (q ~~&gt; m)</c4>, or simply <c5>p ~~&gt; n \* q ~~&gt; m</c5>. The operator <c6>\*</c6> is called the "separating conjunction" of Separation Logic. It is also known as the "star" operator.</seg>
+<seg id="58" kind="p">The postcondition describes the final state in a similar way, as <c1>p ~~&gt; (n+1) \* q ~~&gt; (m+1)</c1>. This predicate reflects the fact that both references have their contents increased by one unit.</seg>
+<seg id="59" kind="p">The specification triple for <c1>incr_two</c1> is thus as follows.</seg>
+<code-context>
+Lemma triple_incr_two : ∀ (p q:loc) (n m:int),
+
+  triple (incr_two p q)
+
+    (p ~~&gt; n \* q ~~&gt; m)
+
+    (fun _ ⇒ p ~~&gt; (n+1) \* q ~~&gt; (m+1)).
+
+Proof using.
+
+  xwp. xapp. xapp. xsimpl.
+
+Qed.
+</code-context>
+<seg id="60" kind="p">We will make use of the function <c1>incr_two</c1> later in this chapter, so we register the specification <c2>triple_incr_two</c2> in the <c3>triple</c3> database.</seg>
+<code-context>
+#[global] Hint Resolve triple_incr_two : triple.
+</code-context>
+<seg id="61" kind="p">Separation Logic expressions such as <c1>p ~~&gt; n</c1> or <c2>\[]</c2> or <c3>H1 \* H2</c3> are called "heap predicates", because they corresponding to predicates over "heaps", i.e., over memory states.</seg>
+</chunk>

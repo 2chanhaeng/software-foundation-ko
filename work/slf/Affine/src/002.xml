@@ -1,0 +1,275 @@
+<chunk chapter="slf/Affine" n="2" of="5">
+<seg id="26" kind="h2">Fine-grained Control of Collectable Predicates</seg>
+<seg id="27" kind="h3">Axiomatization of <c1>heap_affine</c1> and <c2>haffine</c2></seg>
+<seg id="28" kind="p">As suggested in the introduction, it may be useful to constrain the discard rule in such a way that it can be used to discard only certain types of heap predicates, not arbitrary ones.</seg>
+<seg id="29" kind="p">The idea is to restrict the discard rules so that only predicates satisfying a predicate called <c1>haffine</c1> may be discarded.</seg>
+<seg id="30" kind="p">The two discard rules should thus feature an extra premise: to discard a heap predicate <c1>H'</c1>, the proposition <c2>haffine H'</c2> must hold.</seg>
+<code-context>
+Module Preview.
+
+Parameter haffine : hprop → Prop.
+
+Parameter triple_haffine_post : ∀ t H H' Q,
+
+  haffine H' →
+
+  triple t H (Q \*+ H') →
+
+  triple t H Q.
+
+Parameter triple_haffine_pre : ∀ t H H' Q,
+
+  haffine H' →
+
+  triple t H Q →
+
+  triple t (H \* H') Q.
+
+End Preview.
+</code-context>
+<seg id="31" kind="p">The predicate <c1>haffine H</c1> is defined in terms of a lower-level predicate <c2>heap_affine</c2>. The proposition <c3>heap_affine h</c3> asserts that the piece of heap <c4>h</c4> may be freely discarded, in the sense that it does not have to be accounted for in the program logic. The question of whether a heap or a heap predicate should be affine or not is to be decided on a case-by-case basis. It depends on the intention of the designer of the program logic. For the moment, we leave the predicate <c5>heap_affine</c5> abstract, and allow it to be customized later on.</seg>
+<code-context>
+Parameter heap_affine : heap → Prop.
+</code-context>
+<seg id="32" kind="p">The only assumptions we need to make about <c1>heap_affine</c1> is that it holds of the empty heap and that it is preserved by a disjoint union operation.</seg>
+<code-context>
+Parameter heap_affine_empty :
+
+  heap_affine Fmap.empty.
+
+Parameter heap_affine_union : ∀ h1 h2,
+
+  heap_affine h1 →
+
+  heap_affine h2 →
+
+  Fmap.disjoint h1 h2 →
+
+  heap_affine (Fmap.union h1 h2).
+</code-context>
+<seg id="33" kind="p">We will later show two extreme instantiations: one that leads to a logic where all predicates are affine (i.e. can be freely discarded), and one that leads to a logic where all predicates are linear (i.e. none can be freely discarded, like in our previous set up).</seg>
+<seg id="34" kind="h3">Definition and Properties of <c1>heap_affine</c1></seg>
+<seg id="35" kind="p">The predicate <c1>haffine H</c1> captures the notion of "affine heap predicate".</seg>
+<seg id="36" kind="p">A heap predicate is affine iff it holds only of affine heaps.</seg>
+<code-context>
+Definition haffine (H:hprop) : Prop :=
+
+  ∀ h, H h → heap_affine h.
+</code-context>
+<seg id="37" kind="p">The predicate <c1>haffine</c1> distributes in a natural way over each of the operators of Separation Logic -- i.e., the combination of affine heap predicates yields affine heap predicates. In particular:</seg>
+<seg id="38" kind="p"><c1>\[]</c1> and <c2>\[P]</c2>, which describe empty heaps, can always be discarded;</seg>
+<seg id="39" kind="p"><c1>H1 \* H2</c1> can be discarded if both <c2>H1</c2> and <c3>H2</c3> can be discarded;</seg>
+<seg id="40" kind="p"><c1>\∀ x, H</c1> can be discarded if <c2>H</c2> can be discarded for at least one <c3>x</c3>;</seg>
+<seg id="41" kind="p"><c1>\∃ x, H</c1> can be discarded if <c2>H</c2> can be discarded for every <c3>x</c3>.</seg>
+<seg id="42" kind="p">The treatment of universal quantifiers can be explained as follows. Consider a heap <c1>h</c1> that satisfies <c2>\∀ (x:A), H</c2>, and consider a particular value <c3>v</c3> of type <c4>A</c4>. The heap <c5>h</c5> also satisfies <c6>[x:=v]H</c6>. Thus, if the heap predicate <c7>[x:=v]H</c7> can be discarded, the stronger predicate <c8>\∀ (x:A), H</c8> can also be discarded.</seg>
+<seg id="43" kind="p">Existential quantifiers can be explained as follows. Consider a heap <c1>h</c1> that satisfies <c2>\∃ (x:A), H</c2>. We know that there exists a value <c3>v</c3> of type <c4>A</c4> such that <c5>h</c5> satisfies <c6>[x:=v]H</c6>. However, we know nothing about this value <c7>v</c7>. Therefore, to discard <c8>\∃ (x:A), H</c8>, we need to know that <c9>[x:=v]H</c9> can be discarded for every possible <c10>v</c10>.</seg>
+<code-context>
+Lemma haffine_hempty :
+
+  haffine \[].
+
+Proof using.
+
+  introv K. lets E: hempty_inv K. subst. applys heap_affine_empty.
+
+Qed.
+
+Lemma haffine_hpure : ∀ P,
+
+  haffine \[P].
+
+Proof using.
+
+  intros. intros h K. lets (HP&amp;M): hpure_inv K.
+
+  subst. applys heap_affine_empty.
+
+Qed.
+
+Lemma haffine_hstar : ∀ H1 H2,
+
+  haffine H1 →
+
+  haffine H2 →
+
+  haffine (H1 \* H2).
+
+Proof using.
+
+  introv M1 M2 K. lets (h1&amp;h2&amp;K1&amp;K2&amp;D&amp;U): hstar_inv K.
+
+  subst. applys* heap_affine_union.
+
+Qed.
+
+Lemma haffine_hexists : ∀ A (J:A→hprop),
+
+  (∀ x, haffine (J x)) →
+
+  haffine (\∃ x, (J x)).
+
+Proof using. introv F1 (x&amp;Hx). applys* F1. Qed.
+
+Lemma haffine_hforall' : ∀ A (J:A→hprop),
+
+  (∃ x, haffine (J x)) →
+
+  haffine (\∀ x, (J x)).
+
+Proof using.
+
+  introv (x&amp;Hx) M. lets N: hforall_inv M. applys* Hx.
+
+Qed.
+</code-context>
+<seg id="44" kind="p">The rule <c1>haffine_hforall'</c1> requires the user to provide evidence that there exists at least one value <c2>x</c2> of type <c3>A</c3> for which <c4>haffine (J x)</c4> is true. In practice, the user is generally not interested in proving properties of a specific value <c5>x</c5>, but is happy to justify that <c6>J x</c6> is affine for any <c7>x</c7>. The corresponding statement appears below, with an assumption <c8>Inhab A</c8> asserting that the type <c9>A</c9> is inhabited. In practice, the <c10>\∀</c10> quantifier is always invoked on inhabited types, so this is a benign restriction.</seg>
+<code-context>
+Lemma haffine_hforall : ∀ A `{Inhab A} (J:A→hprop),
+
+  (∀ x, haffine (J x)) →
+
+  haffine (\∀ x, (J x)).
+
+Proof using.
+
+  introv IA M. applys haffine_hforall'. ∃ (arbitrary (A:=A)). applys M.
+
+Qed.
+</code-context>
+<seg id="45" kind="p">Another useful fact about <c1>haffine</c1> is that to prove <c2>haffine (\[P] \* H)</c2> it is sufficient to prove <c3>haffine H</c3> under the hypothesis that <c4>P</c4> is true. Formally:</seg>
+<code-context>
+Lemma haffine_hstar_hpure_l : ∀ P H,
+
+  (P → haffine H) →
+
+  haffine (\[P] \* H).
+
+Proof using. introv M. intros h K. rewrite hstar_hpure_l in K. applys* M. Qed.
+</code-context>
+<seg id="46" kind="h2">The Affine-Top Heap Predicate: <c1>\GC</c1></seg>
+<seg id="47" kind="h3">Definition of The Affine-Top Predicate</seg>
+<seg id="48" kind="p">We next introduce a new heap predicate, called "affine top", that is very handy for describing "the possibility to discard a heap predicate". We use this predicate to reformulate the discard rules in a more concise and usable manner. This predicate is written <c1>\GC</c1> and named <c2>hgc</c2> in the formalization. The predicate <c3>\GC</c3> holds of any affine heap.</seg>
+<seg id="49" kind="p">The reason <c1>\GC</c1> is named "affine top" is because it refines a representation predicate called "top", and written <c2>\Top</c2>. The predicate <c3>\Top</c3> is the heap predicate that holds of any heap. It can be defined as <c4>fun (h:heap) ⇒ True</c4>, or, equivalently, as <c5>\∃ (H:hprop), H</c5>. The characteristic property of <c6>\Top</c6> is the entailment <c7>∀ H, (H ==&gt; \Top)</c7>.</seg>
+<seg id="50" kind="p">The affine top predicate <c1>\GC</c1> can be defined as <c2>∃ H, \[haffine H] \* H</c2>. As we prove further on, it could be equivalently defined as <c3>fun h ⇒ heap_affine h</c3>. We prefer the former definition as it is easier to manipulate using the <c4>xsimpl</c4> tactic.</seg>
+<code-context>
+Definition hgc : hprop :=
+
+  \∃ H, \[haffine H] \* H.
+
+Declare Scope hgc_scope.
+
+Open Scope hgc_scope.
+
+Notation "\GC" := (hgc) : hgc_scope.
+</code-context>
+<seg id="51" kind="p">The following introduction lemma asserts that <c1>\GC h</c1> holds when <c2>h</c2> satisfies <c3>heap_affine</c3>.</seg>
+<seg id="53" kind="p">Prove that the affine heap predicate holds of any affine heap.</seg>
+<code-context>
+Lemma hgc_intro : ∀ h,
+
+  heap_affine h →
+
+  \GC h.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="55" kind="p">The elimination lemma asserts the converse.</seg>
+<seg id="57" kind="p">Prove the elimination lemma for <c1>\GC</c1> expressed using <c2>heap_affine</c2>.</seg>
+<code-context>
+Lemma hgc_inv : ∀ h,
+
+  \GC h →
+
+  heap_affine h.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="58" kind="p">Together, the introduction and the elimination rule justify the fact that <c1>hgc</c1> could equivalently have been defined as <c2>heap_affine</c2>.</seg>
+<code-context>
+Lemma hgc_eq_heap_affine :
+
+  hgc = heap_affine.
+
+Proof using.
+
+  intros. applys himpl_antisym.
+
+  { intros h M. applys* hgc_inv. }
+
+  { intros h M. applys* hgc_intro. }
+
+Qed.
+</code-context>
+<seg id="59" kind="h3">Properties of the Affine-Top Predicate</seg>
+<seg id="60" kind="p">One fundamental property of <c1>\GC</c1> that is useful in the soundness proofs is that the conjunction of two occurences of <c2>\GC</c2> may be merged into a single <c3>\GC</c3>.</seg>
+<code-context>
+Lemma hstar_hgc_hgc :
+
+  (\GC \* \GC) = \GC.
+
+Proof using.
+
+  unfold hgc. applys himpl_antisym.
+
+  { xpull. intros H1 K1 H2 K2. xsimpl (H1 \* H2). applys* haffine_hstar. }
+
+  { xpull. intros H K. xsimpl H \[]. auto. applys haffine_hempty. }
+
+Qed.
+</code-context>
+<seg id="61" kind="p">Another useful property is that the heap predicate <c1>\GC</c1> itself satisifes <c2>haffine</c2>.</seg>
+<code-context>
+Lemma haffine_hgc :
+
+  haffine \GC.
+
+Proof using.
+
+  applys haffine_hexists. intros H. applys haffine_hstar_hpure_l. auto.
+
+Qed.
+</code-context>
+<seg id="62" kind="p">The process of exploiting <c1>\GC</c1> to "absorb" affine heap predicates is captured by the following lemma, which asserts that a heap predicate <c2>H</c2> entails <c3>\GC</c3> whenever <c4>H</c4> is affine.</seg>
+<code-context>
+Lemma himpl_hgc_r : ∀ H,
+
+  haffine H →
+
+  H ==&gt; \GC.
+
+Proof using. introv M. intros h K. applys hgc_intro. applys M K. Qed.
+</code-context>
+<seg id="63" kind="p">In particular, the empty heap predicate <c1>\[]</c1> entails <c2>\GC</c2>, because the empty heap predicate is affine (lemma <c3>haffine_hempty</c3>).</seg>
+<code-context>
+Lemma hempty_himpl_hgc :
+
+  \[] ==&gt; \GC.
+
+Proof using. applys himpl_hgc_r. applys haffine_hempty. Qed.
+</code-context>
+<seg id="65" kind="p">Show that <c1>\GC * H</c1> entails <c2>\GC</c2> for any <c3>H</c3> satisfying <c4>haffine</c4>.</seg>
+<code-context>
+Lemma himpl_hgc_absorb_r : ∀ H,
+
+  haffine H →
+
+  \GC \* H ==&gt; \GC.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="66" kind="p">Using the predicate <c1>\GC</c1>, we can reformulate the constrained discard rule <c2>triple_haffine_post</c2> as follows.</seg>
+<code-context>
+Parameter triple_hgc_post : ∀ t H Q,
+
+  triple t H (Q \*+ \GC) →
+
+  triple t H Q.
+</code-context>
+<seg id="67" kind="p">This rule is more concise than <c1>triple_haffine_post</c1>. Moreover, the piece of heap being discarded, previously described by <c2>H'</c2>, no longer needs to be provided up front, at the moment of applying the rule. Instead, it can be provided further on in the reasoning, by exploiting <c3>himpl_hgc_r</c3> to prove an entailment of the form <c4>H' ==&gt; \GC</c4>.</seg>
+</chunk>

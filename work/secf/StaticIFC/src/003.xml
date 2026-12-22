@@ -1,0 +1,321 @@
+<chunk chapter="secf/StaticIFC" n="3" of="8">
+<seg id="75" kind="h2">Type-Checker for <c1>cf_well_typed</c1></seg>
+<code-context>
+Fixpoint cf_type_checker (L:label_map) (c:com) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ true
+
+  | &lt;{ X := a }&gt; ⇒ can_flow (label_of_aexp L a) (L X)
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ cf_type_checker L c1 &amp;&amp; cf_type_checker L c2
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+      (label_of_bexp L b =? public) &amp;&amp;
+
+      cf_type_checker L c1 &amp;&amp; cf_type_checker L c2
+
+  | &lt;{ while b do c1 end }&gt; ⇒
+
+      (label_of_bexp L b =? public) &amp;&amp; cf_type_checker L c1
+
+  end.
+</code-context>
+<seg id="76" kind="p">This type-checker is sound and complete with respect to the <c1>cf_well_typed</c1> relation (but as explained above, it can't be complete with respect to noninterference).</seg>
+<code-context>
+Lemma cf_type_checker_sound : ∀ L c,
+
+  cf_type_checker L c = true →
+
+  L ⊢cf- c.
+
+Proof.
+
+  intros L c. induction c; simpl in *; econstructor;
+
+    try rewrite andb_true_iff in *; try tauto;
+
+    eauto using label_of_aexp_sound, label_of_bexp_sound.
+
+  - destruct H as [H1 H2]. rewrite andb_true_iff in H1; try tauto.
+
+    destruct H1 as [H11 H12]. apply label_eqb_eq in H11.
+
+    rewrite &lt;- H11. apply label_of_bexp_sound.
+
+  - destruct H as [H1 H2]. rewrite andb_true_iff in H1; tauto.
+
+  - destruct H as [H1 H2]. apply label_eqb_eq in H1.
+
+    rewrite &lt;- H1. apply label_of_bexp_sound.
+
+Qed.
+</code-context>
+<seg id="77" kind="p">The proof above makes use of the <c1>econstructor</c1> tactic, which can be seen as a mix between <c2>constructor</c2> and <c3>eapply</c3>. Like <c4>constructor</c4>, it applies the first constructor that successfully applies to the goal. Like <c5>eapply</c5>, not all universally quantified variables of the applied constructor have to be instantiated right away, but can instead be left as existential variables to be instantiated later (e.g. by <c6>eassumption</c6> or <c7>eauto</c7>). We use this tactic extensively in this chapter, together with <c8>eexists</c8>, which delays providing a witness to an existential quantifier by introducing an existential variable.</seg>
+<code-context>
+Lemma cf_type_checker_complete : ∀ L c,
+
+  cf_type_checker L c = false →
+
+  ~(L ⊢cf- c).
+
+
+
+Proof.
+
+  intros L c H Hc. induction Hc; simpl in *;
+
+    try rewrite andb_false_iff in *;
+
+    try tauto; try congruence.
+
+  - apply label_of_aexp_unique in H0.
+
+    rewrite H0 in ×. congruence.
+
+  - destruct H; eauto. rewrite andb_false_iff in H.
+
+    destruct H; eauto. rewrite label_eqb_neq in H.
+
+    apply label_of_bexp_unique in H0. congruence.
+
+  - destruct H; eauto. rewrite label_eqb_neq in H.
+
+    apply label_of_bexp_unique in H0. congruence.
+
+Qed.
+</code-context>
+<seg id="78" kind="p">It is worth noting that, while our type-checker is sound and complete wrt the <c1>cf_well_typed</c1> relation, this relation is only a sound overapproximation of noninterference (proved below), but not complete. So the type-checker is also not complete wrt noninterference, but it still provides an efficient way of proving it. For a start, let's use the type-checker to prove or disprove the <c2>cf_well_typed</c2> relation for concrete programs by computation:</seg>
+<seg id="79" kind="h2">Secure program that is <c1>cf_well_typed</c1>:</seg>
+<code-context>
+Example cf_wt_secure_com :
+
+  LXP ⊢cf- &lt;{ X := X+1;  (* check: can_flow public public (OK!)  *)
+
+               Y := X+Y×2 (* check: can_flow secret secret (OK!)  *)
+
+             }&gt;.
+
+Proof. apply cf_type_checker_sound. reflexivity. Qed.
+</code-context>
+<seg id="80" kind="comment">(* check: can_flow public public (OK!)  *)</seg>
+<seg id="81" kind="comment">(* check: can_flow secret secret (OK!)  *)</seg>
+<seg id="82" kind="h2">Explicit flow prevented by <c1>cf_well_typed</c1>:</seg>
+<code-context>
+Example not_cf_wt_insecure_com1 :
+
+  ~(LXP ⊢cf- &lt;{ X := Y+1;  (* check: can_flow secret public (FAILS!) *)
+
+                 Y := X+Y×2 (* check: can_flow secret secret (OK!)  *)
+
+               }&gt;).
+
+Proof. apply cf_type_checker_complete. reflexivity. Qed.
+</code-context>
+<seg id="83" kind="comment">(* check: can_flow secret public (FAILS!) *)</seg>
+<seg id="84" kind="h2">Implicit flow prevented by <c1>cf_well_typed</c1>:</seg>
+<code-context>
+Example not_cf_wt_insecure_com2 :
+
+  ~(LXP ⊢cf- &lt;{ if Y=0  (* check: L ⊢b- Y=0 ∈ public (FAILS!) *)
+
+                 then Y := 42
+
+                 else X := X+1 (* &lt;- bad implicit flow! *)
+
+                 end }&gt;).
+
+Proof. apply cf_type_checker_complete. reflexivity. Qed.
+</code-context>
+<seg id="85" kind="comment">(* check: L ⊢b- Y=0 ∈ public (FAILS!) *)</seg>
+<seg id="86" kind="h2">Noninterference enforced by <c1>cf_well_typed</c1></seg>
+<seg id="87" kind="p">We start with a few lemmas connecting public equivalence with state updates: public equivalence of two states is preserved by assigning the <i>same</i> value to a variable in both states, and also by updating a <i>secret</i> variable on either side (or on both sides, with <i>any</i> two values).</seg>
+<code-context>
+Lemma pub_equiv_update_same : ∀ L s1 s2 x v,
+
+  pub_equiv L s1 s2 →
+
+  pub_equiv L (x !-&gt; v; s1) (x !-&gt; v; s2).
+
+
+
+Proof.
+
+  intros L s1 s2 x v Heq y Hy. unfold t_update.
+
+  (* the two sides differ only in the else branch *)
+
+  rewrite (Heq y Hy). reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma pub_equiv_update_secret_l : ∀ L s1 s2 x v,
+
+  pub_equiv L s1 s2 →
+
+  L x = secret →
+
+  pub_equiv L (x !-&gt; v; s1) s2.
+
+
+
+Proof.
+
+  intros L s1 s2 x v Heq Hx y Hy.
+
+  (* the secret x cannot be the public y *)
+
+  assert (Hxy : x ≠ y).
+
+  { intro Hc. subst. rewrite Hy in Hx. discriminate Hx. }
+
+  rewrite (t_update_neq _ _ _ _ _ Hxy). apply Heq. apply Hy.
+
+Qed.
+
+
+
+
+
+Lemma pub_equiv_update_secret_r : ∀ L s1 s2 x v,
+
+  pub_equiv L s1 s2 →
+
+  L x = secret →
+
+  pub_equiv L s1 (x !-&gt; v; s2).
+
+
+
+Proof.
+
+  intros L s1 s2 x v Heq Hx. apply pub_equiv_sym.
+
+  apply pub_equiv_update_secret_l.
+
+  - apply pub_equiv_sym. apply Heq.
+
+  - apply Hx.
+
+Qed.
+
+
+
+
+
+Lemma pub_equiv_update_secret : ∀ L s1 s2 x v1 v2,
+
+  pub_equiv L s1 s2 →
+
+  L x = secret →
+
+  pub_equiv L (x !-&gt; v1; s1) (x !-&gt; v2; s2).
+
+
+
+Proof.
+
+  intros L s1 s2 x v1 v2 Heq Hx.
+
+  apply pub_equiv_update_secret_l.
+
+  - apply pub_equiv_update_secret_r.
+
+    + apply Heq.
+
+… (생략: 코드 37자)
+</code-context>
+<seg id="88" kind="comment">(* the two sides differ only in the else branch *)</seg>
+<seg id="89" kind="comment">(* the secret x cannot be the public y *)</seg>
+<seg id="90" kind="p">We show that all <c1>cf_well_typed</c1> commands are <c2>noninterferent</c2>:</seg>
+<code-context>
+Theorem cf_well_typed_noninterferent : ∀ L c,
+
+  L ⊢cf- c →
+
+  noninterferent_com L c.
+
+
+
+Proof.
+
+  intros L c Hwt s1 s2 s1' s2' Heq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  induction Heval1; intros s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - (* Skip *) assumption.
+
+  - (* Asgn *)
+
+    apply can_flow_true_iff in H8.
+
+    destruct H8 as [Hla | Hx].
+
+    + (* la = public: both sides assign the same value to x *)
+
+      rewrite Hla in H7. rewrite (noninterferent_aexp Heq H7).
+
+      apply pub_equiv_update_same. assumption.
+
+    + (* L x = secret: the assigned values don't matter *)
+
+      apply pub_equiv_update_secret; assumption.
+
+  - (* Seq *)
+
+    eapply IHHeval1_2; try eassumption.
+
+    eapply IHHeval1_1; eassumption.
+
+  - (* IfTrue + IfTrue *) eapply IHHeval1; eassumption.
+
+  - (* IfTrue + IfFalse - contradiction (prevented by typing) *)
+
+    rewrite (noninterferent_bexp Heq H10) in H.
+
+    rewrite H in H5. discriminate H5.
+
+  - (* IfFalse + IfTrue - contradiction (prevented by typing) *)
+
+    rewrite (noninterferent_bexp Heq H10) in H.
+
+    rewrite H in H5. discriminate H5.
+
+… (생략: 코드 535자)
+</code-context>
+<seg id="91" kind="comment">(* Skip *)</seg>
+<seg id="92" kind="comment">(* Asgn *)</seg>
+<seg id="93" kind="comment">(* la = public: both sides assign the same value to x *)</seg>
+<seg id="94" kind="comment">(* L x = secret: the assigned values don't matter *)</seg>
+<seg id="95" kind="comment">(* Seq *)</seg>
+<seg id="96" kind="comment">(* IfTrue + IfTrue *)</seg>
+<seg id="97" kind="comment">(* IfTrue + IfFalse - contradiction (prevented by typing) *)</seg>
+<seg id="98" kind="comment">(* IfFalse + IfTrue - contradiction (prevented by typing) *)</seg>
+<seg id="99" kind="comment">(* IfFalse + IfFalse *)</seg>
+<seg id="100" kind="comment">(* WhileFalse + WhileFalse *)</seg>
+<seg id="101" kind="comment">(* WhileFalse + WhileTrue - contradiction (prevented by typing) *)</seg>
+<seg id="102" kind="comment">(* WhileTrue + WhileFalse - contradiction (prevented by typing) *)</seg>
+<seg id="103" kind="comment">(* WhileTrue + WhileTrue *)</seg>
+<seg id="104" kind="p">Remember the definition of <c1>noninterferent_com</c1> is as follows:</seg>
+<seg id="105" kind="pre">forall s1 s2 s1' s2',
+  pub_equiv L s1 s2 -&gt;
+  s1 =[ c ]=&gt; s1' -&gt;
+  s2 =[ c ]=&gt; s2' -&gt;
+  pub_equiv L s1' s2'.</seg>
+<seg id="106" kind="p">The main intuition is that the two executions will proceed "in lockstep", because all the branch conditions are enforced to be public, so they will evaluate to the same boolean in both executions.</seg>
+<seg id="107" kind="p">The proof is by induction on <c1>s1 =[ c ]=&gt; s1'</c1> and inversion on <c2>s2 =[ c ]=&gt; s2'</c2> and <c3>L ⊢cf- c</c3>. Here is an informal sketch of the two most interesting cases:</seg>
+<seg id="108" kind="p">In the conditional case we have that <c1>c</c1> is <c2>if b then c1 else c2</c2>, <c3>L ⊢cf- c1</c3>, <c4>L ⊢cf- c2</c4>, and <c5>L ⊢b- b</c5> ∈ <c6>public</c6>. Given this last fact we can apply noninterference of boolean expressions to show that <c7>beval s1 b = beval s2 b</c7>. If they are both <c8>true</c8>, we use the induction hypothesis for <c9>c1</c9>, and if they are both false we use the induction hypothesis for <c10>c2</c10> to conclude.</seg>
+<seg id="109" kind="p">In the assignment case we have that <c1>c</c1> is <c2>X := a</c2>, <c3>L ⊢a- a</c3> ∈ <c4>la</c4>, and <c5>can_flow la (L X) = true</c5>, which by lemma <c6>can_flow_true_iff</c6> expands out to <c7>la = public ∨ L X = secret</c7>.</seg>
+<seg id="110" kind="p">If <c1>la = public</c1> then by noninterference of arithmetic expressions <c2>aeval s1 a = aeval s2 a</c2>, so we are assigning the same value to X, which leads to public equivalent final states, since the initial states were public equivalent. Formally, this case uses lemma <c3>pub_equiv_update_same</c3> above.</seg>
+<seg id="111" kind="p">If <c1>L X = secret</c1> then the value we assign to <c2>X</c2> doesn't matter for determining whether the final states are <c3>pub_equiv</c3>. Formally, this case uses lemma <c4>pub_equiv_update_secret</c4> above.</seg>
+</chunk>

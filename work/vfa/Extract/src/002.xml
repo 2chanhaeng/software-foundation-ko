@@ -1,0 +1,127 @@
+<chunk chapter="vfa/Extract" n="2" of="2">
+<seg id="33" kind="h1">Binary Search Trees, Extracted</seg>
+<seg id="34" kind="p">We can reimplement BSTs with <c1>int</c1> keys.</seg>
+<code-context>
+Definition key := int.
+
+Inductive tree (V : Type) : Type :=
+
+  | E : tree V
+
+  | T : tree V → key → V → tree V → tree V.
+
+Arguments E {V}.
+
+Arguments T {V}.
+
+Definition empty_tree {V : Type} : tree V := E.
+
+Fixpoint lookup {V : Type} (default : V) (x : key) (t : tree V) : V :=
+
+  match t with
+
+  | E ⇒ default
+
+  | T l k v r ⇒ if ltb x k then lookup default x l
+
+                else if ltb k x then lookup default x r
+
+                     else v
+
+  end.
+
+Fixpoint insert {V : Type} (x : key) (v : V) (t : tree V) : tree V :=
+
+  match t with
+
+  | E ⇒ T E x v E
+
+  | T l y v' r ⇒ if ltb x y then T (insert x v l) y v' r
+
+                 else if ltb y x then T l y v' (insert x v r)
+
+                      else T l x v r
+
+  end.
+
+Fixpoint elements_aux {V : Type}
+
+         (t : tree V) (acc : list (key × V)) : list (key × V) :=
+
+  match t with
+
+  | E ⇒ acc
+
+  | T l k v r ⇒ elements_aux l ((k, v) :: elements_aux r acc)
+
+  end.
+
+Definition elements {V : Type} (t : tree V) : list (key × V) :=
+
+  elements_aux t [].
+
+Theorem lookup_empty : ∀ (V : Type) (default : V) (k : key),
+
+    lookup default k empty_tree = default.
+
+Proof. auto. Qed.
+</code-context>
+<code-context>
+Theorem lookup_insert_eq :
+
+  ∀ (V : Type) (default : V) (t : tree V) (k : key) (v : V),
+
+    lookup default k (insert k v t) = v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem lookup_insert_neq :
+
+  ∀ (V : Type) (default : V) (t : tree V) (k k' : key) (v : V),
+
+    k ≠ k' → lookup default k' (insert k v t) = lookup default k' t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="38" kind="p">Port the definition of <c1>BST</c1> and re-prove the properties of <c2>elements</c2> for <c3>int</c3>-keyed trees. Send us your solution so we can include it!</seg>
+<seg id="39" kind="p">Now see the extraction in your IDE:</seg>
+<code-context>
+Extract Inductive prod ⇒ "( * )"  [ "( , )" ]. (* extract pairs natively *)
+
+Recursive Extraction empty_tree insert lookup elements.
+</code-context>
+<seg id="40" kind="comment">(* extract pairs natively *)</seg>
+<seg id="41" kind="h1">Performance Tests</seg>
+<seg id="42" kind="p">Let's measure the performance of BSTs. First, we extract to an OCaml file:</seg>
+<code-context>
+Extraction "searchtree.ml" empty_tree insert lookup elements.
+</code-context>
+<seg id="43" kind="p">Second, in the same directory as this file (<c1>Extract.v</c1>) you will find the file <c2>test_searchtree.ml</c2>. You can run it using the OCaml toplevel with these commands:</seg>
+<seg id="44" kind="pre"># #use "searchtree.ml";;
+# #use "test_searchtree.ml";;</seg>
+<seg id="45" kind="p">On a recent machine with a 2.9 GHz Intel Core i<sub>9</sub> that prints:</seg>
+<seg id="46" kind="pre">Insert and lookup 1000000 random integers in .889566 seconds.
+Insert and lookup 20000 random integers in 0.009918 seconds.
+Insert and lookup 20000 consecutive integers in 2.777335 seconds.</seg>
+<seg id="47" kind="p">That execution uses the bytecode interpreter. The native compiler will have better performance:</seg>
+<seg id="48" kind="pre">$ ocamlopt -c searchtree.mli searchtree.ml
+$ ocamlopt searchtree.cmx -open Searchtree test_searchtree.ml -o test_searchtree
+$ ./test_searchtree</seg>
+<seg id="49" kind="p">On the same machine that prints,</seg>
+<seg id="50" kind="pre">Insert and lookup 1000000 random integers in 0.488973 seconds.
+Insert and lookup 20000 random integers in 0.003237 seconds.
+Insert and lookup 20000 consecutive integers in 0.387535 seconds.</seg>
+<seg id="51" kind="p">Of course, the reason why the performance is so much worse with consecutive integers is that BSTs exhibit worst-case performance under that workload: linear time instead of logarithmic. We need balanced search trees to achieve logarithmic. <c1>Redblack</c1> will do that.</seg>
+<code-context>
+(* 2026-08-24 09:43 *)
+</code-context>
+</chunk>

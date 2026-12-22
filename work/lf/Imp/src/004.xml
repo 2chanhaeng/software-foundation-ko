@@ -1,0 +1,292 @@
+<chunk chapter="lf/Imp" n="4" of="8">
+<seg id="128" kind="h2">Equivalence of the Definitions</seg>
+<seg id="129" kind="p">It is straightforward to prove that the relational and functional definitions of evaluation agree:</seg>
+<code-context>
+Theorem aevalR_iff_aeval : ∀ a n,
+
+  (a ==&gt; n) ↔ aeval a = n.
+
+
+
+Proof.
+
+  split.
+
+  - (* -&gt; *)
+
+    intros H.
+
+    induction H; simpl.
+
+    + (* E_ANum *)
+
+      reflexivity.
+
+    + (* E_APlus *)
+
+      rewrite IHaevalR1. rewrite IHaevalR2. reflexivity.
+
+    + (* E_AMinus *)
+
+      rewrite IHaevalR1. rewrite IHaevalR2. reflexivity.
+
+    + (* E_AMult *)
+
+      rewrite IHaevalR1. rewrite IHaevalR2. reflexivity.
+
+  - (* &lt;- *)
+
+    generalize dependent n.
+
+    induction a;
+
+       simpl; intros; subst.
+
+    + (* ANum *)
+
+      apply E_ANum.
+
+    + (* APlus *)
+
+      apply E_APlus.
+
+      × apply IHa1. reflexivity.
+
+      × apply IHa2. reflexivity.
+
+    + (* AMinus *)
+
+      apply E_AMinus.
+
+      × apply IHa1. reflexivity.
+
+      × apply IHa2. reflexivity.
+
+    + (* AMult *)
+
+      apply E_AMult.
+
+      × apply IHa1. reflexivity.
+
+      × apply IHa2. reflexivity.
+
+Qed.
+</code-context>
+<seg id="130" kind="p">Again, we can make the proof quite a bit shorter using some tacticals.</seg>
+<code-context>
+Theorem aevalR_iff_aeval' : ∀ a n,
+
+  (a ==&gt; n) ↔ aeval a = n.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  split.
+
+  - (* -&gt; *)
+
+    intros H; induction H; subst; reflexivity.
+
+  - (* &lt;- *)
+
+    generalize dependent n.
+
+    induction a; simpl; intros; subst; constructor;
+
+       try apply IHa1; try apply IHa2; reflexivity.
+
+Qed.
+</code-context>
+<seg id="133" kind="p">Write a relation <c1>bevalR</c1> in the same style as <c2>aevalR</c2>, and prove that it is equivalent to <c3>beval</c3>.</seg>
+<code-context>
+Inductive bevalR: bexp → bool → Prop :=
+
+(* FILL IN HERE *)
+
+where "e '==&gt;b' b" := (bevalR e b) : type_scope
+
+.
+
+Lemma bevalR_iff_beval : ∀ b bv,
+
+  b ==&gt;b bv ↔ beval b = bv.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End AExp.
+</code-context>
+<seg id="134" kind="h2">Computational vs. Relational Definitions</seg>
+<seg id="135" kind="p">For the definitions of evaluation for arithmetic and boolean expressions, the choice of whether to use functional or relational definitions is mainly a matter of taste: either way works fine.</seg>
+<seg id="136" kind="p">However, there are many situations where relational definitions of evaluation work much better than functional ones.</seg>
+<code-context>
+Module aevalR_division.
+</code-context>
+<seg id="137" kind="p">For example, suppose that we wanted to extend the arithmetic operations with division:</seg>
+<code-context>
+Inductive aexp : Type :=
+
+  | ANum (n : nat)
+
+  | APlus (a1 a2 : aexp)
+
+  | AMinus (a1 a2 : aexp)
+
+  | AMult (a1 a2 : aexp)
+
+  | ADiv (a1 a2 : aexp). (* &lt;--- NEW *)
+</code-context>
+<seg id="138" kind="comment">(* &lt;--- NEW *)</seg>
+<seg id="139" kind="p">Extending the definition of <c1>aeval</c1> to handle this new operation would not be straightforward (what should we return as the result of <c2>ADiv (ANum 5) (ANum 0)</c2>?). But extending <c3>aevalR</c3> is very easy.</seg>
+<code-context>
+Inductive aevalR : aexp → nat → Prop :=
+
+  | E_ANum (n : nat) :
+
+      (ANum n) ==&gt; n
+
+  | E_APlus (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (APlus a1 a2) ==&gt; (n1 + n2)
+
+  | E_AMinus (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (AMinus a1 a2) ==&gt; (n1 - n2)
+
+  | E_AMult (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (AMult a1 a2) ==&gt; (n1 × n2)
+
+  | E_ADiv (a1 a2 : aexp) (n1 n2 n3 : nat) :          (* &lt;----- NEW *)
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (n2 &gt; 0) →
+
+      (mult n2 n3 = n1) → (ADiv a1 a2) ==&gt; n3
+
+
+
+where "a '==&gt;' n" := (aevalR a n) : type_scope.
+</code-context>
+<seg id="140" kind="comment">(* &lt;----- NEW *)</seg>
+<seg id="141" kind="p">Notice that this evaluation relation corresponds to a <i>partial</i> function: There are some inputs for which it does not specify an output.</seg>
+<code-context>
+End aevalR_division.
+
+Module aevalR_extended.
+</code-context>
+<seg id="142" kind="p">Or suppose that we want to extend the arithmetic operations by a nondeterministic number generator <c1>any</c1> that, when evaluated, may yield any number.</seg>
+<seg id="143" kind="p">(Note that this is not the same as making a <i>probabilistic</i> choice among all possible numbers -- we're not specifying any particular probability distribution for the results, just saying what results are <i>possible</i>.)</seg>
+<code-context>
+Inductive aexp : Type :=
+
+  | AAny                           (* &lt;--- NEW *)
+
+  | ANum (n : nat)
+
+  | APlus (a1 a2 : aexp)
+
+  | AMinus (a1 a2 : aexp)
+
+  | AMult (a1 a2 : aexp).
+</code-context>
+<seg id="144" kind="p">Again, extending <c1>aeval</c1> would be tricky, since now evaluation is <i>not</i> a deterministic function from expressions to numbers; but extending <c2>aevalR</c2> is no problem...</seg>
+<code-context>
+Inductive aevalR : aexp → nat → Prop :=
+
+  | E_Any (n : nat) :
+
+      AAny ==&gt; n                        (* &lt;--- NEW *)
+
+  | E_ANum (n : nat) :
+
+      (ANum n) ==&gt; n
+
+  | E_APlus (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (APlus a1 a2) ==&gt; (n1 + n2)
+
+  | E_AMinus (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (AMinus a1 a2) ==&gt; (n1 - n2)
+
+  | E_AMult (a1 a2 : aexp) (n1 n2 : nat) :
+
+      (a1 ==&gt; n1) → (a2 ==&gt; n2) → (AMult a1 a2) ==&gt; (n1 × n2)
+
+
+
+where "a '==&gt;' n" := (aevalR a n) : type_scope.
+
+End aevalR_extended.
+</code-context>
+<seg id="145" kind="p">At this point you maybe wondering: Which of these styles should I use by default?</seg>
+<seg id="146" kind="p">In the examples we've just seen, relational definitions turned out to be more useful than functional ones. For situations like these, where the thing being defined is not easy to express as a function, or indeed where it is <i>not</i> a function, there is no real choice. But what about when both styles are workable?</seg>
+<seg id="147" kind="p">One point in favor of relational definitions is that they can be more elegant and easier to understand.</seg>
+<seg id="148" kind="p">Another is that Rocq automatically generates nice inversion and induction principles from <c1>Inductive</c1> definitions.</seg>
+<seg id="149" kind="p">On the other hand, functional definitions can often be more convenient:</seg>
+<seg id="150" kind="p">Functions are automatically deterministic and total; for a relational definition, we have to <i>prove</i> these properties explicitly if we need them.</seg>
+<seg id="151" kind="p">With functions we can also take advantage of Rocq's computation mechanism to simplify expressions during proofs.</seg>
+<seg id="152" kind="p">Furthermore, functions can be directly "extracted" from Gallina to executable code in OCaml or Haskell.</seg>
+<seg id="153" kind="p">Ultimately, the choice often comes down to either the specifics of a particular situation or simply a question of taste. Indeed, in large Rocq developments it is common to see a definition given in <i>both</i> functional and relational styles, plus a lemma stating that the two coincide, allowing further proofs to switch from one point of view to the other at will.</seg>
+<seg id="154" kind="h1">Expressions With Variables</seg>
+<seg id="155" kind="p">Let's return to defining Imp, where the next thing we need to do is to enrich our arithmetic and boolean expressions with variables.</seg>
+<seg id="156" kind="p">To keep things simple, we'll assume that all variables are global and that they only hold numbers.</seg>
+<seg id="157" kind="h2">States</seg>
+<seg id="158" kind="p">Since we'll want to look variables up to find out their current values, we'll use total maps from the <c1>Maps</c1> chapter.</seg>
+<seg id="159" kind="p">A <i>machine state</i> (or just <i>state</i>) represents the current values of all variables at some point in the execution of a program.</seg>
+<seg id="160" kind="p">For simplicity, we assume that the state is defined for <i>all</i> variables, even though any given program is only able to mention a finite number of them. Because each variable stores a natural number, we can represent the state as a total map from strings (variable names) to <c1>nat</c1>, and will use <c2>0</c2> as default value in the store.</seg>
+<code-context>
+Definition state := total_map nat.
+</code-context>
+<seg id="161" kind="h2">Syntax</seg>
+<seg id="162" kind="p">We can add variables to the arithmetic expressions we had before simply by including one more constructor:</seg>
+<code-context>
+Inductive aexp : Type :=
+
+  | ANum (n : nat)
+
+  | AId (x : string)              (* &lt;--- NEW *)
+
+  | APlus (a1 a2 : aexp)
+
+  | AMinus (a1 a2 : aexp)
+
+  | AMult (a1 a2 : aexp).
+</code-context>
+<seg id="163" kind="p">Defining a few variable names as notational shorthands will make examples easier to read:</seg>
+<code-context>
+Definition W : string := "W".
+
+Definition X : string := "X".
+
+Definition Y : string := "Y".
+
+Definition Z : string := "Z".
+</code-context>
+<seg id="164" kind="p">(This convention for naming program variables (<c1>X</c1>, <c2>Y</c2>, <c3>Z</c3>) clashes a bit with our earlier use of uppercase letters for types. Since we're not using polymorphism heavily in the chapters developed to Imp, this overloading should not cause confusion.)</seg>
+<seg id="165" kind="p">The definition of <c1>bexp</c1>s is unchanged (except that it now refers to the new <c2>aexp</c2>s):</seg>
+<code-context>
+Inductive bexp : Type :=
+
+  | BTrue
+
+  | BFalse
+
+  | BEq (a1 a2 : aexp)
+
+  | BNeq (a1 a2 : aexp)
+
+  | BLe (a1 a2 : aexp)
+
+  | BGt (a1 a2 : aexp)
+
+  | BNot (b : bexp)
+
+  | BAnd (b1 b2 : bexp).
+</code-context>
+</chunk>

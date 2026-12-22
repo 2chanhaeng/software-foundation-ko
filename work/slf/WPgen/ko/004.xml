@@ -1,0 +1,38 @@
+<seg id="71">하지만 위에서 진술한 추론 규칙 <c1>wp_if</c1>의 우변은 <c2>wp (trm_if (val_bool b) t1 t2) Q</c2> 꼴입니다. 이 규칙은 <c3>trm_if</c3>의 첫 번째 인자가 구문적으로 불리언 값 <c4>b</c4>일 때만 적용됩니다. 이 불일치를 해소하기 위해, 항 <c6>trm_if t0 t1 t2</c6>에 대한 <c5>wpgen</c5>의 정의는 <c8>t0 = trm_val (val_bool b)</c8>를 만족하는 불리언 값 <c7>b</c7>를 존재 양화합니다. 이렇게 하면 <c9>t0</c9>이 불리언 값이 아닐 때 <c10>wpgen (trm_if t0 t1 t2) Q</c10>는 <c11>\[False]</c11>와 동치가 됩니다. 반대로 <c12>t0</c12>이 <c13>val_bool b</c13> 꼴이라면, <c14>b</c14>에 대해 경우 분석을 하여 <c17>b</c17>의 값에 따라 <c15>wpgen t1 Q</c15>와 <c16>wpgen t2 Q</c16> 중 하나로 갈라 갈 수 있습니다.</seg>
+<seg id="72">형식적 정의는 다음과 같습니다. <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_if t0 t1 t2 ⇒ \∃ (b:bool), \[t0 = trm_val (val_bool b)] \* (if b then (wpgen t1) Q else (wpgen t2) Q) ...</c1></seg>
+<seg id="73">지금까지의 정의 요약</seg>
+<seg id="74">요약하면, 지금까지 다음과 같이 정의했습니다. <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x t) | trm_fix f x t1 ⇒ Q (val_fix f x t) | trm_seq t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen t2 Q) | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) | trm_var x ⇒ \[False] | trm_app t1 t2 ⇒ ∃ H, H \* \[triple t H Q] | trm_if t0 t1 t2 ⇒ \∃ (b:bool), \[t0 = trm_val (val_bool b)] \* (if b then (wpgen t1) Q else (wpgen t2) Q) end.</c1> 앞에서 지적했듯이, 이 정의는 재귀 호출 <c2>wpgen (subst x v t2) Q</c2> 때문에 구조적으로 재귀하지 않으므로 Rocq가 받아들이지 않습니다. 다음 단계에서는 이 문제를 해결합니다.</seg>
+<seg id="75"><c1>wpgen</c1>으로 계산하기</seg>
+<seg id="76"><c1>wpgen</c1>을 구조적으로 재귀하게 만들기 위한 아이디어는 치환을 재귀의 리프까지 미루는 것입니다. 이를 위해 수행해야 할 치환들을 기록하는 치환 문맥(<c2>E</c2>로 적습니다)을 도입합니다. 구체적으로, 함수를 <c3>wpgen E t</c3> 꼴로 바꿉니다. 여기서 <c4>E</c4>는 변수에서 값으로 가는 바인딩들의 리스트를 나타냅니다. 의도는 <c5>wpgen E t</c5>가 항 <c6>isubst E t</c6>의 최약 사전 조건을 계산하게 하는 것이며, <c6>isubst E t</c6>는 항 <c7>t</c7> 안에 E의 모든 바인딩을 치환한 결과를 나타냅니다.</seg>
+<seg id="77">문맥</seg>
+<seg id="78">문맥 <c1>E</c1>는 변수와 값을 연관 짓는 연관 리스트로 표현합니다. 모든 값은 닫혀 있다는 것, 즉 자유 변수가 없다는 것을 떠올려 봅시다.</seg>
+<seg id="79"><c1>isubst E t</c1>로 적는 "반복 치환" 연산은 문맥 <c2>E</c2>의 <i>모든</i> 바인딩을 항 <c3>t</c3>에 치환하는 것을 기술합니다.</seg>
+<seg id="80">구현은 표준적입니다. 이 함수는 항을 재귀적으로 순회하다가 변수에 도달하면 문맥 <c1>E</c1>에서 조회를 수행합니다. 이 연산은 변수 가림(shadowing)을 존중하도록 주의해야 합니다. 이를 위해 변수 <c2>x</c2>의 바인더를 지날 때는 <c4>E</c4>에 이미 있을 수 있는 <c3>x</c3>의 모든 출현을 제거합니다.</seg>
+<seg id="81"><c1>isubst</c1>의 형식적 정의에는 연관 리스트에 대한 두 보조 함수, 즉 조회와 제거가 쓰입니다. 연관 리스트에 대한 연산 <c2>lookup x E</c2>의 정의는 표준적입니다. 이 연산은 값의 옵션을 반환합니다.</seg>
+<seg id="82"><c1>rem x E</c1>로 적는 제거 연산의 정의도 표준적입니다. 이 연산은 걸러 낸 문맥을 반환합니다.</seg>
+<seg id="83">그러면 연산 <c1>isubst E t</c1>의 정의를 항 <c2>t</c2>에 대한 재귀 함수로 표현할 수 있습니다. 변수 <c4>x</c4>에 도달하면 <c3>lookup x E</c3>를 호출하고, 이름 <c6>x</c6>에 대한 바인딩을 지날 때는 <c5>rem x E</c5>를 호출합니다.</seg>
+<seg id="84">참고: 단항 치환 <c1>subst</c1>를 <c2>E</c2>의 바인딩 리스트에 대해 반복 적용하는 방식으로 치환을 정의할 수도 있습니다. 하지만 이 대안은 덜 효율적인 함수를 낳고, 증명도 더 복잡해집니다.</seg>
+<seg id="85">이제 다시 쓴 <c1>wpgen E t</c1>의 정의를 경우별로 제시합니다. 이 정의들 전체에 걸쳐, <c2>wpgen E t</c2>는 <c3>isubst E t</c3>의 최약 사전 조건으로 해석된다는 점을 기억하세요.</seg>
+<seg id="86">let 바인딩의 경우</seg>
+<seg id="87">함수 <c1>wpgen</c1>은 let 바인딩을 지날 때 치환을 즉시 수행하는 대신 현재 문맥을 확장하기만 합니다. 구체적으로, <c2>wpgen E (trm_let x t1 t2)</c2>를 호출하면 <c3>wpgen ((x,v)::E) t2</c3>가 재귀 호출됩니다. 해당 정의는 다음과 같습니다. <br/> <c4>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_let x t1 t2 ⇒ fun Q ⇒ (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2) ... ) end.</c4></seg>
+<seg id="88">변수의 경우</seg>
+<seg id="89"><c1>wpgen</c1>은 변수에 도달하면 문맥 <c3>E</c3> 안에서 변수 <c2>x</c2>에 대한 바인딩을 찾습니다. 구체적으로, <c4>wpgen E (trm_var x)</c4>를 평가하면 <c5>lookup x E</c5>가 호출됩니다. 문맥 <c6>E</c6>가 변수 <c7>x</c7>를 어떤 값 <c8>v</c8>에 바인딩하고 있다면, 연산 <c9>lookup x E</c9>는 <c10>Some v</c10>를 반환합니다. 이 경우 <c11>wpgen</c11>은 값 <c12>v</c12>의 최약 사전 조건, 즉 <c13>Q v</c13>를 반환합니다. 그렇지 않고 <c14>E</c14>가 <c15>x</c15>를 바인딩하고 있지 않다면, 조회 연산은 <c16>None</c16>을 반환합니다. 이 경우 <c17>wpgen</c17>은 막힌 프로그램의 최약 사전 조건인 <c18>\[False]</c18>를 반환합니다. <br/> <c19>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_var x ⇒ fun Q ⇒ match lookup x E with | Some v ⇒ Q v | None ⇒ \[False] end ... ) end.</c19></seg>
+<seg id="90">적용의 경우</seg>
+<seg id="91">치환 문맥이 없던 <c1>wpgen</c1>의 정의를 떠올려 봅시다. <br/> <c2>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with .. | trm_app t1 t2 ⇒ fun Q ⇒ ∃ H, H \* \[triple t H Q]</c2></seg>
+<seg id="92">문맥을 사용하는 정의에서는 <c2>triple t H Q</c2>에 나오는 항 <c1>t</c1>를 <c3>isubst E t</c3>로 바꿔야 합니다. <br/> <c4>Fixpoint wpgen (t:trm) : formula := mkstruct (match t with ... | trm_app v1 v2 ⇒ fun Q ⇒ ∃ H, H \* \[triple (isubst E t) H Q] ..</c4></seg>
+<seg id="93">함수 정의의 경우</seg>
+<seg id="94"><c1>t</c1>가 함수 정의, 예를 들어 <c2>trm_fun x t1</c2>라고 합시다. 여기서도 식 <c3>wpgen E t</c3>는 <c4>isubst E t</c4>의 최약 사전 조건으로 해석됩니다.</seg>
+<seg id="95"><c2>t</c2>가 <c3>trm_fun x t1</c3>인 경우에 <c1>isubst</c1>의 정의를 펼치면 <c4>trm_fun x (isubst (rem x E) t1)</c4>을 얻습니다.</seg>
+<seg id="96">이에 대응하는 값은 <c1>trm_val x (isubst (rem x E) t1)</c1>입니다. 이 값의 최약 사전 조건은 <c2>fun Q ⇒ Q (val_fun x (isubst (rem x E) t1))</c2>입니다.</seg>
+<seg id="97">따라서 <c1>wpgen E t</c1>는 함수(와 재귀 함수)를 다음과 같이 처리합니다.</seg>
+<seg id="98"><c1>wpgen</c1>: 드디어 실행 가능한 함수</seg>
+<seg id="99">드디어 Rocq에서 타입 검사를 통과하고, 분리 논리에서 최약 사전 조건을 실제로 계산하는 데 쓸 수 있는 <c1>wpgen</c1>의 정의에 도달했습니다.</seg>
+<seg id="100">다음 장에서는 <c1>wpgen</c1>의 건전성을 증명합니다. 지금은 건전성 정리를 진술만 하고, 이를 구체적인 프로그램 검증에 어떻게 활용할 수 있는지 설명하겠습니다.</seg>
+<seg id="101">위의 함축은 특히 <c2>H ==&gt; wpgen t Q</c2>를 증명함으로써 <c1>triple t H Q</c1>를 유도할 수 있음을 단언합니다. 이 건전성 정리를 함수에 대한 삼중쌍을 증명할 수 있게 해 주는 규칙 <c3>triple_app_fun</c3>과 결합한 따름정리가 유용합니다.</seg>
+<seg id="102"><c2>Rules</c2> 장의 <c1>triple_app_fun</c1>을 떠올려 봅시다.</seg>
+<seg id="103">위 규칙을 <c1>wpgen</c1>에 대한 규칙으로 다시 쓰려면 세 단계를 거칩니다.</seg>
+<seg id="104">첫째, 전제 <c1>triple (subst x v2 t1) H Q</c1>를 <c2>wp</c2>를 사용해 다시 씁니다. 그러면 <c3>H ==&gt; wp (subst x v2 t1) Q</c3>가 됩니다.</seg>
+<seg id="105">둘째, 항 <c1>subst x v2 t1</c1>이 <c2>isubst ((x,v2)::nil) t1</c2>과 같다는 것을 관찰합니다. (이 등식은 다음 장에서 증명하는 보조정리 <c3>subst_eq_isubst_one</c3>이 담고 있습니다.) 따라서 힙 술어 <c4>wp (subst x v2 t1) Q</c4>는 <c5>wp (isubst ((x,v2)::nil) t1)</c5>과 동치입니다.</seg>
+<seg id="106">셋째, <c1>wpgen_sound</c1>에 따르면 <c3>wpgen ((x,v2)::nil) t1</c3>은 <c2>wp (isubst ((x,v2)::nil) t1)</c2>을 함축합니다. 따라서 전제로 전자 대신 후자를 사용할 수 있습니다. 이렇게 해서 택틱 <c4>xwp</c4> 구현의 핵심인 다음 보조정리를 얻습니다.</seg>
+<seg id="107">구체적인 프로그램에 대해 <c1>wpgen</c1> 실행하기</seg>
+<seg id="108"><c1>triple_app_fun_from_wpgen</c1>을 활용해 실제 프로그램에 대해 <c2>wpgen</c2>이 계산되는 모습을 보여 봅시다. (Rules 장에서 정의한) 함수 <c3>incr</c3>와 아래의 명세를 떠올려 봅시다.</seg>

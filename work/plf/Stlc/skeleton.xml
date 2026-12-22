@@ -1,0 +1,635 @@
+<main>
+
+<h1 class="libtitle">Stlc<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p><p><sfseg n="5"></sfseg></p><p><sfseg n="6"></sfseg></p><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".<br />
+<span class="k">From</span> Stdlib Require Import Strings.String.<br />
+<span class="k">From</span> PLF Require Import Maps.<br />
+<span class="k">From</span> PLF Require Import Smallstep.<br />
+Set Default Goal Selector "!".<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab215"><sfseg n="8"></sfseg></h1><p><sfseg n="9"></sfseg></p><p><sfseg n="10"></sfseg></p><ul class="doclist">
+<li><sfseg n="11"></sfseg></li>
+<li><sfseg n="12"></sfseg></li>
+<li><sfseg n="13"></sfseg></li>
+</ul><p><sfseg n="14"></sfseg></p><p><sfseg n="15"></sfseg></p><p><sfseg n="16"></sfseg></p><ul class="doclist">
+<li><p><span class="inlinecode">\x:Bool,</span> <span class="inlinecode">x</span></p><p><sfseg n="17"></sfseg></p></li>
+<li><p><span class="inlinecode">(\x:Bool,</span> <span class="inlinecode">x)</span> <span class="inlinecode">true</span></p><p><sfseg n="18"></sfseg></p></li>
+<li><p><span class="inlinecode">\x:Bool,</span> <span class="inlinecode">if</span> <span class="inlinecode">x</span> <span class="inlinecode">then</span> <span class="inlinecode">false</span> <span class="inlinecode">else</span> <span class="inlinecode">true</span></p><p><sfseg n="19"></sfseg></p></li>
+<li><p><span class="inlinecode">\x:Bool,</span> <span class="inlinecode">true</span></p><p><sfseg n="20"></sfseg></p></li>
+</ul><ul class="doclist">
+<li><p><span class="inlinecode">\x:Bool,</span> <span class="inlinecode">\y:Bool,</span> <span class="inlinecode">x</span></p><p><sfseg n="21"></sfseg></p></li>
+</ul><p><sfseg n="22"></sfseg></p><ul class="doclist">
+<li><p><span class="inlinecode">(\x:Bool,</span> <span class="inlinecode">\y:Bool,</span> <span class="inlinecode">x)</span> <span class="inlinecode">false</span> <span class="inlinecode">true</span></p><p><sfseg n="23"></sfseg></p></li>
+</ul><p><sfseg n="24"></sfseg></p><ul class="doclist">
+<li><p><span class="inlinecode">\f:Bool→Bool,</span> <span class="inlinecode">f</span> <span class="inlinecode">(f</span> <span class="inlinecode">true)</span></p><p><sfseg n="25"></sfseg></p></li>
+<li><p><span class="inlinecode">(\f:Bool→Bool,</span> <span class="inlinecode">f</span> <span class="inlinecode">(f</span> <span class="inlinecode">true))</span> <span class="inlinecode">(\x:Bool,</span> <span class="inlinecode">false)</span></p><p><sfseg n="26"></sfseg></p></li>
+</ul><p><sfseg n="27"></sfseg></p><p><sfseg n="28"></sfseg></p><p><sfseg n="29"></sfseg></p><p><sfseg n="30"></sfseg></p><ul class="doclist">
+<li><sfseg n="31"></sfseg></li>
+<li><sfseg n="32"></sfseg></li>
+<li><sfseg n="33"></sfseg></li>
+<li><sfseg n="34"></sfseg></li>
+<li><sfseg n="35"></sfseg></li>
+<li><sfseg n="36"></sfseg></li>
+</ul></div>
+
+<div class="doc"><h1 class="section" id="lab216"><sfseg n="37"></sfseg></h1><p><sfseg n="38"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> STLC.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab217"><sfseg n="39"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">ty</span> : Type :=<br />
+  | <span class="c">Ty_Bool</span>  : <span class="t">ty</span><br />
+  | <span class="c">Ty_Arrow</span> : <span class="t">ty</span> → <span class="t">ty</span> → <span class="t">ty</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab218"><sfseg n="40"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">tm</span> : Type :=<br />
+  | <span class="c">tm_var</span>   : <span class="t">string</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_app</span>   : <span class="t">tm</span> → <span class="t">tm</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_abs</span>   : <span class="t">string</span> → <span class="t">ty</span> → <span class="t">tm</span> → <span class="t">tm</span><br />
+  | <span class="c">tm_true</span>  : <span class="t">tm</span><br />
+  | <span class="c">tm_false</span> : <span class="t">tm</span><br />
+  | <span class="c">tm_if</span>    : <span class="t">tm</span> → <span class="t">tm</span> → <span class="t">tm</span> → <span class="t">tm</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="41"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Declare Scope</span> stlc_scope.<br />
+<span class="k">Delimit</span> Scope stlc_scope with stlc.<br />
+<span class="k">Open</span> Scope stlc_scope.<br /><hr class="doublespaceincode" />
+Declare Custom Entry stlc_ty.<br />
+Declare Custom Entry stlc_tm.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "x" := x (in custom stlc_ty at level 0, x global) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "&lt;<span style="letter-spacing:-.4em;">{</span>{ x <span style="letter-spacing:-.4em;">}</span>}&gt;" := x (x custom stlc_ty).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "( t )" := t (in custom stlc_ty at level 0, t custom stlc_ty) : stlc_scope.<br />
+<span class="k">Notation</span> "S <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> T" := (<span class="c">Ty_Arrow</span> S T) (in custom stlc_ty at level 99, right associativity) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "$( t )" := t (in custom stlc_ty at level 0, t constr) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "'Bool'" := <span class="c">Ty_Bool</span> (in custom stlc_ty at level 0) : stlc_scope.<br />
+<span class="k">Notation</span> "'if' x 'then' y 'else' z" :=<br />
+  (<span class="c">tm_if</span> x y z) (in custom stlc_tm at level 200,<br />
+                    x custom stlc_tm,<br />
+                    y custom stlc_tm,<br />
+                    z custom stlc_tm at level 200,<br />
+                    left associativity).<br />
+<span class="k">Notation</span> "'true'"  := <span class="c">true</span> (at level 1).<br />
+<span class="k">Notation</span> "'true'"  := <span class="c">tm_true</span> (in custom stlc_tm at level 0).<br />
+<span class="k">Notation</span> "'false'"  := <span class="c">false</span> (at level 1).<br />
+<span class="k">Notation</span> "'false'"  := <span class="c">tm_false</span> (in custom stlc_tm at level 0).<br />
+</div>
+
+<div class="doc"><p><sfseg n="42"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Check</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool → Bool <span style="letter-spacing:-.4em;">}</span>}&gt;.<br />
+<span class="k">Check</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ (Bool → Bool) → Bool <span style="letter-spacing:-.4em;">}</span>}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "$( x )" := x (in custom stlc_tm at level 0, x constr, only parsing) : stlc_scope.<br />
+<span class="k">Notation</span> "x" := x (in custom stlc_tm at level 0, x constr at level 0) : stlc_scope.<br />
+<span class="k">Notation</span> "&lt;{ e }&gt;" := e (e custom stlc_tm at level 200) : stlc_scope.<br />
+<span class="k">Notation</span> "( x )" := x (in custom stlc_tm at level 0, x custom stlc_tm) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "x y" := (<span class="c">tm_app</span> x y) (in custom stlc_tm at level 10, left associativity) : stlc_scope.<br />
+<span class="k">Notation</span> "\ x : t , y" :=<br />
+  (<span class="c">tm_abs</span> x t y) (in custom stlc_tm at level 200, x global,<br />
+                     t custom stlc_ty,<br />
+                     y custom stlc_tm at level 200,<br />
+                     left associativity).<br />
+<span class="k">Coercion</span> <span class="c">tm_var</span> <span class="c">:</span> <span class="c">string</span> <span class="c">&gt;<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span></span> <span class="c">tm</span>.<br />
+<span class="k">Arguments</span> <span class="c">tm_var</span> _%_string.<br /><hr class="doublespaceincode" />
+</div>
+
+<div class="doc"><p><sfseg n="43"></sfseg></p><p><sfseg n="44"></sfseg></p><p><sfseg n="45"></sfseg></p><p><sfseg n="46"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> <span class="d">idB</span> :=<br />
+  &lt;{ \x:Bool, <span class="d">x</span> }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">idBB</span> :=<br />
+  &lt;{ \x:Bool→Bool, <span class="d">x</span> }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">idBBBB</span> :=<br />
+  &lt;{ \x: (Bool→Bool)→(Bool→Bool), <span class="d">x</span>}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">k</span> := &lt;{ \x:Bool, \y:Bool, <span class="d">x</span> }&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">notB</span> := &lt;{ \x:Bool, if <span class="d">x</span> then false else true }&gt;.<br />
+</div>
+
+<div class="doc"><p><sfseg n="47"></sfseg></p><p><sfseg n="48"></sfseg></p></div>
+
+<div class="doc"><h1 class="section" id="lab219"><sfseg n="49"></sfseg></h1><p><sfseg n="50"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab220"><sfseg n="51"></sfseg></h2><p><sfseg n="52"></sfseg></p><p><sfseg n="53"></sfseg></p><p><sfseg n="54"></sfseg></p><p><sfseg n="55"></sfseg></p><ul class="doclist">
+<li><sfseg n="56"></sfseg></li>
+<li><sfseg n="57"></sfseg></li>
+</ul><p><sfseg n="58"></sfseg></p><p><sfseg n="59"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">value</span> : <span class="t">tm</span> → Prop :=<br />
+  | <span class="c">v_abs</span> : ∀ x T<sub>2</sub> t<sub>1</sub>,<br />
+      <span class="t">value</span> &lt;{\x:T<sub>2</sub>, <span class="v">t<sub>1</sub></span>}&gt;<br />
+  | <span class="c">v_true</span> :<br />
+      <span class="t">value</span> &lt;{true}&gt;<br />
+  | <span class="c">v_false</span> :<br />
+      <span class="t">value</span> &lt;{false}&gt;.<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">value</span> : core.<br />
+</div>
+
+<div class="doc"><p><sfseg n="60"></sfseg></p><p><sfseg n="61"></sfseg></p><p><sfseg n="62"></sfseg></p><p><sfseg n="63"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab221"><sfseg n="64"></sfseg></h2><p><sfseg n="65"></sfseg></p><p><sfseg n="66"></sfseg></p><p><sfseg n="67"></sfseg></p><ul class="doclist">
+<li><sfseg n="68"></sfseg></li>
+<li><sfseg n="69"></sfseg></li>
+<li><sfseg n="70"></sfseg></li>
+<li><sfseg n="71"></sfseg></li>
+<li><sfseg n="72"></sfseg></li>
+<li><sfseg n="73"></sfseg></li>
+<li><sfseg n="74"></sfseg></li>
+<li><sfseg n="75"></sfseg></li>
+<li><sfseg n="76"></sfseg></li>
+</ul><p><sfseg n="77"></sfseg></p><p><sfseg n="78"></sfseg></p><p><sfseg n="79"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Reserved Notation</span> "'[' x ':=' s ']' t" (in custom stlc_tm at level 5, x global, s custom stlc_tm,<br />
+      t custom stlc_tm at next level, right associativity).<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">subst</span> (x : <span class="t">string</span>) (s : <span class="t">tm</span>) (t : <span class="t">tm</span>) : <span class="t">tm</span> :=<br />
+  match <span class="v">t</span> with<br />
+  | <span class="c">tm_var</span> y ⇒<br />
+      if <span class="d">String.eqb</span> <span class="v">x</span> y then <span class="v">s</span> else <span class="v">t</span><br />
+  | &lt;{\y:T, t<sub>1</sub>}&gt; ⇒<br />
+      if <span class="d">String.eqb</span> <span class="v">x</span> y then t else &lt;{\y:T, [x:=<span class="v">s</span>] t<sub>1</sub>}&gt;<br />
+  | &lt;{t<sub>1</sub> t<sub>2</sub>}&gt; ⇒<br />
+      &lt;{[x:=<span class="v">s</span>] t<sub>1</sub> [x:=<span class="v">s</span>] t<sub>2</sub>}&gt;<br />
+  | &lt;{true}&gt; ⇒<br />
+      &lt;{true}&gt;<br />
+  | &lt;{false}&gt; ⇒<br />
+      &lt;{false}&gt;<br />
+  | &lt;{if t<sub>1</sub> then t<sub>2</sub> else t<sub>3</sub>}&gt; ⇒<br />
+      &lt;{if [x:=<span class="v">s</span>] t<sub>1</sub> then [x:=<span class="v">s</span>] t<sub>2</sub> else [x:=<span class="v">s</span>] t<sub>3</sub>}&gt;<br />
+  end<br />
+<br />
+<span class="k">where</span> "'[' x ':=' s ']' t" := (<span class="d">subst</span> x s t) (in custom stlc_tm).<br />
+</div>
+
+<div class="doc"><p><sfseg n="80"></sfseg></p><p><sfseg n="81"></sfseg></p><p><sfseg n="82"></sfseg></p><p><sfseg n="83"></sfseg></p><p><sfseg n="84"></sfseg></p><h4 class="section" id="lab222"><sfseg n="85"></sfseg></h4><p><sfseg n="86"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">substi</span> (s : <span class="t">tm</span>) (x : <span class="t">string</span>) : <span class="t">tm</span> → <span class="t">tm</span> → Prop :=<br />
+  | <span class="c">s_var1</span> :<br />
+      <span class="t">substi</span> <span class="v">s</span> <span class="v">x</span> (<span class="c">tm_var</span> <span class="v">x</span>) <span class="v">s</span><br />
+  <span class="comment"><sfseg n="87"></sfseg></span><br />
+.<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">substi</span> : core.<br /><hr class="doublespaceincode" />
+<span class="k">Theorem</span> <span class="d">substi_correct</span> : ∀ s x t t',<br />
+  &lt;{ [x:=<span class="v">s</span>]<span class="v">t</span> }&gt; = <span class="v">t'</span> ↔ <span class="t">substi</span> <span class="v">s</span> <span class="v">x</span> <span class="v">t</span> <span class="v">t'</span>.<br />
+Proof.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<div class="doc"><h2 class="section" id="lab223"><sfseg n="88"></sfseg></h2><p><sfseg n="89"></sfseg></p><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">value v</td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_AppAbs)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">(\x:T,t) v <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> [x:=v]t</td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">t<sub>1</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>1</sub>'</td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_App1)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">t<sub>1</sub> t<sub>2</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>1</sub>' t<sub>2</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">value v<sub>1</sub></td>
+  <td></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">t<sub>2</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>2</sub>'</td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_App2)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">v<sub>1</sub> t<sub>2</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> v<sub>1</sub> t<sub>2</sub>'</td>
+  <td></td>
+</tr>
+</table></div><p><sfseg n="90"></sfseg></p><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">  </td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_IfTrue)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">(if true then t<sub>1</sub> else t<sub>2</sub>) <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>1</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">  </td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_IfFalse)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">(if false then t<sub>1</sub> else t<sub>2</sub>) <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>2</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">t<sub>1</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> t<sub>1</sub>'</td>
+  <td class="infrulenamecol" rowspan="3">
+    (ST_If)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">(if t<sub>1</sub> then t<sub>2</sub> else t<sub>3</sub>) <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> (if t<sub>1</sub>' then t<sub>2</sub> else t<sub>3</sub>)</td>
+  <td></td>
+</tr>
+</table></div><p><sfseg n="91"></sfseg></p><ul class="doclist">
+<li><sfseg n="92"></sfseg></li>
+<li><sfseg n="93"></sfseg></li>
+<li><sfseg n="94"></sfseg></li>
+</ul><p><sfseg n="95"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Reserved Notation</span> "t '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>' t'" (at level 40).<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">step</span> : <span class="t">tm</span> → <span class="t">tm</span> → Prop :=<br />
+  | <span class="c">ST_AppAbs</span> : ∀ x T t v,<br />
+         <span class="t">value</span> <span class="v">v</span> →<br />
+         &lt;{(\x:T, <span class="v">t</span>) <span class="v">v</span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{ [x:=<span class="v">v</span>]<span class="v">t</span> }&gt;<br />
+  | <span class="c">ST_App1</span> : ∀ t<sub>1</sub> t<sub>1</sub>' t<sub>2</sub>,<br />
+         <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub>'</span> →<br />
+         &lt;{<span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{<span class="v">t<sub>1</sub>'</span> <span class="v">t<sub>2</sub></span>}&gt;<br />
+  | <span class="c">ST_App2</span> : ∀ v<sub>1</sub> t<sub>2</sub> t<sub>2</sub>',<br />
+         <span class="t">value</span> <span class="v">v<sub>1</sub></span> →<br />
+         <span class="v">t<sub>2</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>2</sub>'</span> →<br />
+         &lt;{<span class="v">v<sub>1</sub></span> <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{<span class="v">v<sub>1</sub></span>  <span class="v">t<sub>2</sub>'</span>}&gt;<br />
+  | <span class="c">ST_IfTrue</span> : ∀ t<sub>1</sub> t<sub>2</sub>,<br />
+      &lt;{if true then <span class="v">t<sub>1</sub></span> else <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub></span><br />
+  | <span class="c">ST_IfFalse</span> : ∀ t<sub>1</sub> t<sub>2</sub>,<br />
+      &lt;{if false then <span class="v">t<sub>1</sub></span> else <span class="v">t<sub>2</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>2</sub></span><br />
+  | <span class="c">ST_If</span> : ∀ t<sub>1</sub> t<sub>1</sub>' t<sub>2</sub> t<sub>3</sub>,<br />
+      <span class="v">t<sub>1</sub></span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t<sub>1</sub>'</span> →<br />
+      &lt;{if <span class="v">t<sub>1</sub></span> then <span class="v">t<sub>2</sub></span> else <span class="v">t<sub>3</sub></span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> &lt;{if <span class="v">t<sub>1</sub>'</span> then <span class="v">t<sub>2</sub></span> else <span class="v">t<sub>3</sub></span>}&gt;<br />
+<br />
+<span class="k">where</span> "t '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>' t'" := (<span class="t">step</span> t t').<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">step</span> : core.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> <span class="d">multistep</span> := (<span class="t">multi</span> <span class="t">step</span>).<br />
+<span class="k">Notation</span> "t<sub>1</sub> '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span>' t<sub>2</sub>" := (<span class="d">multistep</span> t<sub>1</sub> t<sub>2</sub>) (at level 40).<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab224"><sfseg n="96"></sfseg></h2><p><sfseg n="97"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example1</span> :<br />
+  &lt;{<span class="d">idBB</span> <span class="d">idB</span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof.<br />
+  eapply <span class="c">multi_step</span>.<br />
+  - apply <span class="c">ST_AppAbs</span>.<br />
+    apply <span class="c">v_abs</span>.<br />
+  - simpl.<br />
+    apply <span class="c">multi_refl</span>. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="98"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example2</span> :<br />
+  &lt;{<span class="d">idBB</span> (<span class="d">idBB</span> <span class="d">idB</span>)}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof.<br />
+  eapply <span class="c">multi_step</span>.<br />
+  - apply <span class="c">ST_App2</span>.<br />
+    + auto.<br />
+    + apply <span class="c">ST_AppAbs</span>. auto.<br />
+  - eapply <span class="c">multi_step</span>.<br />
+    + apply <span class="c">ST_AppAbs</span>. simpl. auto.<br />
+    + simpl. apply <span class="c">multi_refl</span>. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="99"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example3</span> :<br />
+  &lt;{<span class="d">idBB</span> <span class="d">notB</span> true}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> &lt;{false}&gt;.<br />
+Proof.<br />
+  eapply <span class="c">multi_step</span>.<br />
+  - apply <span class="c">ST_App1</span>. apply <span class="c">ST_AppAbs</span>. auto.<br />
+  - simpl. eapply <span class="c">multi_step</span>.<br />
+    + apply <span class="c">ST_AppAbs</span>. auto.<br />
+    + simpl. eapply <span class="c">multi_step</span>.<br />
+      × apply <span class="c">ST_IfTrue</span>.<br />
+      × apply <span class="c">multi_refl</span>. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="100"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example4</span> :<br />
+  &lt;{<span class="d">idBB</span> (<span class="d">notB</span> true)}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> &lt;{false}&gt;.<br />
+Proof.<br />
+  eapply <span class="c">multi_step</span>.<br />
+  - apply <span class="c">ST_App2</span>; auto.<br />
+  - eapply <span class="c">multi_step</span>.<br />
+    + apply <span class="c">ST_App2</span>; auto.<br />
+      apply <span class="c">ST_IfTrue</span>.<br />
+    + eapply <span class="c">multi_step</span>.<br />
+      × apply <span class="c">ST_AppAbs</span>. auto.<br />
+      × simpl. apply <span class="c">multi_refl</span>. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="101"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example1'</span> :<br />
+  &lt;{<span class="d">idBB</span> <span class="d">idB</span>}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof. normalize. Qed.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">step_example2'</span> :<br />
+  &lt;{<span class="d">idBB</span> (<span class="d">idBB</span> <span class="d">idB</span>)}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof. normalize. Qed.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">step_example3'</span> :<br />
+  &lt;{<span class="d">idBB</span> <span class="d">notB</span> true}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> &lt;{false}&gt;.<br />
+Proof. normalize. Qed.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">step_example4'</span> :<br />
+  &lt;{<span class="d">idBB</span> (<span class="d">notB</span> true)}&gt; <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> &lt;{false}&gt;.<br />
+Proof. normalize. Qed.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab225"><sfseg n="102"></sfseg></h4><p><sfseg n="103"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">step_example5</span> :<br />
+       &lt;{<span class="d">idBBBB</span> <span class="d">idBB</span> <span class="d">idB</span>}&gt;<br />
+  <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> Admitted.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">step_example5_with_normalize</span> :<br />
+       &lt;{<span class="d">idBBBB</span> <span class="d">idBB</span> <span class="d">idB</span>}&gt;<br />
+  <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span><span style="letter-spacing:-.2em;">&gt;</span><span style="vertical-align:15%;">*</span></span></span> <span class="d">idB</span>.<br />
+Proof.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+
+<div class="doc"><h1 class="section" id="lab226"><sfseg n="104"></sfseg></h1><p><sfseg n="105"></sfseg></p><p><sfseg n="106"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab227"><sfseg n="107"></sfseg></h2><p><sfseg n="108"></sfseg></p><p><sfseg n="109"></sfseg></p><p><sfseg n="110"></sfseg></p><p><sfseg n="111"></sfseg></p><p><sfseg n="112"></sfseg></p><p><sfseg n="113"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">context</span> := <span class="d">partial_map</span> <span class="t">ty</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab228"><sfseg n="114"></sfseg></h2><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">Gamma x = T<sub>1</sub></td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_Var)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> x ∈ T<sub>1</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">x <span class="nowrap"><span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span></span> T<sub>2</sub> ; Gamma <span class="nowrap">|--</span> t<sub>1</sub> ∈ T<sub>1</sub></td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_Abs)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> \x:T<sub>2</sub>,t<sub>1</sub> ∈ T<sub>2</sub><span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>T<sub>1</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> t<sub>1</sub> ∈ T<sub>2</sub><span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>T<sub>1</sub></td>
+  <td></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> t<sub>2</sub> ∈ T<sub>2</sub></td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_App)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> t<sub>1</sub> t<sub>2</sub> ∈ T<sub>1</sub></td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">  </td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_True)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> true ∈ Bool</td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">  </td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_False)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> false ∈ Bool</td>
+  <td></td>
+</tr>
+</table></div><div class="center"><table class="infrule">
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> t<sub>1</sub> ∈ Bool    Gamma <span class="nowrap">|--</span> t<sub>2</sub> ∈ T    Gamma <span class="nowrap">|--</span> t<sub>3</sub> ∈ T</td>
+  <td class="infrulenamecol" rowspan="3">
+    (T_If)  
+  </td></tr>
+<tr class="infrulemiddle">
+  <td class="infrule"><hr /></td>
+</tr>
+<tr class="infruleassumption">
+  <td class="infrule">Gamma <span class="nowrap">|--</span> if t<sub>1</sub> then t<sub>2</sub> else t<sub>3</sub> ∈ T</td>
+  <td></td>
+</tr>
+</table></div><p><sfseg n="115"></sfseg></p><p><sfseg n="116"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> "x '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span>' v ';' m " := (<span class="d">update</span> m x v)<br />
+  (in custom stlc_tm at level 0, x constr at level 0, v  custom stlc_ty, right associativity) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "x '<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span>' v " := (<span class="d">update</span> <span class="d">empty</span> x v)<br />
+  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "'empty'" := <span class="d">empty</span> (in custom stlc_tm) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Reserved Notation</span> "&lt;{ Gamma '<span class="nowrap">|--</span>' t '∈' T }&gt;"<br />
+            (at level 0, Gamma custom stlc_tm at level 200, t custom stlc_tm, T custom stlc_ty).<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">has_type</span> : <span class="d">context</span> → <span class="t">tm</span> → <span class="t">ty</span> → Prop :=<br />
+  | <span class="c">T_Var</span> : ∀ Gamma x T<sub>1</sub>,<br />
+      <span class="v">Gamma</span> <span class="v">x</span> = <span class="c">Some</span> <span class="v">T<sub>1</sub></span> →<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">x</span> \in T<sub>1</sub> }&gt;<br />
+  | <span class="c">T_Abs</span> : ∀ Gamma x T<sub>1</sub> T<sub>2</sub> t<sub>1</sub>,<br />
+      &lt;{ <span class="v">x</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> <span class="v">T<sub>2</sub></span> ; <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> \in T<sub>1</sub> }&gt; →<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> \x:T<sub>2</sub>, <span class="v">t<sub>1</sub></span> \in T<sub>2</sub> → T<sub>1</sub> }&gt;<br />
+  | <span class="c">T_App</span> : ∀ T<sub>1</sub> T<sub>2</sub> Gamma t<sub>1</sub> t<sub>2</sub>,<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> \in T<sub>2</sub> → T<sub>1</sub> }&gt; →<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>2</sub></span> \in T<sub>2</sub> }&gt; →<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> <span class="v">t<sub>2</sub></span> \in T<sub>1</sub> }&gt;<br />
+  | <span class="c">T_True</span> : ∀ Gamma,<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> true \in Bool }&gt;<br />
+  | <span class="c">T_False</span> : ∀ Gamma,<br />
+      &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> false \in Bool }&gt;<br />
+  | <span class="c">T_If</span> : ∀ t<sub>1</sub> t<sub>2</sub> t<sub>3</sub> T<sub>1</sub> Gamma,<br />
+       &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>1</sub></span> \in Bool }&gt; →<br />
+       &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>2</sub></span> \in T<sub>1</sub> }&gt; →<br />
+       &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> <span class="v">t<sub>3</sub></span> \in T<sub>1</sub> }&gt; →<br />
+       &lt;{ <span class="v">Gamma</span> <span class="nowrap">|--</span> if <span class="v">t<sub>1</sub></span> then <span class="v">t<sub>2</sub></span> else <span class="v">t<sub>3</sub></span> \in T<sub>1</sub> }&gt;<br />
+<br />
+<span class="k">where</span> "&lt;{ Gamma '<span class="nowrap">|--</span>' t '∈' T }&gt;" := (<span class="t">has_type</span> Gamma t T) : stlc_scope.<br /><hr class="doublespaceincode" />
+<span class="k">Hint Constructors</span> <span class="t">has_type</span> : core.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab229"><sfseg n="117"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">typing_example_1</span> :<br />
+  &lt;{ empty <span class="nowrap">|--</span> \x:Bool, <span class="d">x</span> \in Bool → Bool }&gt;.<br />
+Proof. eauto. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="118"></sfseg></p><p><sfseg n="119"></sfseg></p></div>
+<div class="code">
+<span class="k">Example</span> <span class="d">typing_example_1'</span> :<br />
+  &lt;{ empty <span class="nowrap">|--</span> \x:Bool, <span class="d">x</span> \in Bool → Bool }&gt;.<br />
+Proof. auto. Qed.<br />
+</div>
+
+<div class="doc"><p><sfseg n="120"></sfseg></p></div>
+<div class="code">
+
+<div class="proofscript">
+
+<br />
+<span class="k">Example</span> <span class="d">typing_example_2</span> :<br />
+  &lt;{ empty <span class="nowrap">|--</span><br />
+    \x:Bool,<br />
+       \y:Bool→Bool,<br />
+          (<span class="d">y</span> (<span class="d">y</span> <span class="d">x</span>)) \in<br />
+    Bool → (Bool → Bool) → Bool }&gt;.<br />
+Proof. eauto 20. Qed.<br />
+</div>
+</div>
+
+<div class="doc"><h4 class="section" id="lab230"><sfseg n="121"></sfseg></h4><p><sfseg n="122"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">typing_example_2_full</span> :<br />
+ &lt;{ empty <span class="nowrap">|--</span><br />
+    \x:Bool,<br />
+       \y:Bool→Bool,<br />
+          (<span class="d">y</span> (<span class="d">y</span> <span class="d">x</span>)) \in<br />
+    Bool → (Bool → Bool) → Bool }&gt;.<br />
+Proof.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab231"><sfseg n="123"></sfseg></h4><p><sfseg n="124"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">typing_example_3</span> :<br />
+  ∃ T,<br />
+   &lt;{ empty <span class="nowrap">|--</span><br />
+      \x:Bool→Bool,<br />
+         \y:Bool→Bool,<br />
+            \z:Bool,<br />
+               (<span class="d">y</span> (<span class="d">x</span> <span class="d">z</span>)) \in<br />
+      T }&gt;.<br />
+Proof.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="125"></sfseg></p></div>
+<div class="code">
+
+<div class="proofscript">
+
+<br />
+<span class="k">Example</span> <span class="d">typing_nonexample_1</span> :<br />
+  ¬ ∃ T,<br />
+    &lt;{  empty <span class="nowrap">|--</span><br />
+        \x:Bool,<br />
+            \y:Bool,<br />
+               (<span class="d">x</span> <span class="d">y</span>) \in<br />
+        T }&gt;.<br />
+Proof.<br />
+  intros Hc. destruct Hc as [T Hc].<br />
+  <span class="comment"><sfseg n="126"></sfseg></span><br />
+  inversion Hc; subst; clear Hc.<br />
+  inversion H<sub>4</sub>; subst; clear H<sub>4</sub>.<br />
+  inversion H<sub>5</sub>; subst; clear H<sub>5</sub> H<sub>4</sub>.<br />
+  inversion H<sub>2</sub>; subst; clear H<sub>2</sub>.<br />
+  discriminate H<sub>1</sub>.<br />
+Qed.<br />
+</div>
+</div>
+
+<div class="doc"><h4 class="section" id="lab232"><sfseg n="127"></sfseg></h4><p><sfseg n="128"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">typing_nonexample_3</span> :<br />
+  ¬ (∃ S T,<br />
+      &lt;{ empty <span class="nowrap">|--</span><br />
+          \x:S, <span class="d">x</span> <span class="d">x</span> \in T }&gt;).<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="87"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">End</span> STLC.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 09:57 *)</span><br />
+</div>
+</main>

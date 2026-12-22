@@ -1,0 +1,405 @@
+<chunk chapter="plf/LibTactics" n="6" of="11">
+<seg id="179" kind="h1">Rewriting</seg>
+<seg id="180" kind="p"><c1>rewrites E</c1> is similar to <c2>rewrite</c2> except that it supports the <c3>rm</c3> directives to clear hypotheses on the fly, and that it supports a list of arguments in the form <c4>rewrites (&gt;&gt; E1 E2 E3)</c4> to indicate that <c5>forwards</c5> should be invoked first before <c6>rewrites</c6> is called.</seg>
+<code-context>
+Ltac rewrites_base E cont :=
+
+  match type of E with
+
+  | List.list Boxer ⇒ forwards_then E cont
+
+  | _ ⇒ cont E; fast_rm_inside E
+
+  end.
+
+Tactic Notation "rewrites" constr(E) :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite M ).
+
+Tactic Notation "rewrites" constr(E) "in" hyp(H) :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite M in H).
+
+Tactic Notation "rewrites" constr(E) "in" "*" :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite M in *).
+
+Tactic Notation "rewrites" "&lt;-" constr(E) :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite &lt;- M ).
+
+Tactic Notation "rewrites" "&lt;-" constr(E) "in" hyp(H) :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite &lt;- M in H).
+
+Tactic Notation "rewrites" "&lt;-" constr(E) "in" "*" :=
+
+  rewrites_base E ltac:(fun M ⇒ rewrite &lt;- M in *).
+</code-context>
+<seg id="181" kind="p"><c1>erewrites E</c1> is similar to <c2>erewrite</c2> except that it supports the <c3>rm</c3> directives to clear hypotheses on the fly, and that it supports a list of arguments in the form <c4>rewrites (&gt;&gt; E1 E2 E3)</c4> to indicate that <c5>forwards</c5> should be invoked first before <c6>rewrites</c6> is called.</seg>
+<code-context>
+Tactic Notation "erewrites" constr(E) :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite M ).
+
+Tactic Notation "erewrites" constr(E) "in" hyp(H) :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite M in H).
+
+Tactic Notation "erewrites" constr(E) "in" "*" :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite M in *).
+
+Tactic Notation "erewrites" "&lt;-" constr(E) :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite &lt;- M ).
+
+Tactic Notation "erewrites" "&lt;-" constr(E) "in" hyp(H) :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite &lt;- M in H).
+
+Tactic Notation "erewrites" "&lt;-" constr(E) "in" "*" :=
+
+  rewrites_base E ltac:(fun M ⇒ erewrite &lt;- M in *).
+
+(* --Note: should we extend tactics below to use rewrites? *)
+</code-context>
+<seg id="182" kind="comment">(* --Note: should we extend tactics below to use rewrites? *)</seg>
+<seg id="183" kind="p"><c1>rewrite_all E</c1> iterates version of <c2>rewrite E</c2> as long as possible. Warning: this tactic can easily get into an infinite loop. Syntax for rewriting from right to left and/or into an hypothese is similar to the one of <c3>rewrite</c3>.</seg>
+<code-context>
+Tactic Notation "rewrite_all" constr(E) :=
+
+  repeat rewrite E.
+
+Tactic Notation "rewrite_all" "&lt;-" constr(E) :=
+
+  repeat rewrite &lt;- E.
+
+Tactic Notation "rewrite_all" constr(E) "in" ident(H) :=
+
+  repeat rewrite E in H.
+
+Tactic Notation "rewrite_all" "&lt;-" constr(E) "in" ident(H) :=
+
+  repeat rewrite &lt;- E in H.
+
+Tactic Notation "rewrite_all" constr(E) "in" "*" :=
+
+  repeat rewrite E in ×.
+
+Tactic Notation "rewrite_all" "&lt;-" constr(E) "in" "*" :=
+
+  repeat rewrite &lt;- E in ×.
+</code-context>
+<seg id="184" kind="p"><c1>asserts_rewrite E</c1> asserts that an equality <c2>E</c2> holds (generating a corresponding subgoal) and rewrite it straight away in the current goal. It avoids giving a name to the equality and later clearing it. Syntax for rewriting from right to left and/or into an hypothese is similar to the one of <c3>rewrite</c3>. Note: the tactic <c4>replaces</c4> plays a similar role.</seg>
+<code-context>
+Ltac asserts_rewrite_tactic E action :=
+
+  let EQ := fresh "TEMP" in (assert (EQ : E);
+
+  [ idtac | action EQ; clear EQ ]).
+
+Tactic Notation "asserts_rewrite" constr(E) :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite EQ).
+
+Tactic Notation "asserts_rewrite" "&lt;-" constr(E) :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite &lt;- EQ).
+
+Tactic Notation "asserts_rewrite" constr(E) "in" hyp(H) :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite EQ in H).
+
+Tactic Notation "asserts_rewrite" "&lt;-" constr(E) "in" hyp(H) :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite &lt;- EQ in H).
+
+Tactic Notation "asserts_rewrite" constr(E) "in" "*" :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite EQ in *).
+
+Tactic Notation "asserts_rewrite" "&lt;-" constr(E) "in" "*" :=
+
+  asserts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite &lt;- EQ in *).
+</code-context>
+<seg id="185" kind="p"><c1>cuts_rewrite E</c1> is the same as <c2>asserts_rewrite E</c2> except that subgoals are permuted.</seg>
+<code-context>
+Ltac cuts_rewrite_tactic E action :=
+
+  let EQ := fresh "TEMP" in (cuts EQ: E;
+
+  [ action EQ; clear EQ | idtac ]).
+
+Tactic Notation "cuts_rewrite" constr(E) :=
+
+  cuts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite EQ).
+
+Tactic Notation "cuts_rewrite" "&lt;-" constr(E) :=
+
+  cuts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite &lt;- EQ).
+
+Tactic Notation "cuts_rewrite" constr(E) "in" hyp(H) :=
+
+  cuts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite EQ in H).
+
+Tactic Notation "cuts_rewrite" "&lt;-" constr(E) "in" hyp(H) :=
+
+  cuts_rewrite_tactic E ltac:(fun EQ ⇒ rewrite &lt;- EQ in H).
+</code-context>
+<seg id="186" kind="p"><c1>rewrite_except H EQ</c1> rewrites equality <c2>EQ</c2> everywhere but in hypothesis <c3>H</c3>. Mainly useful for other tactics.</seg>
+<code-context>
+Ltac rewrite_except H EQ :=
+
+  let K := fresh "TEMP" in let T := type of H in
+
+  set (K := T) in H;
+
+  rewrite EQ in *; unfold K in H; clear K.
+</code-context>
+<seg id="187" kind="p"><c1>rewrites E at K</c1> applies when <c2>E</c2> is of the form <c3>T1 = T2</c3> rewrites the equality <c4>E</c4> at the <c5>K</c5>-th occurence of <c6>T1</c6> in the current goal. Syntaxes <c7>rewrites &lt;- E at K</c7> and <c8>rewrites E at K in H</c8> are also available.</seg>
+<code-context>
+Tactic Notation "rewrites" constr(E) "at" constr(K) :=
+
+  match type of E with ?T1 = ?T2 ⇒
+
+    ltac_action_at K of T1 do (rewrites E) end.
+
+Tactic Notation "rewrites" "&lt;-" constr(E) "at" constr(K) :=
+
+  match type of E with ?T1 = ?T2 ⇒
+
+    ltac_action_at K of T2 do (rewrites &lt;- E) end.
+
+Tactic Notation "rewrites" constr(E) "at" constr(K) "in" hyp(H) :=
+
+  match type of E with ?T1 = ?T2 ⇒
+
+    ltac_action_at K of T1 in H do (rewrites E in H) end.
+
+Tactic Notation "rewrites" "&lt;-" constr(E) "at" constr(K) "in" hyp(H) :=
+
+  match type of E with ?T1 = ?T2 ⇒
+
+    ltac_action_at K of T2 in H do (rewrites &lt;- E in H) end.
+</code-context>
+<seg id="188" kind="h2">Replace</seg>
+<seg id="189" kind="p"><c1>replaces E with F</c1> is the same as <c2>replace E with F</c2> except that the equality <c3>E = F</c3> is generated as first subgoal. Syntax <c4>replaces E with F in H</c4> is also available. Note that contrary to <c5>replace</c5>, <c6>replaces</c6> does not try to solve the equality by <c7>assumption</c7>. Note: <c8>replaces E with F</c8> is similar to <c9>asserts_rewrite (E = F)</c9>.</seg>
+<code-context>
+Tactic Notation "replaces" constr(E) "with" constr(F) :=
+
+  let T := fresh "TEMP" in assert (T: E = F); [ | replace E with F; clear T ].
+
+Tactic Notation "replaces" constr(E) "with" constr(F) "in" hyp(H) :=
+
+  let T := fresh "TEMP" in assert (T: E = F); [ | replace E with F in H; clear T ].
+</code-context>
+<seg id="190" kind="p"><c1>replaces E at K with F</c1> replaces the <c2>K</c2>-th occurence of <c3>E</c3> with <c4>F</c4> in the current goal. Syntax <c5>replaces E at K with F in H</c5> is also available.</seg>
+<code-context>
+Tactic Notation "replaces" constr(E) "at" constr(K) "with" constr(F) :=
+
+  let T := fresh "TEMP" in assert (T: E = F); [ | rewrites T at K; clear T ].
+
+Tactic Notation "replaces" constr(E) "at" constr(K) "with" constr(F) "in" hyp(H) :=
+
+  let T := fresh "TEMP" in assert (T: E = F); [ | rewrites T at K in H; clear T ].
+</code-context>
+<seg id="191" kind="h2">Change</seg>
+<seg id="192" kind="p"><c1>changes</c1> is like <c2>change</c2> except that it does not silently fail to perform its task. (Note that, <c3>changes</c3> is implemented using <c4>rewrite</c4>, meaning that it might perform additional beta-reductions compared with the original <c5>change</c5> tactic.</seg>
+<code-context>
+(* --Note: should we support "changes (E1 = E2)" *)
+
+Tactic Notation "changes" constr(E1) "with" constr(E2) "in" hyp(H) :=
+
+  asserts_rewrite (E1 = E2) in H; [ reflexivity | ].
+
+Tactic Notation "changes" constr(E1) "with" constr(E2) :=
+
+  asserts_rewrite (E1 = E2); [ reflexivity | ].
+
+Tactic Notation "changes" constr(E1) "with" constr(E2) "in" "*" :=
+
+  asserts_rewrite (E1 = E2) in *; [ reflexivity | ].
+</code-context>
+<seg id="193" kind="comment">(* --Note: should we support "changes (E1 = E2)" *)</seg>
+<seg id="194" kind="h2">Renaming</seg>
+<seg id="195" kind="p"><c1>renames X1 to Y1, ..., XN to YN</c1> is a shorthand for a sequence of renaming operations <c2>rename Xi into Yi</c2>.</seg>
+<code-context>
+Tactic Notation "renames" ident(X1) "to" ident(Y1) :=
+
+  rename X1 into Y1.
+
+Tactic Notation "renames" ident(X1) "to" ident(Y1) ","
+
+ ident(X2) "to" ident(Y2) :=
+
+  renames X1 to Y1; renames X2 to Y2.
+
+Tactic Notation "renames" ident(X1) "to" ident(Y1) ","
+
+ ident(X2) "to" ident(Y2) "," ident(X3) "to" ident(Y3) :=
+
+  renames X1 to Y1; renames X2 to Y2, X3 to Y3.
+
+Tactic Notation "renames" ident(X1) "to" ident(Y1) ","
+
+ ident(X2) "to" ident(Y2) "," ident(X3) "to" ident(Y3) ","
+
+ ident(X4) "to" ident(Y4) :=
+
+  renames X1 to Y1; renames X2 to Y2, X3 to Y3, X4 to Y4.
+
+Tactic Notation "renames" ident(X1) "to" ident(Y1) ","
+
+ ident(X2) "to" ident(Y2) "," ident(X3) "to" ident(Y3) ","
+
+ ident(X4) "to" ident(Y4) "," ident(X5) "to" ident(Y5) :=
+
+  renames X1 to Y1; renames X2 to Y2, X3 to Y3, X4 to Y4, X5 to Y5.
+
+Tactic Notation "renames" ident(X1) "to" ident(Y1) ","
+
+ ident(X2) "to" ident(Y2) "," ident(X3) "to" ident(Y3) ","
+
+ ident(X4) "to" ident(Y4) "," ident(X5) "to" ident(Y5) ","
+
+ ident(X6) "to" ident(Y6) :=
+
+  renames X1 to Y1; renames X2 to Y2, X3 to Y3, X4 to Y4, X5 to Y5, X6 to Y6.
+</code-context>
+<seg id="196" kind="h2">Unfolding</seg>
+<seg id="197" kind="p"><c1>unfolds</c1> unfolds the head definition in the goal, i.e. if the goal has form <c2>P x1 ... xN</c2> then it calls <c3>unfold P</c3>. If the goal is an equality, it tries to unfold the head constant on the left-hand side, and otherwise tries on the right-hand side. If the goal is a product, it calls <c4>intros</c4> first. warning: this tactic is overriden in LibReflect.</seg>
+<code-context>
+Ltac apply_to_head_of E cont :=
+
+  let go E :=
+
+    let P := get_head E in cont P in
+
+  match E with
+
+  | ∀ _,_ ⇒ intros; apply_to_head_of E cont
+
+  | ?A = ?B ⇒ first [ go A | go B ]
+
+  | ?A ⇒ go A
+
+  end.
+
+Ltac unfolds_base :=
+
+  match goal with ⊢ ?G ⇒
+
+   apply_to_head_of G ltac:(fun P ⇒ unfold P) end.
+
+Tactic Notation "unfolds" :=
+
+  unfolds_base.
+</code-context>
+<seg id="198" kind="p"><c1>unfolds in H</c1> unfolds the head definition of hypothesis <c2>H</c2>, i.e. if <c3>H</c3> has type <c4>P x1 ... xN</c4> then it calls <c5>unfold P in H</c5>.</seg>
+<code-context>
+Ltac unfolds_in_base H :=
+
+  match type of H with ?G ⇒
+
+   apply_to_head_of G ltac:(fun P ⇒ unfold P in H) end.
+
+Tactic Notation "unfolds" "in" hyp(H) :=
+
+  unfolds_in_base H.
+</code-context>
+<seg id="199" kind="p"><c1>unfolds in H1,H2,..,HN</c1> allows unfolding the head constant in several hypotheses at once.</seg>
+<code-context>
+Tactic Notation "unfolds" "in" hyp(H1) hyp(H2) :=
+
+  unfolds in H1; unfolds in H2.
+
+Tactic Notation "unfolds" "in" hyp(H1) hyp(H2) hyp(H3) :=
+
+  unfolds in H1; unfolds in H2 H3.
+
+Tactic Notation "unfolds" "in" hyp(H1) hyp(H2) hyp(H3) hyp(H4) :=
+
+  unfolds in H1; unfolds in H2 H3 H4.
+
+Tactic Notation "unfolds" "in" hyp(H1) hyp(H2) hyp(H3) hyp(H4) hyp(H5) :=
+
+  unfolds in H1; unfolds in H2 H3 H4 H5.
+</code-context>
+<seg id="200" kind="p"><c1>unfolds P1,..,PN</c1> is a shortcut for <c2>unfold P1,..,PN in ×</c2>.</seg>
+<code-context>
+Tactic Notation "unfolds" constr(F1) :=
+
+  unfold F1 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2) :=
+
+  unfold F1,F2 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) :=
+
+  unfold F1,F2,F3 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) :=
+
+  unfold F1,F2,F3,F4 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) "," constr(F5) :=
+
+  unfold F1,F2,F3,F4,F5 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) "," constr(F5) "," constr(F6) :=
+
+  unfold F1,F2,F3,F4,F5,F6 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) "," constr(F5)
+
+ "," constr(F6) "," constr(F7) :=
+
+  unfold F1,F2,F3,F4,F5,F6,F7 in ×.
+
+Tactic Notation "unfolds" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) "," constr(F5)
+
+ "," constr(F6) "," constr(F7) "," constr(F8) :=
+
+  unfold F1,F2,F3,F4,F5,F6,F7,F8 in ×.
+</code-context>
+<seg id="201" kind="p"><c1>folds P1,..,PN</c1> is a shortcut for <c2>fold P1 in *; ..; fold PN in ×</c2>.</seg>
+<code-context>
+Tactic Notation "folds" constr(H) :=
+
+  fold H in ×.
+
+Tactic Notation "folds" constr(H1) "," constr(H2) :=
+
+  folds H1; folds H2.
+
+Tactic Notation "folds" constr(H1) "," constr(H2) "," constr(H3) :=
+
+  folds H1; folds H2; folds H3.
+
+Tactic Notation "folds" constr(H1) "," constr(H2) "," constr(H3)
+
+ "," constr(H4) :=
+
+  folds H1; folds H2; folds H3; folds H4.
+
+Tactic Notation "folds" constr(H1) "," constr(H2) "," constr(H3)
+
+ "," constr(H4) "," constr(H5) :=
+
+  folds H1; folds H2; folds H3; folds H4; folds H5.
+</code-context>
+</chunk>

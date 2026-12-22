@@ -1,0 +1,659 @@
+<chunk chapter="secf/SpecCT" n="2" of="8">
+<seg id="39" kind="h2">Adding arrays</seg>
+<seg id="40" kind="p">Now back to adding array loads and stores to commands:</seg>
+<code-context>
+Inductive com : Type :=
+
+  | Skip
+
+  | Asgn (x : string) (e : exp)
+
+  | Seq (c1 c2 : com)
+
+  | If (be : exp) (c1 c2 : com)
+
+  | While (be : exp) (c : com)
+
+  | ALoad (x : string) (a : string) (i : exp) (* &lt;--- NEW *)
+
+  | AStore (a : string) (i : exp) (e : exp)  (* &lt;--- NEW *).
+
+Notation "&lt;{{ e }}&gt;" := e (at level 0, e custom com at level 99) : com_scope.
+
+Notation "( x )" := x (in custom com, x at level 99) : com_scope.
+
+Notation "x" := x (in custom com at level 0, x constr at level 0) : com_scope.
+
+Notation "f x .. y" := (.. (f x) .. y)
+
+                  (in custom com at level 0, only parsing,
+
+                  f constr at level 0, x constr at level 9,
+
+                  y constr at level 9) : com_scope.
+
+Open Scope com_scope.
+
+Notation "'skip'"  :=
+
+  Skip (in custom com at level 0) : com_scope.
+
+Notation "x := y"  :=
+
+  (Asgn x y)
+
+    (in custom com at level 0, x constr at level 0,
+
+      y custom com at level 85, no associativity) : com_scope.
+
+Notation "x ; y" :=
+
+  (Seq x y)
+
+    (in custom com at level 90, right associativity) : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" :=
+
+  (If x y z)
+
+    (in custom com at level 89, x custom com at level 99,
+
+… (생략: 코드 991자)
+</code-context>
+<seg id="41" kind="comment">(* ^- NEW -&gt; *)</seg>
+<seg id="42" kind="p">A couple of obvious lemmas that will be useful in the proofs:</seg>
+<code-context>
+Lemma not_zero_eval_S : ∀ b n s,
+
+  eval s b = S n →
+
+  not_zero (eval s b) = true.
+
+
+
+Proof. intros b n s H. rewrite H. reflexivity. Qed.
+
+
+
+
+
+Lemma not_zero_eval_O : ∀ b s,
+
+  eval s b = O →
+
+  not_zero (eval s b) = false.
+
+
+
+Proof. intros b s H. rewrite H. reflexivity. Qed.
+</code-context>
+<seg id="43" kind="p">For array loads we will use the <c1>nth</c1> function from the Rocq library, where the last argument is a default for out of bounds accesses (our semantics will check to prevent such accesses and will pass <c2>0</c2> as the default):</seg>
+<code-context>
+Check nth : ∀ {A : Type}, nat → list A → A → A.
+</code-context>
+<seg id="44" kind="p">We also define an array update operation, to be used in the semantics of array stores below:</seg>
+<code-context>
+Fixpoint upd (i:nat) (ns:list nat) (n:nat) : list nat :=
+
+  match i, ns with
+
+  | 0, _ :: ns' ⇒ n :: ns'
+
+  | S i', n' :: ns' ⇒ n' :: upd i' ns' n
+
+  | _, [] ⇒ ns
+
+  end.
+</code-context>
+<seg id="45" kind="p">We introduce familiar-looking notations for reading and updating an array at a given index:</seg>
+<code-context>
+Notation "ns '.[' i ']'" := (nth i ns 0)
+
+  (at level 2, left associativity, format "ns .[ i ]").
+
+Notation "ns '.[' i '&lt;-' n ']'" := (upd i ns n)
+
+  (at level 2, left associativity, format "ns .[ i  &lt;-  n ]").
+</code-context>
+<seg id="46" kind="h2">Instrumenting semantics with observations</seg>
+<seg id="47" kind="p">In addition to the boolean branches, which are observable in the CF security model, for CCT security also the array and index of array loads and stores are observable:</seg>
+<code-context>
+Inductive observation : Type :=
+
+  | OBranch (b : bool)
+
+  | OALoad (a : string) (i : nat)
+
+  | OAStore (a : string) (i : nat).
+
+Definition obs := list observation.
+</code-context>
+<seg id="48" kind="p">Intuitively, variables act like machine registers (accesses not observable), while arrays act like the memory (accessed array+index observable).</seg>
+<seg id="49" kind="p">We define an instrumented operational semantics producing these observations (<c1>os</c1>): <br/> <c2>&lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os)&gt;</c2> In addition to <i>states</i> (<c3>s</c3>) that assign <c4>nat</c4> values to variables, this semantics also has <i>memories</i> (<c5>m</c5>) that assign lists of values to arrays.</seg>
+<seg id="50" kind="p">This semantics uses two tricks to simplify the proofs in this file:</seg>
+<seg id="51" kind="p">We have a single <c1>if</c1> rule (instead of the two ones in Imp) by using a Rocq <c2>let</c2> and <c3>if-then-else</c3> in the premise.</seg>
+<seg id="52" kind="p">We have a single <c1>while</c1> rule (instead of the two ones in Imp) by evaluating the <c2>while be do c end</c2> in terms of its 1-step unrolling: <br/> <c3>if be then (c; while be do c end) else skip end</c3></seg>
+<seg id="53" kind="p">Formally this looks as follows:</seg>
+<code-context>
+Reserved Notation
+
+         "'&lt;(' s , m ')&gt;' '=[' c ']=&gt;' '&lt;(' s' , m' , os ')&gt;'"
+
+         (at level 40, c custom com at level 99,
+
+          s constr, m constr, s' constr, m' constr at next level).
+
+Inductive cteval : com → state → mem → state → mem → obs → Prop :=
+
+  | CTE_Skip : ∀ s m,
+
+      &lt;(s , m)&gt; =[ skip ]=&gt; &lt;(s, m, [])&gt;
+
+  | CTE_Asgn  : ∀ s m e n x,
+
+      eval s e = n →
+
+      &lt;(s, m)&gt; =[ x := e ]=&gt; &lt;(x !-&gt; n; s, m, [])&gt;
+
+  | CTE_Seq : ∀ c1 c2 s m s' m' s'' m'' os1 os2,
+
+      &lt;(s, m)&gt; =[ c1 ]=&gt; &lt;(s', m', os1)&gt;  →
+
+      &lt;(s', m')&gt; =[ c2 ]=&gt; &lt;(s'', m'', os2)&gt; →
+
+      &lt;(s, m)&gt;  =[ c1 ; c2 ]=&gt; &lt;(s'', m'', os1++os2)&gt;
+
+  | CTE_If : ∀ s m s' m' be c1 c2 os1, (* &lt;- Trick; single if rule *)
+
+      let c := if not_zero (eval s be) then c1 else c2 in
+
+      &lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os1)&gt; →
+
+      &lt;(s, m)&gt; =[ if be then c1 else c2 end]=&gt;
+
+      &lt;(s', m', [OBranch (not_zero (eval s be))] ++ os1)&gt;
+
+  | CTE_While : ∀ b s m s' m' os c,
+
+      &lt;(s,m)&gt; =[ if b then (c; while b do c end) else skip end ]=&gt;
+
+        &lt;(s', m', os)&gt; → (* &lt;^- Trick; unroll loop, single while rule *)
+
+      &lt;(s,m)&gt; =[ while b do c end ]=&gt; &lt;(s', m', os)&gt;
+
+  | CTE_ALoad : ∀ s m x a ie i,
+
+… (생략: 코드 424자)
+</code-context>
+<seg id="54" kind="comment">(* &lt;- Trick; single if rule *)</seg>
+<seg id="55" kind="comment">(* &lt;^- Trick; unroll loop, single while rule *)</seg>
+<seg id="56" kind="h2">Constant-time security definition</seg>
+<seg id="57" kind="p">To define CCT security we first repeat some definitions from <c1>Noninterference</c1> and <c2>StaticIFC</c2>, generalizing <c3>pub_equiv</c3> so that it applies to both states and memories.</seg>
+<seg id="58" kind="p">Note that labels are their own inductive type. Use <c1>l1 =? l2</c1> to compare two labels, and lemmas <c2>label_eqb_eq</c2> and <c3>label_eqb_neq</c3> below to reason about such comparisons.</seg>
+<code-context>
+Inductive label : Type :=
+
+  | public
+
+  | secret.
+
+Definition label_map := total_map label.
+
+Definition label_eqb (l1 l2 : label) : bool :=
+
+  match l1, l2 with
+
+  | public, public | secret, secret ⇒ true
+
+  | _, _ ⇒ false
+
+  end.
+
+Declare Scope label_scope.
+
+Infix "=?" := label_eqb : label_scope.
+
+Delimit Scope label_scope with label.
+
+Open Scope label_scope.
+
+Lemma label_eqb_refl : ∀ {l : label}, (l =? l) = true.
+
+Proof. intros [|]; reflexivity. Qed.
+
+Lemma label_eqb_eq : ∀ {l1 l2 : label},
+
+  (l1 =? l2) = true ↔ l1 = l2.
+
+Proof.
+
+  intros [|] [|]; split; intros H; try reflexivity; discriminate H.
+
+Qed.
+
+Lemma label_eqb_spec : ∀ l1 l2 : label,
+
+  reflect (l1 = l2) (l1 =? l2).
+
+Proof.
+
+  intros [|] [|]; constructor; (reflexivity || discriminate).
+
+Qed.
+
+Lemma label_eqb_neq : ∀ {l1 l2 : label},
+
+  (l1 =? l2) = false ↔ l1 ≠ l2.
+
+Proof.
+
+  intros l1 l2. destruct (label_eqb_spec l1 l2) as [Heq | Hneq].
+
+  - split.
+
+    + intros H. discriminate H.
+
+    + intros H. exfalso. apply H. apply Heq.
+
+  - split.
+
+    + intros _. apply Hneq.
+
+    + intros _. reflexivity.
+
+Qed.
+
+Definition pub_equiv (L : total_map label) {X:Type} (s1 s2 : total_map X) :=
+
+… (생략: 코드 1514자)
+</code-context>
+<seg id="59" kind="p">A program is CCT secure if what the attacker observes during execution does not depend on secrets. We formalize this similarly to CF security: if the two initial states agree on the variables that <c1>L</c1> labels public, and the two initial memories agree on the arrays that <c2>LA</c2> labels public, then both runs have to produce exactly the same observations.</seg>
+<code-context>
+Definition cct_secure L LA c :=
+
+  ∀ s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+    pub_equiv L s1 s2 →
+
+    pub_equiv LA m1 m2 →
+
+    &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+    &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+    os1 = os2.
+</code-context>
+<seg id="60" kind="h2">Example CF secure program that is not CCT secure</seg>
+<seg id="61" kind="p">Assuming that <c1>W</c1> and <c2>V</c2> are secret variables, the following program is trivially CF secure, because it does not branch at all. But it is not CCT secure.</seg>
+<code-context>
+Definition cct_insecure_load :=
+
+   &lt;{{ V &lt;- AP[W] }}&gt; .
+</code-context>
+<seg id="62" kind="p">We prove this below. First, we define the label maps for variables and arrays, which we will use in this chapter for such examples:</seg>
+<code-context>
+Definition LXYZpub : label_map :=
+
+  (X!-&gt; public; Y!-&gt; public; Z!-&gt; public; __ !-&gt; secret).
+
+Definition LAPpub : label_map :=
+
+  (AP!-&gt; public; __ !-&gt; secret).
+</code-context>
+<seg id="63" kind="p">Then a couple of helper lemmas similar to those in previous chapters:</seg>
+<code-context>
+Lemma LXYZpub_public : ∀ x,
+
+  LXYZpub x = public → x = X ∨ x = Y ∨ x = Z.
+
+
+
+Proof.
+
+  unfold LXYZpub. intros x Hxyz.
+
+  destruct (String.eqb_spec x X); auto.
+
+  rewrite t_update_neq in Hxyz; auto.
+
+  destruct (String.eqb_spec x Y); auto.
+
+  rewrite t_update_neq in Hxyz; auto.
+
+  destruct (String.eqb_spec x Z); auto.
+
+  rewrite t_update_neq in Hxyz; auto.
+
+  rewrite t_apply_empty in Hxyz. discriminate.
+
+Qed.
+
+
+
+
+
+Lemma LAPpub_public : ∀ a, LAPpub a = public → a = AP.
+
+
+
+Proof.
+
+  unfold LAPpub. intros a Ha.
+
+  destruct (String.eqb_spec a AP); auto.
+
+  rewrite t_update_neq in Ha; auto. discriminate Ha.
+
+Qed.
+
+
+
+
+
+Lemma LXYZpubXYZ : ∀ x,
+
+  x = X ∨ x = Y ∨ x = Z → LXYZpub x = public.
+
+
+
+Proof.
+
+  intros x Hx.
+
+  destruct Hx as [HX | HYZ]; subst.
+
+  - reflexivity.
+
+  - destruct HYZ as [HY | HZ]; subst; reflexivity.
+
+Qed.
+</code-context>
+<seg id="64" kind="p">Finally, we can prove semantically that <c1>cct_insecure_load</c1> is CCT-insecure, because different <c2>W</c2> values produce different <c3>OALoad</c3> observations:</seg>
+<code-context>
+Example cct_insecure_load_is_not_cct_secure :
+
+  ¬ (cct_secure LXYZpub LAPpub cct_insecure_load).
+
+
+
+Proof.
+
+  unfold cct_secure, cct_insecure_load; intros CTSEC.
+
+  remember (W !-&gt; 1; __ !-&gt; 0) as s1.
+
+  remember (W !-&gt; 2; __ !-&gt; 0) as s2.
+
+  remember (AP !-&gt; [1;2;3]; __ !-&gt; []) as m.
+
+  specialize (CTSEC s1 s2 m m).
+
+  assert (Contra: [OALoad AP 1] = [OALoad AP 2]).
+
+  { eapply CTSEC; subst.
+
+    (* public variables equivalent *)
+
+    - apply pub_equiv_update_secret; auto.
+
+      apply pub_equiv_refl.
+
+    (* public arrays equivalent *)
+
+    - apply pub_equiv_refl.
+
+    - eapply CTE_ALoad; simpl; auto.
+
+    - eapply CTE_ALoad; simpl; auto. }
+
+
+
+  discriminate.
+
+Qed.
+</code-context>
+<seg id="65" kind="comment">(* public variables equivalent *)</seg>
+<seg id="66" kind="comment">(* public arrays equivalent *)</seg>
+<seg id="68" kind="p">Show that also the following program is not CCT secure, despite the write going to a secret array.</seg>
+<code-context>
+Definition cct_insecure_store :=
+
+   &lt;{{ AS[W] &lt;- 42 }}&gt; .
+
+Example cct_insecure_store_is_not_cct_secure :
+
+  ¬ (cct_secure LXYZpub LAPpub cct_insecure_store).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="70" kind="h2">Type system for cryptographic constant-time programming</seg>
+<seg id="71" kind="p">In our CCT type system, the label assigned to the result of a constant-time conditional expression simply joins the labels of the 3 involved expressions:</seg>
+<seg id="72" kind="p">The rules for the other expressions are standard, and a lot fewer because of our refactoring:</seg>
+<seg id="73" kind="p">We again bring in some definitions from <c1>StaticIFC</c1> that we use in the formalization below.</seg>
+<code-context>
+Definition join (l1 l2 : label) : label :=
+
+  match l1 with
+
+  | public ⇒ l2
+
+  | secret ⇒ secret
+
+  end.
+
+Lemma join_public : ∀ {l1 l2},
+
+  join l1 l2 = public → l1 = public ∧ l2 = public.
+
+Proof. intros [|] [|] H; try discriminate H; auto. Qed.
+
+Lemma join_public_l : ∀ {l},
+
+  join public l = l.
+
+Proof. reflexivity. Qed.
+
+Definition can_flow (l1 l2 : label) : bool :=
+
+  match l1, l2 with
+
+  | secret, public ⇒ false
+
+  | _, _ ⇒ true
+
+  end.
+
+Lemma can_flow_secret_l : ∀ {l},
+
+  can_flow secret l = true → l = secret.
+
+Proof.
+
+  intros l H. destruct l.
+
+  - discriminate H.
+
+  - reflexivity.
+
+Qed.
+
+Lemma can_flow_true_iff : ∀ {l1 l2},
+
+  can_flow l1 l2 = true ↔ l1 = public ∨ l2 = secret.
+
+Proof.
+
+  intros l1 l2. split.
+
+  - intros H. destruct l1.
+
+    + left. reflexivity.
+
+    + right. destruct l2.
+
+      × discriminate H.
+
+      × reflexivity.
+
+  - intros [H | H]; subst.
+
+    + reflexivity.
+
+    + destruct l1; reflexivity.
+
+Qed.
+</code-context>
+<seg id="74" kind="p">Formally the label assignment judgement looks as follows:</seg>
+<code-context>
+Reserved Notation "L '⊢' a ∈ l" (at level 40).
+
+Inductive exp_has_label (L:label_map) : exp → label → Prop :=
+
+  | T_Num : ∀ n,
+
+       L ⊢ (ANum n) \in public
+
+  | T_Id : ∀ X,
+
+       L ⊢ (AId X) \in (L X)
+
+  | T_Bin : ∀ op e1 l1 e2 l2,
+
+       L ⊢ e1 \in l1 →
+
+       L ⊢ e2 \in l2 →
+
+       L ⊢ (ABin op e1 e2) \in (join l1 l2)
+
+  | T_CTIf : ∀ be l e1 l1 e2 l2,
+
+       L ⊢ be \in l →
+
+       L ⊢ e1 \in l1 →
+
+       L ⊢ e2 \in l2 →
+
+       L ⊢ &lt;{ be ? e1 : e2 }&gt; \in (join l (join l1 l2))
+
+
+
+where "L '⊢' e '∈' l" := (exp_has_label L e l).
+
+Hint Constructors exp_has_label : core.
+</code-context>
+<seg id="75" kind="p">Our refactoring gives us a single noninterference theorem for expressions:</seg>
+<code-context>
+Theorem noninterferent_exp : ∀ {L s1 s2 e},
+
+  pub_equiv L s1 s2 →
+
+  L ⊢ e \in public →
+
+  eval s1 e = eval s2 e.
+
+
+
+Proof.
+
+  intros L s1 s2 e Heq Ht. remember public as l.
+
+  generalize dependent Heql.
+
+  induction Ht; simpl; intros.
+
+  - reflexivity.
+
+  - eapply Heq; auto.
+
+  - eapply join_public in Heql.
+
+    destruct Heql as [HP1 HP2]. subst.
+
+    rewrite IHHt1, IHHt2; reflexivity.
+
+  - eapply join_public in Heql.
+
+    destruct Heql as [HP HP']. subst.
+
+    eapply join_public in HP'.
+
+    destruct HP' as [HP1 HP2]. subst.
+
+    rewrite IHHt1, IHHt2, IHHt3; reflexivity.
+
+Qed.
+</code-context>
+<seg id="76" kind="p">All rules for commands are the same as for <c1>cf_well_typed</c1> (from <c2>StaticIFC</c2>), except <c3>CCT_ALoad</c3> and <c4>CCT_AStore</c4>, which are new.</seg>
+<seg id="77" kind="p">Formally this looks as follows:</seg>
+<code-context>
+Reserved Notation "L ';;' LA '⊢ct-' c" (at level 40).
+
+Inductive cct_well_typed (L LA:label_map) : com → Prop :=
+
+  | CCT_Skip :
+
+      L ;; LA ⊢ct- &lt;{{ skip }}&gt;
+
+  | CCT_Asgn : ∀ X e l,
+
+      L ⊢ e \in l →
+
+      can_flow l (L X) = true →
+
+      L ;; LA ⊢ct- &lt;{{ X := e }}&gt;
+
+  | CCT_Seq : ∀ c1 c2,
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- c2 →
+
+      L ;; LA ⊢ct- &lt;{{ c1 ; c2 }}&gt;
+
+  | CCT_If : ∀ b c1 c2,
+
+      L ⊢ b \in public →
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- c2 →
+
+      L ;; LA ⊢ct- &lt;{{ if b then c1 else c2 end }}&gt;
+
+  | CCT_While : ∀ b c1,
+
+      L ⊢ b \in public →
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- &lt;{{ while b do c1 end }}&gt;
+
+  | CCT_ALoad : ∀ x a i,
+
+      L ⊢ i \in public →
+
+      can_flow (LA a) (L x) = true →
+
+      L ;; LA ⊢ct- &lt;{{ x &lt;- a[i] }}&gt;
+
+  | CCT_AStore : ∀ a i e l,
+
+      L ⊢ i \in public →
+
+      L ⊢ e \in l →
+
+      can_flow l (LA a) = true →
+
+      L ;; LA ⊢ct- &lt;{{ a[i] &lt;- e }}&gt;
+
+
+
+where "L ;; LA '⊢ct-' c" := (cct_well_typed L LA c).
+
+Hint Constructors cct_well_typed : core.
+</code-context>
+</chunk>

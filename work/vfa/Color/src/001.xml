@@ -1,0 +1,104 @@
+<chunk chapter="vfa/Color" n="1" of="3">
+<seg id="1" kind="subtitle">Graph Coloring</seg>
+<seg id="2" kind="p">Required reading: <a1>Kempe's graph-coloring algorithm</a1>, by Andrew W. Appel, 2016.</seg>
+<seg id="3" kind="p">Suggested reading: <a1>Formal Verification of Coalescing Graph-Coloring Register Allocation</a1>, by Sandrine Blazy, Benoit Robillard, and Andrew W. Appel. ESOP 2010: 19th European Symposium on Programming, pp. 145-164, March 2010.</seg>
+<seg id="4" kind="p"><i>Coloring</i> an undirected graph means, assigning a color to each node, so that any two nodes directly connected by an edge have different colors. The <i>chromatic number</i> of a graph is the minimum number of colors needed to color the graph. Graph coloring is NP-complete, so there is no polynomial-time algorithm; but we need to do it anyway, for applications such as register allocation in compilers. So therefore we often use incomplete algorithms: ones that work only on certain classes of graphs, or ones that color <i>most</i> but not all of the nodes. Those algorithms are often good enough for important applications.</seg>
+<seg id="5" kind="p">In this chapter we will study Kempe's algorithm for K-coloring a graph. It was invented by Alfred Kempe in 1879, for use in his attempt to prove the four-color theorem (that every planar graph is 4-colorable). His 4-color proof had a bug; but his algorithm continues to be useful: a (major) variation of it was used in the successful 1976 proof of the 4-color theorem, and in 1979 Kempe's algorithm was adapted by Gregory Chaitin for application to register allocation. It is the Kempe-Chaitin algorithm that we'll prove here.</seg>
+<seg id="6" kind="p">We implement a program to K-color an undirected graph, perhaps leaving some nodes uncolored. In a register-allocation problem, the graph nodes correspond to variables in a program, the colors correspond to registers, and the graph edges are interference constraints: two nodes connected by an edge cannot be assigned the same color. Nodes left uncolored are "spilled," that is, a register allocator would implement such nodes in memory locations instead of in registers. We desire to have as few uncolored nodes as possible, but this desire is not formally specified.</seg>
+<seg id="7" kind="p">In this exercise we show a simple and unsophisticated algorithm; the program described by Blazy et al. (cited above) is more sophisticated in several ways, such as the use of "register coalescing" to get better results and the use of worklists to make it run faster.</seg>
+<seg id="8" kind="p">Our algorithm does, at least, make use of efficient data structures for representing undirected graphs, adjacency sets, and so on.</seg>
+<seg id="9" kind="h1">Preliminaries: Representing Graphs</seg>
+<seg id="10" kind="p">In the <c1>Trie</c1> chapter we saw how to represent efficient maps (lookup tables) where the keys are <c2>positive</c2> numbers in Coq. Those tries are implemented in the Coq standard library as <c3>FMaps</c3>, functional maps, and we will use them directly from the standard library. <c4>FMaps</c4> represent <i>partial functions</i>, that is, mapping keys to <c5>option(t)</c5> for whatever <c6>t</c6>.</seg>
+<seg id="11" kind="p">We will also use <c1>FSets</c1>, efficient sets of keys; you can <i>think</i> of those as FMaps from keys to <c2>unit</c2>, where <c3>None</c3> means absent and <c4>Some tt</c4> means present; but their implementation is a bit more efficient.</seg>
+<code-context>
+From Stdlib Require Import List.
+
+From Stdlib Require Import Setoid. (* Generalized rewriting *)
+
+From Stdlib Require Import FSets. (* Efficient functional sets *)
+
+From Stdlib Require Import FMaps. (* Efficient functional maps *)
+
+From Stdlib Require Import PArith. (* Positives *)
+
+From VFA Require Import Perm. (* to use &lt;? notation and bdestruct tactic *)
+</code-context>
+<seg id="12" kind="comment">(* Generalized rewriting *)</seg>
+<seg id="13" kind="comment">(* Efficient functional sets *)</seg>
+<seg id="14" kind="comment">(* Efficient functional maps *)</seg>
+<seg id="15" kind="comment">(* Positives *)</seg>
+<seg id="16" kind="comment">(* to use &lt;? notation and bdestruct tactic *)</seg>
+<seg id="17" kind="p">The nodes in our graph will be named by positive numbers. <c1>FSets</c1> and <c2>FMaps</c2> are interfaces for sets and maps over an element type. One instance is when the element type is <c3>positive</c3>, with a particular comparison operator corresponding to easy lookup in tries. The Coq module for this element type (with its total order) is <c4>PositiveOrderedTypeBits</c4>. We'll use <c5>E</c5> as an abbreviation for this module name.</seg>
+<code-context>
+Module E := PositiveOrderedTypeBits.
+
+Print Module E.
+
+Print E.t.
+</code-context>
+<seg id="18" kind="p">The <c1>Module Type FSetInterface.S</c1> gives the API of "functional sets." One instance of this, <c2>PositiveSet</c2>, has keys = positive numbers. We abbreviate this as <c3>Module S</c3>.</seg>
+<code-context>
+Module S &lt;: FSetInterface.S := PositiveSet.
+
+Print Module S.
+
+Print S.elt.
+</code-context>
+<seg id="19" kind="p">And similarly for functional maps over positives</seg>
+<code-context>
+Module M &lt;: FMapInterface.S := PositiveMap.
+
+Print Module M.
+
+Print M.E.
+</code-context>
+<seg id="20" kind="h1">Lemmas About Sets and Maps</seg>
+<seg id="21" kind="p">In order to reason about a graph coloring algorithm, we need to prove lemmas such as, "if you remove an element (one domain<c1>-&gt;</c1>range binding) from a finite map, then the result is a new finite map whose domain has fewer elements." (Duh!) But to prove this, we need to build up some definitions and lemmas. We start by importing some modules that have some already-proved properties of FMaps.</seg>
+<code-context>
+Module WF := WFacts_fun E M. (* Library of useful lemmas about maps *)
+
+Module WP := WProperties_fun E M. (* More useful stuff about maps *)
+
+Print Module WF.
+
+Print Module WP.
+
+Check E.lt. (*   : positive -&gt; positive -&gt; Prop *)
+</code-context>
+<seg id="22" kind="comment">(* Library of useful lemmas about maps *)</seg>
+<seg id="23" kind="comment">(* More useful stuff about maps *)</seg>
+<seg id="24" kind="comment">(*   : positive -&gt; positive -&gt; Prop *)</seg>
+<seg id="25" kind="p"><c1>E.lt</c1> is a comparison predicate on <c2>positive</c2> numbers. It is <i>not</i> the usual less-than operator; it is a different ordering that is more compatible with the order that a Positive Trie arranges its keys. In the application of certain lemmas about maps and sets, we will need the facts that <c3>E.lt</c3> is a <c4>StrictOrder</c4> (irreflexive and transitive) and respects a congruence over equality (is <c5>Proper</c5> for <c6>eq ==&gt; eq ==&gt; iff</c6>). As shown here, we just have to dig up these facts from a submodule of a submodule of a submodule of <c7>M</c7>.</seg>
+<code-context>
+Lemma lt_strict: StrictOrder E.lt.
+
+Proof. exact M.ME.MO.IsTO.lt_strorder. Qed.
+
+Lemma lt_proper: Proper (eq ==&gt; eq ==&gt; iff) E.lt.
+
+Proof. exact M.ME.MO.IsTO.lt_compat. Qed.
+</code-context>
+<seg id="26" kind="p">The domain of a map is the set of elements that map to <c1>Some(_)</c1>. To calculate the domain, we can use <c2>M.fold</c2>, an operation that comes with the <c3>FMaps</c3> abstract data type. It takes a map <c4>m</c4>, function <c5>f</c5> and base value <c6>b</c6>, and calculates <c7>f x1 y1 (f x2 y2 (f x3 y3 (... (f xn yn b)...)))</c7>, where <c8>(xi,yi)</c8> are the individual elements of <c9>m</c9>. That is, <c10>M.find xi m = Some yi</c10>, for each <c11>i</c11>.</seg>
+<seg id="27" kind="p">So, to compute the domain, we just use an <c1>f</c1> function that adds <c2>xi</c2> to a set; mapping this over all the nodes will add all the keys in <c3>m</c3> to the set <c4>S.empty</c4>.</seg>
+<code-context>
+Definition Mdomain {A} (m: M.t A) : S.t :=
+
+   M.fold (fun n _ s ⇒ S.add n s) m S.empty.
+</code-context>
+<seg id="28" kind="p">Example: Make a map from <i>node</i> (represented as <c1>positive</c1>) to <i>set of node</i> (represented as <c2>S.t</c2>), in which nodes <c3>3,9,2</c3> each map to the empty set, and no other nodes map to anything.</seg>
+<code-context>
+Definition example_map : M.t S.t :=
+
+(M.add 3%positive S.empty
+
+  (M.add 9%positive S.empty
+
+   (M.add 2%positive S.empty (M.empty S.t   )))).
+
+Example domain_example_map:
+
+    S.elements (Mdomain example_map) = [2;9;3]%positive.
+
+Proof. compute. reflexivity. Qed.
+</code-context>
+</chunk>

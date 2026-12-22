@@ -1,0 +1,127 @@
+<chunk chapter="slf/Arrays" n="1" of="6">
+<seg id="1" kind="subtitle">Reasoning about Arrays</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibSepReference LibSepTLCbuffer.
+
+#[global] Hint Rewrite conseq_cons' : rew_listx.
+
+Open Scope wp_scope.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+
+Implicit Type p q : loc.
+
+Implicit Type k : nat.
+
+Implicit Type i n : int.
+
+Implicit Type v : val.
+
+Implicit Types z : nat.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">This chapter explains how to specify operations on ML-style arrays in Separation Logic. In ML-like languages, an array of size <c1>n</c1> is an allocated block of size <c2>n+1</c2> with a header field that stores the length of the array. To perform a <c3>get</c3> or a <c4>set</c4> operation on an array, the programmer provides the pointer to the array object -- that is, the address of the header cell as well as the index on which to operate.</seg>
+<seg id="4" kind="p">The chapter starts with a presentation of <i>large-footprint</i> operations for arrays, expressed with respect to a representation predicate of the form <c1>harray L p</c1>. Then it presents <i>small-footprint</i> specifications for the same operations, involving a representation predicate of the form <c2>hcell v p i</c2> for representing each cell, as well as a predicate, written <c3>hheader p n</c3> for representing the header field. Interestingly, the header cell predicate alone suffices for reading the length of an array.</seg>
+<seg id="5" kind="p">We will illustrate the benefits of small-footprint specifications for reasoning about the recursive function <c1>quicksort</c1>, which operates on array segments. Segments are described using the heap predicate <c2>harray_seg L p i</c2> . Array segments allow "framing" the parts of arrays that are not involved in a recursive call.</seg>
+<seg id="6" kind="p">The "More Details" part of the chapter explains how to define the predicates <c1>hheader</c1>, <c2>hcell</c2>, <c3>hseg</c3>, and <c4>harray</c4> with respect to the representation of heaps as a finite map from locations to values. The "optional material" part of the chapter shows how to implement and verify <c5>make</c5>, <c6>length</c6>, <c7>get</c7>, and <c8>set</c8> in terms of block allocation and pointer arithmetic.</seg>
+<seg id="7" kind="h2">Large-Footprint Specifications for Array Operations</seg>
+<seg id="8" kind="p">The heap predicate <c1>harray L p</c1> asserts that an array is allocated at address <c2>p</c2> and that its elements are described by the list <c3>L</c3>. At this stage, let us axiomatize this predicate.</seg>
+<code-context>
+Parameter harray : ∀ (L:list val) (p:loc), hprop.
+</code-context>
+<seg id="9" kind="p">The primitive operation <c1>val_array_make n v</c1> allocates a fresh array of length <c2>n</c2>, with each of its cells containing the value <c3>v</c3>.</seg>
+<code-context>
+Parameter val_array_make : val.
+</code-context>
+<seg id="10" kind="p">The specification of <c1>val_array_make</c1> requires the length <c2>n</c2> to be nonnegative. The output array is described as a list made of <c3>n</c3> copies of the value <c4>v</c4>. This list is built by the utility function <c5>LibList.make (abs n) v</c5>, where <c6>abs</c6> converts the integer <c7>n</c7> into a natural number.</seg>
+<code-context>
+Parameter triple_array_make : ∀ n v,
+
+  n ≥ 0 →
+
+  triple (val_array_make n v)
+
+    \[]
+
+    (funloc p ⇒ harray (LibList.make (abs n) v) p).
+</code-context>
+<seg id="11" kind="p">Alternatively, the array produced by <c1>make n v</c1> can be described extensionally, as a list <c2>L</c2> of length <c3>n</c3> such that all its elements are equal to <c4>v</c4>.</seg>
+<code-context>
+Parameter triple_array_make' : ∀ n v,
+
+  n ≥ 0 →
+
+  triple (val_array_make n v)
+
+    \[]
+
+    (funloc p ⇒ \∃ L, harray L p
+
+                 \* \[n = length L]
+
+                 \* \[∀ i, 0 ≤ i &lt; n → LibList.nth (abs i) L = v]).
+</code-context>
+<seg id="12" kind="p">We'll come back shortly afterwards on the benefits of using the first presentation, expressed using <c1>LibList.make</c1>.</seg>
+<seg id="13" kind="p">The operation <c1>val_array_length p</c1> returns the length of the array allocated at location <c2>p</c2>.</seg>
+<code-context>
+Parameter val_array_length : val.
+</code-context>
+<seg id="14" kind="p">The specification for <c1>val_array_length</c1> expects a heap predicate of the form <c2>harray L p</c2> and asserts that the return value is the length of the logical list <c3>L</c3>. The postcondition repeats <c4>harray L p</c4> to capture the fact that the array is not modified during the operation.</seg>
+<code-context>
+Parameter triple_array_length : ∀ L p,
+
+  triple (val_array_length p)
+
+    (harray L p)
+
+    (fun r ⇒ \[r = length L] \* harray L p).
+</code-context>
+<seg id="15" kind="p">The operation <c1>val_array_get p i</c1> returns the contents of the <c2>i</c2>-th cell of the array at location <c3>p</c3>.</seg>
+<code-context>
+Parameter val_array_get : val.
+</code-context>
+<seg id="16" kind="p">The specification of <c1>val_array_get</c1> is as follows. The precondition describes the array in the form <c2>harray L p</c2>, with a premise that requires the index <c3>i</c3> to be in the valid range, that is, between zero (inclusive) and the length of <c4>L</c4> (exclusive). The postcondition asserts that the result value is the <c5>i</c5>-th element of the list <c6>L</c6>, written <c7>nth (abs i) L</c7>. The postcondition again repeats <c8>harray L p</c8> because the array is unchanged.</seg>
+<code-context>
+Parameter triple_array_get : ∀ L p i,
+
+  0 ≤ i &lt; length L →
+
+  triple (val_array_get p i)
+
+    (harray L p)
+
+    (fun r ⇒ \[r = LibList.nth (abs i) L] \* harray L p).
+</code-context>
+<seg id="17" kind="p">The operation <c1>val_array_set p i v</c1> updates the contents of the <c2>i</c2>-th cell of the array at location <c3>p</c3>.</seg>
+<code-context>
+Parameter val_array_set : val.
+</code-context>
+<seg id="18" kind="p">The specification of <c1>val_array_set</c1> admits the same precondition as <c2>val_array_get</c2>, with <c3>harray L p</c3> and the constraint <c4>0 ≤ i &lt; length L</c4>. Its postcondition describes the updated array using a predicate of the form <c5>harray L' p</c5>, where <c6>L'</c6> corresponds to the update of the <c7>i</c7>-th item of the list <c8>L</c8> with the value <c9>v</c9>, written <c10>update (abs i) v L</c10>.</seg>
+<code-context>
+Parameter triple_array_set : ∀ L p i v,
+
+  0 ≤ i &lt; length L →
+
+  triple (val_array_set p i v)
+
+    (harray L p)
+
+    (fun _ ⇒ harray (LibList.update (abs i) v L) p).
+
+#[global] Hint Resolve triple_array_get triple_array_set
+
+                       triple_array_make triple_array_length : triple.
+</code-context>
+<seg id="19" kind="p">Above, we saw two ways of stating the postcondition of the <c1>array_make</c1> operation: either describing the result using a corresponding logical operation, like in <c2>triple_array_make</c2>; or describing the result extensionally by specifying the value of each cell, as in <c3>triple_array_make'</c3>. A question of this kind appears not only here for <c4>array_make</c4>, but for numerous other operations involving arrays. There is no definite rule, but the following considerations motivate our preference for the first style.</seg>
+<seg id="20" kind="p">A first aspect to take into account is that expressing the postcondition in terms of a logical operation like in <c1>triple_array_make</c1> leads to a more concise specification.</seg>
+<seg id="21" kind="p">A second aspect to consider is how to reason about a sequence of operations involving arrays. For example, consider the following program fragment.</seg>
+<seg id="22" kind="p">When using logical operations, the resulting array may be described as <c1>nth (abs j) (update (abs i) w (make n v))</c1>. If <c2>i ≠ j</c2>, this expression can be simplified by rewriting into <c3>v</c3>. In other words, all the reasoning is carried out by in-place rewriting without involving any hypothesis.</seg>
+<seg id="23" kind="p">When using extensional characterization, the operation <c1>Array.make n v</c1> is described as an array <c2>L</c2> such that <c3>nth (abs k) L = v</c3> holds for any valid index <c4>k</c4>. In that same style, the operation <c5>Array.set t i w</c5> would be described as returning an array <c6>L'</c6> such that <c7>nth (abs i) L' = w</c7> and <c8>nth (abs k) L' = nth (abs k) L</c8> for any valid index <c9>k</c9> such that <c10>k ≠ i</c10>. Then, the final value is described as <c11>nth (abs j) L'</c11>. To prove this value equal to <c12>v</c12> under the assumption <c13>i ≠ j</c13>, we would need to perform two rewriting steps using each of the two hypotheses: <c14>nth (abs j) L'</c14> is equal to <c15>nth (abs j) L</c15>, hence equal to <c16>v</c16>.</seg>
+<seg id="24" kind="p">In summary, both approach work. But when a logical function corresponding to the program function can be used, hypotheses are more concise and tend to be better suited for automated simplification by rewriting. Of course, there might be overheads to defining this logical function, but if it already exists in the library of our theorem prover, then the overhead is null.</seg>
+</chunk>

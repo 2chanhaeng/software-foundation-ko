@@ -1,0 +1,168 @@
+<chunk chapter="plf/UseAuto" n="3" of="8">
+<seg id="52" kind="h1">How Proof Search Works</seg>
+<seg id="53" kind="h2">Search Depth</seg>
+<seg id="54" kind="p">The tactic <c1>auto</c1> works as follows. It first tries to call <c2>reflexivity</c2> and <c3>assumption</c3>. If one of these calls solves the goal, the job is done. Otherwise <c4>auto</c4> tries to apply the most recently introduced assumption that can be applied to the goal without producing an error. This application produces subgoals. There are two possible cases. If the sugboals produced can be solved by a recursive call to <c5>auto</c5>, then the job is done. Otherwise, if this application produces at least one subgoal that <c6>auto</c6> cannot solve, then <c7>auto</c7> starts over by trying to apply the second most recently introduced assumption. It continues in a similar fashion until it finds a proof or until no assumption remains to be tried.</seg>
+<seg id="55" kind="p">It is very important to have a clear idea of the backtracking process involved in the execution of the <c1>auto</c1> tactic; otherwise its behavior can be quite puzzling. For example, <c2>auto</c2> is not able to solve the following triviality.</seg>
+<code-context>
+Lemma search_depth_0 :
+
+  True ∧ True ∧ True ∧ True ∧ True ∧ True.
+
+Proof.
+
+  auto.
+
+Abort.
+</code-context>
+<seg id="56" kind="p">The reason <c1>auto</c1> fails to solve the goal is because there are too many conjunctions. If there had been only five of them, <c2>auto</c2> would have successfully solved the proof, but six is too many. The tactic <c3>auto</c3> limits the number of lemmas and hypotheses that can be applied in a proof, so as to ensure that the proof search eventually terminates. By default, the maximal number of steps is five. One can specify a different bound, writing for example <c4>auto 6</c4> to search for a proof involving at most six steps. For example, <c5>auto 6</c5> would solve the previous lemma. (Similarly, one can invoke <c6>eauto 6</c6> or <c7>intuition eauto 6</c7>.) The argument <c8>n</c8> of <c9>auto n</c9> is called the "search depth." The tactic <c10>auto</c10> is simply defined as a shorthand for <c11>auto 5</c11>.</seg>
+<seg id="57" kind="p">The behavior of <c1>auto n</c1> can be summarized as follows. It first tries to solve the goal using <c2>reflexivity</c2> and <c3>assumption</c3>. If this fails, it tries to apply a hypothesis (or a lemma that has been registered in the hint database), and this application produces a number of sugoals. The tactic <c4>auto (n-1)</c4> is then called on each of those subgoals. If all the subgoals are solved, the job is completed, otherwise <c5>auto n</c5> tries to apply a different hypothesis.</seg>
+<seg id="58" kind="p">During the process, <c1>auto n</c1> calls <c2>auto (n-1)</c2>, which in turn might call <c3>auto (n-2)</c3>, and so on. The tactic <c4>auto 0</c4> only tries <c5>reflexivity</c5> and <c6>assumption</c6>, and does not try to apply any lemma. Overall, this means that when the maximal number of steps allowed has been exceeded, the <c7>auto</c7> tactic stops searching and backtracks to try and investigate other paths.</seg>
+<seg id="59" kind="p">The following lemma admits a unique proof that involves exactly three steps. So, <c1>auto n</c1> proves this goal iff <c2>n</c2> is greater than three.</seg>
+<code-context>
+Lemma search_depth_1 : ∀ (P : nat→Prop),
+
+  P 0 →
+
+  (P 0 → P 1) →
+
+  (P 1 → P 2) →
+
+  (P 2).
+
+Proof.
+
+  auto 0. (* does not find the proof *)
+
+  auto 1. (* does not find the proof *)
+
+  auto 2. (* does not find the proof *)
+
+  auto 3. (* finds the proof *)
+
+          (* more generally, auto n solves the goal if n ≥ 3 *)
+
+Qed.
+</code-context>
+<seg id="60" kind="comment">(* does not find the proof *)</seg>
+<seg id="61" kind="comment">(* finds the proof *)</seg>
+<seg id="62" kind="comment">(* more generally, auto n solves the goal if n ≥ 3 *)</seg>
+<seg id="63" kind="p">We can generalize the example by introducing an assumption asserting that <c1>P k</c1> is derivable from <c2>P (k-1)</c2> for all <c3>k</c3>, and keep the assumption <c4>P 0</c4>. The tactic <c5>auto</c5>, which is the same as <c6>auto 5</c6>, is able to derive <c7>P k</c7> for all values of <c8>k</c8> less than 5. For example, it can prove <c9>P 4</c9>.</seg>
+<code-context>
+Lemma search_depth_3 : ∀ (P : nat→Prop),
+
+  (* Hypothesis H1: *) (P 0) →
+
+  (* Hypothesis H2: *) (∀ k, P (k - 1) → P k) →
+
+  (* Goal:          *) (P 4).
+
+Proof. auto. Qed.
+</code-context>
+<seg id="64" kind="comment">(* Hypothesis H1: *)</seg>
+<seg id="65" kind="comment">(* Hypothesis H2: *)</seg>
+<seg id="66" kind="comment">(* Goal:          *)</seg>
+<seg id="67" kind="p">However, to prove <c1>P 5</c1>, one needs to call at least <c2>auto 6</c2>.</seg>
+<code-context>
+Lemma search_depth_4 : ∀ (P : nat→Prop),
+
+  (* Hypothesis H1: *) (P 0) →
+
+  (* Hypothesis H2: *) (∀ k, P (k - 1) → P k) →
+
+  (* Goal:          *) (P 5).
+
+Proof. auto. auto 6. Qed.
+</code-context>
+<seg id="68" kind="p">Because <c1>auto</c1> looks for proofs at a limited depth, there are cases where <c2>auto</c2> can prove a goal <c3>F</c3> and can prove a goal <c4>F'</c4> but cannot prove <c5>F ∧ F'</c5>. In the following example, <c6>auto</c6> can prove <c7>P 4</c7> but it is not able to prove <c8>P 4 ∧ P 4</c8>, because the splitting of the conjunction consumes one proof step. To prove the conjunction, one needs to increase the search depth, using at least <c9>auto 6</c9>.</seg>
+<code-context>
+Lemma search_depth_5 : ∀ (P : nat→Prop),
+
+  (* Hypothesis H1: *) (P 0) →
+
+  (* Hypothesis H2: *) (∀ k, P (k - 1) → P k) →
+
+  (* Goal:          *) (P 4 ∧ P 4).
+
+Proof. auto. auto 6. Qed.
+</code-context>
+<seg id="69" kind="h2">Backtracking</seg>
+<seg id="70" kind="p">In the previous section, we have considered proofs where at each step there was a unique assumption that <c1>auto</c1> could apply. In general, <c2>auto</c2> can have several choices at every step. The strategy of <c3>auto</c3> consists of trying all of the possibilities (using a depth-first search exploration).</seg>
+<seg id="71" kind="p">To illustrate how automation works, we are going to extend the previous example with an additional assumption asserting that <c1>P k</c1> is also derivable from <c2>P (k + 1)</c2>. Adding this hypothesis offers a new possibility that <c3>auto</c3> could consider at every step.</seg>
+<seg id="72" kind="p">There exists a special commands, named <c1>info_auto</c1> and <c2>info_eauto</c2>, that one can use to see what tactics <c3>auto</c3> uses to solve a goal. There also exists more verbose commands, named <c4>debug auto</c4> and <c5>debug eauto</c5>, that one can use for tracing all the steps that considered during a proof-search.</seg>
+<code-context>
+Lemma working_of_auto_1 : ∀ (P : nat→Prop),
+
+  (* Hypothesis H1: *) (P 0) →
+
+  (* Hypothesis H2: *) (∀ k, P (k - 1) → P k) →
+
+  (* Hypothesis H3: *) (∀ k, P (k + 1) → P k) →
+
+  (* Goal:          *) (P 2).
+
+(* Uncomment "debug" in the following line to see the debug trace: *)
+
+Proof. intros P H1 H2 H3. (* debug *) auto. Qed.
+</code-context>
+<seg id="73" kind="comment">(* Hypothesis H3: *)</seg>
+<seg id="74" kind="comment">(* Uncomment "debug" in the following line to see the debug trace: *)</seg>
+<seg id="75" kind="comment">(* debug *)</seg>
+<seg id="76" kind="p">The output message produced by <c1>debug eauto</c1> is as follows.</seg>
+<seg id="77" kind="pre">  1 depth=5
+  1.1 depth=4 simple apply H2
+  1.1.1 depth=3 simple apply H2
+  1.1.1.1 depth=3 exact H1</seg>
+<seg id="78" kind="p">The depth indicates the value of <c1>n</c1> with which <c2>eauto n</c2> is called. The tactics shown in the message indicate that the first thing that <c3>eauto</c3> has tried to do is to apply <c4>H2</c4>. The effect of applying <c5>H2</c5> is to replace the goal <c6>P 2</c6> with the goal <c7>P 1</c7>. Then, again, <c8>H2</c8> has been applied, changing the goal <c9>P 1</c9> into <c10>P 0</c10>. At that point, the goal was exactly the hypothesis <c11>H1</c11>.</seg>
+<seg id="79" kind="p">It seems that <c1>eauto</c1> was quite lucky there, as it never even tried to use the hypothesis <c2>H3</c2> at any time. The reason is that <c3>auto</c3> always tried to use the <c4>H2</c4> first. So, let's permute the hypotheses <c5>H2</c5> and <c6>H3</c6> and see what happens.</seg>
+<code-context>
+Lemma working_of_auto_2 : ∀ (P : nat→Prop),
+
+  (* Hypothesis H1: *) (P 0) →
+
+  (* Hypothesis H3: *) (∀ k, P (k + 1) → P k) →
+
+  (* Hypothesis H2: *) (∀ k, P (k - 1) → P k) →
+
+  (* Goal:          *) (P 2).
+
+Proof. intros P H1 H3 H2. (* debug *) auto. Qed.
+</code-context>
+<seg id="80" kind="p">This time, the output message suggests that the proof search investigates many possibilities. If we print the proof term:</seg>
+<seg id="81" kind="p">we observe that the proof term refers to <c1>H3</c1>. Thus the proof is not the simplest one, since only <c2>H2</c2> and <c3>H1</c3> are needed.</seg>
+<seg id="82" kind="p">In turns out that the proof goes through the proof obligation <c1>P 3</c1>, even though it is not required to do so. The following tree drawing describes all the goals that <c2>eauto</c2> has been going through.</seg>
+<seg id="83" kind="pre">    |5||4||3||2||1||0| -- below, tabulation indicates the depth
+
+    [P 2]
+    -&gt; [P 3]
+       -&gt; [P 4]
+          -&gt; [P 5]
+             -&gt; [P 6]
+                -&gt; [P 7]
+                -&gt; [P 5]
+             -&gt; [P 4]
+                -&gt; [P 5]
+                -&gt; [P 3]
+          --&gt; [P 3]
+             -&gt; [P 4]
+                -&gt; [P 5]
+                -&gt; [P 3]
+             -&gt; [P 2]
+                -&gt; [P 3]
+                -&gt; [P 1]
+       -&gt; [P 2]
+          -&gt; [P 3]
+             -&gt; [P 4]
+                -&gt; [P 5]
+                -&gt; [P 3]
+             -&gt; [P 2]
+                -&gt; [P 3]
+                -&gt; [P 1]
+          -&gt; [P 1]
+             -&gt; [P 2]
+                -&gt; [P 3]
+                -&gt; [P 1]
+             -&gt; [P 0]
+                -&gt; !! Done !!</seg>
+<seg id="84" kind="p">The first few lines read as follows. To prove <c1>P 2</c1>, <c2>eauto 5</c2> has first tried to apply <c3>H3</c3>, producing the subgoal <c4>P 3</c4>. To solve it, <c5>eauto 4</c5> has tried again to apply <c6>H3</c6>, producing the goal <c7>P 4</c7>. Similarly, the search goes through <c8>P 5</c8>, <c9>P 6</c9> and <c10>P 7</c10>. When reaching <c11>P 7</c11>, the tactic <c12>eauto 0</c12> is called but as it is not allowed to try and apply any lemma, it fails. So, we come back to the goal <c13>P 6</c13>, and try this time to apply hypothesis <c14>H2</c14>, producing the subgoal <c15>P 5</c15>. Here again, <c16>eauto 0</c16> fails to solve this goal.</seg>
+<seg id="85" kind="p">The process goes on and on, until backtracking to <c1>P 3</c1> and trying to apply <c2>H3</c2> three times in a row, going through <c3>P 2</c3> and <c4>P 1</c4> and <c5>P 0</c5>. This search tree explains why <c6>eauto</c6> came up with a proof term starting with an application of <c7>H3</c7>.</seg>
+</chunk>

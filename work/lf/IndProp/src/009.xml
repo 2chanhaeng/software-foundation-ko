@@ -1,0 +1,356 @@
+<chunk chapter="lf/IndProp" n="9" of="10">
+<seg id="349" kind="h2">Extended Exercise: A Verified Regular-Expression Matcher</seg>
+<seg id="350" kind="p">We have now defined a match relation over regular expressions and polymorphic lists. We can use such a definition to manually prove that a given regex matches a given string, but it does not give us a program that we can run to determine a match automatically.</seg>
+<seg id="351" kind="p">It would be reasonable to hope that we can translate the definitions of the inductive rules for constructing evidence of the match relation into cases of a recursive function that reflects the relation by recursing on a given regex. However, it does not seem straightforward to define such a function in which the given regex is a recursion variable recognized by Rocq. As a result, Rocq will not accept that the function always terminates.</seg>
+<seg id="352" kind="p">Heavily-optimized regex matchers match a regex by translating a given regex into a state machine and determining if the state machine accepts a given string. However, regex matching can also be implemented using an algorithm that operates purely on strings and regexes without defining and maintaining additional datatypes, such as state machines. We'll implement such an algorithm, and verify that its value reflects the match relation.</seg>
+<seg id="353" kind="p">We will implement a regex matcher that matches strings represented as lists of ASCII characters:</seg>
+<code-context>
+From Stdlib Require Import Strings.Ascii.
+
+Definition string := list ascii.
+</code-context>
+<seg id="354" kind="p">The Rocq standard library contains a distinct inductive definition of strings of ASCII characters. However, we will use the above definition of strings as lists as ASCII characters in order to apply the existing definition of the match relation.</seg>
+<seg id="355" kind="p">We could also define a regex matcher over polymorphic lists, not lists of ASCII characters specifically. The matching algorithm that we will implement needs to be able to test equality of elements in a given list, and thus needs to be given an equality-testing function. Generalizing the definitions, theorems, and proofs that we define for such a setting is a bit tedious, but workable.</seg>
+<seg id="356" kind="p">The proof of correctness of the regex matcher will combine properties of the regex-matching function with properties of the <c1>match</c1> relation that do not depend on the matching function. We'll go ahead and prove the latter class of properties now. Most of them have straightforward proofs, which have been given to you, although there are a few key lemmas that are left for you to prove.</seg>
+<seg id="357" kind="p">Each provable <c1>Prop</c1> is equivalent to <c2>True</c2>.</seg>
+<code-context>
+Lemma provable_equiv_true : ∀ (P : Prop), P → (P ↔ True).
+
+Proof.
+
+  intros.
+
+  split.
+
+  - intros. constructor.
+
+  - intros _. apply H.
+
+Qed.
+</code-context>
+<seg id="358" kind="p">Each <c1>Prop</c1> whose negation is provable is equivalent to <c2>False</c2>.</seg>
+<code-context>
+Lemma not_equiv_false : ∀ (P : Prop), ¬P → (P ↔ False).
+
+Proof.
+
+  intros.
+
+  split.
+
+  - apply H.
+
+  - intros. destruct H0.
+
+Qed.
+</code-context>
+<seg id="359" kind="p"><c1>EmptySet</c1> matches no string.</seg>
+<code-context>
+Lemma null_matches_none : ∀ (s : string), (s =~ EmptySet) ↔ False.
+
+Proof.
+
+  intros.
+
+  apply not_equiv_false.
+
+  unfold not. intros. inversion H.
+
+Qed.
+</code-context>
+<seg id="360" kind="p"><c1>EmptyStr</c1> only matches the empty string.</seg>
+<code-context>
+Lemma empty_matches_eps : ∀ (s : string), s =~ EmptyStr ↔ s = [ ].
+
+Proof.
+
+  split.
+
+  - intros. inversion H. reflexivity.
+
+  - intros. rewrite H. apply MEmpty.
+
+Qed.
+</code-context>
+<seg id="361" kind="p"><c1>EmptyStr</c1> matches no non-empty string.</seg>
+<code-context>
+Lemma empty_nomatch_ne : ∀ (a : ascii) s, (a :: s =~ EmptyStr) ↔ False.
+
+Proof.
+
+  intros.
+
+  apply not_equiv_false.
+
+  unfold not. intros. inversion H.
+
+Qed.
+</code-context>
+<seg id="362" kind="p"><c1>Char a</c1> matches no string that starts with a non-<c2>a</c2> character.</seg>
+<code-context>
+Lemma char_nomatch_char :
+
+  ∀ (a b : ascii) s, b ≠ a → (b :: s =~ Char a ↔ False).
+
+Proof.
+
+  intros.
+
+  apply not_equiv_false.
+
+  unfold not.
+
+  intros.
+
+  apply H.
+
+  inversion H0.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="363" kind="p">If <c1>Char a</c1> matches a non-empty string, then the string's tail is empty.</seg>
+<code-context>
+Lemma char_eps_suffix : ∀ (a : ascii) s, a :: s =~ Char a ↔ s = [ ].
+
+Proof.
+
+  split.
+
+  - intros. inversion H. reflexivity.
+
+  - intros. rewrite H. apply MChar.
+
+Qed.
+</code-context>
+<seg id="364" kind="p"><c1>App re0 re1</c1> matches string <c2>s</c2> iff <c3>s = s0 ++ s1</c3>, where <c4>s0</c4> matches <c5>re0</c5> and <c6>s1</c6> matches <c7>re1</c7>.</seg>
+<code-context>
+Lemma app_exists : ∀ (s : string) re0 re1,
+
+  s =~ App re0 re1 ↔
+
+  ∃ s0 s1, s = s0 ++ s1 ∧ s0 =~ re0 ∧ s1 =~ re1.
+
+Proof.
+
+  intros.
+
+  split.
+
+  - intros. inversion H. ∃ s1, s2. split.
+
+    × reflexivity.
+
+    × split. apply H3. apply H4.
+
+  - intros [ s0 [ s1 [ Happ [ Hmat0 Hmat1 ] ] ] ].
+
+    rewrite Happ. apply (MApp s0 _ s1 _ Hmat0 Hmat1).
+
+Qed.
+</code-context>
+<seg id="366" kind="p"><c1>App re0 re1</c1> matches <c2>a::s</c2> iff <c3>re0</c3> matches the empty string and <c4>a::s</c4> matches <c5>re1</c5> or <c6>s=s0++s1</c6>, where <c7>a::s0</c7> matches <c8>re0</c8> and <c9>s1</c9> matches <c10>re1</c10>.</seg>
+<seg id="367" kind="p">Even though this is a property of purely the match relation, it is a critical observation behind the design of our regex matcher. So (1) take time to understand it, (2) prove it, and (3) look for how you'll use it later.</seg>
+<code-context>
+Lemma app_ne : ∀ (a : ascii) s re0 re1,
+
+  a :: s =~ (App re0 re1) ↔
+
+  ([ ] =~ re0 ∧ a :: s =~ re1) ∨
+
+  ∃ s0 s1, s = s0 ++ s1 ∧ a :: s0 =~ re0 ∧ s1 =~ re1.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="368" kind="p"><c1>s</c1> is matched by <c2>Union re0 re1</c2> iff <c3>s</c3> matched by <c4>re0</c4> or <c5>s</c5> matched by <c6>re1</c6>.</seg>
+<code-context>
+Lemma union_disj : ∀ (s : string) re0 re1,
+
+  s =~ Union re0 re1 ↔ s =~ re0 ∨ s =~ re1.
+
+Proof.
+
+  intros. split.
+
+  - intros. inversion H.
+
+    + left. apply H2.
+
+    + right. apply H1.
+
+  - intros [ H | H ].
+
+    + apply MUnionL. apply H.
+
+    + apply MUnionR. apply H.
+
+Qed.
+</code-context>
+<seg id="370" kind="p"><c1>a::s</c1> is matched by <c2>Star re</c2> iff <c3>s = s0 ++ s1</c3>, where <c4>a::s0</c4> is matched by <c5>re</c5> and <c6>s1</c6> is matched by <c7>Star re</c7>. Like <c8>app_ne</c8>, this observation is critical, so understand it, prove it, and keep it in mind.</seg>
+<seg id="371" kind="p">Hint: you'll need to perform induction. There are quite a few reasonable candidates for <c1>Prop</c1>'s to prove by induction. The only one that will work is splitting the <c2>iff</c2> into two implications and proving one by induction on the evidence for <c3>a :: s =~ Star re</c3>. The other implication can be proved without induction.</seg>
+<seg id="372" kind="p">In order to prove the right property by induction, you'll need to rephrase <c1>a :: s =~ Star re</c1> to be a <c2>Prop</c2> over general variables, using the <c3>remember</c3> tactic.</seg>
+<code-context>
+Lemma star_ne : ∀ (a : ascii) s re,
+
+  a :: s =~ Star re ↔
+
+  ∃ s0 s1, s = s0 ++ s1 ∧ a :: s0 =~ re ∧ s1 =~ Star re.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="373" kind="p">The definition of our regex matcher will include two fixpoint functions. The first function, given regex <c1>re</c1>, will evaluate to a value that reflects whether <c2>re</c2> matches the empty string. The function will satisfy the following property:</seg>
+<code-context>
+Definition refl_matches_eps m :=
+
+  ∀ re : reg_exp ascii, reflect ([ ] =~ re) (m re).
+</code-context>
+<seg id="375" kind="p">Complete the definition of <c1>match_eps</c1> so that it tests if a given regex matches the empty string:</seg>
+<code-context>
+Fixpoint match_eps (re: reg_exp ascii) : bool
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="377" kind="p">Now, prove that <c1>match_eps</c1> indeed tests if a given regex matches the empty string. (Hint: You'll want to use the reflection lemmas <c2>ReflectT</c2> and <c3>ReflectF</c3>.)</seg>
+<code-context>
+Lemma match_eps_refl : refl_matches_eps match_eps.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="378" kind="p">We'll define other functions that use <c1>match_eps</c1>. However, the only property of <c2>match_eps</c2> that you'll need to use in all proofs over these functions is <c3>match_eps_refl</c3>.</seg>
+<seg id="379" kind="p">The key operation that will be performed by our regex matcher will be to iteratively construct a sequence of regex derivatives. For each character <c1>a</c1> and regex <c2>re</c2>, the derivative of <c3>re</c3> on <c4>a</c4> is a regex that matches all suffixes of strings matched by <c5>re</c5> that start with <c6>a</c6>. I.e., <c7>re'</c7> is a derivative of <c8>re</c8> on <c9>a</c9> if they satisfy the following relation:</seg>
+<code-context>
+Definition is_der re (a : ascii) re' :=
+
+  ∀ s, a :: s =~ re ↔ s =~ re'.
+</code-context>
+<seg id="380" kind="p">A function <c1>d</c1> derives strings if, given character <c2>a</c2> and regex <c3>re</c3>, it evaluates to the derivative of <c4>re</c4> on <c5>a</c5>. I.e., <c6>d</c6> satisfies the following property:</seg>
+<code-context>
+Definition derives d := ∀ a re, is_der re a (d a re).
+</code-context>
+<seg id="382" kind="p">Define <c1>derive</c1> so that it derives strings. One natural implementation uses <c2>match_eps</c2> in some cases to determine if key regex's match the empty string.</seg>
+<code-context>
+Fixpoint derive (a : ascii) (re : reg_exp ascii) : reg_exp ascii
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="383" kind="p">The <c1>derive</c1> function should pass the following tests. Each test establishes an equality between an expression that will be evaluated by our regex matcher and the final value that must be returned by the regex matcher. Each test is annotated with the match fact that it reflects.</seg>
+<code-context>
+Example c := ascii_of_nat 99.
+
+Example d := ascii_of_nat 100.
+</code-context>
+<seg id="384" kind="p">"c" =~ EmptySet:</seg>
+<code-context>
+Example test_der0 : match_eps (derive c (EmptySet)) = false.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="385" kind="p">"c" =~ Char c:</seg>
+<code-context>
+Example test_der1 : match_eps (derive c (Char c)) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="386" kind="p">"c" =~ Char d:</seg>
+<code-context>
+Example test_der2 : match_eps (derive c (Char d)) = false.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="387" kind="p">"c" =~ App (Char c) EmptyStr:</seg>
+<code-context>
+Example test_der3 : match_eps (derive c (App (Char c) EmptyStr)) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="388" kind="p">"c" =~ App EmptyStr (Char c):</seg>
+<code-context>
+Example test_der4 : match_eps (derive c (App EmptyStr (Char c))) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="389" kind="p">"c" =~ Star c:</seg>
+<code-context>
+Example test_der5 : match_eps (derive c (Star (Char c))) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="390" kind="p">"cd" =~ App (Char c) (Char d):</seg>
+<code-context>
+Example test_der6 :
+
+  match_eps (derive d (derive c (App (Char c) (Char d)))) = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="391" kind="p">"cd" =~ App (Char d) (Char c):</seg>
+<code-context>
+Example test_der7 :
+
+  match_eps (derive d (derive c (App (Char d) (Char c)))) = false.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="393" kind="p">Prove that <c1>derive</c1> in fact always derives strings.</seg>
+<seg id="394" kind="p">Hint: one proof performs induction on <c1>re</c1>, although you'll need to carefully choose the property that you prove by induction by generalizing the appropriate terms.</seg>
+<seg id="395" kind="p">Hint: if your definition of <c1>derive</c1> applies <c2>match_eps</c2> to a particular regex <c3>re</c3>, then a natural proof will apply <c4>match_eps_refl</c4> to <c5>re</c5> and destruct the result to generate cases with assumptions that the <c6>re</c6> does or does not match the empty string.</seg>
+<seg id="396" kind="p">Hint: You can save quite a bit of work by using lemmas proved above. In particular, to prove many cases of the induction, you can rewrite a <c1>Prop</c1> over a complicated regex (e.g., <c2>s =~ Union re0 re1</c2>) to a Boolean combination of <c3>Prop</c3>'s over simple regex's (e.g., <c4>s =~ re0 ∨ s =~ re1</c4>) using lemmas given above that are logical equivalences. You can then reason about these <c5>Prop</c5>'s naturally using <c6>intro</c6> and <c7>destruct</c7>.</seg>
+<code-context>
+Lemma derive_corr : derives derive.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="397" kind="p">We'll define the regex matcher using <c1>derive</c1>. However, the only property of <c2>derive</c2> that you'll need to use in all proofs of properties of the matcher is <c3>derive_corr</c3>.</seg>
+<seg id="398" kind="p">A function <c1>m</c1> <i>matches regexes</i> if, given string <c2>s</c2> and regex <c3>re</c3>, it evaluates to a value that reflects whether <c4>re</c4> matches <c5>s</c5>. I.e., <c6>m</c6> holds the following property:</seg>
+<code-context>
+Definition matches_regex m : Prop :=
+
+  ∀ (s : string) re, reflect (s =~ re) (m s re).
+</code-context>
+<seg id="400" kind="p">Complete the definition of <c1>regex_match</c1> so that it matches regexes.</seg>
+<code-context>
+Fixpoint regex_match (s : string) (re : reg_exp ascii) : bool
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="402" kind="p">Finally, prove that <c1>regex_match</c1> in fact matches regexes.</seg>
+</chunk>

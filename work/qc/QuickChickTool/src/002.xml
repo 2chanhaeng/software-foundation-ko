@@ -1,0 +1,58 @@
+<chunk chapter="qc/QuickChickTool" n="2" of="3">
+<seg id="32" kind="h1">QuickChick Test Annotations</seg>
+<seg id="33" kind="p">In earlier chapters, we have included <c1>QuickChick</c1> commands in comments, with an invitation to the reader to uncomment and execute them. This has been done to avoid executing each and every test when compiling the volume as a whole. If we were to leave the <c2>QuickChick</c2> commands uncommented, then for each test we would extract the entire volume up to that point, compile the extracted OCaml, execute the test (up to 10000 tests by default for successes), and report the outcome. While this process is often adequate for small developments, it quickly becomes intractable for large Rocq files, multi-file developments, or large numbers of properties that need to be tested.</seg>
+<seg id="34" kind="p">One main feature of the command line tool is to gather all QuickChick commands, perform a <i>single</i> extraction and compilation pass, and report the results for all tests. This is achieved with special QuickChick annotations.</seg>
+<seg id="35" kind="p">Notice that this QuickChick comment, just like all QuickChick-specific annotations in the file, begin with an exclamation mark. <i>Comments that begin with an exclamation mark are special to the QuickChick command-line tool parser and signify a test, a section, or a mutant</i>.</seg>
+<seg id="36" kind="p">The annotation above defines a test of the property <c1>optimize_correct_prop</c1>. For simplicity, each test annotation requires a <i>named</i> property, like <c2>optimize_correct_prop</c2>. That is, while inline one could successfully execute a command like the one below, the command-line tool requires a defined constant in the test annotation. <br/> <c3>QuickChick (fun e ⇒ eval (optimize e) = eval e?).</c3></seg>
+<seg id="37" kind="h1">Sections</seg>
+<seg id="38" kind="p">When in the middle of a large development, it is useful to be able to concentrate your tests in the parts of the development you are actively changing. For example, if you are playing with the optimizer for your high-level language it is not ideal to spend time re-running the (successful) tests of the code generator. This is where QuickChick's sections come in.</seg>
+<seg id="39" kind="p">Sections are contiguous blocks of code within modules, and are allowed to depend on earlier ones. They contain sets of tests (and later on mutants) that correspond to a single aspect of the development and that are meant to be run together.</seg>
+<seg id="40" kind="p">Thare are two kinds of section declarations in QuickChick. The first section declaration in the <c1>Exp</c1> module simply defines the start of a new block that can be identified by the name "arithmetic_expressions". <br/> <c2>(*! Section arithmetic_expressions *)</c2> The second also includes an <c3>extends</c3> clause. <br/> <c4>(*! Section optimizations *)(*! extends arithmetic_expressions *)</c4> This signifies that this new block (until the end of the file, in this case, since there are no further section headers), also contains all tests and mutants from the <c5>arithmetic_expressions</c5> section as well.</seg>
+<seg id="41" kind="p">To see sectioning in action, execute the following command from the <c1>stack-compiler</c1> directory: <br/> <c2>quickChick -color -top Stack -s optimizations</c2></seg>
+<seg id="42" kind="pre">    Testing base...
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    Checking Exp.optimize_correct_prop...
+    +++ Passed 10000 tests (0 discards)
+    ... etc ...</seg>
+<seg id="43" kind="p">In addition to the standard arguments (<c1>-color</c1>, <c2>-top Stack</c2>) we also specified that we only care about the <c3>optimizations</c3> section with the <c4>-s</c4> flag. Therefore this time, when testing the base development, only the single test in <c5>optimizations</c5> was executed.</seg>
+<seg id="44" kind="h1">Mutation Testing</seg>
+<seg id="45" kind="p">The last major feature of the QuickChick command-line tool is <i>mutation testing</i>.</seg>
+<seg id="46" kind="p">A question that naturally arises when random testing a software artifact is whether the testing is actually good. Does our property succeed for 10000 tests because everything is correct, or because we are not covering enough of the input space? How much testing is enough? Mutation testing can be used to answer such questions, by intentionally introducing bugs in either the artifacts or the properties we are testing and then checking that the tests can detect them.</seg>
+<seg id="47" kind="p">Here is an excerpt of the <c1>eval</c1> function with a simple mutant annotation: <br/> <c2>(*! *) | APlus e1 e2 ⇒ (eval e1) + (eval e2) (*!! Plus-copy-paste-error *) (*! | APlus e1 e2 =&gt; (eval e1) + (eval e1) *)</c2> Let's break it down into its parts.</seg>
+<seg id="48" kind="p">QuickChick mutants come in three parts. First, an annotation that signifies the beginning of a mutant. That is always the same: <br/> <c1>(*! *)</c1> This is followed by the correct code. In our example, by the evaluation of <c2>APlus e1 e2</c2>.</seg>
+<seg id="49" kind="p">Afterwards, we can include an optional (but recommended) name for the mutant, which begins with two exclamation marks to help the parser. <br/> <c1>(*!! Plus-copy-paste-error *)</c1></seg>
+<seg id="50" kind="p">Finally, we include mutations of the original code, each in a QuickChick single-exclamation-mark annotation. The code of the mutation is meant to be able to verbatim replace the original code. Here, a copy-paste error has been made to evaluate <c1>e1</c1> twice as both operands in an addition.</seg>
+<seg id="51" kind="p">Similarly, in the <c1>optimize</c1> function we encounter the following mutant. <br/> <c2>(*! *) | AMinus e (ANum 0) ⇒ optimize e (*!! Minus-Reverse *) (*! | AMinus (ANum 0) e =&gt; optimize e *)</c2> This bug allows the optimization of <c3>0-e</c3> to <c4>e</c4> instead of <c5>e-0</c5> to <c6>e</c6>.</seg>
+<seg id="52" kind="p">To see these mutants in action, let's look at the rest of the output of the last <c1>quickChick</c1> command we ran: <br/> <c2>quickChick -color -top Stack -s optimizations</c2></seg>
+<seg id="53" kind="pre">    Testing mutant 0 (./Exp.v: line 35): Minus-Reverse
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    AMinus (ANum 0) (ANum 1)
+    Checking Exp.optimize_correct_prop...
+    *** Failed after 13 tests and 4 shrinks. (0 discards)
+
+    Testing mutant 1 (./Exp.v: line 20): Plus-copy-paste-error
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    APlus (ANum 1) (ANum 0)
+    Checking Exp.optimize_correct_prop...
+    *** Failed after 5 tests and 3 shrinks. (0 discards)
+    All tests produced the expected results</seg>
+<seg id="54" kind="p">After running all the tests for <c1>base</c1> (the unmutated artifact), the <c2>quickChick</c2> tool proceeds to run the single test in the <c3>optimizations</c3> section for each of the mutants it finds. Since the <c4>optimizations</c4> section <i>extends</i> the <c5>arithmetic_expressions</c5> section, the mutants from both sections will be included. As expected, the optimize property fails in both cases.</seg>
+</chunk>

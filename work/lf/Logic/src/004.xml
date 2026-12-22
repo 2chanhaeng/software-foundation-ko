@@ -1,0 +1,434 @@
+<chunk chapter="lf/Logic" n="4" of="7">
+<seg id="125" kind="h1">Recap -- Logical connectives in Rocq</seg>
+<seg id="126" kind="p">Here is a summary of the logical connectives in Rocq:</seg>
+<seg id="127" kind="h4">Basic connectives:</seg>
+<seg id="128" kind="p"><c1>and : Prop → Prop → Prop</c1> (conjunction):</seg>
+<seg id="129" kind="p">introduced with the <c1>split</c1> tactic</seg>
+<seg id="130" kind="p">eliminated with <c1>destruct H as [H1 H2]</c1></seg>
+<seg id="131" kind="p"><c1>or : Prop → Prop → Prop</c1> (disjunction):</seg>
+<seg id="132" kind="p">introduced with <c1>left</c1> and <c2>right</c2> tactics</seg>
+<seg id="133" kind="p">eliminated with <c1>destruct H as [H1 | H2]</c1></seg>
+<seg id="134" kind="p">eliminated with <c1>destruct H as []</c1></seg>
+<seg id="135" kind="p">introduced with <c1>apply I</c1>, but not as useful</seg>
+<seg id="136" kind="p"><c1>ex : ∀ A:Type, (A → Prop) → Prop</c1> (existential)</seg>
+<seg id="137" kind="p">introduced with <c1>∃ w</c1></seg>
+<seg id="138" kind="p">eliminated with <c1>destruct H as [x H]</c1></seg>
+<seg id="139" kind="h4">Derived connectives:</seg>
+<seg id="140" kind="p"><c1>not : Prop → Prop</c1> (negation):</seg>
+<seg id="141" kind="p"><c1>not P</c1> defined as <c2>P → False</c2></seg>
+<seg id="142" kind="p"><c1>iff : Prop → Prop → Prop</c1> (logical equivalence):</seg>
+<seg id="143" kind="p"><c1>iff P Q</c1> defined as <c2>(P → Q) ∧ (Q → P)</c2></seg>
+<seg id="144" kind="h4">Fundamental connectives we've been using since the beginning:</seg>
+<seg id="145" kind="p">equality (<c1>e1 = e2</c1>)</seg>
+<seg id="146" kind="p">implication (<c1>P → Q</c1>)</seg>
+<seg id="147" kind="p">universal quantification (<c1>∀ x, P</c1>)</seg>
+<seg id="148" kind="h1">Programming with Propositions</seg>
+<seg id="149" kind="p">The logical connectives that we have seen provide a rich vocabulary for defining complex propositions from simpler ones. To illustrate, let's look at how to express the claim that an element <c1>x</c1> occurs in a list <c2>l</c2>. Notice that this property has a simple recursive structure:</seg>
+<seg id="150" kind="p">If <c1>l</c1> is the empty list, then <c2>x</c2> cannot occur in it, so the property "<c3>x</c3> appears in <c4>l</c4>" is simply false.</seg>
+<seg id="151" kind="p">Otherwise, <c1>l</c1> has the form <c2>x' :: l'</c2>. In this case, <c3>x</c3> occurs in <c4>l</c4> if it is equal to <c5>x'</c5> or it occurs in <c6>l'</c6>.</seg>
+<seg id="152" kind="p">We can translate this directly into a straightforward recursive function taking an element and a list and returning... a proposition!</seg>
+<code-context>
+Fixpoint In {A : Type} (x : A) (l : list A) : Prop :=
+
+  match l with
+
+  | [] ⇒ False
+
+  | x' :: l' ⇒ x' = x ∨ In x l'
+
+  end.
+</code-context>
+<seg id="153" kind="p">When <c1>In</c1> is applied to a concrete list, it expands into a concrete sequence of nested disjunctions.</seg>
+<code-context>
+Example In_example_1 : In 4 [1; 2; 3; 4; 5].
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  simpl. right. right. right. left. reflexivity.
+
+Qed.
+
+Example In_example_2 :
+
+  ∀ n, In n [2; 4] → Even n.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros n H. unfold Even. simpl in H.
+
+  destruct H as [H | [H | []]].
+
+  - rewrite &lt;- H. ∃ 1. reflexivity.
+
+  - rewrite &lt;- H. ∃ 2. reflexivity.
+
+Qed.
+</code-context>
+<seg id="154" kind="p">(Notice the use of the empty pattern to discharge the last case <i>en passant</i>.)</seg>
+<seg id="155" kind="p">We can also reason about more generic statements involving <c1>In</c1>.</seg>
+<code-context>
+Theorem In_map :
+
+  ∀ (A B : Type) (f : A → B) (l : list A) (x : A),
+
+         In x l →
+
+         In (f x) (map f l).
+
+Proof.
+
+  intros A B f l x H.
+
+  induction l as [|x' l' IHl'].
+
+  - (* l = nil, contradiction *)
+
+    simpl. simpl in H. destruct H as [].
+
+  - (* l = x' :: l' *)
+
+    simpl. simpl in H. destruct H as [H | H].
+
+    + rewrite H. left. reflexivity.
+
+    + right. apply IHl'. apply H.
+
+Qed.
+</code-context>
+<seg id="156" kind="comment">(* l = nil, contradiction *)</seg>
+<seg id="157" kind="p">(Note here how <c1>In</c1> starts out applied to a variable and only gets expanded when we do case analysis on this variable.)</seg>
+<seg id="158" kind="p">This way of defining propositions recursively is very convenient in some cases, less so in others. In particular, it is subject to Rocq's usual restrictions regarding definitions of recursive functions, e.g., the requirement that they be "obviously terminating."</seg>
+<seg id="159" kind="p">In the next chapter, we will see how to define propositions <i>inductively</i> -- a different technique with its own strengths and limitations.</seg>
+<code-context>
+Theorem In_map_iff :
+
+  ∀ (A B : Type) (f : A → B) (l : list A) (y : B),
+
+         In y (map f l) ↔
+
+         ∃ x, f x = y ∧ In x l.
+
+Proof.
+
+  intros A B f l y. split.
+
+  - induction l as [|x l' IHl'].
+
+    (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem In_app_iff : ∀ A l l' (a:A),
+
+  In a (l++l') ↔ In a l ∨ In a l'.
+
+Proof.
+
+  intros A l. induction l as [|a' l' IH].
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="163" kind="p">We noted above that functions returning propositions can be seen as <i>properties</i> of their arguments. For instance, if <c1>P</c1> has type <c2>nat → Prop</c2>, then <c3>P n</c3> says that property <c4>P</c4> holds of <c5>n</c5>.</seg>
+<seg id="164" kind="p">Drawing inspiration from <c1>In</c1>, write a recursive function <c2>All</c2> stating that some property <c3>P</c3> holds of all elements of a list <c4>l</c4>. To make sure your definition is correct, prove the <c5>All_In</c5> lemma below. (Of course, your definition should <i>not</i> just restate the left-hand side of <c6>All_In</c6>.)</seg>
+<code-context>
+Fixpoint All {T : Type} (P : T → Prop) (l : list T) : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem All_In :
+
+  ∀ T (P : T → Prop) (l : list T),
+
+    (∀ x, In x l → P x) ↔
+
+    All P l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="167" kind="p">Complete the definition of <c1>combine_odd_even</c1> below. It takes as arguments two properties of numbers, <c2>Podd</c2> and <c3>Peven</c3>, and it should return a property <c4>P</c4> such that <c5>P n</c5> is equivalent to <c6>Podd n</c6> when <c7>n</c7> is <c8>odd</c8> and equivalent to <c9>Peven n</c9> otherwise.</seg>
+<code-context>
+Definition combine_odd_even (Podd Peven : nat → Prop) : nat → Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="168" kind="p">To test your definition, prove the following facts:</seg>
+<code-context>
+Theorem combine_odd_even_intro :
+
+  ∀ (Podd Peven : nat → Prop) (n : nat),
+
+    (odd n = true → Podd n) →
+
+    (odd n = false → Peven n) →
+
+    combine_odd_even Podd Peven n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem combine_odd_even_elim_odd :
+
+  ∀ (Podd Peven : nat → Prop) (n : nat),
+
+    combine_odd_even Podd Peven n →
+
+    odd n = true →
+
+    Podd n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem combine_odd_even_elim_even :
+
+  ∀ (Podd Peven : nat → Prop) (n : nat),
+
+    combine_odd_even Podd Peven n →
+
+    odd n = false →
+
+    Peven n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="169" kind="h1">Applying Theorems to Arguments</seg>
+<seg id="170" kind="p">One feature that distinguishes Rocq from some other popular proof assistants (e.g., ACL2 and Isabelle) is that it treats <i>proofs</i> as first-class objects.</seg>
+<seg id="171" kind="p">There is a great deal to be said about this, but it is not necessary to understand it all in order to use Rocq. This section gives just a taste, leaving a deeper exploration for the optional chapters <c1>ProofObjects</c1> and <c2>IndPrinciples</c2>.</seg>
+<seg id="172" kind="p">We have seen that we can use <c1>Check</c1> to ask Rocq to check whether an expression has a given type:</seg>
+<code-context>
+Check plus : nat → nat → nat.
+
+Check @rev : ∀ X, list X → list X.
+</code-context>
+<seg id="173" kind="p">We can also use it to check what theorem a particular identifier refers to:</seg>
+<code-context>
+Check add_comm        : ∀ n m : nat, n + m = m + n.
+
+Check plus_id_example : ∀ n m : nat, n = m → n + n = m + m.
+</code-context>
+<seg id="174" kind="p">Rocq checks the <i>statements</i> of the <c1>add_comm</c1> and <c2>plus_id_example</c2> theorems in the same way that it checks the <i>type</i> of any term (e.g., plus). If we leave off the colon and type, Rocq will print these types for us.</seg>
+<seg id="175" kind="p">Why?</seg>
+<seg id="176" kind="p">The reason is that the identifier <c1>add_comm</c1> actually refers to a <i>proof object</i> -- a logical derivation establishing the truth of the statement <c2>∀ n m : nat, n + m = m + n</c2>. The type of this object is the proposition that it is a proof of. The type of an ordinary function tells us what we can do with it.</seg>
+<seg id="177" kind="p">If we have a term of type <c1>nat → nat → nat</c1>, we can give it two <c2>nat</c2>s as arguments and get a <c3>nat</c3> back.</seg>
+<seg id="178" kind="p">Similarly, the statement of a theorem tells us what we can use that theorem for.</seg>
+<seg id="179" kind="p">If we have a term of type <c1>∀ n m, n = m → n + n = m + m</c1> and we provide it two numbers <c2>n</c2> and <c3>m</c3> and a third "argument" of type <c4>n = m</c4>, we get back a proof object of type <c5>n + n = m + m</c5>.</seg>
+<seg id="180" kind="p">Operationally, this analogy goes even further: by applying a theorem as if it were a function, i.e., applying it to values and hypotheses with matching types, we can specialize its result without having to resort to intermediate assertions. For example, suppose we wanted to prove the following result:</seg>
+<code-context>
+Lemma add_comm3 :
+
+  ∀ x y z, x + (y + z) = (z + y) + x.
+</code-context>
+<seg id="181" kind="p">It appears at first sight that we ought to be able to prove this by rewriting with <c1>add_comm</c1> twice to make the two sides match. The problem is that the second <c2>rewrite</c2> will undo the effect of the first.</seg>
+<code-context>
+Proof.
+
+  intros x y z.
+
+  rewrite add_comm.
+
+  rewrite add_comm.
+
+  (* We are back where we started... *)
+
+Abort.
+</code-context>
+<seg id="182" kind="comment">(* We are back where we started... *)</seg>
+<seg id="183" kind="p">We encountered similar issues back in <c1>Induction</c1>, and we saw one way to work around them by using <c2>assert</c2> to derive a specialized version of <c3>add_comm</c3> that can be used to rewrite exactly where we want.</seg>
+<code-context>
+Lemma add_comm3_take2 :
+
+  ∀ x y z, x + (y + z) = (z + y) + x.
+
+Proof.
+
+  intros x y z.
+
+  rewrite add_comm.
+
+  assert (H : y + z = z + y).
+
+    { rewrite add_comm. reflexivity. }
+
+  rewrite H.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="184" kind="p">A more elegant alternative is to apply <c1>add_comm</c1> directly to the arguments we want to instantiate it with, in much the same way as we apply a polymorphic function to a type argument.</seg>
+<code-context>
+Lemma add_comm3_take3 :
+
+  ∀ x y z, x + (y + z) = (z + y) + x.
+
+Proof.
+
+  intros x y z.
+
+  rewrite add_comm.
+
+  rewrite (add_comm y z).
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="185" kind="p">If we really wanted, we could in fact do it for both rewrites.</seg>
+<code-context>
+Lemma add_comm3_take4 :
+
+  ∀ x y z, x + (y + z) = (z + y) + x.
+
+Proof.
+
+  intros x y z.
+
+  rewrite (add_comm x (y + z)).
+
+  rewrite (add_comm y z).
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="186" kind="p">Here's another example of using a theorem about lists like a function. Suppose we have proved the following simple fact about lists...</seg>
+<code-context>
+Theorem in_not_nil :
+
+  ∀ A (x : A) (l : list A), In x l → l ≠ [].
+
+
+
+Proof.
+
+  intros A x l H. unfold not. intro Hl.
+
+  rewrite Hl in H.
+
+  simpl in H.
+
+  apply H.
+
+Qed.
+</code-context>
+<seg id="187" kind="p">(I.e., if a list <c1>l</c1> contains some element <c2>x</c2>, then <c3>l</c3> must be nonempty.)</seg>
+<seg id="188" kind="p">Note that one quantified variable (<c1>x</c1>) does not appear in the conclusion (<c2>l ≠ []</c2>).</seg>
+<seg id="189" kind="p">Intuitively, we should be able to use this theorem to prove the special case where <c1>x</c1> is <c2>42</c2>. However, simply invoking the tactic <c3>apply in_not_nil</c3> on the goal will fail because it cannot infer the value of <c4>x</c4>.</seg>
+<code-context>
+Lemma in_not_nil_42 :
+
+  ∀ l : list nat, In 42 l → l ≠ [].
+
+Proof.
+
+  intros l H.
+
+  Fail apply in_not_nil.
+
+Abort.
+</code-context>
+<seg id="190" kind="p">There are several ways to work around this:</seg>
+<seg id="191" kind="p">We can use <c1>apply ... in ...</c1> to do a forward proof instead:</seg>
+<code-context>
+Lemma in_not_nil_42_take2 :
+
+  ∀ l : list nat, In 42 l → l ≠ [].
+
+Proof.
+
+  intros l H.
+
+  apply in_not_nil in H.
+
+  apply H.
+
+Qed.
+</code-context>
+<seg id="192" kind="p">Or we can stick with a backward proof and use <c1>apply ... with ...</c1>:</seg>
+<code-context>
+Lemma in_not_nil_42_take3 :
+
+  ∀ l : list nat, In 42 l → l ≠ [].
+
+Proof.
+
+  intros l H.
+
+  apply in_not_nil with (x := 42).
+
+  apply H.
+
+Qed.
+</code-context>
+<seg id="193" kind="p">Or -- this is the new one -- we can explicitly apply the lemma to the value <c1>42</c1> for <c2>x</c2>:</seg>
+<code-context>
+Lemma in_not_nil_42_take4 :
+
+  ∀ l : list nat, In 42 l → l ≠ [].
+
+Proof.
+
+  intros l H.
+
+  apply (in_not_nil nat 42).
+
+  apply H.
+
+Qed.
+</code-context>
+<seg id="194" kind="p">We can also explicitly apply the lemma to a hypothesis, causing the values of the other parameters to be inferred:</seg>
+<code-context>
+Lemma in_not_nil_42_take5 :
+
+  ∀ l : list nat, In 42 l → l ≠ [].
+
+Proof.
+
+  intros l H.
+
+  apply (in_not_nil _ _ _ H).
+
+Qed.
+</code-context>
+<seg id="195" kind="p">You can "use a theorem as a function" in this way with almost any tactic that can take a theorem's name as an argument.</seg>
+<seg id="196" kind="p">Note, also, that theorem application uses the same inference mechanisms as function application; thus, it is possible, for example, to supply wildcards as arguments to be inferred, or to declare some hypotheses to a theorem as implicit by default. These features are illustrated in the proof below. (The details of how this proof works are not critical -- the goal here is just to illustrate applying theorems to arguments.)</seg>
+<code-context>
+Example lemma_application_ex :
+
+  ∀ {n : nat} {ns : list nat},
+
+    In n (map (fun m ⇒ m × 0) ns) →
+
+    n = 0.
+
+Proof.
+
+  intros n ns H.
+
+  destruct (proj1 _ _ (In_map_iff _ _ _ _ _) H)
+
+           as [m [Hm _]].
+
+  rewrite mul_0_r in Hm. rewrite &lt;- Hm. reflexivity.
+
+Qed.
+</code-context>
+<seg id="197" kind="p">We will see many more examples in later chapters.</seg>
+</chunk>

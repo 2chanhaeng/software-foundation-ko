@@ -1,0 +1,31 @@
+<seg id="1">Stack 모듈의 VSU 명세</seg>
+<seg id="2"><c1>Verif_stack</c1>에서 설명한 Stack 모듈을 떠올려 봅시다. <c2>stack.c</c2>에는 사실 "stack"과 "triang"이라는 두 모듈이 들어 있었다는 것도 떠올려 봅시다. 이번에는 이 프로그램을 다음과 같이 네 조각으로 나누겠습니다.</seg>
+<seg id="3">외부 라이브러리 함수 malloc, free, exit을 기술하는 <c1>stdlib.c</c1>(그리고 <c2>stdlib.h</c2>)</seg>
+<seg id="4">newstack, push, pop이 들어 있는 <c1>stack2.c</c1>(그리고 <c2>stack2.h</c2>)</seg>
+<seg id="5">push_increasing, pop_and_add, triang이 들어 있는 <c1>triang2.c</c1>(그리고 <c2>triang2.h</c2>)</seg>
+<seg id="6">triang을 호출하는 main 함수가 들어 있는 <c1>main2.c</c1></seg>
+<seg id="7"><c1>stack</c1> 모듈에는 다음과 같은 헤더 파일 <c2>stack2.h</c2>가 있습니다.</seg>
+<seg id="8">    /* stack2.h */
+    #include &lt;stddef.h&gt;
+    struct stack;
+    struct stack *newstack(void);
+    void push (struct stack *p, int i);
+    int pop (struct stack *p);</seg>
+<seg id="9">검증해 봅시다!</seg>
+<seg id="10">추상 술어 선언(APD)</seg>
+<seg id="11"><c1>Verif_stack</c1>에서 보았듯이 stack 모듈은 추상 데이터 타입, 즉 표현은 감추고 연산자는 공개하는 자료 구조를 구현합니다. C 프로그램에서 이 타입의 이름은 <c2>struct stack</c2>이며, 위의 헤더 파일에서는 <c4>struct stack {...fields...};</c4> 대신 <c3>struct stack;</c3>이라고 써서 표현이 비공개라는 점을 강조합니다.</seg>
+<seg id="12">이는 <c1>stack.h</c1>만 가져오는 .c 파일은 개별 필드에 접근할 수 없으며, &lt;struct stack *&gt; 타입의 값을 만들고 조작하려면 API 함수 <c2>newstack</c2>, <c3>push</c3>, <c4>pop</c4>을 써야 한다는 뜻입니다. C 프로그램은 이를 엄밀하게 <i>강제</i>할 수는 없습니다. 클라이언트가 &lt;struct stack {...fields...}&gt;를 선언하거나 &lt;struct stack *&gt; 타입의 값을 다른 타입으로 캐스팅해서 "속임수"를 쓸 수 있기 때문입니다. 하지만 VST 검증에서는 이 데이터 추상화를 강제<i>할 수 있습니다</i>. 그 방법은 <i>추상 술어 선언</i>(Abstract Predicate Declaration, APD)을 만드는 것입니다.</seg>
+<seg id="13">여기서 <c1>stackrep</c1>은 <c3>Verif_stack</c3>의 <c2>stack</c2>과 같은 역할을 합니다. 즉 스택에 대한 분리 논리 표현 관계입니다. 특히 <c4>stackrep il p</c4>는 "주소 p에 시퀀스 il을 표현하는 자료 구조가 있다"라고 말하는 <c5>mpred</c5>입니다. 다만 여기서 다른 점은 그 표현이 <i>무엇</i>인지는 말하지 않고 타입 시그니처 <c6>list Z → val → mpred</c6>만 준다는 것입니다. 또한 <c9>Verif_stack</c9>에서 했던 것처럼 이 관계에 대한 <c7>local_facts</c7> 보조정리와 <c8>valid_pointer</c8> 보조정리를 제공해야 하지만, 여기서는 이것들을 정리가 아니라 공리로 제시할 뿐입니다. 이 모든 것을 하나의 레코드로 묶은 것이 <i>추상 술어 선언</i>(APD)입니다. 클라이언트는 자료 구조가 실제로 어떻게 표현되는지, 즉 stackrep 술어의 세부 사항을 전혀 알 필요가 없습니다.</seg>
+<seg id="14"><c1>stackrep</c1>의 타입을 살펴보면, ...</seg>
+<seg id="15">(* : StackAPD -&gt; list Z -&gt; val -&gt; mpred *)</seg>
+<seg id="16"><i>인스턴스</i> <c1>S:StackAPD</c1>가 주어지면 <c2>stackrep S</c2>는 <c3>list Z → val → mpred</c3> 타입의 관계가 된다는 것을 알 수 있습니다. 지금은 아직 인스턴스가 없습니다. 어쨌든 이것은 표현을 모듈의 구현이 제공하게 될 추상 데이터 타입이고, 이 파일에서는 구현이 아니라 인터페이스만 기술하고 있기 때문입니다.</seg>
+<seg id="17">이제 <c1>Verif_stack</c1>에서 했던 것처럼 stackrep에 대한 보조정리/공리를 각각의 힌트 데이터베이스에 추가합니다.</seg>
+<seg id="18">추상 명세 인터페이스(ASI)</seg>
+<seg id="19">한 모듈과 다른 모듈 사이의 명세 인터페이스는 주로 클라이언트 모듈이 호출할 수 있는 API 함수들의 <i>funspec</i>으로 이루어집니다. 추상 명세 인터페이스(Abstract Specification Interface, ASI)에서는 이 funspec들을 제시하되 그 증명은 제시하지 않습니다. 이 funspec들은 사전 조건과 사후 조건에서 APD인 분리 논리 술어(mpred)를 사용할 수 있으며(이 모듈의 것이든 다른 모듈의 것이든), 이 APD들은 모듈의 매개변수가 됩니다. funspec에서는 <c1>data_at</c1> 같은 일반적인 mpred도 사용할 수 있습니다.</seg>
+<seg id="20">이 경우 Stack ASI는 두 개의 APD를 참조해야 합니다. 하나는 MallocFree 모듈에서 가져오는 <c1>MallocFreeAPD</c1>이고, 다른 하나는 이 모듈이 내보낼 <c2>StackAPD</c2>입니다. 즉 모든 funspec은 <c3>M</c3>(<c4>MallocFreeAPD</c4>의 인스턴스)과 STACK(<c5>StackAPD</c5>의 인스턴스)으로 매개변수화됩니다. 이를 위해 <c6>Section</c6>을 사용합니다.</seg>
+<seg id="21">이제 funspec들은 <c1>Verif_stack</c1>에서와 똑같아 보이지만, <c3>mem_mgr</c3> 대신 <c2>mem_mgr M</c2>이라고 쓰고 <c5>stack</c5> 대신 <c4>stackrep STACK</c4>이라고 쓴다는 점만 다릅니다. 참고로 <c6>Verif_stack</c6>에서 식별자 mem_mgr은 <c7>VST.floyd.library.mem_mgr</c7>을 가리켰지만, 여기서는 그것과 같지 않은 <c8>Spec_stdlib.mem_mgr</c8>을 가리킵니다. 이에 대해서는 <c9>Spec_stdlib</c9> 장에서 설명하겠습니다.</seg>
+<seg id="22">(* VC.Spec_stdlib.mem_mgr의 약칭 *)</seg>
+<seg id="23">(* MallocFreeAPD -&gt; globals -&gt; mpred. *)</seg>
+<seg id="24">이제 "Stack 추상 명세 인터페이스"는 내보내는 funspec들의 리스트일 뿐입니다.</seg>
+<seg id="25">그리고 StackASI가 섹션의 Variable들로 매개변수화된다는 점을 기억하세요.</seg>
+<seg id="26">(*   : MallocFreeAPD -&gt; StackAPD -&gt; funspecs *)</seg>

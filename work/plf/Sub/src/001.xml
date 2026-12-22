@@ -1,0 +1,60 @@
+<chunk chapter="plf/Sub" n="1" of="6">
+<seg id="1" kind="subtitle">Subtyping</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Strings.String.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Types.
+
+From PLF Require Import Smallstep.
+
+Set Default Goal Selector "!".
+</code-context>
+<seg id="2" kind="h1">Concepts</seg>
+<seg id="3" kind="p">We now turn to <i>subtyping</i>, a key feature of -- in particular -- object-oriented programming languages.</seg>
+<seg id="4" kind="h2">A Motivating Example</seg>
+<seg id="5" kind="p">Suppose we are writing a program involving two record types defined as follows:</seg>
+<seg id="6" kind="pre">      Person  = {name:String, age:Nat}
+      Student = {name:String, age:Nat, gpa:Nat}</seg>
+<seg id="7" kind="p">In the simply typed lamdba-calculus with records, the term</seg>
+<seg id="8" kind="pre">      (\r:Person, (r.age)+1) {name="Pat",age=21,gpa=1}</seg>
+<seg id="9" kind="p">is not typable, since it applies a function that wants a two-field record to an argument that actually provides three fields, while the <c1>T_App</c1> rule demands that the domain type of the function being applied must match the type of the argument precisely.</seg>
+<seg id="10" kind="p">But this is silly: we're passing the function a <i>better</i> argument than it needs! The only thing the body of the function can possibly do with its record argument <c1>r</c1> is project the field <c2>age</c2> from it: nothing else is allowed by the type, and the presence or absence of an extra <c3>gpa</c3> field makes no difference at all. So, intuitively, it seems that this function should be applicable to any record value that has at least an <c4>age</c4> field.</seg>
+<seg id="11" kind="p">More generally, a record with more fields is "at least as good in any context" as one with just a subset of these fields, in the sense that any value belonging to the longer record type can be used <i>safely</i> in any context expecting the shorter record type. If the context expects something with the shorter type but we actually give it something with the longer type, nothing bad will happen (formally, the program will not get stuck).</seg>
+<seg id="12" kind="p">The principle at work here is called <i>subtyping</i>. We say that "<c1>S</c1> is a subtype of <c2>T</c2>", written <c3>S &lt;: T</c3>, if a value of type <c4>S</c4> can safely be used in any context where a value of type <c5>T</c5> is expected. The idea of subtyping applies not only to records, but to all of the type constructors in the language -- functions, pairs, etc.</seg>
+<seg id="13" kind="p">Safe substitution principle:</seg>
+<seg id="14" kind="p"><c1>S</c1> is a subtype of <c2>T</c2>, written <c3>S &lt;: T</c3>, if a value of type <c4>S</c4> can safely be used in any context where a value of type <c5>T</c5> is expected.</seg>
+<seg id="15" kind="h2">Subtyping and Object-Oriented Languages</seg>
+<seg id="16" kind="p">Subtyping plays a fundamental role in many programming languages -- in particular, it is central to the design of object-oriented languages and their libraries.</seg>
+<seg id="17" kind="p">An <i>object</i> in Java, C<c1>#</c1>, etc. can be thought of as a record, some of whose fields are functions ("methods") and some of whose fields are data values ("fields" or "instance variables"). Invoking a method <c2>m</c2> of an object <c3>o</c3> on some arguments <c4>a1..an</c4> roughly consists of projecting out the <c5>m</c5> field of <c6>o</c6> and applying it to <c7>a1..an</c7>.</seg>
+<seg id="18" kind="p">The type of an object is called a <i>class</i> -- or, in some languages, an <i>interface</i>. It describes which methods and which data fields the object offers. Classes and interfaces are related by the <i>subclass</i> and <i>subinterface</i> relations. An object belonging to a subclass (or subinterface) is required to provide all the methods and fields of one belonging to a superclass (or superinterface), plus possibly some more.</seg>
+<seg id="19" kind="p">The fact that an object from a subclass can be used in place of one from a superclass provides a degree of flexibility that is extremely handy for organizing complex libraries. For example, a GUI toolkit like Java's Swing framework might define an abstract interface <c1>Component</c1> that collects together the common fields and methods of all objects having a graphical representation that can be displayed on the screen and interact with the user, such as the buttons, checkboxes, and scrollbars of a typical GUI. A method that relies only on this common interface can now be applied to any of these objects.</seg>
+<seg id="20" kind="p">Of course, real object-oriented languages include many other features besides these. For example, fields can be updated. Fields and methods can be declared "private". Classes can give <i>initializers</i> that are used when constructing objects. Code in subclasses can cooperate with code in superclasses via <i>inheritance</i>. Classes can have static methods and fields. Etc., etc.</seg>
+<seg id="21" kind="p">To keep things simple here, we won't deal with any of these issues -- in fact, we won't even talk any more about objects or classes. (There is a lot of discussion in <c1>[Pierce 2002]</c1>, if you are interested.) Instead, we'll study the core concepts behind the subclass / subinterface relation in the simplified setting of the STLC.</seg>
+<seg id="22" kind="h2">The Subsumption Rule</seg>
+<seg id="23" kind="p">Our goal for this chapter is to add subtyping to the simply typed lambda-calculus (with some of the basic extensions from <c1>MoreStlc</c1>). This involves two steps:</seg>
+<seg id="24" kind="p">Defining a binary <i>subtype relation</i> between types.</seg>
+<seg id="25" kind="p">Enriching the typing relation to take subtyping into account.</seg>
+<seg id="26" kind="p">The second step is actually very simple. We add just a single rule to the typing relation: the so-called <i>rule of subsumption</i>:</seg>
+<seg id="27" kind="p">This rule says, intuitively, that it is OK to "forget" some of what we know about a term.</seg>
+<seg id="28" kind="p">For example, we may know that <c1>t1</c1> is a record with two fields (e.g., <c2>T1 = {x:A→A, y:B→B}</c2>), but choose to forget about one of the fields (<c3>T2 = {y:B→B}</c3>) so that we can pass <c4>t1</c4> to a function that requires just a single-field record.</seg>
+<seg id="29" kind="h2">The Subtype Relation</seg>
+<seg id="30" kind="p">The first step -- the definition of the relation <c1>S &lt;: T</c1> -- is where all the action is. Let's look at each of the clauses of its definition.</seg>
+<seg id="31" kind="h3">Structural Rules</seg>
+<seg id="32" kind="p">To start off, we impose two "structural rules" that are independent of any particular type constructor: a rule of <i>transitivity</i>, which says intuitively that, if <c1>S</c1> is better (richer, safer) than <c2>U</c2> and <c3>U</c3> is better than <c4>T</c4>, then <c5>S</c5> is better than <c6>T</c6>...</seg>
+<seg id="33" kind="p">... and a rule of <i>reflexivity</i>, since certainly any type <c1>T</c1> is as good as itself:</seg>
+<seg id="34" kind="h3">Products</seg>
+<seg id="35" kind="p">Now we consider the individual type constructors, one by one, beginning with product types. We consider one pair to be a subtype of another if each of its components is.</seg>
+<seg id="36" kind="h3">Arrows</seg>
+<seg id="37" kind="p">The subtyping rule for arrows is a little less intuitive. Suppose we have functions <c1>f</c1> and <c2>g</c2> with these types: <br/> <c3>f : C → Student g : (C→Person) → D</c3> That is, <c4>f</c4> is a function that yields a record of type <c5>Student</c5>, and <c6>g</c6> is a (higher-order) function that expects its argument to be a function yielding a record of type <c7>Person</c7>. Also suppose that <c8>Student</c8> is a subtype of <c9>Person</c9>. Then the application <c10>g f</c10> is safe even though their types do not match up precisely, because the only thing <c11>g</c11> can do with <c12>f</c12> is to apply it to some argument (of type <c13>C</c13>); the result will actually be a <c14>Student</c14>, while <c15>g</c15> will be expecting a <c16>Person</c16>, but this is safe because the only thing <c17>g</c17> can then do is to project out the two fields that it knows about (<c18>name</c18> and <c19>age</c19>), and these will certainly be among the fields that are present.</seg>
+<seg id="38" kind="p">This example suggests that the subtyping rule for arrow types should say that two arrow types are in the subtype relation if their results are:</seg>
+<seg id="39" kind="p">We can generalize this to allow the arguments of the two arrow types to be in the subtype relation as well:</seg>
+<seg id="40" kind="p">But notice that the argument types are subtypes "the other way round": in order to conclude that <c1>S1→S2</c1> to be a subtype of <c2>T1→T2</c2>, it must be the case that <c3>T1</c3> is a subtype of <c4>S1</c4>. The arrow constructor is said to be <i>contravariant</i> in its first argument and <i>covariant</i> in its second.</seg>
+<seg id="41" kind="p">Here is an example that illustrates this: <br/> <c1>f : Person → C g : (Student → C) → D</c1> The application <c2>g f</c2> is safe, because the only thing the body of <c3>g</c3> can do with <c4>f</c4> is to apply it to some argument of type <c5>Student</c5>. Since <c6>f</c6> requires records having (at least) the fields of a <c7>Person</c7>, this will always work. So <c8>Person → C</c8> is a subtype of <c9>Student → C</c9> since <c10>Student</c10> is a subtype of <c11>Person</c11>.</seg>
+<seg id="42" kind="p">The intuition is that, if we have a function <c1>f</c1> of type <c2>S1→S2</c2>, then we know that <c3>f</c3> accepts elements of type <c4>S1</c4>; clearly, <c5>f</c5> will also accept elements of any subtype <c6>T1</c6> of <c7>S1</c7>. The type of <c8>f</c8> also tells us that it returns elements of type <c9>S2</c9>; we can also view these results belonging to any supertype <c10>T2</c10> of <c11>S2</c11>. That is, any function <c12>f</c12> of type <c13>S1→S2</c13> can also be viewed as having type <c14>T1→T2</c14>.</seg>
+<seg id="43" kind="h3">Records</seg>
+<seg id="44" kind="p">What about subtyping for record types?</seg>
+</chunk>

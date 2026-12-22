@@ -1,0 +1,304 @@
+<chunk chapter="vfa/Priqueue" n="1" of="1">
+<seg id="1" kind="subtitle">Priority Queues</seg>
+<seg id="2" kind="p">A <i>priority queue</i> is an abstract data type with the following operations:</seg>
+<seg id="3" kind="p">The idea is that you can find (and remove) the highest-priority element. Priority queues have applications in:</seg>
+<seg id="4" kind="p">Discrete-event simulations: The highest-priority event is the one whose scheduled time is the earliest. Simulating one event causes new events to be scheduled in the future.</seg>
+<seg id="5" kind="p">Sorting: <i>heap sort</i> puts all the elements in a priority queue, then removes them one at a time.</seg>
+<seg id="6" kind="p">Computational geometry: algorithms such as <i>convex hull</i> use priority queues.</seg>
+<seg id="7" kind="p">Graph algorithms: Dijkstra's algorithm for finding the shortest path uses a priority queue.</seg>
+<seg id="8" kind="p">We will be considering <i>mergeable</i> priority queues, with one additional operator:</seg>
+<seg id="9" kind="p">The classic data structure for priority queues is the "heap", a balanced binary tree in which the the key at any node is <i>bigger</i> than all the keys in nodes below it. With heaps, <c1>empty</c1> is constant time, <c2>insert</c2> and <c3>delete_max</c3> are logN time. But <c4>merge</c4> takes NlogN time, as one must take all the elements out of one queue and insert them into the other queue.</seg>
+<seg id="10" kind="p">Another way to do priority queues is by <i>balanced binary search trees</i> (such as red-black trees); again, <c1>empty</c1> is constant time, <c2>insert</c2> and <c3>delete_max</c3> are logN time, and <c4>merge</c4> takes NlogN time, as one must take all the elements out of one queue and insert them into the other queue.</seg>
+<seg id="11" kind="p">In the <i>Binom</i> chapter we will examine an algorithm in which <c1>empty</c1> is constant time, <c2>insert</c2>, <c3>delete_max</c3>, and <c4>merge</c4> are logN time.</seg>
+<seg id="12" kind="p">In <i>this</i> chapter we will consider a much simpler (and slower) implementation, using unsorted lists, in which:</seg>
+<seg id="13" kind="p"><c1>empty</c1> takes constant time</seg>
+<seg id="14" kind="p"><c1>insert</c1> takes constant time</seg>
+<seg id="15" kind="p"><c1>delete_max</c1> takes linear time</seg>
+<seg id="16" kind="p"><c1>merge</c1> takes linear time</seg>
+<seg id="17" kind="h1">Module Signature</seg>
+<seg id="18" kind="p">This is the "signature" of a correct implementation of priority queues where the keys are natural numbers. Using <c1>nat</c1> for the key type is a bit silly, since the comparison function Nat.ltb takes linear time in the value of the numbers! But you have already seen in the <c2>Extract</c2> chapter how to define these kinds of algorithms on key types that have efficient comparisons, so in this chapter (and the <c3>Binom</c3> chapter) we simply won't worry about the time per comparison.</seg>
+<code-context>
+From VFA Require Import Perm.
+
+Module Type PRIQUEUE.
+
+  Parameter priqueue: Type.
+
+  Definition key := nat.
+
+  Parameter empty: priqueue.
+
+  Parameter insert: key → priqueue → priqueue.
+
+  Parameter delete_max: priqueue → option (key × priqueue).
+
+  Parameter merge: priqueue → priqueue → priqueue.
+
+  Parameter priq: priqueue → Prop.
+
+  Parameter Abs: priqueue → list key → Prop.
+
+  Axiom can_relate:  ∀ p, priq p → ∃ al, Abs p al.
+
+  Axiom abs_perm: ∀ p al bl, 
+
+   priq p → Abs p al → Abs p bl → Permutation al bl.
+
+  Axiom  empty_priq: priq empty.
+
+  Axiom empty_relate:  Abs empty nil.
+
+  Axiom insert_priq: ∀ k p, priq p → priq (insert k p).
+
+  Axiom insert_relate:
+
+        ∀ p al k, priq p → Abs p al → Abs (insert k p) (k::al).
+
+  Axiom delete_max_None_relate:
+
+        ∀ p, priq p → (Abs p nil ↔ delete_max p = None).
+
+  Axiom delete_max_Some_priq:
+
+      ∀ p q k, priq p → delete_max p = Some(k,q) → priq q.
+
+  Axiom delete_max_Some_relate:
+
+  ∀ (p q: priqueue) k (pl ql: list key), priq p →
+
+   Abs p pl →
+
+   delete_max p = Some (k,q) →
+
+   Abs q ql →
+
+   Permutation pl (k::ql) ∧ Forall (ge k) ql.
+
+  Axiom merge_priq: ∀ p q, priq p → priq q → priq (merge p q).
+
+  Axiom merge_relate:
+
+… (생략: 코드 146자)
+</code-context>
+<seg id="19" kind="p">Take some time to consider whether this is the right specification! As always, if we get the specification wrong, then proofs of "correctness" are not so useful.</seg>
+<seg id="20" kind="h1">Implementation</seg>
+<code-context>
+Module List_Priqueue &lt;: PRIQUEUE.
+</code-context>
+<seg id="21" kind="p">Now we are responsible for providing <c1>Definitions</c1> of all those <c2>Parameters</c2>, and proving <c3>Theorems</c3> for all those <c4>Axioms</c4>, so that the values in the <c5>Module</c5> match the types in the <c6>Module Type</c6>. If we try to <c7>End List_Priqueue</c7> before everything is provided, we'll get an error. Uncomment the next line and try it!</seg>
+<code-context>
+(* End List_Priqueue. *)
+</code-context>
+<seg id="22" kind="comment">(* End List_Priqueue. *)</seg>
+<seg id="23" kind="h2">Some Preliminaries</seg>
+<seg id="24" kind="p">A copy of the <c1>select</c1> function from Selection.v, but getting the max element instead of the min element:</seg>
+<code-context>
+Fixpoint select (i: nat) (l: list nat) : nat × list nat :=
+
+match l with
+
+|  nil ⇒ (i, nil)
+
+|  h::t ⇒ if i &gt;=? h 
+
+               then let (j, l') := select i t in (j, h::l')
+
+               else let (j,l') := select h t in (j, i::l')
+
+end.
+</code-context>
+<code-context>
+Lemma select_perm: ∀ i l, 
+
+  let (j,r) := select i l in
+
+   Permutation (i::l) (j::r).
+
+Proof. (* Copy your proof from Selection.v, and change one character. *)
+
+intros i l; revert i.
+
+induction l; intros; simpl in ×.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma select_biggest_aux:
+
+  ∀ i al j bl,
+
+    Forall (fun x ⇒ j ≥ x) bl →
+
+    select i al = (j,bl) →
+
+    j ≥ i.
+
+Proof. (* Copy your proof of select_smallest_aux from Selection.v, and edit. *)
+
+(* FILL IN HERE *) Admitted.
+
+Theorem select_biggest:
+
+  ∀ i al j bl, select i al = (j,bl) →
+
+     Forall (fun x ⇒ j ≥ x) bl.
+
+Proof. (* Copy your proof of select_smallest from Selection.v, and edit. *)
+
+intros i al; revert i; induction al; intros; simpl in ×.
+
+(* FILL IN HERE *) admit.
+
+bdestruct (i &gt;=? a).
+
+×
+
+destruct (select i al) eqn:?H.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="26" kind="comment">(* Copy your proof from Selection.v, and change one character. *)</seg>
+<seg id="28" kind="comment">(* Copy your proof of select_smallest_aux from Selection.v, and edit. *)</seg>
+<seg id="29" kind="comment">(* Copy your proof of select_smallest from Selection.v, and edit. *)</seg>
+<seg id="30" kind="h2">The Program</seg>
+<code-context>
+Definition key := nat.
+
+Definition priqueue := list key.
+
+Definition empty : priqueue := nil.
+
+Definition insert  (k: key)(p: priqueue) := k::p.
+
+Definition delete_max (p: priqueue) :=
+
+  match p with
+
+  | i::p' ⇒ Some (select i p')
+
+  | nil ⇒ None
+
+  end.
+
+Definition merge (p q: priqueue) : priqueue := p++q.
+</code-context>
+<seg id="31" kind="h1">Predicates on Priority Queues</seg>
+<seg id="32" kind="h2">The Representation Invariant</seg>
+<seg id="33" kind="p">In this implementation of priority queues as unsorted lists, the representation invariant is trivial.</seg>
+<code-context>
+Definition priq (p: priqueue) := True.
+</code-context>
+<seg id="34" kind="p">The abstraction relation is trivial too.</seg>
+<code-context>
+Inductive Abs':  priqueue → list key → Prop := 
+
+Abs_intro: ∀ p, Abs' p p.
+
+Definition Abs := Abs'.
+</code-context>
+<seg id="35" kind="h2">Sanity Checks on the Abstraction Relation</seg>
+<code-context>
+Lemma can_relate : ∀ p, priq p → ∃ al, Abs p al.
+
+Proof.
+
+  intros. ∃ p; constructor.
+
+Qed.
+</code-context>
+<seg id="36" kind="p">When the <c1>Abs</c1> relation says, "priority queue <c2>p</c2> contains elements <c3>al</c3>", it is free to report the elements in any order. It could even relate <c4>p</c4> to two different lists <c5>al</c5> and <c6>bl</c6>, as long as one is a permutation of the other.</seg>
+<code-context>
+Lemma abs_perm: ∀ p al bl, 
+
+   priq p → Abs p al → Abs p bl → Permutation al bl.
+
+Proof.
+
+intros.
+
+inv H0. inv H1. apply Permutation_refl.
+
+Qed.
+</code-context>
+<seg id="37" kind="h2">Characterizations of the Operations on Queues</seg>
+<code-context>
+Lemma empty_priq: priq empty.
+
+Proof. constructor. Qed.
+
+Lemma empty_relate:  Abs empty nil.
+
+Proof. constructor. Qed.
+
+Lemma insert_priq: ∀ k p, priq p → priq (insert k p).
+
+Proof. intros; constructor. Qed.
+
+Lemma insert_relate:
+
+    ∀ p al k, priq p → Abs p al → Abs (insert k p) (k::al).
+
+Proof. intros. unfold insert. inv H0. constructor. Qed.
+
+Lemma delete_max_Some_priq:
+
+      ∀ p q k, priq p → delete_max p = Some(k,q) → priq q.
+
+Proof. constructor. Qed.
+</code-context>
+<code-context>
+Lemma delete_max_None_relate:
+
+  ∀ p, priq p → 
+
+      (Abs p nil ↔ delete_max p = None).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma delete_max_Some_relate:
+
+  ∀ (p q: priqueue) k (pl ql: list key), priq p →
+
+   Abs p pl →
+
+   delete_max p = Some (k,q) →
+
+   Abs q ql →
+
+   Permutation pl (k::ql) ∧ Forall (ge k) ql.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma merge_priq:
+
+  ∀ p q, priq p → priq q → priq (merge p q).
+
+Proof. intros. constructor. Qed.
+
+Lemma merge_relate:
+
+    ∀ p q pl ql al, 
+
+       priq p → priq q →
+
+       Abs p pl → Abs q ql → Abs (merge p q) al →
+
+       Permutation al (pl++ql).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End List_Priqueue.
+
+(* 2026-08-24 09:43 *)
+</code-context>
+</chunk>

@@ -1,0 +1,62 @@
+<seg id="1">부드러운 입문</seg>
+<seg id="2">(* 이 장은 Arthur Chargueraud 가 쓰고 관리합니다 *)</seg>
+<seg id="3">Rocq에는 <c1>reflexivity</c1>, <c2>intros</c2>, <c3>inversion</c3> 등 여러 내장 택틱이 들어 있습니다. 이 택틱들만으로도 증명을 해 나갈 수는 있지만, 더 강력한 택틱을 갖추고 작업하면 생산성을 크게 높일 수 있습니다. 이 장에서는 이런 유용한 택틱 몇 가지를 설명합니다. 이 택틱들은 여러 가지 이유로 아직 Rocq에 기본으로 들어 있지 않으며, <c4>LibTactics.v</c4> 파일에 정의되어 있습니다.</seg>
+<seg id="4">참고: SSReflect 역시 강력한 택틱을 제공하는 패키지입니다. "LibTactics" 라이브러리는 두 가지 점에서 "SSReflect"와 다릅니다.</seg>
+<seg id="5">"SSReflect"는 주로 수학 정리를 증명하려고 개발된 반면, "LibTactics"는 주로 프로그래밍 언어에 관한 정리를 증명하려고 개발되었습니다. 특히 "LibTactics"는 "SSReflect" 패키지에 대응하는 것이 없는 유용한 택틱을 여럿 제공합니다.</seg>
+<seg id="6">"SSReflect"는 택틱을 표현하는 방식 자체를 완전히 새로 설계한 반면, "LibTactics"는 대체로 Rocq 택틱의 전통적인 표현 방식을 따르면서 택틱 몇 가지를 더해 줄 뿐입니다. 그래서 "LibTactics"가 "SSReflect"보다 처음 시작하기에는 아마 더 쉬울 것입니다.</seg>
+<seg id="7">이 장은 "LibTactics" 라이브러리에서 가장 유용한 기능을 중심으로 한 튜토리얼입니다. "LibTactics"의 모든 기능을 소개하려는 것은 아닙니다. 택틱의 자세한 명세는 소스 파일 <c1>LibTactics.v</c1>에서 볼 수 있습니다. 그 밖의 문서와 데모는 <a2>https://www.chargueraud.org/softs/tlc/</a2>에 있습니다.</seg>
+<seg id="8">이 튜토리얼에서는 "Software Foundations" 과정의 핵심 장들에서 가져온 예제로 택틱을 소개합니다. 한 택틱을 쓰는 여러 가지 방법을 보여 주기 위해, 주어진 목표를 복제하는 택틱을 사용합니다. 정확히 말하면 <c1>dup</c1>은 현재 목표의 사본을 두 개 만들고, <c2>dup n</c2>은 사본을 <c3>n</c3>개 만듭니다.</seg>
+<seg id="9">이름 붙이기와 inversion 수행을 위한 택틱</seg>
+<seg id="10">이 절에서는 다음 택틱을 소개합니다.</seg>
+<seg id="11"><c1>introv</c1>: 가설에 더 효율적으로 이름을 붙이는 택틱</seg>
+<seg id="12"><c1>inverts</c1>: <c2>inversion</c2> 택틱을 개선한 택틱</seg>
+<seg id="13"><c1>introv</c1> 택틱</seg>
+<seg id="14"><c1>introv</c1> 택틱은 정리의 변수를 자동으로 도입하고, 관련된 가설에는 명시적으로 이름을 붙일 수 있게 해 줍니다. 다음 예제에서 결정성 진술에 등장하는 변수 <c2>c</c2>, <c3>st</c3>, <c4>st1</c4>, <c5>st2</c5>에는 따로 이름을 붙일 필요가 없습니다. 보조정리의 진술에서 이미 이름이 주어졌기 때문입니다. 반면 두 가설에는 이름을 붙여 주는 것이 좋으므로, 각각 <c6>E1</c6>과 <c7>E2</c7>라고 이름 붙입니다.</seg>
+<seg id="15">(* 원래는 intros c st st1 st2 E1 E2 *)</seg>
+<seg id="16">이름 붙일 가설이 없을 때는 <c1>introv</c1>를 인자 없이 호출하면 됩니다.</seg>
+<seg id="17">(* 원래는 intros X P Q *)</seg>
+<seg id="18"><c1>introv</c1> 택틱은 <c2>∀</c2>와 <c3>→</c3>가 번갈아 나오는 진술에도 쓸 수 있습니다.</seg>
+<seg id="19">(* 원래는 intros c st st1 E1 st2 E2 *)</seg>
+<seg id="20"><c1>intros</c1>의 인자와 마찬가지로 <c2>introv</c2>의 인자도 구조화된 패턴일 수 있습니다.</seg>
+<seg id="21">(* intros X P Q R H1 [x H2]. 와 같고, 이는 다시
+
+     intros X P Q R H1 H2. destruct H2 as [x H2]. 를 줄인 것 *)</seg>
+<seg id="22">참고: <c1>introv</c1> 택틱은 가설을 드러내기 위해 정의를 펼쳐야 하는 경우에도 동작합니다.</seg>
+<seg id="23"><c1>inverts</c1> 택틱</seg>
+<seg id="24">Rocq의 <c1>inversion</c1> 택틱은 세 가지 이유로 그다지 만족스럽지 않습니다. 첫째, 등식을 잔뜩 만들어 내는데, 보통은 이것들을 <c2>subst</c2>로 치환해 없애고 싶어집니다. 둘째, 가설에 의미 없는 이름을 붙입니다. 셋째, 대부분의 경우 가설은 inversion을 한 뒤에는 더 이상 필요 없는데도, <c3>inversion H</c3>를 호출해도 문맥에서 <c4>H</c4>가 지워지지 않습니다. <c5>inverts</c5> 택틱은 이 세 가지 문제를 모두 해결합니다. 이 택틱은 <c6>inversion</c6> 택틱 대신 쓰도록 만든 것입니다.</seg>
+<seg id="25">다음 예제는 <c1>inverts H</c1> 택틱이 대체로 <c2>inversion H</c2>처럼 동작하되, <c3>inversion</c3>이 만들어 내는 자명한 등식을 없애기 위해 치환을 몇 번 수행한다는 점만 다르다는 것을 보여 줍니다.</seg>
+<seg id="26">(* 비교를 위해 목표를 복제함 *)</seg>
+<seg id="27">(* 원래는... *)</seg>
+<seg id="28">(* 이제는... *)</seg>
+<seg id="29">조금 더 흥미로운 예제가 이어집니다.</seg>
+<seg id="30">(* 기본적인 경우 몇 개는 건너뜀 *)</seg>
+<seg id="31">(* 원래는: *)</seg>
+<seg id="32">(* 이제는: *)</seg>
+<seg id="33"><c1>inverts H as.</c1> 택틱은 <c2>inverts H</c2>와 비슷하지만, 새로 생기는 변수와 가설을 문맥이 아니라 목표에 둔다는 점이 다릅니다. 이렇게 하면 <c3>intros</c3>나 <c4>introv</c4>를 써서 새 변수와 가설에 명시적으로 이름을 붙일 수 있습니다.</seg>
+<seg id="34">(* 변수 n이 자동으로 치환되지 않는다는 점을
+
+       눈여겨보세요. inversion E2; subst 와 달리
+
+       inverts E2 택틱은 inversion을 실행하기 전부터
+
+       있던 등식은 치환하지 않기 때문입니다. *)</seg>
+<seg id="35">(* 새로 추가: *)</seg>
+<seg id="36">(* 여기서는 새로 생긴 변수를 intros로 도입할 수
+
+       있으므로, 의미 있는 이름을 붙일 수 있습니다.
+
+       예를 들어 st'0 대신 st3 같은 이름입니다. *)</seg>
+<seg id="37">(* 단언의 증명 *)</seg>
+<seg id="38">(* b1이 true로 축약됨 *)</seg>
+<seg id="39">(* 이처럼 쉬운 경우에는 의미 있는 이름을 붙일
+
+       필요가 없으므로, 그냥 intros를 쓰면 됩니다 *)</seg>
+<seg id="40">(* b1이 false로 축약됨 (모순) *)</seg>
+<seg id="41">(* 나머지 경우도 비슷함 *)</seg>
+<seg id="42"><c1>inversion</c1> 호출이 하위 목표를 하나만 만들어 내는 특별한 경우에는, <c2>inverts H as H1 H2 H3</c2> 구문으로 <c3>inverts</c3>를 호출하면서 새 가설에 <c4>H1</c4>, <c5>H2</c5>, <c6>H3</c6>라는 이름을 붙일 수 있습니다. 다시 말해 <c7>inverts H as H1 H2 H3</c7> 택틱은 <c8>inverts H as; introv H1 H2 H3</c8> 호출과 같습니다. 예제를 보겠습니다.</seg>
+<seg id="43">(* 새 가설의 이름은 U와 V *)</seg>
+<seg id="44">더 복잡한 예제가 이어집니다. 특히 이 예제는 inversion 대상인 가설의 이름을 다시 쓸 수 있다는 것을 보여 줍니다.</seg>
+<seg id="45">(* 예전 증명: *)</seg>
+<seg id="46">(* 새 증명: *)</seg>
+<seg id="47">(* 새 증명, 다른 방식: *)</seg>
+<seg id="48">참고: 드물지만 가설 <c1>H</c1>에 inversion을 수행하면서도 <c2>H</c2>를 문맥에서 지우지 않아야 하는 경우에는 <c3>inverts keep H</c3> 택틱을 쓸 수 있습니다. 여기서 키워드 <c4>keep</c4>는 가설을 문맥에 남겨 두라는 뜻입니다.</seg>

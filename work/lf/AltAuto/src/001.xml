@@ -1,0 +1,311 @@
+<chunk chapter="lf/AltAuto" n="1" of="7">
+<seg id="1" kind="subtitle">A Streamlined Treatment of Automation</seg>
+<seg id="2" kind="p">So far, we've been doing all our proofs using just a small handful of Rocq's tactics and completely ignoring its powerful facilities for constructing parts of proofs automatically. Getting used to them will take some work -- Rocq's automation is a power tool -- but it will allow us to scale up our efforts to more complex definitions and more interesting properties without becoming overwhelmed by boring, repetitive, low-level details.</seg>
+<seg id="3" kind="p">In this chapter, we'll learn about</seg>
+<seg id="4" kind="p"><i>tacticals</i>, which allow tactics to be combined;</seg>
+<seg id="5" kind="p">new tactics that make dealing with hypothesis names less fussy and more maintainable;</seg>
+<seg id="6" kind="p"><i>automatic solvers</i> that can prove limited classes of theorems without any human assistance;</seg>
+<seg id="7" kind="p"><i>proof search</i> with the <c1>auto</c1> tactic; and</seg>
+<seg id="8" kind="p">the <i>Ltac</i> language for writing tactics.</seg>
+<seg id="9" kind="p">These features enable startlingly short proofs. Used properly, they can also make proofs more maintainable and robust to changes in underlying definitions.</seg>
+<seg id="10" kind="p">This chapter is an alternative to the combination of <c1>Imp</c1> and <c2>Auto</c2>, which cover roughly the same material about automation, but in the context of programming language metatheory. A deeper treatment of <c3>auto</c3> can be found in the <c4>UseAuto</c4> chapter in <i>Programming Language Foundations</i>.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From Stdlib Require Import Arith List.
+
+From LF Require Import IndProp.
+</code-context>
+<seg id="11" kind="p">As a simple illustration of the benefits of automation, let's consider another problem on regular expressions, which we formalized in <c1>IndProp</c1>. A given set of strings can be denoted by many different regular expressions. For example, <c2>App EmptyString re</c2> matches exactly the same strings as <c3>re</c3>. We can write a function that "optimizes" any regular expression into a potentially simpler one by applying this fact throughout the r.e. (Note that, for simplicity, the function does not optimize expressions that arise as the result of other optimizations.)</seg>
+<code-context>
+Fixpoint re_opt_e {T:Type} (re: reg_exp T) : reg_exp T :=
+
+  match re with
+
+  | App EmptyStr re2 ⇒ re_opt_e re2
+
+  | App re1 re2 ⇒ App (re_opt_e re1) (re_opt_e re2)
+
+  | Union re1 re2 ⇒ Union (re_opt_e re1) (re_opt_e re2)
+
+  | Star re ⇒ Star (re_opt_e re)
+
+  | _ ⇒ re
+
+  end.
+</code-context>
+<seg id="12" kind="p">We would like to show the equivalence of re's with their "optimized" form. One direction of this equivalence looks like this (the other is similar).</seg>
+<code-context>
+Lemma re_opt_e_match : ∀ T (re: reg_exp T) s,
+
+  s =~ re → s =~ re_opt_e re.
+
+Proof.
+
+  intros T re s M.
+
+  induction M
+
+    as [| x'
+
+        | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
+
+        | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
+
+        | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2].
+
+  - (* MEmpty *) simpl. apply MEmpty.
+
+  - (* MChar *) simpl. apply MChar.
+
+  - (* MApp *) simpl.
+
+    destruct re1.
+
+    + apply MApp.
+
+      × apply IH1.
+
+      × apply IH2.
+
+    + inversion Hmatch1. simpl. apply IH2.
+
+    + apply MApp.
+
+      × apply IH1.
+
+      × apply IH2.
+
+    + apply MApp.
+
+      × apply IH1.
+
+      × apply IH2.
+
+    + apply MApp.
+
+      × apply IH1.
+
+      × apply IH2.
+
+    + apply MApp.
+
+      × apply IH1.
+
+      × apply IH2.
+
+  - (* MUnionL *) simpl. apply MUnionL. apply IH.
+
+  - (* MUnionR *) simpl. apply MUnionR. apply IH.
+
+  - (* MStar0 *) simpl. apply MStar0.
+
+  - (* MStarApp *) simpl. apply MStarApp.
+
+    × apply IH1.
+
+    × apply IH2.
+
+Qed.
+</code-context>
+<seg id="13" kind="comment">(* MEmpty *)</seg>
+<seg id="14" kind="comment">(* MChar *)</seg>
+<seg id="15" kind="comment">(* MApp *)</seg>
+<seg id="16" kind="comment">(* MUnionL *)</seg>
+<seg id="17" kind="comment">(* MUnionR *)</seg>
+<seg id="18" kind="comment">(* MStar0 *)</seg>
+<seg id="19" kind="comment">(* MStarApp *)</seg>
+<seg id="20" kind="p">The amount of repetition in that proof is annoying. And if we wanted to extend the optimization function to handle other, similar, rewriting opportunities, it would start to be a real problem. We can streamline the proof with <i>tacticals</i>, which we turn to, next.</seg>
+<seg id="21" kind="h1">Tacticals</seg>
+<seg id="22" kind="p"><i>Tacticals</i> are tactics that take other tactics as arguments -- "higher-order tactics," if you will.</seg>
+<seg id="23" kind="h2">The <c1>try</c1> Tactical</seg>
+<seg id="24" kind="p">If <c1>T</c1> is a tactic, then <c2>try T</c2> is a tactic that is just like <c3>T</c3> except that, if <c4>T</c4> fails, <c5>try T</c5> <i>successfully</i> does nothing at all instead of failing.</seg>
+<code-context>
+Theorem silly1 : ∀ n, 1 + n = S n.
+
+Proof. try reflexivity. (* this just does reflexivity *) Qed.
+
+Theorem silly2 : ∀ (P : Prop), P → P.
+
+Proof.
+
+  intros P HP.
+
+  Fail reflexivity.
+
+  try reflexivity. (* proof state is unchanged *)
+
+  apply HP.
+
+Qed.
+</code-context>
+<seg id="25" kind="comment">(* this just does reflexivity *)</seg>
+<seg id="26" kind="comment">(* proof state is unchanged *)</seg>
+<seg id="27" kind="p">There is no real reason to use <c1>try</c1> in completely manual proofs like these, but it is very useful for doing automated proofs in conjunction with the <c2>;</c2> tactical, which we show next.</seg>
+<seg id="28" kind="h2">The Sequence Tactical <c1>;</c1> (Simple Form)</seg>
+<seg id="29" kind="p">In its most common form, the sequence tactical, written with semicolon <c1>;</c1>, takes two tactics as arguments. The compound tactic <c2>T; T'</c2> first performs <c3>T</c3> and then performs <c4>T'</c4> on <i>each subgoal</i> generated by <c5>T</c5>.</seg>
+<seg id="30" kind="p">For example, consider the following trivial lemma:</seg>
+<code-context>
+Lemma simple_semi : ∀ n, (n + 1 =? 0) = false.
+
+Proof.
+
+  intros n.
+
+  destruct n eqn:E.
+
+    (* Leaves two subgoals, which are discharged identically...  *)
+
+    - (* n=0 *) simpl. reflexivity.
+
+    - (* n=Sn' *) simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="31" kind="comment">(* Leaves two subgoals, which are discharged identically...  *)</seg>
+<seg id="32" kind="comment">(* n=Sn' *)</seg>
+<seg id="33" kind="p">We can simplify this proof using the <c1>;</c1> tactical:</seg>
+<code-context>
+Lemma simple_semi' : ∀ n, (n + 1 =? 0) = false.
+
+Proof.
+
+  intros n.
+
+  (* destruct the current goal *)
+
+  destruct n;
+
+  (* then simpl each resulting subgoal *)
+
+  simpl;
+
+  (* and do reflexivity on each resulting subgoal *)
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="34" kind="comment">(* destruct the current goal *)</seg>
+<seg id="35" kind="comment">(* then simpl each resulting subgoal *)</seg>
+<seg id="36" kind="comment">(* and do reflexivity on each resulting subgoal *)</seg>
+<seg id="37" kind="p">Or even more tersely, <c1>destruct</c1> can do the <c2>intro</c2>, and <c3>simpl</c3> can be omitted:</seg>
+<code-context>
+Lemma simple_semi'' : ∀ n, (n + 1 =? 0) = false.
+
+Proof.
+
+  destruct n; reflexivity.
+
+Qed.
+</code-context>
+<seg id="39" kind="p">Prove the following theorems using <c1>try</c1> and <c2>;</c2>. Like <c3>simple_semi''</c3> above, each proof script should be a sequence <c4>t1; ...; tn.</c4> of tactics, and there should be only one period in between <c5>Proof.</c5> and <c6>Qed.</c6>. Let's call that a "one shot" proof.</seg>
+<code-context>
+Theorem andb_eq_orb :
+
+  ∀ (b c : bool),
+
+  (andb b c = orb b c) →
+
+  b = c.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+Theorem add_assoc : ∀ n m p : nat,
+
+    n + (m + p) = (n + m) + p.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+Fixpoint nonzeros (lst : list nat) :=
+
+  match lst with
+
+  | [] ⇒ []
+
+  | 0 :: t ⇒ nonzeros t
+
+  | h :: t ⇒ h :: nonzeros t
+
+  end.
+
+Lemma nonzeros_app : ∀ lst1 lst2 : list nat,
+
+  nonzeros (lst1 ++ lst2) = (nonzeros lst1) ++ (nonzeros lst2).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="41" kind="p">Using <c1>try</c1> and <c2>;</c2> together, we can improve the proof about regular expression optimization.</seg>
+<code-context>
+Lemma re_opt_e_match' : ∀ T (re: reg_exp T) s,
+
+  s =~ re → s =~ re_opt_e re.
+
+Proof.
+
+  intros T re s M.
+
+  induction M
+
+    as [| x'
+
+        | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
+
+        | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
+
+        | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2];
+
+    (* Do the simpl for every case here: *)
+
+    simpl.
+
+  - (* MEmpty *) apply MEmpty.
+
+  - (* MChar *) apply MChar.
+
+  - (* MApp *)
+
+    destruct re1;
+
+    (* Most cases follow by the same formula.  Notice that apply
+       MApp gives two subgoals: try apply IH1 is run on _both_ of
+
+       them and succeeds on the first but not the second; apply IH2
+
+       is then run on this remaining goal. *)
+
+    try (apply MApp; try apply IH1; apply IH2).
+
+    (* The interesting case, on which try... does nothing, is when
+
+       re1 = EmptyStr. In this case, we have to appeal to the fact
+
+       that re1 matches only the empty string: *)
+
+    inversion Hmatch1. simpl. apply IH2.
+
+  - (* MUnionL *) apply MUnionL. apply IH.
+
+  - (* MUnionR *) apply MUnionR. apply IH.
+
+  - (* MStar0 *) apply MStar0.
+
+  - (* MStarApp *)  apply MStarApp. apply IH1. apply IH2.
+
+Qed.
+</code-context>
+<seg id="42" kind="comment">(* Do the simpl for every case here: *)</seg>
+<seg id="43" kind="comment">(* Most cases follow by the same formula.  Notice that apply
+       MApp gives two subgoals: try apply IH1 is run on _both_ of
+
+       them and succeeds on the first but not the second; apply IH2
+
+       is then run on this remaining goal. *)</seg>
+<seg id="44" kind="comment">(* The interesting case, on which try... does nothing, is when
+
+       re1 = EmptyStr. In this case, we have to appeal to the fact
+
+       that re1 matches only the empty string: *)</seg>
+</chunk>

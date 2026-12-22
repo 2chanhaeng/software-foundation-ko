@@ -1,0 +1,441 @@
+<main>
+
+<h1 class="libtitle">ImpParser<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><p><sfseg n="3"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Set</span> <span class="v">Warnings</span> "-notation-overridden,-notation-incompatible-prefix".<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Strings.String.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Strings.Ascii.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Arith.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Init.Nat.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> EqNat.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> List. <span class="k">Import</span> ListNotations.<br />
+<span class="k">From</span> <span class="v">LF</span> <span class="k">Require</span> <span class="k">Import</span> Maps Imp.<br />
+<span class="k">Local Open</span> <span class="k">Scope</span> <span class="v">com_scope</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab483"><sfseg n="4"></sfseg></h1></div>
+
+<div class="doc"><h2 class="section" id="lab484"><sfseg n="5"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">isWhite</span> (c : <span class="t">ascii</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">let</span> n := <span class="d">nat_of_ascii</span> <span class="v">c</span> <span class="k">in</span><br />
+  <span class="d">orb</span> (<span class="d">orb</span> (<span class="v">n</span> =? 32)   <span class="comment"><sfseg n="6"></sfseg></span><br />
+           (<span class="v">n</span> =? 9))   <span class="comment"><sfseg n="7"></sfseg></span><br />
+      (<span class="d">orb</span> (<span class="v">n</span> =? 10)   <span class="comment"><sfseg n="8"></sfseg></span><br />
+           (<span class="v">n</span> =? 13)). <span class="comment"><sfseg n="9"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "x '&lt;=?' y" := (<span class="v">x</span> &lt;=? <span class="v">y</span>)<br />
+  (at <span class="k">level</span> 70, <span class="k">no</span> <span class="k">associativity</span>) : <span class="v">nat_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">isLowerAlpha</span> (c : <span class="t">ascii</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">let</span> n := <span class="d">nat_of_ascii</span> <span class="v">c</span> <span class="k">in</span><br />
+    <span class="d">andb</span> (97 &lt;=? <span class="v">n</span>) (<span class="v">n</span> &lt;=? 122).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">isAlpha</span> (c : <span class="t">ascii</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">let</span> n := <span class="d">nat_of_ascii</span> <span class="v">c</span> <span class="k">in</span><br />
+    <span class="d">orb</span> (<span class="d">andb</span> (65 &lt;=? <span class="v">n</span>) (<span class="v">n</span> &lt;=? 90))<br />
+        (<span class="d">andb</span> (97 &lt;=? <span class="v">n</span>) (<span class="v">n</span> &lt;=? 122)).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">isDigit</span> (c : <span class="t">ascii</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">let</span> n := <span class="d">nat_of_ascii</span> <span class="v">c</span> <span class="k">in</span><br />
+     <span class="d">andb</span> (48 &lt;=? <span class="v">n</span>) (<span class="v">n</span> &lt;=? 57).<br /><hr class="doublespaceincode" />
+<span class="k">Inductive</span> <span class="d">chartype</span> := <span class="c">white</span> | <span class="c">alpha</span> | <span class="c">digit</span> | <span class="c">other</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">classifyChar</span> (c : <span class="t">ascii</span>) : <span class="t">chartype</span> :=<br />
+  <span class="k">if</span> <span class="d">isWhite</span> <span class="v">c</span> <span class="k">then</span><br />
+    <span class="c">white</span><br />
+  <span class="k">else</span> <span class="k">if</span> <span class="d">isAlpha</span> <span class="v">c</span> <span class="k">then</span><br />
+    <span class="c">alpha</span><br />
+  <span class="k">else</span> <span class="k">if</span> <span class="d">isDigit</span> <span class="v">c</span> <span class="k">then</span><br />
+    <span class="c">digit</span><br />
+  <span class="k">else</span><br />
+    <span class="c">other</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">list_of_string</span> (s : <span class="t">string</span>) : <span class="t">list</span> <span class="t">ascii</span> :=<br />
+  <span class="k">match</span> <span class="v">s</span> <span class="k">with</span><br />
+  | <span class="c">EmptyString</span> ⇒ []<br />
+  | <span class="c">String</span> <span class="v">c</span> <span class="v">s</span> ⇒ <span class="v">c</span> :: (<span class="d">list_of_string</span> <span class="v">s</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">string_of_list</span> (xs : <span class="t">list</span> <span class="t">ascii</span>) : <span class="t">string</span> :=<br />
+  <span class="d">fold_right</span> <span class="c">String</span> <span class="c">EmptyString</span> <span class="v">xs</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">token</span> := <span class="t">string</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">tokenize_helper</span> (cls : <span class="t">chartype</span>) (acc xs : <span class="t">list</span> <span class="t">ascii</span>)<br />
+                       : <span class="t">list</span> (<span class="t">list</span> <span class="t">ascii</span>) :=<br />
+  <span class="k">let</span> tk := <span class="k">match</span> <span class="v">acc</span> <span class="k">with</span> [] ⇒ [] | <span class="v">_</span>::<span class="v">_</span> ⇒ [<span class="d">rev</span> <span class="v">acc</span>] <span class="k">end</span> <span class="k">in</span><br />
+  <span class="k">match</span> <span class="v">xs</span> <span class="k">with</span><br />
+  | [] ⇒ <span class="v">tk</span><br />
+  | (<span class="v">x</span>::<span class="v">xs'</span>) ⇒<br />
+    <span class="k">match</span> <span class="v">cls</span>, <span class="d">classifyChar</span> <span class="v">x</span>, <span class="v">x</span> <span class="k">with</span><br />
+    | <span class="v">_</span>, <span class="v">_</span>, "("      ⇒<br />
+      <span class="v">tk</span> ++ ["("]::(<span class="d">tokenize_helper</span> <span class="c">other</span> [] <span class="v">xs'</span>)<br />
+    | <span class="v">_</span>, <span class="v">_</span>, ")"      ⇒<br />
+      <span class="v">tk</span> ++ [")"]::(<span class="d">tokenize_helper</span> <span class="c">other</span> [] <span class="v">xs'</span>)<br />
+    | <span class="v">_</span>, <span class="c">white</span>, <span class="v">_</span>    ⇒<br />
+      <span class="v">tk</span> ++ (<span class="d">tokenize_helper</span> <span class="c">white</span> [] <span class="v">xs'</span>)<br />
+    | <span class="c">alpha</span>,<span class="c">alpha</span>,<span class="v">x</span>  ⇒<br />
+      <span class="d">tokenize_helper</span> <span class="c">alpha</span> (<span class="v">x</span>::<span class="v">acc</span>) <span class="v">xs'</span><br />
+    | <span class="c">digit</span>,<span class="c">digit</span>,<span class="v">x</span>  ⇒<br />
+      <span class="d">tokenize_helper</span> <span class="c">digit</span> (<span class="v">x</span>::<span class="v">acc</span>) <span class="v">xs'</span><br />
+    | <span class="c">other</span>,<span class="c">other</span>,<span class="v">x</span>  ⇒<br />
+      <span class="d">tokenize_helper</span> <span class="c">other</span> (<span class="v">x</span>::<span class="v">acc</span>) <span class="v">xs'</span><br />
+    | <span class="v">_</span>,<span class="v">tp</span>,<span class="v">x</span>         ⇒<br />
+      <span class="v">tk</span> ++ (<span class="d">tokenize_helper</span> <span class="v">tp</span> [<span class="v">x</span>] <span class="v">xs'</span>)<br />
+    <span class="k">end</span><br />
+  <span class="k">end</span> %<span class="v">char</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">tokenize</span> (s : <span class="t">string</span>) : <span class="t">list</span> <span class="t">string</span> :=<br />
+  <span class="d">map</span> <span class="d">string_of_list</span> (<span class="d">tokenize_helper</span> <span class="c">white</span> [] (<span class="d">list_of_string</span> <span class="v">s</span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">tokenize_ex<sub>1</sub></span> :<br />
+    <span class="d">tokenize</span> "abc12=3  223*(3+(a+c))" %<span class="v">string</span><br />
+  = ["abc"; "12"; "="; "3"; "223";<br />
+       "*"; "("; "3"; "+"; "(";<br />
+       "a"; "+"; "c"; ")"; ")"]%<span class="v">string</span>.<br />
+
+<div class="proofscript">
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+</div>
+</div>
+
+<div class="doc"><h2 class="section" id="lab485"><sfseg n="10"></sfseg></h2><h3 class="section" id="lab486"><sfseg n="11"></sfseg></h3><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Inductive</span> <span class="d">optionE</span> (X:<span class="k">Type</span>) : <span class="k">Type</span> :=<br />
+  | <span class="c">SomeE</span> (x : <span class="v">X</span>)<br />
+  | <span class="c">NoneE</span> (s : <span class="t">string</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="c">SomeE</span> {<span class="v">X</span>}.<br />
+<span class="k">Arguments</span> <span class="c">NoneE</span> {<span class="v">X</span>}.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> "' p &lt;- e<sub>1</sub> ;; e<sub>2</sub>"<br />
+   := (<span class="k">match</span> <span class="v">e<sub>1</sub></span> <span class="k">with</span><br />
+       | <span class="c">SomeE</span> <span class="v">p</span> ⇒ <span class="v">e<sub>2</sub></span><br />
+       | <span class="c">NoneE</span> <span class="v">err</span> ⇒ <span class="c">NoneE</span> <span class="v">err</span><br />
+       <span class="k">end</span>)<br />
+   (right <span class="k">associativity</span>, <span class="v">p</span> pattern, at <span class="k">level</span> 60, <span class="v">e<sub>1</sub></span> at <span class="v">next</span> <span class="k">level</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "'TRY' e<sub>1</sub> 'OR' e<sub>2</sub>"<br />
+   := (<br />
+    <span class="k">let</span> result := <span class="v">e<sub>1</sub></span> <span class="k">in</span><br />
+    <span class="k">match</span> <span class="v">result</span> <span class="k">with</span><br />
+       | <span class="c">SomeE</span> <span class="v">_</span>  ⇒ <span class="v">result</span><br />
+       | <span class="c">NoneE</span> <span class="v">_</span> ⇒ <span class="v">e<sub>2</sub></span><br />
+       <span class="k">end</span>)<br />
+   (right <span class="k">associativity</span>,<br />
+    at <span class="k">level</span> 60, <span class="v">e<sub>1</sub></span> at <span class="v">next</span> <span class="k">level</span>, <span class="v">e<sub>2</sub></span> at <span class="v">next</span> <span class="k">level</span>).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab487"><sfseg n="14"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Open</span> <span class="k">Scope</span> <span class="v">string_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">parser</span> (T : <span class="k">Type</span>) :=<br />
+  <span class="t">list</span> <span class="d">token</span> → <span class="t">optionE</span> (<span class="v">T</span> × <span class="t">list</span> <span class="d">token</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">many_helper</span> {T} (p : <span class="d">parser</span> <span class="v">T</span>) acc steps xs :=<br />
+  <span class="k">match</span> <span class="v">steps</span>, <span class="v">p</span> <span class="v">xs</span> <span class="k">with</span><br />
+  | 0, <span class="v">_</span> ⇒<br />
+      <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="v">_</span>, <span class="c">NoneE</span> <span class="v">_</span> ⇒<br />
+      <span class="c">SomeE</span> ((<span class="d">rev</span> <span class="v">acc</span>), <span class="v">xs</span>)<br />
+  | <span class="c">S</span> <span class="v">steps'</span>, <span class="c">SomeE</span> (<span class="v">t</span>, <span class="v">xs'</span>) ⇒<br />
+      <span class="d">many_helper</span> <span class="v">p</span> (<span class="v">t</span> :: <span class="v">acc</span>) <span class="v">steps'</span> <span class="v">xs'</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="15"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">many</span> {T} (p : <span class="d">parser</span> <span class="v">T</span>) (steps : <span class="t">nat</span>) : <span class="d">parser</span> (<span class="t">list</span> <span class="v">T</span>) :=<br />
+  <span class="d">many_helper</span> <span class="v">p</span> [] <span class="v">steps</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">firstExpect</span> {T} (t : <span class="d">token</span>) (p : <span class="d">parser</span> <span class="v">T</span>)<br />
+                     : <span class="d">parser</span> <span class="v">T</span> :=<br />
+  <span class="k">fun</span> xs ⇒ <span class="k">match</span> <span class="v">xs</span> <span class="k">with</span><br />
+            | <span class="v">x</span>::<span class="v">xs'</span> ⇒<br />
+              <span class="k">if</span> <span class="d">string_dec</span> <span class="v">x</span> <span class="v">t</span><br />
+              <span class="k">then</span> <span class="v">p</span> <span class="v">xs'</span><br />
+              <span class="k">else</span> <span class="c">NoneE</span> ("expected '" ++ <span class="v">t</span> ++ "'.")<br />
+            | [] ⇒<br />
+              <span class="c">NoneE</span> ("expected '" ++ <span class="v">t</span> ++ "'.")<br />
+            <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">expect</span> (t : <span class="d">token</span>) : <span class="d">parser</span> <span class="t">unit</span> :=<br />
+  <span class="d">firstExpect</span> <span class="v">t</span> (<span class="k">fun</span> xs ⇒ <span class="c">SomeE</span> (<span class="c">tt</span>, <span class="v">xs</span>)).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab488"><sfseg n="18"></sfseg></h3><p><sfseg n="19"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">parseIdentifier</span> (xs : <span class="t">list</span> <span class="d">token</span>)<br />
+                         : <span class="t">optionE</span> (<span class="t">string</span> × <span class="t">list</span> <span class="d">token</span>) :=<br />
+<span class="k">match</span> <span class="v">xs</span> <span class="k">with</span><br />
+| [] ⇒ <span class="c">NoneE</span> "Expected identifier"<br />
+| <span class="v">x</span>::<span class="v">xs'</span> ⇒<br />
+    <span class="k">if</span> <span class="d">forallb</span> <span class="d">isLowerAlpha</span> (<span class="d">list_of_string</span> <span class="v">x</span>) <span class="k">then</span><br />
+      <span class="c">SomeE</span> (<span class="v">x</span>, <span class="v">xs'</span>)<br />
+    <span class="k">else</span><br />
+      <span class="c">NoneE</span> ("Illegal identifier:'" ++ <span class="v">x</span> ++ "'")<br />
+<span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="20"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">parseNumber</span> (xs : <span class="t">list</span> <span class="d">token</span>)<br />
+                     : <span class="t">optionE</span> (<span class="t">nat</span> × <span class="t">list</span> <span class="d">token</span>) :=<br />
+<span class="k">match</span> <span class="v">xs</span> <span class="k">with</span><br />
+| [] ⇒ <span class="c">NoneE</span> "Expected number"<br />
+| <span class="v">x</span>::<span class="v">xs'</span> ⇒<br />
+    <span class="k">if</span> <span class="d">forallb</span> <span class="d">isDigit</span> (<span class="d">list_of_string</span> <span class="v">x</span>) <span class="k">then</span><br />
+      <span class="c">SomeE</span> (<span class="d">fold_left</span><br />
+               (<span class="k">fun</span> n d ⇒<br />
+                  10 × <span class="v">n</span> + (<span class="d">nat_of_ascii</span> <span class="v">d</span> -<br />
+                            <span class="d">nat_of_ascii</span> "0"%<span class="v">char</span>))<br />
+               (<span class="d">list_of_string</span> <span class="v">x</span>)<br />
+               0,<br />
+             <span class="v">xs'</span>)<br />
+    <span class="k">else</span><br />
+      <span class="c">NoneE</span> "Expected number"<br />
+<span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">parsePrimaryExp</span> (steps:<span class="t">nat</span>)<br />
+                         (xs : <span class="t">list</span> <span class="d">token</span>)<br />
+                       : <span class="t">optionE</span> (<span class="t">aexp</span> × <span class="t">list</span> <span class="d">token</span>) :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+      TRY ' (i, rest) &lt;- <span class="d">parseIdentifier</span> <span class="v">xs</span> ;;<br />
+          <span class="c">SomeE</span> (<span class="c">AId</span> <span class="v">i</span>, <span class="v">rest</span>)<br />
+      OR<br />
+      TRY ' (n, rest) &lt;- <span class="d">parseNumber</span> <span class="v">xs</span> ;;<br />
+          <span class="c">SomeE</span> (<span class="c">ANum</span> <span class="v">n</span>, <span class="v">rest</span>)<br />
+      OR<br />
+      ' (e, rest) &lt;- <span class="d">firstExpect</span> "(" (<span class="d">parseSumExp</span> <span class="v">steps'</span>) <span class="v">xs</span> ;;<br />
+      ' (u, rest') &lt;- <span class="d">expect</span> ")" <span class="v">rest</span> ;;<br />
+      <span class="c">SomeE</span> (<span class="v">e</span>,<span class="v">rest'</span>)<br />
+  <span class="k">end</span><br />
+<br />
+<span class="k">with</span> <span class="d">parseProductExp</span> (steps:<span class="t">nat</span>)<br />
+                     (xs : <span class="t">list</span> <span class="d">token</span>) :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+    ' (e, rest) &lt;- <span class="d">parsePrimaryExp</span> <span class="v">steps'</span> <span class="v">xs</span> ;;<br />
+    ' (es, rest') &lt;- <span class="d">many</span> (<span class="d">firstExpect</span> "*" (<span class="d">parsePrimaryExp</span> <span class="v">steps'</span>))<br />
+                          <span class="v">steps'</span> <span class="v">rest</span> ;;<br />
+    <span class="c">SomeE</span> (<span class="d">fold_left</span> <span class="c">AMult</span> <span class="v">es</span> <span class="v">e</span>, <span class="v">rest'</span>)<br />
+  <span class="k">end</span><br />
+<br />
+<span class="k">with</span> <span class="d">parseSumExp</span> (steps:<span class="t">nat</span>) (xs : <span class="t">list</span> <span class="d">token</span>)  :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+    ' (e, rest) &lt;- <span class="d">parseProductExp</span> <span class="v">steps'</span> <span class="v">xs</span> ;;<br />
+    ' (es, rest') &lt;-<br />
+        <span class="d">many</span> (<span class="k">fun</span> xs ⇒<br />
+                TRY ' (e,rest') &lt;-<br />
+                    <span class="d">firstExpect</span> "+"<br />
+                                (<span class="d">parseProductExp</span> <span class="v">steps'</span>) <span class="v">xs</span> ;;<br />
+                    <span class="c">SomeE</span> ( (true, <span class="v">e</span>), <span class="v">rest'</span>)<br />
+                OR<br />
+                ' (e, rest') &lt;-<br />
+                    <span class="d">firstExpect</span> "-"<br />
+                                (<span class="d">parseProductExp</span> <span class="v">steps'</span>) <span class="v">xs</span> ;;<br />
+                <span class="c">SomeE</span> ( (false, <span class="v">e</span>), <span class="v">rest'</span>))<br />
+        <span class="v">steps'</span> <span class="v">rest</span> ;;<br />
+      <span class="c">SomeE</span> (<span class="d">fold_left</span> (<span class="k">fun</span> e<sub>0</sub> term ⇒<br />
+                          <span class="k">match</span> <span class="v">term</span> <span class="k">with</span><br />
+                          | (true,  <span class="v">e</span>) ⇒ <span class="c">APlus</span> <span class="v">e<sub>0</sub></span> <span class="v">e</span><br />
+                          | (false, <span class="v">e</span>) ⇒ <span class="c">AMinus</span> <span class="v">e<sub>0</sub></span> <span class="v">e</span><br />
+                          <span class="k">end</span>)<br />
+                       <span class="v">es</span> <span class="v">e</span>,<br />
+             <span class="v">rest'</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">parseAExp</span> := <span class="d">parseSumExp</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="22"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">parseAtomicExp</span> (steps:<span class="t">nat</span>)<br />
+                        (xs : <span class="t">list</span> <span class="d">token</span>)  :=<br />
+<span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+     TRY ' (u,rest) &lt;- <span class="d">expect</span> "true" <span class="v">xs</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="c">BTrue</span>,<span class="v">rest</span>)<br />
+     OR<br />
+     TRY ' (u,rest) &lt;- <span class="d">expect</span> "false" <span class="v">xs</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="c">BFalse</span>,<span class="v">rest</span>)<br />
+     OR<br />
+     TRY ' (e,rest) &lt;- <span class="d">firstExpect</span> "~"<br />
+                                   (<span class="d">parseAtomicExp</span> <span class="v">steps'</span>)<br />
+                                   <span class="v">xs</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="c">BNot</span> <span class="v">e</span>, <span class="v">rest</span>)<br />
+     OR<br />
+     TRY ' (e,rest) &lt;- <span class="d">firstExpect</span> "("<br />
+                                   (<span class="d">parseConjunctionExp</span> <span class="v">steps'</span>)<br />
+                                   <span class="v">xs</span> ;;<br />
+         ' (u,rest') &lt;- <span class="d">expect</span> ")" <span class="v">rest</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="v">e</span>, <span class="v">rest'</span>)<br />
+     OR<br />
+     ' (e, rest) &lt;- <span class="d">parseProductExp</span> <span class="v">steps'</span> <span class="v">xs</span> ;;<br />
+     TRY ' (e', rest') &lt;- <span class="d">firstExpect</span> "="<br />
+                                  (<span class="d">parseAExp</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="c">BEq</span> <span class="v">e</span> <span class="v">e'</span>, <span class="v">rest'</span>)<br />
+     OR<br />
+     TRY ' (e', rest') &lt;- <span class="d">firstExpect</span> "&lt;="<br />
+                                      (<span class="d">parseAExp</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+         <span class="c">SomeE</span> (<span class="c">BLe</span> <span class="v">e</span> <span class="v">e'</span>, <span class="v">rest'</span>)<br />
+     OR<br />
+     <span class="c">NoneE</span> "Expected '=' or '&lt;=' after arithmetic expression"<br />
+<span class="k">end</span><br />
+<br />
+<span class="k">with</span> <span class="d">parseConjunctionExp</span> (steps:<span class="t">nat</span>)<br />
+                         (xs : <span class="t">list</span> <span class="d">token</span>) :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+    ' (e, rest) &lt;- <span class="d">parseAtomicExp</span> <span class="v">steps'</span> <span class="v">xs</span> ;;<br />
+    ' (es, rest') &lt;- <span class="d">many</span> (<span class="d">firstExpect</span> "&amp;&amp;"<br />
+               (<span class="d">parseAtomicExp</span> <span class="v">steps'</span>))<br />
+            <span class="v">steps'</span> <span class="v">rest</span> ;;<br />
+    <span class="c">SomeE</span> (<span class="d">fold_left</span> <span class="c">BAnd</span> <span class="v">es</span> <span class="v">e</span>, <span class="v">rest'</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">parseBExp</span> := <span class="d">parseConjunctionExp</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Check</span> <span class="d">parseConjunctionExp</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">testParsing</span> {X : <span class="k">Type</span>}<br />
+           (p : <span class="t">nat</span> →<br />
+                <span class="t">list</span> <span class="d">token</span> →<br />
+                <span class="t">optionE</span> (<span class="v">X</span> × <span class="t">list</span> <span class="d">token</span>))<br />
+           (s : <span class="t">string</span>) :=<br />
+  <span class="k">let</span> t := <span class="d">tokenize</span> <span class="v">s</span> <span class="k">in</span><br />
+  <span class="v">p</span> 100 <span class="v">t</span>.<br /><hr class="doublespaceincode" />
+<span class="comment"><sfseg n="23"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">parseSimpleCommand</span> (steps:<span class="t">nat</span>)<br />
+                            (xs : <span class="t">list</span> <span class="d">token</span>) :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+    TRY ' (u, rest) &lt;- <span class="d">expect</span> "skip" <span class="v">xs</span> ;;<br />
+        <span class="c">SomeE</span> (&lt;{skip}&gt;, <span class="v">rest</span>)<br />
+    OR<br />
+    TRY ' (e,rest) &lt;-<br />
+            <span class="d">firstExpect</span> "if"<br />
+                        (<span class="d">parseBExp</span> <span class="v">steps'</span>) <span class="v">xs</span> ;;<br />
+        ' (c,rest') &lt;-<br />
+            <span class="d">firstExpect</span> "then"<br />
+                        (<span class="d">parseSequencedCommand</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+        ' (c',rest'') &lt;-<br />
+            <span class="d">firstExpect</span> "else"<br />
+                        (<span class="d">parseSequencedCommand</span> <span class="v">steps'</span>) <span class="v">rest'</span> ;;<br />
+        ' (tt,rest''') &lt;-<br />
+            <span class="d">expect</span> "end" <span class="v">rest''</span> ;;<br />
+       <span class="c">SomeE</span>(&lt;{if <span class="v">e</span> then <span class="v">c</span> else <span class="v">c'</span> end}&gt;, <span class="v">rest'''</span>)<br />
+    OR<br />
+    TRY ' (e,rest) &lt;-<br />
+            <span class="d">firstExpect</span> "while"<br />
+                        (<span class="d">parseBExp</span> <span class="v">steps'</span>) <span class="v">xs</span> ;;<br />
+        ' (c,rest') &lt;-<br />
+            <span class="d">firstExpect</span> "do"<br />
+                        (<span class="d">parseSequencedCommand</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+        ' (u,rest'') &lt;-<br />
+            <span class="d">expect</span> "end" <span class="v">rest'</span> ;;<br />
+        <span class="c">SomeE</span>(&lt;{while <span class="v">e</span> do <span class="v">c</span> end}&gt;, <span class="v">rest''</span>)<br />
+    OR<br />
+    TRY ' (i, rest) &lt;- <span class="d">parseIdentifier</span> <span class="v">xs</span> ;;<br />
+        ' (e, rest') &lt;- <span class="d">firstExpect</span> ":=" (<span class="d">parseAExp</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+        <span class="c">SomeE</span> (&lt;{<span class="v">i</span> := <span class="v">e</span>}&gt;, <span class="v">rest'</span>)<br />
+    OR<br />
+        <span class="c">NoneE</span> "Expecting a command"<br />
+<span class="k">end</span><br />
+<br />
+<span class="k">with</span> <span class="d">parseSequencedCommand</span> (steps:<span class="t">nat</span>)<br />
+                           (xs : <span class="t">list</span> <span class="d">token</span>) :=<br />
+  <span class="k">match</span> <span class="v">steps</span> <span class="k">with</span><br />
+  | 0 ⇒ <span class="c">NoneE</span> "Too many recursive calls"<br />
+  | <span class="c">S</span> <span class="v">steps'</span> ⇒<br />
+    ' (c, rest) &lt;- <span class="d">parseSimpleCommand</span> <span class="v">steps'</span> <span class="v">xs</span> ;;<br />
+    TRY ' (c', rest') &lt;-<br />
+            <span class="d">firstExpect</span> ";"<br />
+                        (<span class="d">parseSequencedCommand</span> <span class="v">steps'</span>) <span class="v">rest</span> ;;<br />
+        <span class="c">SomeE</span> (&lt;{<span class="v">c</span> ; <span class="v">c'</span>}&gt;, <span class="v">rest'</span>)<br />
+    OR<br />
+    <span class="c">SomeE</span> (<span class="v">c</span>, <span class="v">rest</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">bignumber</span> := 1000.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">parse</span> (str : <span class="t">string</span>) : <span class="t">optionE</span> <span class="t">com</span> :=<br />
+  <span class="k">let</span> tokens := <span class="d">tokenize</span> <span class="v">str</span> <span class="k">in</span><br />
+  <span class="k">match</span> <span class="d">parseSequencedCommand</span> <span class="d">bignumber</span> <span class="v">tokens</span> <span class="k">with</span><br />
+  | <span class="c">SomeE</span> (<span class="v">c</span>, []) ⇒ <span class="c">SomeE</span> <span class="v">c</span><br />
+  | <span class="c">SomeE</span> (<span class="v">_</span>, <span class="v">t</span>::<span class="v">_</span>) ⇒ <span class="c">NoneE</span> ("Trailing tokens remaining: " ++ <span class="v">t</span>)<br />
+  | <span class="c">NoneE</span> <span class="v">err</span> ⇒ <span class="c">NoneE</span> <span class="v">err</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab489"><sfseg n="25"></sfseg></h1></div>
+<div class="code">
+
+<span class="k">Example</span> <span class="d">eg<sub>1</sub></span> : <span class="d">parse</span> "
+  if x = y + 1 + 2 - y * 6 + 3 then
+    x := x * 1;
+    y := 0
+  else
+    skip
+  end  "<br />
+=<br />
+  <span class="c">SomeE</span> &lt;{<br />
+      if ("x" = ("y" + 1 + 2 - "y" × 6 + 3)) then<br />
+        "x" := "x" × 1;<br />
+        "y" := 0<br />
+      else<br />
+        skip<br />
+      end }&gt;.<br />
+<span class="k">Proof</span>. cbv. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Example</span> <span class="d">eg<sub>2</sub></span> : <span class="d">parse</span> "
+  skip;
+  z:=x*y*(x*x);
+  while x=x do
+    if (z &lt;= z*z) &amp;&amp; ~(x = 2) then
+      x := z;
+      y := z
+    else
+      skip
+    end;
+    skip
+  end;
+  x:=z  "<br />
+=<br />
+  <span class="c">SomeE</span> &lt;{<br />
+      skip;<br />
+      "z" := "x" × "y" × ("x" × "x");<br />
+      while ("x" = "x") do<br />
+        if ("z" ≤ "z" × "z") &amp;&amp; ¬("x" = 2) then<br />
+          "x" := "z";<br />
+          "y" := "z"<br />
+        else<br />
+          skip<br />
+        end;<br />
+        skip<br />
+      end;<br />
+      "x" := "z" }&gt;.<br />
+<span class="k">Proof</span>. cbv. reflexivity. <span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 09:55 *)</span><br />
+</div>
+</main>

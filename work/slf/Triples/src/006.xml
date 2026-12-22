@@ -1,0 +1,369 @@
+<chunk chapter="slf/Triples" n="6" of="7">
+<code-context>
+Lemma seval_of_eval : ∀ s t Q,
+
+  eval s t Q →
+
+  seval s t Q.
+
+Proof using.
+
+  introv M. induction M.
+
+  { applys* seval_val. }
+
+  { applys* seval_fun. }
+
+  { applys* seval_fix. }
+
+  { applys* seval_app_fun. }
+
+  { applys* seval_app_fix. }
+
+  { applys* seval_seq. }
+
+  { applys* seval_let. }
+
+  { applys* seval_if. }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_add. }
+
+    { introv K. inverts K. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_div. }
+
+    { introv K. inverts K. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_rand 0. math. }
+
+    { introv K. inverts K; tryfalse. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { forwards¬(p&amp;D&amp;N): (exists_fresh null s).
+
+      do 2 esplit. applys* step_ref. }
+
+    { introv K. inverts K; tryfalse. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_get. }
+
+    { introv K. inverts K; tryfalse. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_set. }
+
+    { introv K. inverts K; tryfalse. applys* seval_val. } }
+
+  { applys seval_step.
+
+    { do 2 esplit. applys* step_free. }
+
+… (생략: 코드 66자)
+</code-context>
+<seg id="178" kind="p">Putting it all together, we conclude on the soundness of Separation Logic with respect to the small-step semantics defined by the relation <c1>step</c1>.</seg>
+<code-context>
+Lemma soundness_small_step : ∀ t H Q,
+
+  triple t H Q →
+
+  ∀ s, H s → terminates s t ∧ safe s t ∧ correct s t Q.
+
+Proof using.
+
+  unfold triple. introv M Hs. specializes M Hs.
+
+  lets R: seval_of_eval M. applys seval_sound R.
+
+Qed.
+</code-context>
+<seg id="179" kind="h2">Small-Step-Based Triples</seg>
+<seg id="180" kind="p">A second possible approach to setting up a Separation Logic starting from a small-step semantics consists of defining <c1>triple</c1> directly in terms of <c2>seval</c2>, without introducing the omni-big-step judgment <c3>eval</c3>.</seg>
+<seg id="181" kind="p">Let <c1>striple</c1> denote triples built from <c2>seval</c2>.</seg>
+<code-context>
+Definition striple (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ (s:heap), H s → seval s t Q.
+</code-context>
+<seg id="182" kind="p">The first step is to check that this new definition of triple is sound. This property has been essentially been established in the previous section via the lemma <c1>seval_sound</c1>.</seg>
+<code-context>
+Lemma striple_sound : ∀ t H Q,
+
+  striple t H Q →
+
+  ∀ s, H s → terminates s t ∧ safe s t ∧ correct s t Q.
+
+Proof using. introv M Hs. specializes M Hs. applys seval_sound M. Qed.
+</code-context>
+<seg id="183" kind="p">The second step is to establish reasoning rules for <c1>striple</c1>. Let us begin with the consequence rule and the frame rule. For those, we need to establish the consequence and the frame property directly for <c2>seval</c2>. The proofs differ from the corresponding proofs on <c3>eval</c3>.</seg>
+<seg id="184" kind="p">The consequence rule for <c1>seval</c1> is established by induction.</seg>
+<code-context>
+Lemma seval_conseq : ∀ s t Q Q',
+
+  seval s t Q' →
+
+  Q' ===&gt; Q →
+
+  seval s t Q.
+
+Proof using.
+
+  introv M WQ. induction M.
+
+  { applys seval_val. applys* WQ. }
+
+  { rename H1 into IH.
+
+    applys seval_step.
+
+    { auto. }
+
+    { introv HR. applys* IH. } }
+
+Qed.
+</code-context>
+<seg id="185" kind="p">The consequence rule follows directly.</seg>
+<code-context>
+Lemma striple_conseq : ∀ t H' Q' H Q,
+
+  striple t H' Q' →
+
+  H ==&gt; H' →
+
+  Q' ===&gt; Q →
+
+  striple t H Q.
+
+Proof using.
+
+  introv M MH MQ HF. applys seval_conseq M MQ. applys* MH.
+
+Qed.
+</code-context>
+<seg id="186" kind="p">The frame property for <c1>seval</c1> is also established by induction, however the proof is more involved.</seg>
+<code-context>
+Section stepsFrame.
+
+Hint Constructors step.
+
+Lemma seval_frame : ∀ h1 h2 t Q,
+
+  seval h1 t Q →
+
+  Fmap.disjoint h1 h2 →
+
+  seval (h1 \u h2) t (Q \*+ (= h2)).
+
+Proof using.
+
+  introv M HD. gen h2. induction M; intros.
+
+  { applys seval_val. applys* hstar_intro. }
+
+  { rename H into M1, H0 into M2, H1 into IH2.
+
+    applys seval_step.
+
+    { unfolds reducible. clear M2 IH2. destruct M1 as (s'&amp;t'&amp;R).
+
+      induction R; tryfalse; try solve [ do 2 esplit; constructors* ].
+
+      { forwards* (s'&amp;t'&amp;R'): IHR. }
+
+      { forwards* (s'&amp;t'&amp;R'): IHR. }
+
+      { lets (p'&amp;F&amp;_): exists_fresh null (Fmap.union s h2). do 2 esplit.
+
+        applys step_ref v p'. eauto. }
+
+      { do 2 esplit. applys step_get. applys* Fmap.indom_union_l. }
+
+      { do 2 esplit. applys step_set. applys* Fmap.indom_union_l. }
+
+      { do 2 esplit. applys step_free. applys* Fmap.indom_union_l. } }
+
+    { introv R. cuts (s1'&amp;E'&amp;D'&amp;R'):
+
+        (∃ s1', s' = s1' \u h2 ∧ Fmap.disjoint s1' h2 ∧ step s t s1' t').
+
+      { subst. applys* IH2. }
+
+      clear M2 IH2.
+
+      gen_eq su: (s \u h2). gen s.
+
+      unfolds reducible. induction R; intros; subst; eauto.
+
+      { destruct M1 as (s0&amp;t0&amp;R0).
+
+… (생략: 코드 999자)
+</code-context>
+<seg id="187" kind="p">The frame rule for <c1>striple</c1> then follows from the frame and the consequence properties for <c2>seval</c2>.</seg>
+<code-context>
+Lemma striple_frame : ∀ t H Q H',
+
+  striple t H Q →
+
+  striple t (H \* H') (Q \*+ H').
+
+Proof.
+
+  introv M. intros h HF. lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv (rm HF).
+
+  subst. specializes M M1. applys seval_conseq.
+
+  { applys seval_frame M MD. } { xsimpl. intros h' →. applys M2. }
+
+Qed.
+</code-context>
+<seg id="188" kind="p">To establish other reasoning rules for <c1>striple</c1>, one need to prove big-step-style evaluation rules for <c2>seval</c2>, such as the lemma <c3>seval_let</c3> stated earlier.</seg>
+<seg id="189" kind="p">In summary, it is possible to set up a Separation Logic directly based on the small-step-based judgment <c1>seval</c1>, without going through a definition of the omni-big-step judgment <c2>eval</c2>. However, most of the proof effort remains, as one needs to establish the frame property and to derive big-step-style evaluation rules such as <c3>seval_let</c3>.</seg>
+<seg id="190" kind="h2">Separation Logic Triples for Quasi-Deterministic Semantics</seg>
+<code-context>
+Module BakedInFrame.
+</code-context>
+<seg id="191" kind="p">Consider a programming language that is deterministic except for the allocation operation, which may pick any fresh location. For such languages, it is possible to define Separation Logic triples in terms of the standard big-step semantics, using a technique known as the "baked-in frame rule". Let <c1>beval</c1> denote the standard big-step judgment: <c2>beval s t s' v</c2> asserts that the evaluation of <c3>t</c3> in a state <c4>s</c4> produces the value <c5>v</c5> in a state <c6>s'</c6>.</seg>
+<code-context>
+Parameter beval : heap → trm → heap → val → Prop.
+</code-context>
+<seg id="192" kind="p">First, we define a (total correctness) Hoare triple, written <c1>hoare t H Q</c1>. This judgment asserts that, starting from a state <c2>s</c2> satisfying the precondition <c3>H</c3>, the term <c4>t</c4> evaluates to a value <c5>v</c5> and to a state <c6>s'</c6> that, together, satisfy the postcondition <c7>Q</c7>. Formally:</seg>
+<code-context>
+Definition hoare (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ (s:heap), H s →
+
+  ∃ (s':heap) (v:val), beval s t s' v ∧ Q v s'.
+</code-context>
+<seg id="194" kind="p">To gain familiarity with the <c1>hoare</c1> judgment, prove the consequence rule for Hoare triples.</seg>
+<code-context>
+Lemma hoare_conseq : ∀ t H Q H' Q',
+
+  hoare t H' Q' →
+
+  H ==&gt; H' →
+
+  Q' ===&gt; Q →
+
+  hoare t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="195" kind="p">The judgment <c1>hoare t H Q</c1> satisfies the consequence rule, yet it does not satisfy the frame property. Can you figure out a counter-example?</seg>
+<seg id="196" kind="p">It is nevertheless possible to define <c1>triple</c1> on top of <c2>hoare</c2> by "baking in" the frame rule. The relevant definition is as follows.</seg>
+<code-context>
+Definition btriple (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ (H':hprop), hoare t (H \* H') (Q \*+ H').
+</code-context>
+<seg id="197" kind="p">This definition inherently satisfies the frame rule, as we show below. The proof essentially exploits the associativity of the star operator.</seg>
+<seg id="199" kind="p">Prove that <c1>btriple t H Q</c1> is a judgment satisfying the frame rule.</seg>
+<code-context>
+Lemma btriple_frame : ∀ t H Q H',
+
+  btriple t H Q →
+
+  btriple t (H \* H') (Q \*+ H').
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="200" kind="p">We have previously defined <c1>btriple</c1> on top of <c2>hoare</c2>, with the help of the separating conjunction operator, in the form: <c3>∀ (H':hprop), hoare (H \* H') t (Q \*+ H')</c3>. In what follows, we give an equivalent characterization, expressed directly in terms of heaps and heap unions.</seg>
+<seg id="201" kind="p">The alternative definition of <c1>triple t H Q</c1> asserts that if <c2>h1</c2> satisfies the precondition <c3>H</c3> and <c4>h2</c4> describes the rest of the state, then the evaluation of <c5>t</c5> produces a value <c6>v</c6> in a final state made that can be decomposed between a part <c7>h1'</c7> and <c8>h2</c8> unchanged, in such a way that <c9>v</c9> and <c10>h1'</c10> together satisfy the postcondition <c11>Q</c11>. Formally:</seg>
+<code-context>
+Definition btriple_lowlevel (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ h1 h2,
+
+  Fmap.disjoint h1 h2 →
+
+  H h1 →
+
+  ∃ h1' v,
+
+       Fmap.disjoint h1' h2
+
+    ∧ beval (h1 \u h2) t (h1' \u h2) v
+
+    ∧ Q v h1'.
+</code-context>
+<seg id="202" kind="p">Let us establish the equivalence between this alternative definition of <c1>triple</c1> and the original one.</seg>
+<code-context>
+Lemma btriple_iff_btriple_lowlevel : ∀ t H Q,
+
+  btriple t H Q ↔ btriple_lowlevel t H Q.
+
+Proof using.
+
+  unfold triple, btriple_lowlevel, hoare. iff M.
+
+  { introv D P1.
+
+    forwards (h'&amp;v&amp;HR&amp;HQ): M (=h2) (h1 \u h2). { applys* hstar_intro. }
+
+    destruct HQ as (h1'&amp;h2'&amp;N0&amp;N1&amp;N2&amp;N3). subst.
+
+    ∃ h1' v. auto. }
+
+  { intros H' h. introv (h1&amp;h2&amp;N1&amp;N2&amp;D&amp;U).
+
+    forwards (h1'&amp;v&amp;D'&amp;HR&amp;HQ): M h1 h2; auto. subst.
+
+    ∃ (h1' \u h2) v. split. { eauto. } { applys* hstar_intro. } }
+
+Qed.
+</code-context>
+<seg id="203" kind="p">The low-level definition of triple leveraging the baked-in frame rule may be convenient for formalizing certain extensions of Separation Logic.</seg>
+<seg id="204" kind="p">Finally, let us investigate how to derive a reasoning rule for triples defined using the baked-in frame rule, with respect to a standard big-step semantics. Consider <c1>beval_let</c1>, the big-step evaluation rule for a let-binding.</seg>
+<code-context>
+Parameter beval_let : ∀ s1 s2 s3 v1 v2 x t1 t2,
+
+  beval s1 t1 s2 v1 →
+
+  beval s2 (subst x v1 t2) s3 v2 →
+
+  beval s1 (trm_let x t1 t2) s3 v2.
+</code-context>
+<seg id="206" kind="p">Prove the reasoning rule for let-bindings w.r.t. Hoare triples.</seg>
+<code-context>
+Lemma hoare_let : ∀ x t1 t2 H Q Q1,
+
+  hoare t1 H Q1 →
+
+  (∀ v, hoare (subst x v t2) (Q1 v) Q) →
+
+  hoare (trm_let x t1 t2) H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="208" kind="p">Prove the reasoning rule for let-bindings w.r.t. Separation Logic triples defined using the baked-in frame rule.</seg>
+<code-context>
+Lemma btriple_let : ∀ x t1 t2 Q1 H Q,
+
+  btriple t1 H Q1 →
+
+  (∀ v1, btriple (subst x v1 t2) (Q1 v1) Q) →
+
+  btriple (trm_let x t1 t2) H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End BakedInFrame.
+</code-context>
+</chunk>

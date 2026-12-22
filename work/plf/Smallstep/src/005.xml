@@ -1,0 +1,210 @@
+<chunk chapter="plf/Smallstep" n="5" of="5">
+<seg id="216" kind="h1">A Small-Step Stack Machine</seg>
+<seg id="217" kind="p">Our last example is a small-step semantics for the stack machine example from the <c1>Imp</c1> chapter of <i>Logical Foundations</i>.</seg>
+<code-context>
+Definition stack := list nat.
+
+Definition prog  := list sinstr.
+
+Inductive stack_step (st : state) : prog × stack → prog × stack → Prop :=
+
+  | SS_Push : ∀ stk n p,
+
+    stack_step st (SPush n :: p, stk)      (p, n :: stk)
+
+  | SS_Load : ∀ stk i p,
+
+    stack_step st (SLoad i :: p, stk)      (p, st i :: stk)
+
+  | SS_P : ∀ stk n m p,
+
+    stack_step st (SPlus :: p, n::m::stk)  (p, (m+n)::stk)
+
+  | SS_Minus : ∀ stk n m p,
+
+    stack_step st (SMinus :: p, n::m::stk) (p, (m-n)::stk)
+
+  | SS_Mult : ∀ stk n m p,
+
+    stack_step st (SMult :: p, n::m::stk)  (p, (m×n)::stk).
+
+Theorem stack_step_deterministic : ∀ st,
+
+  deterministic (stack_step st).
+
+
+
+Proof.
+
+  unfold deterministic. intros st x y1 y2 H1 H2.
+
+  induction H1; inversion H2; reflexivity.
+
+Qed.
+
+
+
+
+
+Definition stack_multistep st := multi (stack_step st).
+</code-context>
+<seg id="219" kind="p">Remember the definition of <c1>compile</c1> for <c2>aexp</c2> given in the <c3>Imp</c3> chapter of <i>Logical Foundations</i>. We want now to prove <c4>s_compile</c4> correct with respect to the stack machine.</seg>
+<seg id="220" kind="p">Copy your definition of <c1>s_compile</c1> from Imp here, then state what it means for the compiler to be correct according to the stack machine small step semantics, and then prove it.</seg>
+<code-context>
+(* ...Put your definition of s_compile here... *)
+
+Definition compiler_is_correct_statement : Prop
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem compiler_is_correct : compiler_is_correct_statement.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="221" kind="comment">(* ...Put your definition of s_compile here... *)</seg>
+<seg id="223" kind="h1">Aside: A <c1>normalize</c1> Tactic</seg>
+<seg id="224" kind="p">When experimenting with definitions of programming languages in Rocq, we often want to see what a particular concrete term steps to -- i.e., we want to find proofs for goals of the form <c1>t --&gt;* t'</c1>, where <c2>t</c2> is a completely concrete term and <c3>t'</c3> is unknown. These proofs are quite tedious to do by hand. Consider, for example, reducing an arithmetic expression using the small-step relation <c4>astep</c4>.</seg>
+<code-context>
+Example step_example1 :
+
+  (P (C 3) (P (C 3) (C 4)))
+
+  --&gt;* (C 10).
+
+Proof.
+
+  apply multi_step with (P (C 3) (C 7)).
+
+  - apply ST_P2.
+
+    + apply v_C.
+
+    + apply ST_PCC.
+
+  - apply multi_step with (C 10).
+
+    + apply ST_PCC.
+
+    + apply multi_refl.
+
+Qed.
+</code-context>
+<seg id="225" kind="p">Proofs that one term normalizes to another must repeatedly apply <c1>multi_step</c1> until the term reaches a normal form. Fortunately, the sub-proofs for the intermediate steps are simple enough that <c2>auto</c2>, with appropriate hints, can solve them.</seg>
+<code-context>
+Hint Constructors step value : core.
+
+Example step_example1' :
+
+  (P (C 3) (P (C 3) (C 4)))
+
+  --&gt;* (C 10).
+
+Proof.
+
+  eapply multi_step; auto. simpl.
+
+  eapply multi_step; auto. simpl.
+
+  apply multi_refl.
+
+Qed.
+</code-context>
+<seg id="226" kind="p">The following custom <c1>Tactic Notation</c1> definition captures this pattern. In addition, before each step, we print out the current goal, so that we can follow how the term is being reduced.</seg>
+<code-context>
+Tactic Notation "print_goal" :=
+
+  match goal with ⊢ ?x ⇒ idtac x end.
+
+Tactic Notation "normalize" :=
+
+  repeat (print_goal; eapply multi_step ;
+
+            [ (eauto 10; fail) | simpl]);
+
+  apply multi_refl.
+
+Example step_example1'' :
+
+  (P (C 3) (P (C 3) (C 4)))
+
+  --&gt;* (C 10).
+
+Proof.
+
+  normalize.
+
+  (* The print_goal in the normalize tactic shows
+
+     a trace of how the expression reduced...
+
+         (P (C 3) (P (C 3) (C 4)) --&gt;* C 10)
+
+         (P (C 3) (C 7) --&gt;* C 10)
+
+         (C 10 --&gt;* C 10)
+
+  *)
+
+Qed.
+</code-context>
+<seg id="227" kind="comment">(* The print_goal in the normalize tactic shows
+
+     a trace of how the expression reduced...
+
+         (P (C 3) (P (C 3) (C 4)) --&gt;* C 10)
+
+         (P (C 3) (C 7) --&gt;* C 10)
+
+         (C 10 --&gt;* C 10)
+
+  *)</seg>
+<seg id="228" kind="p">The <c1>normalize</c1> tactic also provides a simple way to calculate the normal form of a term, by starting with a goal with an existentially bound variable.</seg>
+<code-context>
+Example step_example1''' : ∃ e',
+
+  (P (C 3) (P (C 3) (C 4)))
+
+  --&gt;* e'.
+
+Proof.
+
+  eexists. normalize.
+
+Qed.
+</code-context>
+<seg id="229" kind="p">This time, the trace is: <br/> <c1>(P (C 3) (P (C 3) (C 4)) --&gt;* ?e') (P (C 3) (C 7) --&gt;* ?e') (C 10 --&gt;* ?e')</c1> where <c2>?e'</c2> is the variable ``guessed'' by eapply.</seg>
+<code-context>
+Theorem normalize_ex : ∃ e',
+
+  (P (C 3) (P (C 2) (C 1)))
+
+  --&gt;* e' ∧ value e'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="232" kind="p">For comparison, prove it using <c1>apply</c1> instead of <c2>eapply</c2>.</seg>
+<code-context>
+Theorem normalize_ex' : ∃ e',
+
+  (P (C 3) (P (C 2) (C 1)))
+
+  --&gt;* e' ∧ value e'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

@@ -1,0 +1,70 @@
+# Builds the eight EPUBs from the committed translations and publishes them
+# as assets of a GitHub Release.  EPUB files are never committed.
+#
+# - Pushing a tag such as v1.0.0 creates (or updates) the release of that tag.
+# - Running the workflow by hand only builds, and keeps the EPUBs as a
+#   workflow artifact for checking before a release.
+name: Release EPUBs
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Download the original volumes
+        run: uv run tools/sf_fetch.py
+
+      - name: Run tests
+        run: uv run --with lxml --with pytest pytest tools/tests -q
+
+      - name: Build chapter EPUBs
+        run: uv run tools/sf_build_chapter.py
+
+      - name: Merge volumes and the all-in-one edition
+        run: uv run tools/sf_merge.py
+
+      - name: Check EPUB structure
+        run: uv run tools/sf_check.py
+
+      # Informational only: a finding here does not block the release.
+      - name: Validate with W3C EPUBCheck
+        continue-on-error: true
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/epubcheck.zip" \
+            https://github.com/w3c/epubcheck/releases/download/v5.2.1/epubcheck-5.2.1.zip
+          unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
+          status=0
+          for book in dist/*.epub; do
+            java -jar "$RUNNER_TEMP/epubcheck-5.2.1/epubcheck.jar" "$book" || status=1
+          done
+          exit "$status"
+
+      - name: Keep EPUBs as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: epubs
+          path: dist/*.epub
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sed "s#{{REPO_URL}}#$GITHUB_SERVER_URL/$GITHUB_REPOSITORY#g" \
+            .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --title "$TAG" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" dist/*.epub --clobber

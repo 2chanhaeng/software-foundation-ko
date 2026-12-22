@@ -1,0 +1,453 @@
+<chunk chapter="plf/Equiv" n="3" of="5">
+<seg id="113" kind="h1">Program Transformations</seg>
+<seg id="114" kind="p">A <i>program transformation</i> is a function that takes a program as input and produces a modified program as output. Compiler optimizations such as constant folding are canonical examples, but there are many others.</seg>
+<seg id="115" kind="p">A program transformation is <i>sound</i> if it preserves the behavior of the original program.</seg>
+<code-context>
+Definition atrans_sound (atrans : aexp → aexp) : Prop :=
+
+  ∀ (a : aexp),
+
+    aequiv a (atrans a).
+
+Definition btrans_sound (btrans : bexp → bexp) : Prop :=
+
+  ∀ (b : bexp),
+
+    bequiv b (btrans b).
+
+Definition ctrans_sound (ctrans : com → com) : Prop :=
+
+  ∀ (c : com),
+
+    cequiv c (ctrans c).
+</code-context>
+<seg id="116" kind="h2">The Constant-Folding Transformation</seg>
+<seg id="117" kind="p">An expression is <i>constant</i> if it contains no variable references.</seg>
+<seg id="118" kind="p">Constant folding is an optimization that finds constant expressions and replaces them by their values.</seg>
+<code-context>
+Fixpoint fold_constants_aexp (a : aexp) : aexp :=
+
+  match a with
+
+  | ANum n       ⇒ ANum n
+
+  | AId x        ⇒ AId x
+
+  | &lt;{ a1 + a2 }&gt;  ⇒
+
+    match (fold_constants_aexp a1,
+
+           fold_constants_aexp a2)
+
+    with
+
+    | (ANum n1, ANum n2) ⇒ ANum (n1 + n2)
+
+    | (a1', a2') ⇒ &lt;{ a1' + a2' }&gt;
+
+    end
+
+  | &lt;{ a1 - a2 }&gt; ⇒
+
+    match (fold_constants_aexp a1,
+
+           fold_constants_aexp a2)
+
+    with
+
+    | (ANum n1, ANum n2) ⇒ ANum (n1 - n2)
+
+    | (a1', a2') ⇒ &lt;{ a1' - a2' }&gt;
+
+    end
+
+  | &lt;{ a1 × a2 }&gt;  ⇒
+
+    match (fold_constants_aexp a1,
+
+           fold_constants_aexp a2)
+
+    with
+
+    | (ANum n1, ANum n2) ⇒ ANum (n1 × n2)
+
+    | (a1', a2') ⇒ &lt;{ a1' × a2' }&gt;
+
+    end
+
+  end.
+
+Example fold_aexp_ex1 :
+
+    fold_constants_aexp &lt;{ (1 + 2) × X }&gt;
+
+  = &lt;{ 3 × X }&gt;.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="119" kind="p">Note that this version of constant folding doesn't do other "obvious" things like eliminating trivial additions (e.g., rewriting <c1>0 + X</c1> to just <c2>X</c2>).: we are focusing on a single optimization for the sake of simplicity.</seg>
+<seg id="120" kind="p">It is not hard to incorporate other ways of simplifying expressions -- the definitions and proofs just get longer. We'll consider some in the exercises.</seg>
+<code-context>
+Example fold_aexp_ex2 :
+
+  fold_constants_aexp &lt;{ X - ((0 × 6) + Y) }&gt; = &lt;{ X - (0 + Y) }&gt;.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="121" kind="p">Not only can we lift <c1>fold_constants_aexp</c1> to <c2>bexp</c2>s (in the <c3>BEq</c3>, <c4>BNeq</c4>, and <c5>BLe</c5> cases); we can also look for constant <i>boolean</i> expressions and evaluate them in-place as well.</seg>
+<code-context>
+Fixpoint fold_constants_bexp (b : bexp) : bexp :=
+
+  match b with
+
+  | &lt;{true}&gt;        ⇒ &lt;{true}&gt;
+
+  | &lt;{false}&gt;       ⇒ &lt;{false}&gt;
+
+  | &lt;{ a1 = a2 }&gt;  ⇒
+
+      match (fold_constants_aexp a1,
+
+             fold_constants_aexp a2) with
+
+      | (ANum n1, ANum n2) ⇒
+
+          if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;
+
+      | (a1', a2') ⇒
+
+          &lt;{ a1' = a2' }&gt;
+
+      end
+
+  | &lt;{ a1 ≠ a2 }&gt;  ⇒
+
+      match (fold_constants_aexp a1,
+
+             fold_constants_aexp a2) with
+
+      | (ANum n1, ANum n2) ⇒
+
+          if negb (n1 =? n2) then &lt;{true}&gt; else &lt;{false}&gt;
+
+      | (a1', a2') ⇒
+
+          &lt;{ a1' ≠ a2' }&gt;
+
+      end
+
+  | &lt;{ a1 ≤ a2 }&gt;  ⇒
+
+      match (fold_constants_aexp a1,
+
+             fold_constants_aexp a2) with
+
+      | (ANum n1, ANum n2) ⇒
+
+          if n1 &lt;=? n2 then &lt;{true}&gt; else &lt;{false}&gt;
+
+      | (a1', a2') ⇒
+
+          &lt;{ a1' ≤ a2' }&gt;
+
+      end
+
+  | &lt;{ a1 &gt; a2 }&gt;  ⇒
+
+      match (fold_constants_aexp a1,
+
+             fold_constants_aexp a2) with
+
+      | (ANum n1, ANum n2) ⇒
+
+          if n1 &lt;=? n2 then &lt;{false}&gt; else &lt;{true}&gt;
+
+      | (a1', a2') ⇒
+
+          &lt;{ a1' &gt; a2' }&gt;
+
+      end
+
+  | &lt;{ ¬ b1 }&gt;  ⇒
+
+      match (fold_constants_bexp b1) with
+
+… (생략: 코드 699자)
+</code-context>
+<seg id="122" kind="p">To fold constants in a command, we simply apply the appropriate folding functions on all embedded expressions.</seg>
+<code-context>
+Fixpoint fold_constants_com (c : com) : com :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒
+
+      &lt;{ skip }&gt;
+
+  | &lt;{ x := a }&gt; ⇒
+
+      &lt;{ x := (fold_constants_aexp a) }&gt;
+
+  | &lt;{ c1 ; c2 }&gt;  ⇒
+
+      &lt;{ fold_constants_com c1 ; fold_constants_com c2 }&gt;
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+      match fold_constants_bexp b with
+
+      | &lt;{true}&gt;  ⇒ fold_constants_com c1
+
+      | &lt;{false}&gt; ⇒ fold_constants_com c2
+
+      | b' ⇒ &lt;{ if b' then fold_constants_com c1
+
+                       else fold_constants_com c2 end}&gt;
+
+      end
+
+  | &lt;{ while b do c1 end }&gt; ⇒
+
+      match fold_constants_bexp b with
+
+      | &lt;{true}&gt; ⇒ &lt;{ while true do skip end }&gt;
+
+      | &lt;{false}&gt; ⇒ &lt;{ skip }&gt;
+
+      | b' ⇒ &lt;{ while b' do (fold_constants_com c1) end }&gt;
+
+      end
+
+  end.
+
+Example fold_com_ex1 :
+
+  fold_constants_com
+
+    (* Original program: *)
+
+    &lt;{ X := 4 + 5;
+
+       Y := X - 3;
+
+       if (X - Y) = (2 + 4) then skip
+
+       else Y := 0 end;
+
+       if 0 ≤ (4 - (2 + 1)) then Y := 0
+
+       else skip end;
+
+       while Y = 0 do
+
+         X := X + 1
+
+       end }&gt;
+
+  = (* After constant folding: *)
+
+    &lt;{ X := 9;
+
+       Y := X - 3;
+
+       if (X - Y) = 6 then skip
+
+       else Y := 0 end;
+
+… (생략: 코드 103자)
+</code-context>
+<seg id="123" kind="comment">(* Original program: *)</seg>
+<seg id="124" kind="comment">(* After constant folding: *)</seg>
+<seg id="125" kind="h2">Soundness of Constant Folding</seg>
+<seg id="126" kind="p">Now we need to show that what we've done is correct.</seg>
+<seg id="127" kind="p">Here's the proof for arithmetic expressions:</seg>
+<code-context>
+Theorem fold_constants_aexp_sound :
+
+  atrans_sound fold_constants_aexp.
+
+
+
+Proof.
+
+  unfold atrans_sound. intros a. unfold aequiv. intros st.
+
+  induction a; simpl;
+
+    (* ANum and AId follow immediately *)
+
+    try reflexivity;
+
+    (* APlus, AMinus, and AMult follow from the IH
+
+       and the observation that
+
+              aeval st (&lt;{ a1 + a2 }&gt;)
+
+            = ANum ((aeval st a1) + (aeval st a2))
+
+            = aeval st (ANum ((aeval st a1) + (aeval st a2)))
+
+       (and similarly for AMinus/minus and AMult/mult) *)
+
+    try (destruct (fold_constants_aexp a1);
+
+         destruct (fold_constants_aexp a2);
+
+         rewrite IHa1; rewrite IHa2; reflexivity). Qed.
+</code-context>
+<seg id="128" kind="comment">(* ANum and AId follow immediately *)</seg>
+<seg id="129" kind="comment">(* APlus, AMinus, and AMult follow from the IH
+
+       and the observation that
+
+              aeval st (&lt;{ a1 + a2 }&gt;)
+
+            = ANum ((aeval st a1) + (aeval st a2))
+
+            = aeval st (ANum ((aeval st a1) + (aeval st a2)))
+
+       (and similarly for AMinus/minus and AMult/mult) *)</seg>
+<seg id="131" kind="p">Here is an informal proof of the <c1>BEq</c1> case of the soundness argument for boolean expression constant folding. Read it carefully and compare it to the formal proof that follows. Then fill in the <c2>BLe</c2> case of the formal proof (without looking at the <c3>BEq</c3> case, if possible).</seg>
+<seg id="132" kind="p"><i>Theorem</i>: The constant folding function for booleans, <c1>fold_constants_bexp</c1>, is sound.</seg>
+<seg id="133" kind="p"><i>Proof</i>: We must show that <c1>b</c1> is equivalent to <c2>fold_constants_bexp b</c2>, for all boolean expressions <c3>b</c3>. Proceed by induction on <c4>b</c4>. We show just the case where <c5>b</c5> has the form <c6>a1 = a2</c6>.</seg>
+<seg id="134" kind="p">In this case, we must show <br/> <c1>beval st &lt;{ a1 = a2 }&gt; = beval st (fold_constants_bexp &lt;{ a1 = a2 }&gt;).</c1> There are two cases to consider:</seg>
+<seg id="135" kind="p">First, suppose <c1>fold_constants_aexp a1 = ANum n1</c1> and <c2>fold_constants_aexp a2 = ANum n2</c2> for some <c3>n1</c3> and <c4>n2</c4>.</seg>
+<seg id="136" kind="p">In this case, we have <br/> <c1>fold_constants_bexp &lt;{ a1 = a2 }&gt; = if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;</c1> and <br/> <c2>beval st &lt;{a1 = a2}&gt; = (aeval st a1) =? (aeval st a2).</c2> By the soundness of constant folding for arithmetic expressions (Lemma <c3>fold_constants_aexp_sound</c3>), we know <br/> <c4>aeval st a1 = aeval st (fold_constants_aexp a1) = aeval st (ANum n1) = n1</c4> and <br/> <c5>aeval st a2 = aeval st (fold_constants_aexp a2) = aeval st (ANum n2) = n2,</c5> so <br/> <c6>beval st &lt;{a1 = a2}&gt; = (aeval a1) =? (aeval a2) = n1 =? n2.</c6> Also, it is easy to see (by considering the cases <c7>n1 = n2</c7> and <c8>n1 ≠ n2</c8> separately) that <br/> <c9>beval st (if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;) = if n1 =? n2 then beval st &lt;{true}&gt; else beval st &lt;{false}&gt; = if n1 =? n2 then true else false = n1 =? n2.</c9> So <br/> <c10>beval st (&lt;{ a1 = a2 }&gt;) = n1 =? n2. = beval st (if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;),</c10> as required.</seg>
+<seg id="137" kind="p">Otherwise, one of <c1>fold_constants_aexp a1</c1> and <c2>fold_constants_aexp a2</c2> is not a constant. In this case, we must show <br/> <c3>beval st &lt;{a1 = a2}&gt; = beval st (&lt;{ (fold_constants_aexp a1) = (fold_constants_aexp a2) }&gt;),</c3> which, by the definition of <c4>beval</c4>, is the same as showing <br/> <c5>(aeval st a1) =? (aeval st a2) = (aeval st (fold_constants_aexp a1)) =? (aeval st (fold_constants_aexp a2)).</c5> But the soundness of constant folding for arithmetic expressions (<c6>fold_constants_aexp_sound</c6>) gives us <br/> <c7>aeval st a1 = aeval st (fold_constants_aexp a1) aeval st a2 = aeval st (fold_constants_aexp a2),</c7> completing the case. <c8>☐</c8></seg>
+<code-context>
+Theorem fold_constants_bexp_sound:
+
+  btrans_sound fold_constants_bexp.
+
+Proof.
+
+  unfold btrans_sound. intros b. unfold bequiv. intros st.
+
+  induction b;
+
+    (* true and false are immediate *)
+
+    try reflexivity.
+
+  - (* BEq *)
+
+    simpl.
+
+    remember (fold_constants_aexp a1) as a1' eqn:Heqa1'.
+
+    remember (fold_constants_aexp a2) as a2' eqn:Heqa2'.
+
+    replace (aeval st a1) with (aeval st a1') by
+
+       (subst a1'; rewrite &lt;- fold_constants_aexp_sound; reflexivity).
+
+    replace (aeval st a2) with (aeval st a2') by
+
+       (subst a2'; rewrite &lt;- fold_constants_aexp_sound; reflexivity).
+
+    destruct a1'; destruct a2'; try reflexivity.
+
+    (* The only interesting case is when both a1 and a2
+
+       become constants after folding *)
+
+      simpl. destruct (n =? n0); reflexivity.
+
+  - (* BNeq *)
+
+    simpl.
+
+    remember (fold_constants_aexp a1) as a1' eqn:Heqa1'.
+
+    remember (fold_constants_aexp a2) as a2' eqn:Heqa2'.
+
+    replace (aeval st a1) with (aeval st a1') by
+
+       (subst a1'; rewrite &lt;- fold_constants_aexp_sound; reflexivity).
+
+    replace (aeval st a2) with (aeval st a2') by
+
+       (subst a2'; rewrite &lt;- fold_constants_aexp_sound; reflexivity).
+
+… (생략: 코드 670자)
+</code-context>
+<seg id="138" kind="comment">(* true and false are immediate *)</seg>
+<seg id="139" kind="comment">(* BEq *)</seg>
+<seg id="140" kind="comment">(* The only interesting case is when both a1 and a2
+
+       become constants after folding *)</seg>
+<seg id="141" kind="comment">(* BNeq *)</seg>
+<seg id="142" kind="comment">(* BLe *)</seg>
+<seg id="143" kind="comment">(* BGt *)</seg>
+<seg id="144" kind="comment">(* BNot *)</seg>
+<seg id="145" kind="comment">(* BAnd *)</seg>
+<seg id="147" kind="p">Complete the <c1>while</c1> case of the following proof.</seg>
+<code-context>
+Theorem fold_constants_com_sound :
+
+  ctrans_sound fold_constants_com.
+
+Proof.
+
+  unfold ctrans_sound. intros c.
+
+  induction c; simpl.
+
+  - (* skip *) apply refl_cequiv.
+
+  - (* := *) apply CAsgn_congruence.
+
+              apply fold_constants_aexp_sound.
+
+  - (* ; *) apply CSeq_congruence; assumption.
+
+  - (* if *)
+
+    assert (bequiv b (fold_constants_bexp b)). {
+
+      apply fold_constants_bexp_sound. }
+
+    destruct (fold_constants_bexp b) eqn:Heqb;
+
+      try (apply CIf_congruence; assumption).
+
+      (* (If the optimization doesn't eliminate the if, then the
+
+          result is easy to prove from the IH and
+
+          fold_constants_bexp_sound.) *)
+
+    + (* b always true *)
+
+      apply trans_cequiv with c1; try assumption.
+
+      apply if_true; assumption.
+
+    + (* b always false *)
+
+      apply trans_cequiv with c2; try assumption.
+
+      apply if_false; assumption.
+
+  - (* while *)
+
+    (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="148" kind="comment">(* skip *)</seg>
+<seg id="149" kind="comment">(* if *)</seg>
+<seg id="150" kind="comment">(* (If the optimization doesn't eliminate the if, then the
+
+          result is easy to prove from the IH and
+
+          fold_constants_bexp_sound.) *)</seg>
+<seg id="151" kind="comment">(* b always true *)</seg>
+<seg id="152" kind="comment">(* b always false *)</seg>
+<seg id="153" kind="comment">(* while *)</seg>
+</chunk>

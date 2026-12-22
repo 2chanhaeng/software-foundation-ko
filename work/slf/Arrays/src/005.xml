@@ -1,0 +1,340 @@
+<chunk chapter="slf/Arrays" n="5" of="6">
+<seg id="101" kind="h2">Focus Lemmas for Array Segments</seg>
+<seg id="102" kind="p">With a predicate <c1>harray L p</c1> at hand, it may be useful to isolate the cell at an index <c2>i</c2>, that is, to extract the predicate <c3>hcell v p i</c3>, where <c4>0 ≤ i &lt; length L</c4> and <c5>v = LibList.nth (abs i) L</c5>. By "giving back" the predicate <c6>hcell v p i</c6>, we can get back to the original predicate <c7>harray L p</c7>.</seg>
+<code-context>
+Parameter harray_focus_read' : ∀ i L p,
+
+  0 ≤ i &lt; length L →
+
+      harray L p
+
+  ==&gt; let v := LibList.nth (abs i) L in
+
+      (hcell v p i) \* (hcell v p i \−∗ harray L p).
+</code-context>
+<seg id="103" kind="p">The lemma above, called a "focus" lemma or "borrowing" lemma in Rust's terminology, only supports reading into the "focused" cell at index <c1>i</c1>; it does not allow modifying the contents of the cell. Indeed, if <c2>hcell v p i</c2> is updated to <c3>hcell w p i</c3>, then the magic wand <c4>hcell v p i \−∗ harray L p</c4> can no longer be exploited.</seg>
+<seg id="104" kind="p">Fortunately, it is straightforward to generalize the focus lemma into a form that supports updates. The general focus lemma shown below makes use of a universal quantification over the value <c1>w</c1> that the cell <c2>i</c2> may contain after potential update operations.</seg>
+<code-context>
+Parameter harray_focus' : ∀ i L p,
+
+  0 ≤ i &lt; length L →
+
+      harray L p
+
+  ==&gt; let v := LibList.nth (abs i) L in
+
+         (hcell v p i)
+
+      \* (\∀ w, hcell w p i \−∗ harray (LibList.update (abs i) w L) p).
+</code-context>
+<seg id="105" kind="p">The focus lemmas are critically useful. Without them, we would need to repeat a number of tedious splitting and merging steps.</seg>
+<seg id="107" kind="p">Prove the following focus lemma for array <i>segments</i>. Hint: although a proof by induction is possible, a simpler proof can be achieved by exploiting <c1>LibList.list_middle_inv</c1>, <c2>LibList.nth_middle</c2> and <c3>LibList.update_middle</c3>. Also, recall that lemma <c4>Inhab_val</c4> proves <c5>Inhab val</c5>.</seg>
+<code-context>
+Lemma hseg_focus_relative : ∀ (k:nat) L p j,
+
+  0 ≤ k &lt; length L →
+
+      hseg L p j
+
+  ==&gt; let v := LibList.nth k L in
+
+         hcell v p (j+k)
+
+      \* (\∀ w, hcell w p (j+k) \−∗ hseg (LibList.update k w L) p j).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Arguments hseg_focus_relative : clear implicits.
+</code-context>
+<seg id="108" kind="p">In the statement above, <c1>k</c1> is an index relative to the start of the segment. The focus lemma can also be expressed in terms of absolute indices. Below, <c2>i</c2> denotes a valid array index within the targeted segment.</seg>
+<code-context>
+Lemma hseg_focus : ∀ i L p j,
+
+  0 ≤ i-j &lt; length L →
+
+      hseg L p j
+
+  ==&gt; let v := LibList.nth (abs (i-j)) L in
+
+         hcell v p i
+
+      \* (\∀ w, hcell w p i \−∗ hseg (LibList.update (abs (i-j)) w L) p j).
+
+Proof using.
+
+  introv Hk. xchange (hseg_focus_relative (abs (i-j))). { math. }
+
+  math_rewrite (j + abs (i - j) = i). xsimpl.
+
+Qed.
+
+Arguments hseg_focus : clear implicits.
+</code-context>
+<seg id="109" kind="p">We can derive the final focus lemma for <c1>harray</c1> from the one for <c2>hseg</c2>.</seg>
+<code-context>
+Lemma harray_focus : ∀ i L p,
+
+  0 ≤ i &lt; length L →
+
+      harray L p
+
+  ==&gt; let v := LibList.nth (abs i) L in
+
+         hcell v p i
+
+      \* (\∀ w, hcell w p i \−∗ harray (LibList.update (abs i) w L) p).
+
+Proof using.
+
+  introv Hi. unfold harray. xchange (hseg_focus i). { math. }
+
+  math_rewrite (i - 0 = i). xsimpl. intros w.
+
+  xchange (hforall_specialize w). xsimpl.
+
+  rewrite* LibList.length_update.
+
+Qed.
+
+Arguments harray_focus : clear implicits.
+</code-context>
+<seg id="111" kind="p">Prove that the "focus-read" lemma is a direct consequence of the general version of the focus lemma <c1>harray_focus</c1>. Hint: use <c2>LibList.update_nth_same</c2>.</seg>
+<code-context>
+Lemma harray_focus_read : ∀ i L p,
+
+  0 ≤ i &lt; length L →
+
+      harray L p
+
+  ==&gt; let v := LibList.nth (abs i) L in
+
+      hcell v p i \* (hcell v p i \−∗ harray L p).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Arguments harray_focus_read : clear implicits.
+</code-context>
+<seg id="112" kind="h1">Optional Material</seg>
+<seg id="113" kind="p">In this section, we show how to implement array operations in terms of lower-level primitive operations such as block allocation and pointer arithmetic.</seg>
+<seg id="114" kind="h2">Semantics of Pointer Arithmetic</seg>
+<seg id="115" kind="p">The operation <c1>val_ptr_add p n</c1> applies to a pointer <c2>p</c2> and an integer <c3>n</c3>, and returns the address <c4>p+n</c4>. In other words, it computes the address of the <c5>n</c5>-th cell past the cell at location <c6>p</c6>. We assume <c7>val_ptr_add</c7> to be a primitive of the language.</seg>
+<code-context>
+Parameter val_ptr_add : prim.
+</code-context>
+<seg id="116" kind="p">The evaluation rule and the general specification for pointer addition are shown below. They both require <c1>p+n</c1> to be a nonnegative integer.</seg>
+<code-context>
+Parameter eval_ptr_add : ∀ p n s Q,
+
+  p + n ≥ 0 →
+
+  Q (val_loc (abs (p + n))) s →
+
+  eval s (val_ptr_add (val_loc p) (val_int n)) Q.
+
+Lemma triple_ptr_add : ∀ (p:loc) (n:int),
+
+  p + n ≥ 0 →
+
+  triple (val_ptr_add p n)
+
+    \[]
+
+    (fun r ⇒ \[r = val_loc (abs (p + n))]).
+
+Proof using.
+
+  introv R Hs. applys* eval_ptr_add. lets -&gt;: hempty_inv Hs.
+
+  applys hpure_intro. auto.
+
+Qed.
+</code-context>
+<seg id="117" kind="p">For the <c1>math</c1> tactic provided by the TLC library to behave well on goals involving expressions of the form <c2>p+n</c2> involved in calls to <c3>val_ptr_add</c3>, we need a small tweak. We instantiate a hook of the <c4>math</c4> tactic to registier <c5>loc</c5> as transparent type for this tactic.</seg>
+<code-context>
+Ltac is_additional_arith_type T ::=
+
+  match T with
+
+  | loc ⇒ constr:(true)
+
+  end.
+</code-context>
+<seg id="118" kind="p">For the purpose of this course, we only need to shift pointers by a nonnegative number of cells. We show below a simplified specification featuring the premise <c1>n ≥ 0</c1> instead of <c2>p+n ≥ 0</c2>.</seg>
+<code-context>
+Lemma triple_ptr_add_nonneg : ∀ (p:loc) (n:int),
+
+  n ≥ 0 →
+
+  triple (val_ptr_add p n)
+
+    \[]
+
+    (fun r ⇒ \[r = val_loc (p + abs n)%nat]).
+
+Proof using.
+
+  introv Hn. applys triple_conseq triple_ptr_add.
+
+  { math. } { xsimpl. } { xsimpl. intros ? →. fequal. math. }
+
+Qed.
+
+#[export]Hint Resolve triple_ptr_add_nonneg : triple.
+</code-context>
+<seg id="119" kind="h2">Semantics of Low-Level Block Allocation</seg>
+<seg id="120" kind="p">The operation <c1>val_alloc n</c1> allocates a block of <c2>n</c2> consecutive cells. Starting from a state <c3>sa</c3>, it produces a state described as the union of <c4>sb</c4> and <c5>sa</c5>, where <c6>sb</c6> consists of consecutive of <c7>n</c7> consecutive cells. In the evaluation rule shown below, <c8>Fmap.conseq ... p</c8> builds a state with a range of cells starting a location <c9>p</c9> and with contents described by the list <c10>L</c10>. Each of these cells is specified as having the special value <c11>val_uninit</c11> as contents.</seg>
+<code-context>
+Parameter val_alloc : val.
+
+Parameter eval_alloc : ∀ n sa Q,
+
+  n ≥ 0 →
+
+  (∀ p sb,
+
+    sb = Fmap.conseq (LibList.make (abs n) val_uninit) p →
+
+    p ≠ null →
+
+    Fmap.disjoint sa sb →
+
+    Q (val_loc p) (sb \u sa)) →
+
+  eval sa (val_alloc (val_int n)) Q.
+</code-context>
+<seg id="121" kind="p">The specification of <c1>val_alloc</c1> is expressed using the heap predicate <c2>hrange L p</c2> to describe a range of consecutive cells -- a heap produced by <c3>Fmap.conseq L p</c3>. The structure of the recursive definition of <c4>hrange</c4> resembles that of <c5>hseg</c5>.</seg>
+<code-context>
+Fixpoint hrange (L:list val) (p:loc) : hprop :=
+
+  match L with
+
+  | nil ⇒ \[]
+
+  | x::L' ⇒ (p ~~&gt; x) \* (hrange L' (p+1)%nat)
+
+  end.
+
+Lemma hrange_intro : ∀ L p,
+
+  (hrange L p) (Fmap.conseq L p).
+
+Proof using.
+
+  intros L. induction L as [|L']; intros; rew_listx.
+
+  { applys hempty_intro. }
+
+  { simpl. applys hstar_intro.
+
+    { applys* hsingle_intro. }
+
+    { applys IHL. }
+
+    { applys Fmap.disjoint_single_conseq. left. math. } }
+
+Qed.
+</code-context>
+<seg id="122" kind="p">The allocation operation <c1>val_alloc</c1> is then specified as producing a heap described using <c2>hrange</c2> for a list of uninitialized values. Note: in ML, uninitialized values are never exposed to the programmer; <c3>val_alloc</c3> is only meant to be invoked internally by the runtime system.</seg>
+<code-context>
+Lemma triple_alloc : ∀ n,
+
+  n ≥ 0 →
+
+  triple (val_alloc n)
+
+    \[]
+
+    (funloc p ⇒ hrange (LibList.make (abs n) val_uninit) p \* \[p ≠ null]).
+
+Proof using.
+
+  introv Hn Hsa. applys* eval_alloc. intros p sb Esb Hp D.
+
+  lets -&gt;: hempty_inv Hsa. applys hexists_intro p.
+
+  rewrite hstar_hpure_l. split*. rewrite Fmap.union_empty_r.
+
+  rewrite hstar_hpure_r. split*. subst sb. applys* hrange_intro.
+
+Qed.
+
+#[export]Hint Resolve triple_alloc : triple.
+</code-context>
+<seg id="123" kind="h2">Low-Level Implementation of Arrays</seg>
+<seg id="124" kind="p">We are now ready to explain how a runtime system could implement the operations <c1>length</c1>, <c2>get</c2>, <c3>set</c3>, and <c4>make</c4> on arrays, in terms of <c5>val_alloc</c5> and <c6>val_ptr_add</c6> for allocating memory blocks and computing pointer offsets, as well as <c7>val_get</c7> and <c8>val_set</c8> for reading and writing into individual memory cells.</seg>
+<code-context>
+Import NotationForVariables.
+</code-context>
+<seg id="125" kind="p">The operation that obtains the <c1>length</c1> of an array is implemented by reading the integer stored into the header field of that array.</seg>
+<code-context>
+Definition val_array_length : val :=
+
+  &lt;{ fun 'p ⇒ val_get 'p }&gt;.
+</code-context>
+<seg id="126" kind="p">The operation that reads into an array cell, written <c1>val_array_get p i</c1>, is implemented as a read at the location <c2>p + 1 + abs i</c2>.</seg>
+<code-context>
+Definition val_array_get : val :=
+
+  &lt;{ fun 'p 'i ⇒
+
+       let 'p1 = val_ptr_add 'p 1 in
+
+       let 'q = val_ptr_add 'p1 'i in
+
+       val_get 'q }&gt;.
+</code-context>
+<seg id="127" kind="p">The operation that reads into an array cell, written <c1>val_array_set p i v</c1>, is implemented as a write of <c2>v</c2> at the location <c3>p + 1 + abs i</c3>.</seg>
+<code-context>
+Definition val_array_set : val :=
+
+  &lt;{ fun 'p 'i 'v ⇒
+
+       let 'p1 = val_ptr_add 'p 1 in
+
+       let 'q = val_ptr_add 'p1 'i in
+
+       val_set 'q 'v }&gt;.
+</code-context>
+<seg id="128" kind="p">The auxiliary function <c1>fill</c1> is used to implement <c2>make</c2>. The operation <c3>fill p i n v</c3> fills the range of the array <c4>p</c4>, starting at index <c5>i</c5>, with <c6>n</c6> copies of the value <c7>v</c7>. The code below provides a naive recursive implementation of <c8>fill</c8>.</seg>
+<code-context>
+Definition val_array_fill : val :=
+
+  &lt;{ fix 'f 'p 'i 'n 'v ⇒
+
+       let 'b = 'n &gt; 0 in
+
+       if 'b then
+
+         val_array_set 'p 'i 'v;
+
+         let 'm = 'n - 1 in
+
+         let 'j = 'i + 1 in
+
+         'f 'p 'j 'm 'v
+
+       end }&gt;.
+</code-context>
+<seg id="129" kind="p">The operation <c1>val_array_make n v</c1> creates an array of length <c2>n</c2> filled with copies of the value <c3>v</c3>. It is implemented as the allocation of a block of length <c4>n+1</c4> at a fresh address <c5>p</c5>, followed by the write of the value <c6>n</c6> in the header, and with a call to <c7>fill p 0 n v</c7> for filling the <c8>n</c8> cells of the array <c9>p</c9> with copies of the value <c10>v</c10>.</seg>
+<code-context>
+Definition val_array_make : val :=
+
+  &lt;{ fun 'n 'v ⇒
+
+       let 'm = 'n + 1 in
+
+       let 'p = val_alloc 'm in
+
+       val_set 'p 'n;
+
+       val_array_fill 'p 0 'n 'v;
+
+       'p }&gt;.
+</code-context>
+</chunk>

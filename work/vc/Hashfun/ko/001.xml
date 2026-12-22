@@ -1,0 +1,117 @@
+<seg id="1">해시 테이블의 함수형 모델</seg>
+<seg id="2">이 C 프로그램 <c1>hash.c</c1>는 외부 체이닝(external chaining) 방식의 해시 테이블을 구현합니다. 해시 테이블에 대한 소개는 <a2>https://www.cs.princeton.edu/~appel/HashTables.pdf</a2>를 참고하세요.</seg>
+<seg id="3">    /* 먼저, 표준 라이브러리 함수 몇 개를 가져옵니다 */
+    #include &lt;stddef.h&gt;
+    extern void * malloc (size_t n);
+    extern void exit(int n);
+    extern size_t strlen(const char *str);
+    extern char *strcpy(char *dest, const char *src);
+    extern int strcmp(const char *str1, const char *str2);
+
+    /* 문자열을 정수로 바꾸는 함수 */
+    unsigned int hash (char *s) {
+      unsigned int n=0;
+      unsigned int i=0;
+      int c=s[i];
+      while (c) {
+        n = n*65599u+(unsigned)c;
+        i++;
+        c=s[i];
+      }
+      return n;
+    }
+
+    /* 각 "버킷"은 다음 셀들로 이루어진 연결 리스트입니다: */
+    struct cell {
+      char *key;
+      unsigned int count;
+      struct cell *next;
+    };
+
+    /* 해시 테이블의 버킷 개수 */
+    enum {N = 109};
+
+    /* 해시 테이블은 버킷의 배열입니다 */
+    struct hashtable {
+      struct cell *buckets[N];
+    };
+
+    /* 먼저 문자열의 새 사본을 담을 공간을 malloc으로 확보한 뒤, 문자열을 복사합니다. */
+    char *copy_string (char *s) {
+      int i,n = strlen(s)+1;
+      char *p = malloc(n);
+      if (!p) exit(1);
+      strcpy(p,s);
+      return p;
+    }
+
+    /* 빈 테이블을 만듭니다 */
+    struct hashtable *new_table (void) {
+      int i;
+      struct hashtable *p =
+           (struct hashtable * )malloc(sizeof(struct hashtable));
+      if (!p) exit(1);
+      for (i=0; i&lt;N; i++) p-&gt;buckets[i]=NULL;
+      return p;
+    }
+
+    /* 새 연결 리스트 셀을 할당하고 초기화합니다 */
+    struct cell *new_cell (char *key, int count, struct cell *next) {
+      struct cell *p = (struct cell * )malloc(sizeof(struct cell));
+      if (!p) exit(1);
+      p-&gt;key = copy_string(key);
+      p-&gt;count = count;
+      p-&gt;next = next;
+      return p;
+    }
+
+    /* 해시 테이블에서 문자열을 조회해 그 출현 횟수를 얻습니다 */
+    unsigned int get (struct hashtable *table, char *s) {
+      unsigned int h = hash(s);
+      unsigned int b = h % N;
+      struct cell *p = table-&gt;buckets[b];
+      while (p) {
+        if (strcmp(p-&gt;key, s)==0)
+          return p-&gt;count;
+        p=p-&gt;next;
+      }
+      return 0;
+    }
+
+    /* 버킷 *r0 안에서 문자열 s의 출현 횟수를 1 증가시킵니다 */
+    void incr_list (struct cell **r0, char *s) {
+      struct cell *p, **r;
+      for(r=r0; ; r=&amp;p-&gt;next) {
+        p = *r;
+        if (!p) {
+          *r = new_cell(s,1,NULL);
+          return;
+        }
+        if (strcmp(p-&gt;key, s)==0) {
+          p-&gt;count++;
+          return;
+        }
+      }
+    }
+
+    /* 해시 테이블 전체에서 문자열 s의 출현 횟수를 1 증가시킵니다 */
+    void incr (struct hashtable *table, char *s) {
+      unsigned int h = hash(s);
+      unsigned int b = h % N;
+      incr_list (&amp; table-&gt;buckets[b], s);
+    }</seg>
+<seg id="4">함수형 모델</seg>
+<seg id="5">C 프로그램이 올바름을 증명하기 전에, 먼저 그 동작을 최대한 가깝게 모델링하는 함수형 프로그램을 작성합니다. 이 함수형 프로그램은 C 프로그램처럼 접근 한 번에 (평균) 상수 시간이 걸리지는 않습니다. C 프로그램은 배열 첨자 접근을 상수 시간에 할 수 있지만, 리스트의 n번째 원소를 얻는 데에는 선형 시간이 걸리기 때문입니다. 하지만 함수형 프로그램의 실행 시간은 걱정하지 않습니다. 이 프로그램은 C 프로그램의 명세를 기술하기 위한 모델 역할만 하면 됩니다.</seg>
+<seg id="11">(* 이 보조정리를 증명하는 방법에 대한 힌트입니다 *)</seg>
+<seg id="12"><c2>hashfun_aux_snoc</c2>의 증명에서 <c1>Int_repr_eq_mod</c1>를 사용하세요.</seg>
+<seg id="13">함수형 모델의 고수준 명세 만족</seg>
+<seg id="14">해시 테이블의 목적은 키에서 값으로 가는 유한 매핑(유한 함수)을 구현하는 것입니다. 우리는 함수형 모델(<c1>empty_table, hashtable_get, hashtable_incr</c1>)이 유한 함수라는 추상 데이터 타입의 적절한 연산들을 올바르게 구현한다고 주장합니다.</seg>
+<seg id="15">이 진술은 모듈 타입을 정의하여 형식화합니다.</seg>
+<seg id="16">(* get-empty *)</seg>
+<seg id="17">(* get-set-same *)</seg>
+<seg id="18">(* get-set-other *)</seg>
+<seg id="19">이 정의의 뜻은 다음과 같습니다. 이 <c2>Module Type</c2>을 만족하는 어떤 <c1>Module</c1>에든 개수 테이블의 타입 <c3>table</c3>, 그리고 공리 <c7>gempty</c7>, <c8>gss</c8>, <c9>gso</c9>를 만족하는 연산자 <c4>empty</c4>, <c5>get</c5>, <c6>set</c6>이 있습니다.</seg>
+<seg id="20">COUNT_TABLE의 "참조" 구현</seg>
+<seg id="22">함수를 사용하면 <c1>COUNT_TABLE</c1>의 느린 구현을 쉽게 만들 수 있습니다.</seg>
+<seg id="23">해시 테이블이 COUNT_TABLE을 구현함을 보이기</seg>
+<seg id="25">이제 해시 테이블을 사용해 "빠른" 구현을 만들어 봅시다. "빠른"에 따옴표를 붙인 이유는, 명령형 구현과 달리 순수 함수형 구현에서는 i번째 버킷을 고르는 데 상수 시간이 아니라 선형 시간이 걸리기 때문입니다. 즉, <c1>Znth i al</c1>은 <c2>i</c2>에 비례하는 시간이 걸립니다. 하지만 이것은 전혀 문제가 되지 않습니다. 우리는 <c3>hashtable_get</c3>과 <c4>hashtable_incr</c4> 함수를 실제 구현으로 쓰는 것이 아니라, C로 작성된 빠른 구현의 <i>함수형 모델</i>로 쓰고 있기 때문입니다.</seg>

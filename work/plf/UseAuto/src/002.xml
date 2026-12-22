@@ -1,0 +1,205 @@
+<chunk chapter="plf/UseAuto" n="2" of="8">
+<seg id="21" kind="h2">Conjunctions</seg>
+<seg id="22" kind="p">So far, we've seen that <c1>eauto</c1> is stronger than <c2>auto</c2> in the sense that it can deal with <c3>eapply</c3>. In the same way, we are going to see how <c4>jauto</c4> and <c5>iauto</c5> are stronger than <c6>auto</c6> and <c7>eauto</c7> in the sense that they provide better support for conjunctions.</seg>
+<seg id="23" kind="p">The tactics <c1>auto</c1> and <c2>eauto</c2> can prove a goal of the form <c3>F ∧ F'</c3>, where <c4>F</c4> and <c5>F'</c5> are two propositions, as soon as both <c6>F</c6> and <c7>F'</c7> can be proved in the current context. An example follows.</seg>
+<code-context>
+Lemma solving_conj_goal : ∀ (P : nat→Prop) (F : Prop),
+
+  (∀ n, P n) →
+
+  F →
+
+  F ∧ P 2.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="24" kind="p">However, when an assumption is a conjunction, <c1>auto</c1> and <c2>eauto</c2> are not able to exploit this conjunction. It can be quite surprising at first that <c3>eauto</c3> can prove very complex goals but that it fails to prove that <c4>F ∧ F'</c4> implies <c5>F</c5>. The tactics <c6>iauto</c6> and <c7>jauto</c7> are able to decompose conjunctions from the context. Here is an example.</seg>
+<code-context>
+Lemma solving_conj_hyp : ∀ (F F' : Prop),
+
+  F ∧ F' →
+
+  F.
+
+Proof. auto. eauto. jauto. (* or iauto *) Qed.
+</code-context>
+<seg id="25" kind="comment">(* or iauto *)</seg>
+<seg id="26" kind="p">The tactic <c1>jauto</c1> is implemented by first calling a pre-processing tactic called <c2>jauto_set</c2>, and then calling <c3>eauto</c3>. So, to understand how <c4>jauto</c4> works, one can directly call the tactic <c5>jauto_set</c5>.</seg>
+<code-context>
+Lemma solving_conj_hyp' : ∀ (F F' : Prop),
+
+  F ∧ F' →
+
+  F.
+
+Proof. intros. jauto_set. eauto. Qed.
+</code-context>
+<seg id="27" kind="p">Next is a more involved goal that can be solved by <c1>iauto</c1> and <c2>jauto</c2>.</seg>
+<code-context>
+Lemma solving_conj_more : ∀ (P Q R : nat→Prop) (F : Prop),
+
+  (F ∧ (∀ n m, (Q m ∧ R n) → P n)) →
+
+  (F → R 2) →
+
+  Q 1 →
+
+  P 2 ∧ F.
+
+Proof. jauto. (* or iauto *) Qed.
+</code-context>
+<seg id="28" kind="p">The strategy of <c1>iauto</c1> and <c2>jauto</c2> is to run a global analysis of the top-level conjunctions, and then call <c3>eauto</c3>. For this reason, those tactics are not good at dealing with conjunctions that occur as the conclusion of some universally quantified hypothesis. The following example illustrates a general weakness of Rocq proof search mechanisms.</seg>
+<code-context>
+Lemma solving_conj_hyp_forall : ∀ (P Q : nat→Prop),
+
+  (∀ n, P n ∧ Q n) →
+
+  P 2.
+
+Proof.
+
+  auto. eauto. iauto. jauto.
+
+  (* Nothing works, so we have to do some of the work by hand *)
+
+  intros. destruct (H 2). auto.
+
+Qed.
+</code-context>
+<seg id="29" kind="comment">(* Nothing works, so we have to do some of the work by hand *)</seg>
+<seg id="30" kind="p">This situation is slightly disappointing, since automation is able to prove the following goal, which is very similar. The only difference is that the universal quantification has been distributed over the conjunction.</seg>
+<code-context>
+Lemma solved_by_jauto : ∀ (P Q : nat→Prop) (F : Prop),
+
+  (∀ n, P n) ∧ (∀ n, Q n) →
+
+  P 2.
+
+Proof. jauto. (* or iauto *) Qed.
+</code-context>
+<seg id="31" kind="h2">Disjunctions</seg>
+<seg id="32" kind="p">The tactics <c1>auto</c1> and <c2>eauto</c2> can handle disjunctions that occur in the goal.</seg>
+<code-context>
+Lemma solving_disj_goal : ∀ (F F' : Prop),
+
+  F →
+
+  F ∨ F'.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="33" kind="p">However, only <c1>iauto</c1> is able to automate reasoning on the disjunctions that appear in the context. For example, <c2>iauto</c2> can prove that <c3>F ∨ F'</c3> entails <c4>F' ∨ F</c4>.</seg>
+<code-context>
+Lemma solving_disj_hyp : ∀ (F F' : Prop),
+
+  F ∨ F' →
+
+  F' ∨ F.
+
+Proof. auto. eauto. jauto. iauto. Qed.
+</code-context>
+<seg id="34" kind="p">More generally, <c1>iauto</c1> can deal with complex combinations of conjunctions, disjunctions, and negations. Here is an example.</seg>
+<code-context>
+Lemma solving_tauto : ∀ (F1 F2 F3 : Prop),
+
+  ((¬F1 ∧ F3) ∨ (F2 ∧ ¬F3)) →
+
+  (F2 → F1) →
+
+  (F2 → F3) →
+
+  ¬F2.
+
+Proof. iauto. Qed.
+</code-context>
+<seg id="35" kind="p">However, the ability of <c1>iauto</c1> to automatically perform a case analysis on disjunctions comes with a downside: <c2>iauto</c2> may be very slow. If the context involves several hypotheses with disjunctions, <c3>iauto</c3> typically generates an exponential number of subgoals on which <c4>eauto</c4> is called. One major advantage of <c5>jauto</c5> compared with <c6>iauto</c6> is that it never spends time performing this kind of case analyses.</seg>
+<seg id="36" kind="h2">Existentials</seg>
+<seg id="37" kind="p">The tactics <c1>eauto</c1>, <c2>iauto</c2>, and <c3>jauto</c3> can prove goals whose conclusion is an existential. For example, if the goal is <c4>∃ x, f x</c4>, the tactic <c5>eauto</c5> introduces an existential variable, say <c6>?25</c6>, in place of <c7>x</c7>. The remaining goal is <c8>f ?25</c8>, and <c9>eauto</c9> tries to solve this goal, allowing itself to instantiate <c10>?25</c10> with any appropriate value. For example, if an assumption <c11>f 2</c11> is available, then the variable <c12>?25</c12> gets instantiated with <c13>2</c13> and the goal is solved, as shown below.</seg>
+<code-context>
+Lemma solving_exists_goal : ∀ (f : nat→Prop),
+
+  f 2 →
+
+  ∃ x, f x.
+
+Proof.
+
+  auto. (* observe that auto does not deal with existentials, *)
+
+  eauto. (* whereas eauto, iauto and jauto solve the goal *)
+
+Qed.
+</code-context>
+<seg id="38" kind="comment">(* observe that auto does not deal with existentials, *)</seg>
+<seg id="39" kind="comment">(* whereas eauto, iauto and jauto solve the goal *)</seg>
+<seg id="40" kind="p">A major strength of <c1>jauto</c1> over the other proof search tactics is that it is able to exploit the existentially-quantified hypotheses, i.e., those of the form <c2>∃ x, P</c2>.</seg>
+<code-context>
+Lemma solving_exists_hyp : ∀ (f g : nat→Prop),
+
+  (∀ x, f x → g x) →
+
+  (∃ a, f a) →
+
+  (∃ a, g a).
+
+Proof.
+
+  auto. eauto. iauto. (* All of these tactics fail, *)
+
+  jauto. (* whereas jauto succeeds. *)
+
+  (* For the details, run intros. jauto_set. eauto *)
+
+Qed.
+</code-context>
+<seg id="41" kind="comment">(* All of these tactics fail, *)</seg>
+<seg id="42" kind="comment">(* whereas jauto succeeds. *)</seg>
+<seg id="43" kind="comment">(* For the details, run intros. jauto_set. eauto *)</seg>
+<seg id="44" kind="h2">Negation</seg>
+<seg id="45" kind="p">The tactics <c1>auto</c1> and <c2>eauto</c2> suffer from some limitations with respect to the manipulation of negations, mostly related to the fact that negation, written <c3>¬ P</c3>, is defined as <c4>P → False</c4> but that the unfolding of this definition is not performed automatically. Consider the following example.</seg>
+<code-context>
+Lemma negation_study_1 : ∀ (P : nat→Prop),
+
+  P 0 →
+
+  (∀ x, ¬ P x) →
+
+  False.
+
+Proof.
+
+  intros P H0 HX.
+
+  eauto. (* It fails to see that HX applies *)
+
+  unfold not in ×. eauto.
+
+Qed.
+</code-context>
+<seg id="46" kind="comment">(* It fails to see that HX applies *)</seg>
+<seg id="47" kind="p">For this reason, the tactics <c1>iauto</c1> and <c2>jauto</c2> systematically invoke <c3>unfold not in ×</c3> as part of their pre-processing. So, they are able to solve the previous goal right away.</seg>
+<code-context>
+Lemma negation_study_2 : ∀ (P : nat→Prop),
+
+  P 0 →
+
+  (∀ x, ¬ P x) →
+
+  False.
+
+Proof. jauto. (* or iauto *) Qed.
+</code-context>
+<seg id="48" kind="p">We will come back later on to the behavior of proof search with respect to the unfolding of definitions.</seg>
+<seg id="49" kind="h2">Equalities</seg>
+<seg id="50" kind="p">Rocq's proof-search feature is not good at exploiting equalities. It can do very basic operations, like exploiting reflexivity and symmetry, but that's about it. Here is a simple example that <c1>auto</c1> can solve, by first calling <c2>symmetry</c2> and then applying the hypothesis.</seg>
+<code-context>
+Lemma equality_by_auto : ∀ (f g : nat→Prop),
+
+  (∀ x, f x = g x) →
+
+  g 2 = f 2.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="51" kind="p">To automate more advanced reasoning on equalities, one should rather try to use the tactic <c1>congruence</c1>, which is presented at the end of this chapter in the "Decision Procedures" section.</seg>
+</chunk>

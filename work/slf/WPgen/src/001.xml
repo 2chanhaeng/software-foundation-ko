@@ -1,0 +1,41 @@
+<chunk chapter="slf/WPgen" n="1" of="10">
+<seg id="1" kind="subtitle">Weakest Precondition Generator</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import WPsem.
+
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types v : val.
+
+Implicit Types h : heap.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">The previous chapter introduced a predicate called <c1>wp</c1> to describe the weakest precondition of a term <c2>t</c2> with respect to a given postcondition <c3>Q</c3>.</seg>
+<seg id="4" kind="p">The weakest precondition <c1>wp</c1> was characterized by the equivalence <c2>H ==&gt; wp t Q</c2> iff <c3>triple t H Q</c3>. We proved "wp-style" reasoning rules, such as: <br/> <c4>wp t1 (fun r ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q</c4></seg>
+<seg id="5" kind="p">In this chapter, we introduce a function, called <c1>wpgen</c1>, to <i>compute</i> the weakest precondition of a term.</seg>
+<seg id="6" kind="p">The value of <c1>wpgen t Q</c1> is defined recursively over the structure of the term <c2>t</c2>, and it computes a formula that is logically equivalent to <c3>wp t Q</c3>. The fundamental difference between <c4>wp</c4> and <c5>wpgen</c5> is that, whereas <c6>wp t Q</c6> is a predicate that we can reason about by applying reasoning rules, <c7>wpgen t Q</c7> is a predicate that we can reason about simply by <i>unfolding</i> its definition. (This sentence will probably make more sense to the reader later on in the chapter.)</seg>
+<seg id="7" kind="p">Another key difference between <c1>wp</c1> and <c2>wpgen</c2> is that the formulae produced by <c3>wpgen</c3> no longer refer to program syntax. In particular, all program variables involved in a term <c4>t</c4> in a statement of the form <c5>wp t Q</c5> are replaced with Rocq variables when computing <c6>wpgen t Q</c6>. The benefit of eliminating program variables is that formulae produced by <c7>wpgen</c7> can be manipulated without the need to simplify substitutions of the form <c8>subst x v t2</c8>. Instead, the beta reduction mechanism of Rocq will automatically perform substitutions for Rocq variables.</seg>
+<seg id="8" kind="p">The reader might have encountered the term "weakest precondition generator" in the past. Such generators take as input a program annotated with all function specifications and loop invariants and produce a set of proof obligations that need to be checked in order to conclude that the code indeed satisfies its logical annotations. In contrast, the weakest preconditions computed by <c1>wpgen</c1> apply to a piece of code independent of any specification or invariant. More precisely, the computation of <c2>wpgen t Q</c2> treats the postcondition <c3>Q</c3> as an abstract variable.</seg>
+<seg id="9" kind="p">At a high level, <c1>wpgen</c1> is a key ingredient for smoothing the user experience of conducting interactive proofs in Separation Logic. The x-tactics presented in the first two chapters of the course were built on top of <c2>wpgen</c2>. The matter of the present chapter is to show:</seg>
+<seg id="10" kind="p">how to define <c1>wpgen t Q</c1> as a recursive function in Rocq,</seg>
+<seg id="11" kind="p">how to integrate support for the frame rule in this definition,</seg>
+<seg id="12" kind="p">how to carry out practical proofs using <c1>wpgen</c1>.</seg>
+<seg id="13" kind="p">The rest of the "first pass" section gives a high-level tour of the steps of the construction of <c1>wpgen</c1>. The formal definitions and the set up of x-tactics follow in the "more details" section. The treatment of local functions is presented in the "optional material" section.</seg>
+<seg id="14" kind="p">This chapter is probably the most technical of the course. The reader who finds it hard to follow the entire chapter may safely jump to the next chapter at any point after the "first pass" section.</seg>
+<seg id="15" kind="h2">The Basic Structure of <c1>wpgen</c1></seg>
+<seg id="16" kind="p">As first approximation, <c1>wpgen t Q</c1> is defined as a recursive function that pattern matches on its argument <c2>t</c2>, and produces an appropriate heap predicate in each case. The definitions somewhat mimic the reasoning rules of <c3>wp</c3>. Let us show the pattern of the definition and comment it afterwards. <br/> <c4>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_var x ⇒ \[False] | trm_app v1 v2 ⇒ \∃ H, H \* \[triple t H Q] | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) ... end.</c4> Recall from the previous chapter that the rule <c5>wp_val</c5> asserts that <c6>Q v</c6> entails <c7>wp (trm_val v) Q</c7>. Well, <c8>wpgen (trm_val v) Q</c8> is defined as <c9>Q v</c9>.</seg>
+<seg id="17" kind="p">Likewise, recall that the rule <c1>wp_let</c1> asserts that <c2>wp t1 (fun v ⇒ wp (subst x v t2) Q)</c2> entails <c3>wp (trm_let x t1 t2) Q</c3>. Well, the definition of <c4>wpgen</c4> is such that <c5>wpgen (trm_let x t1 t2) Q</c5> is defined to be <c6>wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q)</c6>, that is, the same expression as in <c7>wp_let</c7> only with <c8>wp</c8> replaced by <c9>wpgen</c9>.</seg>
+<seg id="18" kind="p">An interesting case is <c1>wgen (trm_var x) Q</c1>. There are no rules on <c2>wp</c2> to reason about variables, because they correspond to stuck terms. To reflect the fact that <c3>wgen (trm_var x) Q</c3> cannot be derived, we define it as <c4>\[False]</c4>.</seg>
+<seg id="19" kind="p">The last key case is that of function calls. Consider a term <c1>t</c1> that consists of a function application <c2>trm_app v1 v2</c2>. How should we define <c3>wpgen (trm_app t1 t2) Q</c3>? We need to define it to be a heap predicate, call it <c4>H</c4>, such that the function call <c5>trm_app t1 t2</c5> admits <c6>H</c6> as precondition and <c7>Q</c7> as postcondition. In other words, the definition of <c8>wpgen (trm_app t1 t2) Q</c8> should consist of a heap predicate <c9>H</c9> such that <c10>triple t H Q</c10> holds. We do not know what this <c11>H</c11> should be, so we simply quantify it existentially. This suggests why the definition of <c12>wpgen (trm_app t1 t2) Q</c12> should be <c13>\∃ H, H \* \[triple t H Q]</c13>.</seg>
+<seg id="20" kind="p">To obtain the actual definition of <c1>wpgen</c1>, we need to refine the above definition in four steps.</seg>
+</chunk>

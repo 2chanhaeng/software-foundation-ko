@@ -1,0 +1,43 @@
+<seg id="1">QuickChick 명령줄 도구</seg>
+<seg id="2">개요</seg>
+<seg id="3">이 장에서는 지금까지 본 예제보다 규모가 큰 프로젝트의 테스팅을 지원하는 QuickChick 명령줄 도구를 소개합니다. 이 명령줄 도구는 다음과 같은 유용한 기능을 제공합니다.</seg>
+<seg id="4">테스트의 일괄 처리, 컴파일, 실행</seg>
+<seg id="5">변이 테스팅</seg>
+<seg id="6">테스트와 변이체의 섹션 나누기</seg>
+<seg id="7">이 장은 명령줄 도구를 다루기 때문에 대부분의 SF 장과는 읽는 느낌이 조금 다릅니다. 이 장에서 다루는 코드는 고수준 식 언어를 저수준 스택 기계로 옮기는 간단한 컴파일러로, QuickChick 저장소의 <c1>stack-compiler</c1> 디렉터리(<a2>https://github.com/QuickChick/QuickChick/tree/master/examples/stack-compiler</a2>)에 있습니다. 이 코드는 두 파일로 나뉘어 있는데, <c3>Exp.v</c3>에는 고수준 식 언어가, <c4>Stack.v</c4>에는 저수준 스택 기계와 컴파일러가 들어 있습니다. 이 장의 본문은 여러분이 그 디렉터리를 <c5>qc</c5>의 하위 디렉터리로 복사해 두었다고 가정하며, 명령줄에 무엇을 입력해야 하는지, 또 그 하위 디렉터리의 어디를 봐야 하는지를 필요할 때마다 알려 줍니다.</seg>
+<seg id="8">우선 도구를 직접 실행해 보고 출력을 살펴봅시다! <c1>stack-compiler</c1> 하위 디렉터리로 가서 다음 명령을 실행하세요. <br/> <c2>quickChick -color -top Stack</c2></seg>
+<seg id="9"><c1>-color</c1> 플래그는 출력을 읽기 쉽도록 특정 줄에 색을 입힙니다. <c2>-top</c2> 플래그는 컴파일에 쓰일 이름공간을 지정하며, <c5>_CoqProject</c5> 파일에 있는 <c3>-R</c3> 또는 <c4>-Q</c4> 명령과 같아야 합니다. 이 명령을 실행하면 터미널에 꽤 많은 출력이 나올 것입니다.</seg>
+<seg id="10">출력은 네 부분으로 이루어져 있고, 각 부분은 다음과 같은 (색이 입혀진) 머리글로 구분됩니다.</seg>
+<seg id="11">    Testing base...</seg>
+<seg id="12">또는</seg>
+<seg id="13">    Testing mutant 2 (./Exp.v: line 20): Plus-copy-paste-error</seg>
+<seg id="14">첫 번째 부분을 자세히 살펴봅시다.</seg>
+<seg id="15">    Testing base...
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    Checking Exp.optimize_correct_prop...
+    +++ Passed 10000 tests (0 discards)
+    Checking Stack.compiles_correctly...
+    +++ Passed 10000 tests (0 discards)</seg>
+<seg id="16">이 장의 뒷부분에서 보겠지만, <c1>QuickChick</c1> 명령줄 도구는 소스에서 <c2>QuickChick</c2> 테스트를 모아 효율적인 단 한 번의 추출로 한꺼번에 실행합니다. 이를 위해 도구는 모든 파일(여기서는 <c3>Exp.v</c3>와 <c4>Stack.v</c4>)을 현재 디렉터리의 "형제"인 새 하위 디렉터리에 복사합니다(즉 <c5>quickChick</c5>을 실행한 디렉터리와 새 디렉터리가 같은 부모 디렉터리의 하위 디렉터리입니다). 이 새 디렉터리의 이름은 항상 <c6>_qc_&lt;DIRNAME&gt;.tmp</c6>입니다. <c7>QuickChick</c7>은 실행할 모든 테스트와 추가 추출 지시문을 담은 새 파일 <c8>QuickChickTop.v</c8>도 만들어 냅니다.</seg>
+<seg id="17"><c1>QuickChick</c1> 명령줄 도구의 출력을 따라가 보면, 도구가 하는 일은 <c2>_qc_stack-compiler.tmp</c2>의 모든 것을 컴파일하는 것뿐입니다. 이때 원래 개발의 <c3>Makefile</c3>은 그대로 쓰고, <c4>_CoqProject</c4>는 새 파일 <c5>QuickChickTop.v</c5>를 포함하도록 수정해서 씁니다. 이 컴파일 과정에서 필요한 모든 파일이 <i>개별</i> OCaml 모듈로 추출되고, 이 모듈들은 다시 <c6>ocamlbuild</c6>로 컴파일된 뒤 실행됩니다. 서로 다른 OCaml 모듈로 따로 추출하기 때문에, 새로 추출한 모듈이 실제로 달라졌는지를 판별해 그에 따라 다시 컴파일할지 말지를 정할 수 있습니다. 덕분에 서로 다른 변이체 사이에서도, 또 <c7>quickChick</c7>을 여러 번 호출할 때에도 컴파일 작업을 재사용할 수 있습니다!</seg>
+<seg id="18">출력의 나머지 세 부분도 비슷합니다. 주된 차이는 변경되지 않은 원래 기준 개발에서 모든 테스트를 실행하는 대신, <i>변이된</i> 코드에서 같은 테스트를 실행한다는 점입니다. 변이 테스팅이 정확히 무엇인지는 이 장의 뒷부분에서 살펴봅니다.</seg>
+<seg id="19">모든 것이 잘 되었다면 마지막 줄에는 안심이 되는 성공 보고가 나와야 합니다.</seg>
+<seg id="20">    All tests produced the expected results</seg>
+<seg id="21">산술식</seg>
+<seg id="22"><c1>stack-compiler</c1> 하위 디렉터리의 코드는 <c2>Exp</c2>와 <c3>Stack</c3>이라는 두 모듈로 이루어져 있고, 각 모듈에는 여러 정의와 속성이 들어 있습니다. 맨 위의 몇몇 <c4>Import</c4> 다음에, <c5>Exp</c5> 모듈은 <i>섹션 선언</i>으로 시작합니다.</seg>
+<seg id="23">quickChick 섹션이 무엇이고 어떻게 쓰는지는 이 장의 뒷부분에서 설명합니다.</seg>
+<seg id="24">그다음에는 자연수 리터럴, 덧셈, 뺄셈, 곱셈으로 이루어진 작은 산술 언어를 정의합니다.</seg>
+<seg id="25">단순한 데이터 타입인 <c1>exp</c1>에 대해서는 QuickChick이 생성기, 축소기, 프린터를 자동으로 유도해 줄 수 있습니다.</seg>
+<seg id="26"><c1>eval</c1> 함수는 식을 평가해 수를 얻습니다.</seg>
+<seg id="27">(<c1>Exp.v</c1> 파일에 있는 실제 정의에는 주석 안에 <i>변이체</i>를 정의하는 표기가 몇 개 더 들어 있습니다. 이 표기는 이 장의 뒷부분에서 다룹니다.</seg>
+<seg id="28">이제 간단한 최적화를 작성해 봅시다. 불필요한 연산(0을 더하거나 빼는 것)을 만날 때마다 최적화로 없애 버립니다.</seg>
+<seg id="29">이번에도 <c1>Exp.v</c1>에 있는 실제 정의에는 주석 안에 표기가 몇 개 더 들어 있습니다(또 하나의 섹션 표기와 또 하나의 변이체).</seg>
+<seg id="30">이제 최적화기에 대한 간단한 정확성 속성을 작성할 수 있습니다. 바로 최적화된 식을 평가한 결과가 원래 식을 평가한 결과와 같은 수라는 것입니다.</seg>
+<seg id="31">    QuickChecking optimize_correct_prop
+    +++ Passed 10000 tests (0 discards)</seg>

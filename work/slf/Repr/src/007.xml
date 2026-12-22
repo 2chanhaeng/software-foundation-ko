@@ -1,0 +1,71 @@
+<chunk chapter="slf/Repr" n="7" of="7">
+<seg id="186" kind="h2">In-Place Concatenation Function in Continuation-Passing Style</seg>
+<seg id="187" kind="p">This section presents an example verification of a function involving "continuations". The function <c1>cps_append</c1> is similar to the function <c2>append</c2> presented previously: it also performs in-place concatenation of two lists. The main difference is that it is implemented using an auxiliary recursive function in "continuation-passing style" (CPS).</seg>
+<seg id="188" kind="p">The presentation of <c1>cps_append p1 p2</c1> is also slightly different: this operation returns a pointer <c2>p3</c2> that describes the head of the result of the concatenation. In the general case, <c3>p3</c3> is equal to <c4>p1</c4>, but if <c5>p1</c5> is the null pointer, meaning that the first list is empty, then <c6>p3</c6> is equal to <c7>p2</c7>.</seg>
+<seg id="189" kind="p">The code of <c1>cps_append</c1> involves the auxiliary function <c2>cps_append_aux p1 p2 k</c2>, which invokes the continuation function <c3>k</c3> on the result of concatenating the lists at locations <c4>p1</c4> and <c5>p2</c5>. Its code appears at first quite puzzling, because the recursive call is performed inside the continuation. It takes a good drawing and at least a couple minutes to figure out how the function works.</seg>
+<code-context>
+Definition cps_append_aux : val :=
+
+  &lt;{ fix 'f 'p1 'p2 'k ⇒
+
+       let 'b = ('p1 = null) in
+
+       if 'b
+
+         then 'k 'p2
+
+         else
+
+           let 'q1 = 'p1`.tail in
+
+           let 'k2 = (fun_ 'r ⇒ ('p1`.tail := 'r; 'k 'p1)) in
+
+           'f 'q1 'p2 'k2 }&gt;.
+
+Definition cps_append : val :=
+
+  &lt;{ fun 'p1 'p2 ⇒
+
+      let 'f = (fun_ 'r ⇒ 'r) in
+
+      cps_append_aux 'p1 'p2 'f }&gt;.
+</code-context>
+<seg id="190" kind="p">The goal is to establish the following specification for <c1>cps_append</c1>.</seg>
+<seg id="191" kind="p">If you are interested in the challenge of solving a 6-star exercise, then try to prove the above specification without reading any further. If, however, you are only looking for a 5-star exercise, keep reading.</seg>
+<seg id="193" kind="p">The specification of <c1>cps_append_aux</c1> involves an hypothesis describing the behavior of the continuation <c2>k</c2>. For this function, and more generally for code in CPS form, we cannot easily leverage the frame property, thus we need to quantify explicitly over a heap predicate <c3>H</c3> for describing the "rest of the state". Prove that specification. Hint: you can use the syntax <c4>xapp (&gt;&gt; IH H')</c4> to instantiate the induction hypothesis <c5>IH</c5> on a specific heap predicate <c6>H'</c6>.</seg>
+<code-context>
+Lemma triple_cps_append_aux : ∀ H Q (L1 L2:list val) (p1 p2:loc) (k:val),
+
+  (∀ (p3:loc), triple (k p3) (MList (L1 ++ L2) p3 \* H) Q) →
+
+  triple (cps_append_aux p1 p2 k)
+
+    (MList L1 p1 \* MList L2 p2 \* H)
+
+    Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="195" kind="p">Verify <c1>cps_append</c1>. Hint: use the syntax <c2>@triple_cps_append_aux H' Q'</c2> to specialize the specification of the auxiliary function to specific pre- and post-conditions.</seg>
+<code-context>
+Lemma triple_cps_append : ∀ (L1 L2:list val) (p1 p2:loc),
+
+  triple (cps_append p1 p2)
+
+    (MList L1 p1 \* MList L2 p2)
+
+    (funloc p3 ⇒ MList (L1++L2) p3).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="196" kind="h2">Historical Notes</seg>
+<seg id="197" kind="p">The representation predicate for lists appears in the seminal publications on Separation Logic: the notes by Reynolds from the summer 1999, updated the next summer <c1>[Reynolds 2000]</c1>, and the paper by <c2>[O’Hearn, Reynolds, and Yang 2001]</c2>. The function <c3>cps_append</c3> was proposed in Reynolds's article as an open challenge for verification. Zhaozhong Ni and Zhong Shao presented the framework XCAP, which was the first to support reasoning on embedded code pointers <c4>[Ni, Shao 2006]</c4>. Their proof, carried on a 23-line assembly program, consists of 1500+ lines of Rocq. Subsequently, Charguéraud presented a concise proof for a high-level implementation of the <c5>cps_append</c5> function, essentially equivalent to the formalization presented above <c6>[Charguéraud 2011]</c6>.</seg>
+<seg id="198" kind="p">The specification of higher-order iterators requires higher-order Separation Logic. Being embedded in the higher-order logic of Rocq, the Separation Logic that we work with is inherently higher-order. Further information on the history of higher-order Separation Logic for higher-order programs may be found in the companion course notes, linked in the <c1>Preface</c1>.</seg>
+<code-context>
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

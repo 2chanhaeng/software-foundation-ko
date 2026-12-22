@@ -1,0 +1,690 @@
+<chunk chapter="vc/Verif_hash" n="1" of="4">
+<seg id="1" kind="subtitle">Correctness proof of hash.c</seg>
+<seg id="2" kind="p">In this chapter we will prove that the C program, hash.c, correctly implements the functional model in hashfun.v. That proof, composed with the proof in hashfun.v that the functional model behaves correctly as a key-value map with string keys, demonstrates the correct behavior of hash.c.</seg>
+<seg id="3" kind="h4">The usual boilerplate</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+
+Require Import VST.floyd.proofauto.
+
+Require Import VST.floyd.library.
+
+Require Import  VC.hash.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+
+Definition Vprog : varspecs. mk_varspecs prog. Defined.
+
+Require Import VC.hints. (* Import special hints for this tutorial. *)
+</code-context>
+<seg id="4" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="5" kind="comment">(* Import special hints for this tutorial. *)</seg>
+<seg id="6" kind="p">Now we import some VST libraries that don't come standard with VST.floyd.proofauto.</seg>
+<code-context>
+Require Import VST.msl.wand_frame.
+
+Require Import VST.msl.iter_sepcon.
+
+Require Import VST.floyd.reassoc_seq.
+
+Require Import VST.floyd.field_at_wand.
+</code-context>
+<seg id="7" kind="p">Now we import the functional model.</seg>
+<code-context>
+Require Import VC.Hashfun.
+</code-context>
+<seg id="8" kind="h1">Function specifications</seg>
+<seg id="9" kind="h3">Imports from the C string library (see <c1>Verif_strlib</c1>)</seg>
+<code-context>
+Definition strcmp_spec :=
+
+ DECLARE _strcmp
+
+  WITH str1 : val, s1 : list byte, str2 : val, s2 : list byte
+
+  PRE [ tptr tschar, tptr tschar ]
+
+    PROP ()
+
+    PARAMS (str1; str2)
+
+    SEP (cstring Ews s1 str1; cstring Ews s2 str2)
+
+  POST [ tint ]
+
+   EX i : int,
+
+    PROP (if Int.eq_dec i Int.zero then s1 = s2 else s1 ≠ s2)
+
+    RETURN (Vint i)
+
+    SEP (cstring Ews s1 str1; cstring Ews s2 str2).
+
+Definition strcpy_spec :=
+
+ DECLARE _strcpy
+
+  WITH dest : val, n : Z, src : val, s : list byte
+
+  PRE [ tptr tschar, tptr tschar ]
+
+    PROP (Zlength s &lt; n)
+
+    PARAMS (dest; src)
+
+    SEP (data_at_ Ews (tarray tschar n) dest; cstring Ews s src)
+
+  POST [ tptr tschar ]
+
+    PROP ()
+
+    RETURN (dest)
+
+    SEP (cstringn Ews s n dest; cstring Ews s src).
+
+Definition strlen_spec :=
+
+ DECLARE _strlen
+
+  WITH s : list byte, str: val
+
+  PRE [ tptr tschar ]
+
+    PROP ( )
+
+    PARAMS (str)
+
+    SEP (cstring Ews s str)
+
+  POST [ size_t ]
+
+    PROP ()
+
+    RETURN (Vptrofs (Ptrofs.repr (Zlength s)))
+
+    SEP (cstring Ews s str).
+</code-context>
+<seg id="10" kind="h3">String functions: copy, hash</seg>
+<code-context>
+Definition copy_string_spec : ident × funspec :=
+
+ DECLARE _copy_string
+
+ WITH s: val, sigma : list byte, gv: globals
+
+ PRE [ tptr tschar ] 
+
+    PROP ()
+
+    PARAMS (s) GLOBALS(gv)
+
+    SEP (cstring Ews sigma s; mem_mgr gv)
+
+ POST [ tptr tschar ] 
+
+    EX p: val,
+
+      PROP ( ) RETURN (p) 
+
+      SEP (cstring Ews sigma s;
+
+           cstring Ews sigma p;
+
+           malloc_token Ews (tarray tschar (Zlength sigma + 1)) p;
+
+           mem_mgr gv).
+
+Definition hash_spec : ident × funspec :=
+
+  DECLARE _hash
+
+  WITH s: val, contents : list byte
+
+  PRE [ tptr tschar ]
+
+          PROP  ()
+
+          PARAMS (s)
+
+          SEP   (cstring Ews contents s)
+
+  POST [ tuint ]
+
+        PROP ()
+
+        RETURN (Vint (Int.repr (hashfun contents)))
+
+        SEP (cstring Ews contents s).
+</code-context>
+<seg id="11" kind="h3">Data structures for hash table</seg>
+<seg id="12" kind="p">Some abbreviations for C struct types that we use frequently</seg>
+<code-context>
+Definition tcell := Tstruct _cell noattr.
+
+Definition thashtable := Tstruct _hashtable noattr.
+</code-context>
+<seg id="13" kind="p">A <c1>list_cell</c1> has four parts:</seg>
+<seg id="14" kind="p">a linked list <i>cons</i> cell with a key-pointer <c1>kp</c1>, integer <c2>count</c2>, and pointer to the <c3>next</c3> element of the linked list;</seg>
+<seg id="15" kind="p">the key-pointer points to a string (null-terminated array of char) containing the key;</seg>
+<seg id="16" kind="p">the cons cell was obtained by <c1>malloc</c1>, and must be freeable by <c2>free</c2>, and so there's a <c3>malloc_token</c3> giving that capability;</seg>
+<seg id="17" kind="p">the key-string also has a <c1>malloc-token</c1> so that it can be freed</seg>
+<code-context>
+Definition list_cell (key: list byte) (count: Z) (next: val) (p: val): mpred :=
+
+ EX kp: val, cstring Ews key kp 
+
+             × malloc_token Ews (tarray tschar (Zlength key + 1)) kp
+
+             × data_at Ews tcell (kp,(Vint (Int.repr count), next)) p 
+
+             × malloc_token Ews tcell p.
+
+Definition list_cell_local_facts: 
+
+  ∀ key count next p, list_cell key count next p |-- !! isptr p.
+
+Proof. intros. unfold list_cell. Intros kp. entailer!. Qed.
+
+#[export] Hint Resolve list_cell_local_facts: saturate_local.
+
+Definition list_cell_valid_pointer:
+
+  ∀ key count next p, list_cell key count next p |-- valid_pointer p.
+
+Proof. intros. unfold list_cell. Intros kp. entailer!. Qed.
+
+#[export] Hint Resolve list_cell_valid_pointer: valid_pointer.
+</code-context>
+<code-context>
+Lemma listcell_fold: ∀ key kp count p' p,
+
+    cstring Ews key kp
+
+    × malloc_token Ews (tarray tschar (Zlength key + 1)) kp
+
+    × data_at Ews tcell (kp, (Vint (Int.repr count), p')) p
+
+    × malloc_token Ews tcell p 
+
+         |-- list_cell key count p' p.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Fixpoint listrep (sigma: list (list byte × Z)) (x: val) : mpred :=
+
+ match sigma with
+
+ | (s,c)::hs ⇒ EX y: val, list_cell s c y x × listrep hs y
+
+ | nil ⇒ 
+
+    !! (x = nullval) &amp;&amp; emp
+
+ end.
+</code-context>
+<code-context>
+Lemma listrep_local_prop: ∀ sigma p, listrep sigma p |--
+
+        !! (is_pointer_or_null p  ∧ (p=nullval ↔ sigma=nil)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve listrep_local_prop : saturate_local.
+
+Lemma listrep_valid_pointer:
+
+  ∀ sigma p,
+
+   listrep sigma p |-- valid_pointer p.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve listrep_valid_pointer : valid_pointer.
+
+☐
+</code-context>
+<code-context>
+Lemma listrep_fold: ∀ key count p' p al, 
+
+  list_cell key count p' p × listrep al p' |-- listrep ((key,count)::al) p.
+
+Proof. intros. simpl. Exists p'. cancel. Qed.
+</code-context>
+<seg id="21" kind="p">A <c1>listbox</c1> is a pointer to a pointer to a cons cell.</seg>
+<code-context>
+Definition listboxrep al r :=
+
+ EX p:val, data_at Ews (tptr tcell) p r × listrep al p.
+
+Definition uncurry {A B C} (f: A → B → C) (xy: A×B) : C :=
+
+  f (fst xy) (snd xy).
+
+Definition hashtable_rep (contents: hashtable_contents) (p: val) : mpred :=
+
+  EX bl: list (list (list byte × Z) × val),
+
+    !! (contents = map fst bl) &amp;&amp;
+
+    malloc_token Ews thashtable p × 
+
+    data_at Ews thashtable (map snd bl) p 
+
+    × iter_sepcon (uncurry listrep) bl.
+</code-context>
+<code-context>
+Lemma hashtable_rep_local_facts: ∀ contents p,
+
+ hashtable_rep contents p |-- !! (isptr p ∧ Zlength contents = N).
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve hashtable_rep_local_facts : saturate_local.
+
+Lemma hashtable_rep_valid_pointer: ∀ contents p,
+
+ hashtable_rep contents p |-- valid_pointer p.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve hashtable_rep_valid_pointer : valid_pointer.
+
+☐
+</code-context>
+<seg id="23" kind="h3">Function specifications for hash table</seg>
+<code-context>
+Definition new_table_spec : ident × funspec :=
+
+ DECLARE _new_table
+
+ WITH gv: globals
+
+ PRE [ ] 
+
+   PROP()
+
+   PARAMS() GLOBALS(gv)
+
+   SEP(mem_mgr gv)
+
+ POST [ tptr thashtable ] 
+
+   EX p:val, PROP() 
+
+      RETURN (p) 
+
+      SEP(hashtable_rep empty_table p; mem_mgr gv).
+
+Definition new_cell_spec : ident × funspec :=
+
+ DECLARE _new_cell
+
+ WITH s: val, key: list byte, count: Z, next: val, gv: globals
+
+ PRE [ tptr tschar, tint, tptr tcell ] 
+
+   PROP()
+
+   PARAMS(s; Vint (Int.repr count); next) GLOBALS(gv)
+
+   SEP(cstring Ews key s; mem_mgr gv)
+
+ POST [ tptr tcell ] 
+
+   EX p:val, PROP() 
+
+      RETURN(p) 
+
+      SEP(list_cell key count next p; cstring Ews key s;
+
+          mem_mgr gv).
+
+Definition get_spec : ident × funspec :=
+
+ DECLARE _get
+
+ WITH p: val, contents: hashtable_contents, s: val, sigma : list byte
+
+ PRE [ tptr (Tstruct _hashtable noattr), tptr tschar ] 
+
+    PROP () 
+
+    PARAMS (p; s)
+
+    SEP (hashtable_rep contents p; cstring Ews sigma s)
+
+ POST [ tuint ]
+
+    PROP ( )
+
+    RETURN (Vint (Int.repr (hashtable_get sigma contents)))
+
+    SEP (hashtable_rep contents p; cstring Ews sigma s).
+
+Definition incr_list_spec : ident × funspec :=
+
+ DECLARE _incr_list
+
+… (생략: 코드 929자)
+</code-context>
+<seg id="24" kind="p">Putting all the funspecs together</seg>
+<code-context>
+Definition Gprog : funspecs :=
+
+        ltac:(with_library prog [
+
+                   strcmp_spec; strcpy_spec; strlen_spec; hash_spec;
+
+                   new_cell_spec; copy_string_spec; get_spec; incr_spec; 
+
+                   incr_list_spec
+
+ ]).
+</code-context>
+<seg id="25" kind="h1">Proofs of the functions <c1>hash</c1>, <c2>copy_string</c2>, <c3>new_cell</c3></seg>
+<seg id="26" kind="p">Before attempting to prove <c1>body_hash</c1>, do <c2>Verif_strlib</c2> at least through <c3>body_strlen</c3>.</seg>
+<code-context>
+Lemma body_hash: semax_body Vprog Gprog f_hash hash_spec.
+
+Proof.
+
+start_function.
+
+unfold cstring in ×.
+</code-context>
+<seg id="28" kind="p">In the PROP part of your loop invariant, you'll want to maintain <c1>0 ≤ i ≤ Zlength contents</c1>. In the LOCAL part of your loop invariant, try to use something like <br/> <c2>temp _c (Vbyte (Znth i (contents ++ [Byte.zero]))</c2> instead of <br/> <c3>temp _c (Znth i (map Vbyte (...)))</c3> The reason is that <c4>temp _c (Vint x)</c4> or <c5>temp _c (Vbyte y)</c5> is much easier for Floyd to handle than <c6>temp _c X</c6> where X is a general formula of type <c7>val</c7>.</seg>
+<seg id="29" kind="p">Late in the proof of the loop body, the lemma <c1>hashfun_snoc</c1> will be useful.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma body_copy_string: semax_body Vprog Gprog f_copy_string copy_string_spec.
+
+Proof.
+
+start_function.
+
+assert_PROP (Zlength sigma + 1 ≤ Ptrofs.max_unsigned) by entailer!.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma body_new_cell: semax_body Vprog Gprog f_new_cell new_cell_spec.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="32" kind="h1">Proof of the <c1>new_table</c1> function</seg>
+<seg id="33" kind="h2">Auxiliary lemmas about data-structure predicates</seg>
+<code-context>
+Lemma iter_sepcon_listrep_local_facts:
+
+ ∀ bl, iter_sepcon (uncurry listrep) bl
+
+                    |-- !! Forall is_pointer_or_null (map snd bl).
+
+Proof.
+
+(* Hint: use induction and sep_apply. *)
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve iter_sepcon_listrep_local_facts : saturate_local.
+
+☐
+</code-context>
+<seg id="35" kind="comment">(* Hint: use induction and sep_apply. *)</seg>
+<code-context>
+Lemma iter_sepcon_split3: 
+
+  ∀ {A}{d: Inhabitant A} (i: Z) (al: list A) (f: A → mpred),
+
+   0 ≤ i &lt; Zlength al   → 
+
+  (iter_sepcon f al = 
+
+   iter_sepcon f (sublist 0 i al) × f (Znth i al)
+
+    × iter_sepcon f (sublist (i+1) (Zlength al) al))%logic.
+
+Proof.
+
+intros.
+
+rewrite &lt;- (sublist_same 0 (Zlength al) al) at 1 by auto.
+
+(* Hint: rewrite (sublist_split LO MID HI) by lia, where you choose
+
+    values for LO MID HI. 
+
+  Also useful:  rewrite sublist_len_1    and    iter_sepcon_app.
+
+  Finally, you'll have to use the associativity-commutativity of the "*" 
+
+  operator: lemmas sepcon_emp, sepcon_assoc, sepcon_comm, etc. *)
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="37" kind="comment">(* Hint: rewrite (sublist_split LO MID HI) by lia, where you choose
+
+    values for LO MID HI. 
+
+  Also useful:  rewrite sublist_len_1    and    iter_sepcon_app.
+
+  Finally, you'll have to use the associativity-commutativity of the "*" 
+
+  operator: lemmas sepcon_emp, sepcon_assoc, sepcon_comm, etc. *)</seg>
+<code-context>
+Lemma body_new_table_helper: 
+
+ (* This lemma is useful as the very last thing to do in body_new_table *)
+
+ ∀ n, 
+
+  emp
+
+  |-- iter_sepcon (uncurry listrep) (repeat ([], nullval) n).
+
+(* FILL IN HERE *) Admitted.
+
+Lemma body_new_table: semax_body Vprog Gprog f_new_table new_table_spec.
+
+Proof.
+</code-context>
+<seg id="39" kind="comment">(* This lemma is useful as the very last thing to do in body_new_table *)</seg>
+<seg id="40" kind="p">The loop invariant in this function describes a partially initialized array. The best way to do that is with something like, <br/> <c1>data_at Ews thashtable (Zrepeat nullval i ++ Zrepeat Vundef (N-i)) p.</c1> Then at some point you'll have to prove something about, <br/> <c2>data_at Ews thashtable (Zrepeat nullval (i + 1) ++ repeat Vundef (N - (i + 1))) p</c2> In particular, you'll have to split up <br/> <c3>Zrepeat nullval (i + 1)</c3> into <br/> <c4>Zrepeat nullval i ++ Zrepeat nullval 1.</c4> The best way to do that is <c5>rewrite &lt;- Zrepeat_app</c5>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="41" kind="h1">Proof of the <c1>get</c1> function</seg>
+<seg id="43" kind="p">Consider this loop in the <c1>get</c1> function:</seg>
+<seg id="44" kind="pre">  while (p) {
+    if (strcmp(p-&gt;key, s)==0)
+      return p-&gt;count;
+    p=p-&gt;next;
+  }</seg>
+<seg id="45" kind="p">We will reason about linked-list traversal in separation logic using "Magic Wand as Frame" <a1>https://www.cs.princeton.edu/~appel/papers/wand-frame.pdf</a1></seg>
+<seg id="46" kind="p">When the loop is partway down the linked list, we can view the original list up to the current position as a "linked-list data structure with a hole"; and the current position points to a linked-list data structure that fills the hole. The "data-structure-with-a-hole" we reason about with separating implication, called "magic wand": (hole <c1>−∗</c1> data-structure) which says, if you can conjoin this data-structure-with-a-hole with something-to-fill-the-hole, then you get the original data structure: <br/> <c2>hole × (hole −∗ data-structure) |-- data-structure</c2> Before the loop, we have a precondition such as, <br/> <c3>(listrep b0 p0; other_stuff)</c3> After a few loop iterations, we have a situation like, <br/> <c4>(listrep b p; (listrep b p −∗ listrep b0 p0); other_stuff)</c4> If the loop reaches <c5>p==NULL</c5>, then we have, <br/> <c6>(listrep nil nullval; (listrep nil nullval −∗ listrep b0 p0); other_stuff)</c6> The <c7>listrep_traverse_×</c7> lemmas in this exercise illustrate how to start a traversal, how to perform one iteration of the traversal, and how to finish a traversal.</seg>
+<code-context>
+Lemma listrep_traverse_start:
+
+  ∀ p al, 
+
+    emp |-- listrep al p −∗ listrep al p.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma listrep_traverse_step:
+
+  ∀ al key count p' p, 
+
+  list_cell key count p' p |-- 
+
+     listrep al p' −∗ listrep ((key, count) :: al) p.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma listrep_traverse_step_example:
+
+ ∀ kp key count al q p b0 p0,
+
+    cstring Ews key kp ×
+
+    (listrep ((key, count) :: al) p −∗ listrep b0 p0) ×
+
+    malloc_token Ews (tarray tschar (Zlength key + 1)) kp ×
+
+    data_at Ews tcell (kp, (Vint (Int.repr count), q)) p ×
+
+    malloc_token Ews tcell p × 
+
+    listrep al q 
+
+  |-- listrep b0 p0.
+
+Proof.
+
+intros.
+</code-context>
+<seg id="47" kind="p">Hint: use <c1>sep_apply</c1> with the lemmas <c2>listcell_fold</c2>, <c3>listrep_traverse_step</c3>, <c4>wand_frame_ver</c4>, <c5>modus_ponens_wand</c5>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+Lemma listrep_traverse_finish:
+
+ ∀ al p,
+
+   listrep nil nullval  ×  (listrep nil nullval −∗ listrep al p)
+
+  |-- listrep al p.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="49" kind="p">Use the <c1>listrep_traverse_×</c1> lemmas as appropriate.</seg>
+<code-context>
+Lemma body_get: semax_body Vprog Gprog f_get get_spec.
+
+Proof.
+
+start_function.
+
+rename p into table.
+
+pose proof (hashfun_inrange sigma).
+
+unfold abbreviate in MORE_COMMANDS; subst MORE_COMMANDS.
+</code-context>
+<seg id="50" kind="p">This next command would not be part of an ordinary Verifiable C proof, it is here only to guide you through the bigger proof.</seg>
+<code-context>
+apply seq_assoc1; assert_after 1
+
+ (EX cts:list (list (list byte × Z) × val), 
+
+  PROP (contents = map fst cts ) 
+
+  LOCAL (temp _h (Vint (Int.repr (hashfun sigma)));
+
+         temp _table table;  temp _s s) 
+
+  SEP (cstring Ews sigma s; malloc_token Ews thashtable table; 
+
+       data_at Ews thashtable (map snd cts) table; 
+
+       iter_sepcon (uncurry listrep) cts))%assert.
+
+{
+
+ (* FILL IN HERE *) admit.
+
+}
+
+Intros cts; subst contents.
+
+forward.
+
+deadvars!.
+
+autorewrite with norm.
+</code-context>
+<seg id="51" kind="p">The previous line's <c1>autorewrite</c1> works only because of hypothesis H. If you <c2>clear H; autorewrite with norm</c2> you'll see that the <c3>Int.modu</c3> is not eliminated.</seg>
+<code-context>
+rewrite &lt;- N_eq.
+</code-context>
+<seg id="52" kind="p">The purpose of this rewrite is to preserve a little bit of abstraction in the proofs. Because N_eq is in the rep_lia Hint database, the <c1>rep_lia</c1> tactic "knows" that N=109.</seg>
+<code-context>
+assert (0 ≤ hashfun sigma mod N &lt; N).
+</code-context>
+<seg id="53" kind="p">It is useful to put facts like this above the line, to support <c1>rep_lia</c1> in reasoning about conversions between Z and Int.</seg>
+<code-context>
+  (* FILL IN HERE *) admit.
+
+assert_PROP (Zlength cts = N) as H1.
+</code-context>
+<seg id="54" kind="p">Put equations like this above the line, to support <c1>list_solve</c1>, <c2>rep_lia</c2>, and other tactics such as <c3>entailer!</c3> that call them.</seg>
+<code-context>
+{
+
+ (* FILL IN HERE *) admit.
+
+}
+
+forward.
+</code-context>
+<seg id="55" kind="p">Where did this proof goal come from? <c1>denote_tc_assert</c1> is a "type-checking assertion", that is, "prove that a C expression evaluates without crashing." In this case, the expression was <c2>table→buckets[b]</c2>, and we have to prove here that <c3>b</c3> is in bounds of the array, and that the b'th element of the array is, in fact, initialized.</seg>
+<seg id="56" kind="p">The hypothesis H<sub>1</sub> that you proved above is generally useful, and particularly in this proof right here.</seg>
+<code-context>
+ {  (* FILL IN HERE *) admit.
+
+ }
+
+set (h := hashfun sigma mod N) in ×.
+</code-context>
+<seg id="57" kind="p">This next line would not be part of an ordinary Verifiable C proof, it is here only to guide you through the bigger proof.</seg>
+<code-context>
+eapply semax_pre; [ instantiate (1:=
+
+  PROP ( )   LOCAL (temp _p (snd (Znth h cts)); temp _s s)  
+
+  SEP (cstring Ews sigma s; malloc_token Ews thashtable table; 
+
+       data_at Ews thashtable (map snd cts) table; 
+
+       iter_sepcon (uncurry listrep) (sublist 0 h cts);
+
+        listrep (fst (Znth h cts)) (snd (Znth h cts)); 
+
+       iter_sepcon (uncurry listrep) (sublist (h + 1) (Zlength cts) cts))) | ].
+
+{ (* FILL IN HERE *) admit.
+
+}
+
+
+
+destruct (Znth h cts) as [b0 p0] eqn:Hbp0.
+
+simpl.
+</code-context>
+</chunk>

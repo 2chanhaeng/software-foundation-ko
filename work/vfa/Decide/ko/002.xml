@@ -1,0 +1,99 @@
+<seg id="48">Coq 표준 라이브러리의 <c1>sumbool</c1></seg>
+<seg id="49">(* Coq.Init.Specif.sumbool *)</seg>
+<seg id="50"><c1>Print sumbool</c1>의 출력을 보면 <c2>left</c2>와 <c3>right</c3>의 처음 두 인자가 암묵적 인자임을 알 수 있습니다. 따라서 이들은 다음과 같이 사용합니다(<c4>left</c4>에는 명시적 인자 <c5>P</c5> 하나만 있다는 점에 유의하세요.</seg>
+<seg id="51">이제 <c2>ltb</c2>는 전혀 언급하지 않고, 삽입 정렬 구현에서 <c1>le_dec</c1>을 직접 사용해 봅시다.</seg>
+<seg id="53">이제 증명 상태를 보세요. 첫 번째 하위 목표에서는 선 위에 <c1>Hle: a ≤ x</c1>가 있습니다. 두 번째 하위 목표에는 <c2>Hgt: ¬ (a &lt; x)</c2>가 있습니다. 이것들은 <c3>destruct (le_dec a x)</c3>가 자동으로 넣어 준 것입니다. 이제 나머지 증명은 <c4>Sort.v</c4>에서 했던 것처럼 진행하면 됩니다. 다만 <c6>bdestruct (_ &lt;=? _)</c6> 대신 <c5>destruct (le_dec _ _)</c5>를 사용합니다.</seg>
+<seg id="55">결정 가능성과 계산 가능성</seg>
+<seg id="56">이 장의 나머지를 공부하기 전에, 아직 보지 않았다면 <i>Software Foundations 1권</i>의 <c1>ProofObjects</c1> 장을 공부해 두면 도움이 됩니다.</seg>
+<seg id="57">술어 <c1>P: T→Prop</c1>이 <i>결정 가능하다</i>는 것은 모든 <c3>x:T</c3>에 대해 <c4>f x = true ↔ P x</c4>를 만족하는 계산 가능한 함수 <c2>f: T→bool</c2>이 존재한다는 뜻입니다. <i>결정 불가능한</i> 술어의 두 번째이자 가장 유명한 예는 정지 문제(Turing, 1936)입니다. 여기서 <c5>T</c5>는 튜링 기계 기술(description)의 타입이고, <c6>P(x)</c6>는 "튜링 기계 <c7>x</c7>가 정지한다"입니다. 그만큼 유명하지는 않은 첫 번째 예는 (여섯 달 앞선) 1936년 Church에 의한 것으로, 람다 식이 정규형을 가지는지 판정하는 문제입니다. 1936~37년, 박사 과정 1년 차로 아직 박사 논문 연구를 시작하기 전이던 Turing은 이 두 문제가 동치임을 증명했습니다.</seg>
+<seg id="58">고전 논리에는 공리 <c1>∀ P, P ∨ ¬P</c1>가 있습니다. 이 공리는 Coq의 핵심, 즉 아무것도 덧붙이지 않은 귀납적 구성 계산법에서는 증명할 수 없습니다. 하지만 그 부정 역시 증명할 수 없습니다. 이 공리를 Coq에 추가해도 시스템은 여전히 일관됩니다(즉, <c2>False</c2>를 증명할 방법이 없습니다).</seg>
+<seg id="59">하지만 <c1>P ∨ ¬P</c1>는 <c2>{P}+{~P}</c2>, 즉 <c3>sumbool P (~P)</c3>보다 약한 진술입니다. <c4>{P}+{~P}</c4>로부터는 <c6>left (x:P)</c6>와 <c7>right(y: ¬P)</c7> 중 어느 쪽인지를 실제로 <i>계산</i>하거나 <c5>compute</c5>할 수 있습니다. 반면 <c8>P ∨ ¬P</c8>로부터는 <c10>P</c10>가 참인지 <c9>compute</c9>할 수 없습니다. 물론 증명 안에서는 그것을 <c11>destruct</c11>할 수 있지만, 계산 안에서는 그럴 수 없습니다.</seg>
+<seg id="60">대부분의 경우에는 Coq에 공리 <c1>P ∨ ¬P</c1>를 추가할 필요가 없습니다. 구체적인 술어에 대해서는 <c2>P ∨ ¬P</c2>를 정리로 증명하는 구체적인 방법이 있기 때문입니다. 예를 들어 자연수에 대한 미만 관계는 결정 가능하며, (공리가 아닌 정리로서) <c3>ltb_reflect</c3>나 <c4>lt_dec</c4>이 존재한다는 사실이 이를 보여 줍니다.</seg>
+<seg id="61">게다가 이 "책"에서 우리가 관심을 두는 것은 <i>알고리즘</i>입니다. 공리 <c1>P ∨ ¬P</c1>는 P가 참인지 계산하는 알고리즘을 주지 않습니다. 위의 <c2>insert</c2> 정의에서 보았듯이, <c3>lt_dec</c3>은 <c4>3&lt;7</c4>이거나 <c5>~(3&lt;7)</c5>이라는 정리로 쓸 수 있을 뿐만 아니라 <c6>3&lt;7</c6>인지를 계산하는 함수로도 쓸 수 있습니다. Coq에서는 공리로 계산할 수 없습니다! 직접 해 봅시다.</seg>
+<seg id="62">그럼 이 공리를 계산에 사용할 수 있을까요?</seg>
+<seg id="63">(* 주석을 풀고 시도해 보세요:
+
+Definition max (i j: nat) : nat :=
+
+   if lt_dec_axiom_1 i j then j else i.
+
+*)</seg>
+<seg id="64">이것은 동작하지 않습니다. <c1>if</c1> 문에는 생성자가 정확히 두 개인 <c2>Inductive</c2> 데이터 타입이 필요한데, <c3>lt_dec_axiom_1 i j</c3>의 타입은 <c4>i&lt;j ∨ ~(i&lt;j)</c4>이고 이것은 Inductive가 아니기 때문입니다. 그럼 다른 공리를 시도해 봅시다.</seg>
+<seg id="65">이것은 타입 검사를 통과합니다. <c1>lt_dec_axiom_2 i j</c1>는 타입 <c2>sumbool (i&lt;j) (~(i&lt;j))</c2>(<c3>{i&lt;j} + {~(i&lt;j)}</c3>로도 씁니다)에 속하고, 이 타입에는 생성자가 정말로 두 개 있기 때문입니다.</seg>
+<seg id="66">이제 이 함수를 사용해 봅시다.</seg>
+<seg id="67">(*  = if lt_dec_axiom_2 3 7 then 7 else 3
+
+     : nat *)</seg>
+<seg id="68">이 <c1>compute</c1>는 별로 계산을 해 주지 않았습니다! <c2>unfold</c2>를 써서 평가해 봅시다.</seg>
+<seg id="69">(* 아무것도 하지 않습니다. reflexivity는 실패합니다 *)</seg>
+<seg id="70">(* 이 줄의 주석을 풀고 시도해 보세요:
+
+   unfold lt_dec_axiom_2.
+
+*)</seg>
+<seg id="71">Coq에 공리(Axiom)를 추가하는 것은 위험합니다. 일관되지 않은 공리를 추가하면 <c1>False</c1>를 증명할 수 있게 됩니다. 그러면 많은 것을 손쉽게 증명할 수 있어 편리하긴 하지만, 건전하지 않으므로 그 증명들은 쓸모가 없습니다.</seg>
+<seg id="72">위의 공리 <c1>lt_dec_axiom_1</c1>과 <c2>lt_dec_axiom_2</c2>는 충분히 안전합니다. 일관된 공리들이기 때문입니다. 하지만 계산에는 도움이 되지 않습니다. 여기서는 공리가 쓸모없습니다.</seg>
+<seg id="73"><c1>Qed</c1>의 불투명성</seg>
+<seg id="74">보조정리 <c1>prove_with_max_axiom</c1>은 <i>증명 가능</i>한 것으로 드러났지만, 그 증명은 <i>계산</i>으로 진행될 수 없었습니다. 이와 대조적으로, 공리 없이 만든 <c2>lt_dec</c2>을 사용해 봅시다.</seg>
+<seg id="75">(* 이 줄의 주석을 풀고 시도해 보세요:
+
+   unfold ltb_reflect.
+
+*)</seg>
+<seg id="76">안타깝게도 <c1>ltb_reflect</c1>는 공리 없이 증명되었지만 <i>불투명한 정리</i>(<c3>Defined</c3> 대신 <c2>Qed</c2>로 증명됨)이며, 불투명한 정리로는 계산을 할 수 없습니다. 그뿐 아니라 이 정리는 <c4>iff_sym</c4>, <c5>Nat.ltb_lt</c5> 같은 다른 불투명한 정리를 써서 증명되어 있습니다. <c7>ltb_reflect</c7>로 만든 <c6>lt_dec</c6> 구현으로 계산을 하고 싶다면, <c9>Qed</c9>는 어디에서도 쓰지 않고 <c10>Defined</c10>만 써서 <c8>ltb_reflect</c8>를 다시 만들어야 할 것입니다.</seg>
+<seg id="77">그 대신 Coq 표준 라이브러리에 있는 <c1>lt_dec</c1>을 사용해 봅시다. 이것은 불투명한(<c2>Qed</c2>) 정리를 전혀 쓰지 않도록 <i>실제로</i> 신중하게 만들어져 있습니다.</seg>
+<seg id="78">Coq 표준 라이브러리에는 결정 가능성 정리가 많이 있습니다. 다음 <c1>Search</c1> 명령을 실행하면 이들을 살펴볼 수 있습니다. 여기 보이는 결과는 (위의 <c2>Import</c2> 명령으로) 현재 임포트된 라이브러리 일부에 대한 것일 뿐이며, 그 밖에도 훨씬 더 많이 있습니다.</seg>
+<seg id="79">(*
+
+reflect_dec: forall (P : Prop) (b : bool), reflect P b -&gt; {P} + {~ P}
+
+lt_dec: forall n m : nat, {n &lt; m} + {~ n &lt; m}
+
+list_eq_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall l l' : list A, {l = l'} + {l &lt;&gt; l'}
+
+le_dec: forall n m : nat, {n &lt;= m} + {~ n &lt;= m}
+
+in_dec:
+
+  forall A : Type,
+
+  (forall x y : A, {x = y} + {x &lt;&gt; y}) -&gt;
+
+  forall (a : A) (l : list A), {In a l} + {~ In a l}
+
+gt_dec: forall n m : nat, {n &gt; m} + {~ n &gt; m}
+
+ge_dec: forall n m : nat, {n &gt;= m} + {~ n &gt;= m}
+
+eq_nat_decide: forall n m : nat, {eq_nat n m} + {~ eq_nat n m}
+
+eq_nat_dec: forall n m : nat, {n = m} + {n &lt;&gt; m}
+
+bool_dec: forall b1 b2 : bool, {b1 = b2} + {b1 &lt;&gt; b2}
+
+Zodd_dec: forall n : Z, {Zodd n} + {~ Zodd n}
+
+Zeven_dec: forall n : Z, {Zeven n} + {~ Zeven n}
+
+Z_zerop: forall x : Z, {x = 0Z}
+
+Z_lt_dec: forall x y : Z, {(x &lt; y)Z}
+
+Z_le_dec: forall x y : Z, {(x &lt;= y)Z}
+
+Z_gt_dec: forall x y : Z, {(x &gt; y)Z}
+
+Z_ge_dec: forall x y : Z, {(x &gt;= y)Z}
+
+*)</seg>
+<seg id="80"><c1>list_eq_dec</c1>의 타입은 살펴볼 만합니다. 원소 타입 <c2>A</c2>에 대한 결정 가능한 동등성이 있으면, <c3>list_eq_dec</c3>이 타입 <c4>list A</c4>에 대한 결정 가능한 동등성을 계산해 준다는 뜻입니다. 직접 해 보세요.</seg>
+<seg id="81">(* = false : bool *)</seg>
+<seg id="83"><c1>in_dec</c1>을 사용해 이 함수를 만드세요.</seg>
+<seg id="85">(* reflexivity. *)</seg>
+<seg id="86">일반적으로 <c1>list_eq_dec</c1>과 <c2>in_dec</c2>을 넘어서, Coq의 증명으로서의 프로그램(programs-as-proof) 언어를 사용하면 프로그래밍 가능한 결정 가능성 계산법 전체를 구성할 수 있습니다. 하지만 그게 좋은 생각일까요? 계속 읽어 보세요!</seg>

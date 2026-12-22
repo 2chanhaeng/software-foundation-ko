@@ -1,0 +1,271 @@
+<chunk chapter="lf/Tactics" n="3" of="5">
+<seg id="110" kind="p">In addition to being careful about how you use <c1>intros</c1>, practice using "in" variants in this proof. (Hint: use <c2>plus_n_Sm</c2>.)</seg>
+<code-context>
+Theorem plus_n_n_injective : ∀ n m,
+
+  n + n = m + m →
+
+  n = m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="111" kind="p">The strategy of doing fewer <c1>intros</c1> before an <c2>induction</c2> to obtain a more general IH doesn't always work; sometimes some <i>rearrangement</i> of quantified variables is needed. Suppose, for example, that we wanted to prove <c3>double_injective</c3> by induction on <c4>m</c4> instead of <c5>n</c5>.</seg>
+<code-context>
+Theorem double_injective_take2_FAILED : ∀ n m,
+
+  double n = double m →
+
+  n = m.
+
+Proof.
+
+  intros n m. induction m as [| m' IHm'].
+
+  - (* m = O *) simpl. intros eq. destruct n as [| n'] eqn:E.
+
+    + (* n = O *) reflexivity.
+
+    + (* n = S n' *) discriminate eq.
+
+  - (* m = S m' *) intros eq. destruct n as [| n'] eqn:E.
+
+    + (* n = O *) discriminate eq.
+
+    + (* n = S n' *) f_equal.
+
+        (* We are stuck here, just like before. *)
+
+Abort.
+</code-context>
+<seg id="112" kind="comment">(* We are stuck here, just like before. *)</seg>
+<seg id="113" kind="p">The problem is that, to do induction on <c1>m</c1>, we must first introduce <c2>n</c2>. (If we simply say <c3>induction m</c3> without introducing anything first, Rocq will automatically introduce <c4>n</c4> for us!)</seg>
+<seg id="114" kind="p">What can we do about this? One possibility is to rewrite the statement of the lemma so that <c1>m</c1> is quantified before <c2>n</c2>. This works, but it's not nice: We don't want to have to twist the statements of lemmas to fit the needs of a particular strategy for proving them! Rather we want to state them in the clearest and most natural way.</seg>
+<seg id="115" kind="p">What we can do instead is to first introduce all the quantified variables and then <i>re-generalize</i> one or more of them, selectively taking variables out of the context and putting them back at the beginning of the goal. The <c1>generalize dependent</c1> tactic does this.</seg>
+<code-context>
+Theorem double_injective_take2 : ∀ n m,
+
+  double n = double m →
+
+  n = m.
+
+Proof.
+
+  intros n m.
+
+  (* n and m are both in the context *)
+
+  generalize dependent n.
+
+  (* Now n is back in the goal and we can do induction on
+
+     m and get a sufficiently general IH. *)
+
+  induction m as [| m' IHm'].
+
+  - (* m = O *) simpl. intros n eq. destruct n as [| n'] eqn:E.
+
+    + (* n = O *) reflexivity.
+
+    + (* n = S n' *) discriminate eq.
+
+  - (* m = S m' *) intros n eq. destruct n as [| n'] eqn:E.
+
+    + (* n = O *) discriminate eq.
+
+    + (* n = S n' *) f_equal.
+
+      apply IHm'. injection eq as goal. apply goal. Qed.
+</code-context>
+<seg id="116" kind="comment">(* n and m are both in the context *)</seg>
+<seg id="117" kind="comment">(* Now n is back in the goal and we can do induction on
+
+     m and get a sufficiently general IH. *)</seg>
+<seg id="118" kind="p">Let's look at an informal proof of this theorem. Note that the proposition we prove by induction leaves <c1>n</c1> quantified, corresponding to the use of generalize dependent in our formal proof.</seg>
+<seg id="119" kind="p"><i>Theorem</i>: For any nats <c1>n</c1> and <c2>m</c2>, if <c3>double n = double m</c3>, then <c4>n = m</c4>.</seg>
+<seg id="120" kind="p"><i>Proof</i>: Let <c1>m</c1> be a <c2>nat</c2>. We prove by induction on <c3>m</c3> that, for any <c4>n</c4>, if <c5>double n = double m</c5> then <c6>n = m</c6>.</seg>
+<seg id="121" kind="p">First, suppose <c1>m = 0</c1>, and suppose <c2>n</c2> is a number such that <c3>double n = double m</c3>. We must show that <c4>n = 0</c4>.</seg>
+<seg id="122" kind="p">Since <c1>m = 0</c1>, by the definition of <c2>double</c2> we have <c3>double n = 0</c3>. There are two cases to consider for <c4>n</c4>. If <c5>n = 0</c5> we are done, since <c6>m = 0 = n</c6>, as required. Otherwise, if <c7>n = S n'</c7> for some <c8>n'</c8>, we derive a contradiction: by the definition of <c9>double</c9>, we can calculate <c10>double n = S (S (double n'))</c10>, but this contradicts the assumption that <c11>double n = 0</c11>.</seg>
+<seg id="123" kind="p">Second, suppose <c1>m = S m'</c1> and that <c2>n</c2> is again a number such that <c3>double n = double m</c3>. We must show that <c4>n = S m'</c4>, with the induction hypothesis that for every number <c5>s</c5>, if <c6>double s = double m'</c6> then <c7>s = m'</c7>.</seg>
+<seg id="124" kind="p">By the fact that <c1>m = S m'</c1> and the definition of <c2>double</c2>, we have <c3>double n = S (S (double m'))</c3>. There are two cases to consider for <c4>n</c4>.</seg>
+<seg id="125" kind="p">If <c1>n = 0</c1>, then by definition <c2>double n = 0</c2>, a contradiction.</seg>
+<seg id="126" kind="p">Thus, we may assume that <c1>n = S n'</c1> for some <c2>n'</c2>, and again by the definition of <c3>double</c3> we have <c4>S (S (double n')) = S (S (double m'))</c4>, which implies by injectivity that <c5>double n' = double m'</c5>. Instantiating the induction hypothesis with <c6>n'</c6> thus allows us to conclude that <c7>n' = m'</c7>, and it follows immediately that <c8>S n' = S m'</c8>. Since <c9>S n' = n</c9> and <c10>S m' = m</c10>, this is just what we wanted to show. <c11>☐</c11></seg>
+<seg id="127" kind="h1">Rewriting with conditional statements</seg>
+<seg id="128" kind="p">Suppose that we want to show that <c1>plus</c1> is the inverse of <c2>minus</c2>. Since we are working with natural numbers, we need an assumption to prevent <c3>minus</c3> from truncating its result. With this assumption, the induction hypothesis becomes <c4>∀ m, n' &lt;=? m = true → (m - n') + n' = m</c4>. The beginning of the proof uses techniques we have already seen -- in particular, notice how we induct on <c5>n</c5> before introducing <c6>m</c6>, so that the induction hypothesis becomes sufficiently general.</seg>
+<code-context>
+Lemma sub_add_leb : ∀ n m, n &lt;=? m = true → (m - n) + n = m.
+
+Proof.
+
+  intros n.
+
+  induction n as [| n' IHn'].
+
+  - (* n = 0 *)
+
+    intros m H. rewrite add_0_r. destruct m as [| m'].
+
+    + (* m = 0 *)
+
+      reflexivity.
+
+    + (* m = S m' *)
+
+      reflexivity.
+
+  - (* n = S n' *)
+
+    intros m H. destruct m as [| m'].
+
+    + (* m = 0 *)
+
+      discriminate.
+
+    + (* m = S m' *)
+
+      simpl in H. simpl. rewrite &lt;- plus_n_Sm.
+</code-context>
+<seg id="129" kind="p">At this point, we need to show <c1>S ((m' - n') + n') = S m'</c1> from the assumption <c2>(n' &lt;=? m') = true</c2>. We could use the <c3>assert</c3> tactic to prove <c4>(m' - n') + n' = m'</c4> from the induction hypothesis. However, we can also just use <c5>rewrite</c5> directly: if we rewrite with a conditional statement of the form <c6>P → a = b</c6>, then Rocq tries to rewrite with <c7>a = b</c7>, and then asks us to prove <c8>P</c8> in a new subgoal. If the statement has more than one assumption, then we get one subgoal for each assumption.</seg>
+<code-context>
+      rewrite IHn'.
+
+      × reflexivity.
+
+      × apply H.
+
+Qed.
+</code-context>
+<seg id="131" kind="p">Prove this by induction on <c1>l</c1>.</seg>
+<code-context>
+Theorem nth_error_after_last: ∀ (n : nat) (X : Type) (l : list X),
+
+  length l = n →
+
+  nth_error l n = None.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="132" kind="h1">Unfolding Definitions</seg>
+<seg id="133" kind="p">It sometimes happens that we need to manually unfold a name that has been introduced by a <c1>Definition</c1> so that we can manipulate the expression it stands for.</seg>
+<seg id="134" kind="p">For example, if we define...</seg>
+<code-context>
+Definition square n := n × n.
+</code-context>
+<seg id="135" kind="p">...and try to prove a simple fact about <c1>square</c1>...</seg>
+<code-context>
+Lemma square_mult : ∀ n m, square (n × m) = square n × square m.
+
+Proof.
+
+  intros n m.
+
+  simpl.
+</code-context>
+<seg id="136" kind="p">...we appear to be stuck: <c1>simpl</c1> doesn't simplify anything, and since we haven't proved any other facts about <c2>square</c2>, there is nothing we can <c3>apply</c3> or <c4>rewrite</c4> with.</seg>
+<seg id="137" kind="p">To make progress, we can manually <c1>unfold</c1> the definition of <c2>square</c2>:</seg>
+<code-context>
+  unfold square.
+</code-context>
+<seg id="138" kind="p">Now we have plenty to work with: both sides of the equality are expressions involving multiplication, and we have lots of facts about multiplication at our disposal. In particular, we know that it is commutative and associative, and from these it is not hard to finish the proof.</seg>
+<code-context>
+  rewrite mult_assoc.
+
+  assert (H : n × m × n = n × n × m).
+
+    { rewrite mul_comm. apply mult_assoc. }
+
+  rewrite H. rewrite mult_assoc. reflexivity.
+
+Qed.
+</code-context>
+<seg id="139" kind="p">At this point, a bit deeper discussion of unfolding and simplification is in order.</seg>
+<seg id="140" kind="p">We already have observed that tactics like <c1>simpl</c1>, <c2>reflexivity</c2>, and <c3>apply</c3> will often unfold the definitions of functions automatically when this allows them to make progress. For example, if we define <c4>foo m</c4> to be the constant <c5>5</c5>...</seg>
+<code-context>
+Definition foo (x: nat) := 5.
+</code-context>
+<seg id="141" kind="p">.... then the <c1>simpl</c1> in the following proof (or the <c2>reflexivity</c2>, if we omit the <c3>simpl</c3>) will unfold <c4>foo m</c4> to <c5>(fun x ⇒ 5) m</c5> and further simplify this expression to just <c6>5</c6>.</seg>
+<code-context>
+Fact silly_fact_1 : ∀ m, foo m + 1 = foo (m + 1) + 1.
+
+Proof.
+
+  intros m.
+
+  simpl.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="142" kind="p">But this automatic unfolding is somewhat conservative. For example, if we define a slightly more complicated function involving a pattern match...</seg>
+<code-context>
+Definition bar x :=
+
+  match x with
+
+  | O ⇒ 5
+
+  | S _ ⇒ 5
+
+  end.
+</code-context>
+<seg id="143" kind="p">...then the analogous proof will get stuck:</seg>
+<code-context>
+Fact silly_fact_2_FAILED : ∀ m, bar m + 1 = bar (m + 1) + 1.
+
+Proof.
+
+  intros m.
+
+  simpl. (* Does nothing! *)
+
+Abort.
+</code-context>
+<seg id="144" kind="comment">(* Does nothing! *)</seg>
+<seg id="145" kind="p">The reason that <c1>simpl</c1> doesn't make progress here is that it notices that, after tentatively unfolding <c2>bar m</c2>, it is left with a match whose scrutinee, <c3>m</c3>, is a variable, so the <c4>match</c4> cannot be simplified further. It is not smart enough to notice that the two branches of the <c5>match</c5> are identical, so it gives up on unfolding <c6>bar m</c6> and leaves it alone.</seg>
+<seg id="146" kind="p">Similarly, tentatively unfolding <c1>bar (m+1)</c1> leaves a <c2>match</c2> whose scrutinee is a function application (that cannot itself be simplified, even after unfolding the definition of <c3>+</c3>), so <c4>simpl</c4> leaves it alone.</seg>
+<seg id="147" kind="p">At this point, there are two ways to make progress. One is to use <c1>destruct m</c1> to break the proof into two cases, each focusing on a more concrete choice of <c2>m</c2> (<c3>O</c3> vs <c4>S _</c4>). In each case, the <c5>match</c5> inside of <c6>bar</c6> can now make progress, and the proof is easy to complete.</seg>
+<code-context>
+Fact silly_fact_2 : ∀ m, bar m + 1 = bar (m + 1) + 1.
+
+Proof.
+
+  intros m.
+
+  destruct m eqn:E.
+
+  - simpl. reflexivity.
+
+  - simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="148" kind="p">This approach works, but it depends on our recognizing that the <c1>match</c1> hidden inside <c2>bar</c2> is what was preventing us from making progress.</seg>
+<seg id="149" kind="p">A more straightforward way forward is to explicitly tell Rocq to unfold <c1>bar</c1>.</seg>
+<code-context>
+Fact silly_fact_2' : ∀ m, bar m + 1 = bar (m + 1) + 1.
+
+Proof.
+
+  intros m.
+
+  unfold bar.
+</code-context>
+<seg id="150" kind="p">Now it is apparent that we are stuck on the <c1>match</c1> expressions on both sides of the <c2>=</c2>, and we can use <c3>destruct</c3> to finish the proof without thinking so hard.</seg>
+<code-context>
+  destruct m eqn:E.
+
+  - reflexivity.
+
+  - reflexivity.
+
+Qed.
+</code-context>
+</chunk>

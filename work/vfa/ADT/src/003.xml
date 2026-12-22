@@ -1,0 +1,336 @@
+<chunk chapter="vfa/ADT" n="3" of="4">
+<seg id="85" kind="h1">Summary of ADT Verification</seg>
+<seg id="86" kind="p">With equational specifications:</seg>
+<seg id="87" kind="p">Define a <i>representation invariant</i> to characterize which values of the <i>representation type</i> are legal. Prove that each operation on the representation type <i>preserves</i> the representation invariant.</seg>
+<seg id="88" kind="p">Using the representation invariant, verify the equational specification.</seg>
+<seg id="89" kind="p">With model-based specifications:</seg>
+<seg id="90" kind="p">Define and verify preservation of the the representation invariant.</seg>
+<seg id="91" kind="p">Define an <i>abstraction function</i> that relates the representation type to another type that is easier to reason about.</seg>
+<seg id="92" kind="p">Prove that operations of the abstract and concrete types commute with the abstraction function.</seg>
+<seg id="93" kind="h1">Another ADT: Queue</seg>
+<seg id="94" kind="p">Here is an interface and algebraic specification for FIFO queues. To ensure totality, <c1>peek</c1> takes a default value and <c2>deq</c2> returns the empty queue when applied to the empty queue.</seg>
+<code-context>
+Module Type Queue.
+
+  Parameter V : Type.
+
+  Parameter queue : Type.
+
+  Parameter empty: queue.
+
+  Parameter is_empty : queue → bool.
+
+  Parameter enq : queue → V → queue.
+
+  Parameter deq : queue → queue.
+
+  Parameter peek : V → queue → V.
+
+  Axiom is_empty_empty : is_empty empty = true.
+
+  Axiom is_empty_nonempty : ∀ q v, is_empty (enq q v) = false.
+
+  Axiom peek_empty : ∀ d, peek d empty = d.
+
+  Axiom peek_nonempty : ∀ d q v, peek d (enq q v) = peek v q.
+
+  Axiom deq_empty : deq empty = empty.
+
+  Axiom deq_nonempty : ∀ q v, deq (enq q v) = if is_empty q then q else enq (deq q) v.
+
+End Queue.
+</code-context>
+<seg id="96" kind="p">Implement that interface and verify your implementation. As the representation type, use <c1>list V</c1>. At least one operation will have to be linear time; we recommend that it be <c2>enq</c2>. All the proofs should be quite easy.</seg>
+<code-context>
+Module ListQueue &lt;: Queue.
+
+  Definition V := nat. (* for simplicity *)
+
+  Definition queue := list V.
+
+  Definition empty : queue
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition is_empty (q : queue) : bool
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition enq (q : queue) (v : V) : queue
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition deq (q : queue) : queue
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition peek (default : V) (q : queue) : V
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Theorem is_empty_empty : is_empty empty = true.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem is_empty_nonempty : ∀ q v,
+
+      is_empty (enq q v) = false.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem peek_empty : ∀ d,
+
+      peek d empty = d.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem peek_nonempty : ∀ d q v,
+
+      peek d (enq q v) = peek v q.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem deq_empty :
+
+    deq empty = empty.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+… (생략: 코드 159자)
+</code-context>
+<seg id="97" kind="comment">(* for simplicity *)</seg>
+<seg id="98" kind="p">Here is an interface and model-based specification for queues. We omit <c1>rep_ok</c1> from it, because our intended implementation isn't going to require a representation invariant.</seg>
+<code-context>
+Module Type QueueAbs.
+
+  Parameter V : Type.
+
+  Parameter queue : Type.
+
+  Parameter empty : queue.
+
+  Parameter is_empty : queue → bool.
+
+  Parameter enq : queue → V → queue.
+
+  Parameter deq : queue → queue.
+
+  Parameter peek : V → queue → V.
+
+  Parameter Abs : queue → list V.
+
+  Axiom empty_relate : Abs empty = [].
+
+  Axiom enq_relate : ∀ q v,  Abs (enq q v) = (Abs q) ++ [v].
+
+  Axiom peek_relate : ∀ d q, peek d q = hd d (Abs q).
+
+  Axiom deq_relate : ∀ q, Abs (deq q) = tl (Abs q).
+
+End QueueAbs.
+</code-context>
+<seg id="100" kind="p">Below is an implementation of <c1>QueueAbs</c1> using two lists. It achieves amortized constant-time performance, improving on the single-list implementation. Verify this implementation.</seg>
+<code-context>
+Module TwoListQueueAbs &lt;: QueueAbs.
+
+  Definition V := nat. (* for simplicity *)
+
+  Definition queue : Type := list V × list V.
+
+  (* (f, b) represents a queue with a front list f and a back list
+
+     b, where the back list is stored in reverse order. *)
+
+  Definition Abs '((f, b) : queue) : list V :=
+
+    f ++ (rev b).
+
+  Definition empty : queue :=
+
+    ([], []).
+
+  Definition is_empty (q: queue) :=
+
+    match q with
+
+    | ([], []) ⇒ true
+
+    | _ ⇒ false
+
+    end.
+
+  Definition enq '((f, b) : queue) (v : V) :=
+
+    (f, v :: b).
+
+  Definition deq (q : queue) :=
+
+    match q with
+
+    | ([], []) ⇒ ([], [])
+
+    | ([], b) ⇒
+
+      match rev b with
+
+      | [] ⇒ ([], [])
+
+      | _ :: f ⇒ (f, [])
+
+      end
+
+    | (_ :: f, b) ⇒ (f, b)
+
+    end.
+
+  Definition peek (d : V) (q : queue) :=
+
+    match q with
+
+    | ([], []) ⇒ d
+
+    | ([], b) ⇒
+
+      match rev b with
+
+      | [] ⇒ d
+
+      | v :: _ ⇒ v
+
+      end
+
+    | (v :: _, _) ⇒ v
+
+    end.
+
+  Theorem empty_relate : Abs empty = [].
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem enq_relate : ∀ q v,
+
+      Abs (enq q v) = (Abs q) ++ [v].
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem peek_relate : ∀ d q,
+
+… (생략: 코드 206자)
+</code-context>
+<seg id="101" kind="comment">(* (f, b) represents a queue with a front list f and a back list
+
+     b, where the back list is stored in reverse order. *)</seg>
+<seg id="102" kind="h1">Representation Invariants and Subset Types</seg>
+<seg id="103" kind="p">In specifications thus far, whenever there was a representation invariant that needed to be enforced we had to add it as a precondition and postcondition for operations. For example, the correctness of the table <c1>get</c1> operation depended on its <c2>table</c2> input satisfying <c3>rep_ok</c3>. We had to write propositions like <c4>∀ (t : table), rep_ok t → ...</c4>, in which we had a type <c5>table</c5> with lots of values, and we got rid of some of those values by requiring <c6>rep_ok</c6> to hold of them.</seg>
+<seg id="104" kind="p">Coq makes it possible to directly express the requirement that values of a type must satisfy a proposition. The type <br/> <c1>{x : A | P}</c1> is the type of all values <c2>x</c2> of type <c3>A</c3> that satisfy property <c4>P</c4>, which itself has type <c5>A → Prop</c5>. The notation is deliberately suggestive of set-builder notation used in mathematics. Such types are known as <i>subset types</i>.</seg>
+<seg id="105" kind="h2">Example: The Even Naturals</seg>
+<seg id="106" kind="p">We can define the subset type of even natural numbers using the property <c1>Nat.Even</c1> from the standard library:</seg>
+<code-context>
+Definition even_nat := {x : nat | Nat.Even x}.
+</code-context>
+<seg id="107" kind="p">But when we try to say that <c1>2</c1> is an <c2>even_nat</c2>, Coq rejects the definition:</seg>
+<code-context>
+Fail Definition two : even_nat := 2.
+</code-context>
+<seg id="108" kind="p">The problem is that <c1>2</c1> is a <c2>nat</c2>, but we haven't proved <c3>Nat.Even 2</c3>. The proof is easy:</seg>
+<code-context>
+Lemma Even2 : Nat.Even 2.
+
+Proof. ∃ 1. reflexivity. Qed.
+</code-context>
+<seg id="109" kind="p">Now we can provide that proof to convince Coq <c1>two</c1> is an <c2>even_nat</c2>. We can do that with function <c3>exist</c3>, which is suggestive of "there exists an <c4>x : A</c4> such that <c5>P x</c5>."</seg>
+<code-context>
+Check exist : ∀ {A : Type} (P : A → Prop) (x : A), P x → {x : A | P x}.
+
+Definition two : even_nat := exist Nat.Even 2 Even2.
+</code-context>
+<seg id="110" kind="p">Another way of constructing <c1>two</c1> is to enter Coq's proof scripting mode and use tactics. We saw this briefly in <c2>ProofObjects</c2>.</seg>
+<code-context>
+Definition two' : even_nat.
+
+Proof.
+
+  apply exist with (x := 2).
+
+  ∃ 1. reflexivity.
+
+Defined.
+</code-context>
+<seg id="111" kind="p">That technique is often useful with subset types, because it helps us more easily build the proof objects, rather than have to write them ourselves.</seg>
+<seg id="112" kind="p">A value of type <c1>even_nat</c1> is like a "package" containing the <c2>nat</c2> and the proof that the <c3>nat</c3> is even. We have to use functions to extract those components from the package.</seg>
+<code-context>
+Fail Example plus_two : 1 + two = 3.
+
+Check proj1_sig : ∀ {A : Type} {P : A → Prop} (e : {x : A | P x}), A.
+
+Example plus_two : 1 + proj1_sig two = 3.
+
+Proof. reflexivity. Qed.
+
+Check proj2_sig : ∀ {A : Type} {P : A → Prop} (e : {x : A | P x}), P (proj1_sig e).
+
+Example Even2' : Nat.Even 2 := proj2_sig two.
+</code-context>
+<seg id="113" kind="h2">Defining Subset Types</seg>
+<seg id="114" kind="p">Like nearly everything else we've seen in Coq's logic, subset types are actually defined in the standard library rather than being built-in to the language.</seg>
+<code-context>
+Module SigSandbox.
+</code-context>
+<seg id="115" kind="p">Subset types are just a syntactic notation for <c1>sig</c1>:</seg>
+<code-context>
+  Inductive sig {A : Type} (P : A → Prop) : Type :=
+
+  | exist (x : A) : P x → sig P.
+
+  Notation "{ x : A | P }" := (sig A (fun x ⇒ P)).
+</code-context>
+<seg id="116" kind="p">The name <c1>sig</c1> is short for the Greek capital letter sigma, because subset types are similar to something known in type theory as <i>sigma types</i>, aka <i>dependent sums</i>.</seg>
+<seg id="117" kind="p">Subset types and existential quantification are quite similar. Recall how the latter is defined:</seg>
+<code-context>
+  Inductive ex {A : Type} (P : A → Prop) : Prop :=
+
+  | ex_intro (x : A) : P x → ex P.
+</code-context>
+<seg id="118" kind="p">The only difference is that <c1>sig</c1> creates a <c2>Type</c2> whereas <c3>ex</c3> creates a <c4>Prop</c4>. That is, the former is computational in content, whereas the latter is logical. Therefore we can pattern match to recover the witness from a <c5>sig</c5>, but we cannot do the same with an <c6>ex</c6>.</seg>
+<code-context>
+  Definition proj1_sig {A : Type} {P : A → Prop} (e : sig P) : A :=
+
+    match e with
+
+    | exist _ x _ ⇒ x
+
+    end.
+
+  Definition proj2_sig {A : Type} {P : A → Prop} (e : sig P) : P (proj1_sig e) :=
+
+    match e with
+
+    | exist _ _ p ⇒ p
+
+    end.
+
+  Fail Definition proj1_ex {A : Type} {P : A → Prop} (e : ex P) : A :=
+
+    match e with
+
+    | ex_intro _ x _ ⇒ x
+
+    end.
+
+End SigSandbox.
+</code-context>
+</chunk>

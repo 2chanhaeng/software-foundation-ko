@@ -1,0 +1,2629 @@
+{
+ "volume": "slf",
+ "chapter": "LibSepReference",
+ "title_name": "LibSepReference",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Appendix - The Full Construction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "This file provides an end-to-end construction of a weakest-precondition style characteristic formula generator (the function named <c1>wpgen</c1> in chapter <c2>WPgen</c2>), for a core programming language with programs assumed to be in A-normal form, including support for records with up to 3 fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<a href=\"WPgen.html\"><span class=\"inlineref\">WPgen</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "comment",
+   "src": "(* Short name for Fmap module. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "h1",
+   "src": "Imports",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "h2",
+   "src": "Extensionality Axioms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "These standard extensionality axioms may also be found in the <c1>LibAxiom.v</c1> file associated with the TLC library.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibAxiom.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h2",
+   "src": "Variables",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "The file <c1>LibSepVar.v</c1>, whoses definitions are imported in the header to the present file, defines the type <c2>var</c2> as an alias for <c3>string</c3>. It also provides the boolean function <c4>var_eq x y</c4> to compare two variables, and the tactic <c5>case_var</c5> to perform case analysis on expressions of the form <c6>if var_eq x y then .. else ..</c6> that appear in the goal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibSepVar.v</span>",
+    "c2": "<span class=\"inlinecode\">var</span>",
+    "c3": "<span class=\"inlinecode\">string</span>",
+    "c4": "<span class=\"inlinecode\">var_eq</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">y</span>",
+    "c5": "<span class=\"inlinecode\">case_var</span>",
+    "c6": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">var_eq</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "h2",
+   "src": "Finite Maps",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "The file <c1>LibSepFmap.v</c1>, which is bound by the short name <c2>Fmap</c2> in the header, provides a formalization of finite maps. These maps are used to represent heaps in the semantics. The library provides a tactic called <c3>fmap_disjoint</c3> to automate disjointness proofs, and a tactic called <c4>fmap_eq</c4> for proving equalities between heaps modulo associativity and commutativity. Without these two tactics, proofs involving finite maps would be much more tedious and fragile.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibSepFmap.v</span>",
+    "c2": "<span class=\"inlinecode\">Fmap</span>",
+    "c3": "<span class=\"inlinecode\">fmap_disjoint</span>",
+    "c4": "<span class=\"inlinecode\">fmap_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "h1",
+   "src": "Source Language",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "h2",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "The grammar of primitive operations includes a number of operations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "Locations are defined as natural numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "The null location corresponds to address zero.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "The grammar of closed values includes includes basic values such as <c1>int</c1> and <c2>bool</c2>, but also locations, closures. It also includes two special values, <c3>val_uninit</c3> used in the formalization of arrays, and <c4>val_error</c4> used for stating semantics featuring error-propagation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">int</span>",
+    "c2": "<span class=\"inlinecode\">bool</span>",
+    "c3": "<span class=\"inlinecode\">val_uninit</span>",
+    "c4": "<span class=\"inlinecode\">val_error</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "The grammar of terms includes values, variables, functions, applications, sequence, let-bindings, and conditions. Sequences are redundant with let-bindings, but are useful in practice to avoid binding dummy names, and serve on numerous occasion as a warm-up before proving results on let-bindings.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "A state, a.k.a. <c1>heap</c1>, consists of a finite map from location to values. Records and arrays are represented as sets of consecutive cells, preceeded by a header field describing the length of the block.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">heap</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "h2",
+   "src": "Rocq Tweaks",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "<c1>h1 \\u h2</c1> is a notation for union of two heaps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">h<sub>1</sub></span> <span class=\"inlinecode\">\\u</span> <span class=\"inlinecode\">h<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "Implicit types associated with meta-variables.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "The types of values and terms are inhabited.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "Coercions to improve conciseness in the statment of evaluation rules.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "h2",
+   "src": "Values and Substitutions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "The predicate <c1>trm_is_val t</c1> asserts that <c2>t</c2> is a value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_is_val</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The standard capture-avoiding substitution, written <c1>subst x v t</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h2",
+   "src": "Small-Step Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "The judgment <c1>step s t s' t'</c1> asserts that the configuration <c2>(s,t)</c2> can take one reduction step towards the program configuration <c3>(s',t')</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">step</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">s'</span> <span class=\"inlinecode\">t'</span>",
+    "c2": "<span class=\"inlinecode\">(s,t)</span>",
+    "c3": "<span class=\"inlinecode\">(s',t')</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* Context rules *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* Reductions *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "comment",
+   "src": "(* Unary operations *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "comment",
+   "src": "(* Binary operations *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "comment",
+   "src": "(* Heap operations *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "The judgment <c1>steps s t s' t'</c1> corresponds to the reflexive-transitive closure of <c2>step</c2>. Concretely, this judgment asserts that the configuration <c3>(s,t)</c3> can reduce in zero, one, or several steps to <c4>(s',t')</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">steps</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">s'</span> <span class=\"inlinecode\">t'</span>",
+    "c2": "<span class=\"inlinecode\">step</span>",
+    "c3": "<span class=\"inlinecode\">(s,t)</span>",
+    "c4": "<span class=\"inlinecode\">(s',t')</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "The predicate <c1>reducible s t</c1> asserts that the configuration <c2>(s,t)</c2> can take a step.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">reducible</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">(s,t)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "The predicate <c1>notstuck s t</c1> asserts that <c2>t</c2> is a value or is reducible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">notstuck</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "h2",
+   "src": "Omni-Big-Step Semantics of primitive operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "Evaluation rules for unary operations are captured by the predicate <c1>evalunop op v1 P</c1>, which asserts that <c2>op v1</c2> evaluates to a value <c3>v2</c3> satisfying <c4>P</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">evalunop</span> <span class=\"inlinecode\">op</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">op</span> <span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">P</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Evaluation rules for binary operations are captured by the predicate <c1>redupop op v1 v2 P</c1>, which asserts that <c2>op v1 v2</c2> evaluates to a value <c3>v3</c3> satisfying <c4>P</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">redupop</span> <span class=\"inlinecode\">op</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">op</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">v<sub>3</sub></span>",
+    "c4": "<span class=\"inlinecode\">P</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "h2",
+   "src": "Omni-Big-Step Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "The predicate <c1>purepost s P</c1> converts a predicate <c2>P:val→Prop</c2> into a postcondition of type <c3>val→heap→Prop</c3> that holds in the state <c4>s</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">purepost</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">P:val→Prop</span>",
+    "c3": "<span class=\"inlinecode\">val→heap→Prop</span>",
+    "c4": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "comment",
+   "src": "(* equivalent to purepost S P ===&gt; Q *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "Omni-Big-step evaluation judgement, written <c1>eval s t Q</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "Specialized rule for values, to instantiate the postcondition",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "Specialized evaluation rules for selected operations, to avoid the indirection via <c1>eval_unop</c1> and <c2>eval_binop</c2> in the course.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eval_unop</span>",
+    "c2": "<span class=\"inlinecode\">eval_binop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Derived rule for reasoning about an applications, without need to perform a case analysis on whether the entities are already values.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "<c1>eval_like t1 t2</c1> asserts that <c2>t2</c2> evaluates like <c3>t1</c3>. In particular, this relation hold whenever <c4>t2</c4> reduces in small-step to <c5>t1</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eval_like</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "h1",
+   "src": "Heap Predicates",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "We next define heap predicates and establish their properties. All this material is wrapped in a module, allowing us to instantiate the functor from chapter <c1>LibSepSimpl</c1> that defines the tactic <c2>xsimpl</c2>.",
+   "table": {
+    "c1": "<a href=\"LibSepSimpl.html\"><span class=\"inlineref\">LibSepSimpl</span></a>",
+    "c2": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "h2",
+   "src": "Hprop and Entailment",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "The type of heap predicates is named <c1>hprop</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hprop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "Implicit types for meta-variables.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Entailment for heap predicates, written <c1>H1 ==&gt; H2</c1>. This entailment is linear.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>1</sub></span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">H<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "Entailment between postconditions, written <c1>Q1 ===&gt; Q2</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Q<sub>1</sub></span> <span class=\"inlinecode\">===&gt;</span> <span class=\"inlinecode\">Q<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "h2",
+   "src": "Definition of Heap Predicates",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "The core heap predicates are defined next, together with the associated notation:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "<c1>\\[]</c1> denotes the empty heap predicate",
+   "table": {
+    "c1": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "<c1>\\[P]</c1> denotes a pure fact",
+   "table": {
+    "c1": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "<c1>\\Top</c1> denotes the true heap predicate (affine)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\Top</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "<c1>p ~~&gt; v</c1> denotes a singleton heap",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "<c1>H1 \\* H2</c1> denotes the separating conjunction",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">H<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "<c1>Q1 \\*+ H2</c1> denotes the separating conjunction extending a postcondition",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Q<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*+</span> <span class=\"inlinecode\">H<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "<c1>\\∃ x, H</c1> denotes an existential quantifier",
+   "table": {
+    "c1": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>∃</span> <span class=\"inlinecode\">x,</span> <span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "<c1>\\∀ x, H</c1> denotes a universal quantifier",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">x,</span> <span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "<c1>H1 \\−∗ H2</c1> denotes a magic wand between heap predicates",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">H<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "<c1>Q1 \\−−∗ Q2</c1> denotes a magic wand between postconditions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Q<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−−∗</span></span> <span class=\"inlinecode\">Q<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "The remaining operators are defined in terms of the preivous above, rather than directly as functions over heaps. Doing so reduces the amount of proofs, by allowing to better leverage the tactic <c1>xsimpl</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "h2",
+   "src": "Basic Properties of Separation Logic Operators",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "h3",
+   "src": "Tactic for Automation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "We set up <c1>auto</c1> to process goals of the form <c2>h1 = h2</c2> by calling <c3>fmap_eq</c3>, which proves equality modulo associativity and commutativity.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">h<sub>1</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">h<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">fmap_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "We also set up <c1>auto</c1> to process goals of the form <c2>Fmap.disjoint h1 h2</c2> by calling the tactic <c3>fmap_disjoint</c3>, which essentially normalizes all disjointness goals and hypotheses, split all conjunctions, and invokes proof search with a base of hints specified in <c4>LibSepFmap.v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">Fmap.disjoint</span> <span class=\"inlinecode\">h<sub>1</sub></span> <span class=\"inlinecode\">h<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">fmap_disjoint</span>",
+    "c4": "<span class=\"inlinecode\">LibSepFmap.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "h3",
+   "src": "Properties of <c1>himpl</c1> and <c2>qimpl</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">himpl</span>",
+    "c2": "<span class=\"inlinecode\">qimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h3",
+   "src": "Properties of <c1>hempty</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hempty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "h3",
+   "src": "Properties of <c1>hstar</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hstar</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "h3",
+   "src": "Properties of <c1>hpure</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hpure</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "h3",
+   "src": "Properties of <c1>hexists</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hexists</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "h3",
+   "src": "Properties of <c1>hforall</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hforall</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "h3",
+   "src": "Properties of <c1>hwand</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hwand</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "h3",
+   "src": "Properties of qwand",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h3",
+   "src": "Properties of <c1>htop</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">htop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "h3",
+   "src": "Properties of <c1>hsingle</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hsingle</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "h3",
+   "src": "Definition and Properties of <c1>haffine</c1> and <c2>hgc</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">haffine</span>",
+    "c2": "<span class=\"inlinecode\">hgc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "comment",
+   "src": "(* equivalent to \\∃ H, \\[haffine H] \\* H *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "h3",
+   "src": "Functor Instantiation to Obtain <c1>xsimpl</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "We are now ready to instantiate the functor that defines <c1>xsimpl</c1>. Demos of <c2>xsimpl</c2> are presented in chapter <c3>Himpl.v</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>",
+    "c2": "<span class=\"inlinecode\">xsimpl</span>",
+    "c3": "<a href=\"Himpl.v.html\"><span class=\"inlineref\">Himpl.v</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "From now on, all operators have opaque definitions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "At this point, the tactic <c1>xsimpl</c1> is defined. There remains to customize the tactic so that it recognizes the predicate <c2>p ~~&gt; v</c2> in a special way when performing simplifications.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "The tactic <c1>xsimpl_hook_hsingle p v</c1> operates as part of <c2>xsimpl</c2>. The specification that follows makes sense only in the context of the presentation of the invariants of <c3>xsimpl</c3> described in <c4>LibSepSimpl.v</c4>. This tactic is invoked on goals of the form <c5>Xsimpl (Hla, Hlw, Hlt) HR</c5>, where <c6>Hla</c6> is of the form <c7>H1 \\* .. \\* Hn \\* \\[]</c7>. The tactic <c8>xsimpl_hook_hsingle p v</c8> searches among the <c9>Hi</c9> for a heap predicate of the form <c10>p ~~&gt; v'</c10>. If it finds one, it moves this <c11>Hi</c11> to the front, just before <c12>H1</c12>. Then, it cancels it out with the <c13>p ~~&gt; v</c13> that occurs in <c14>HR</c14>. Otherwise, the tactic fails.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl_hook_hsingle</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">xsimpl</span>",
+    "c3": "<span class=\"inlinecode\">xsimpl</span>",
+    "c4": "<span class=\"inlinecode\">LibSepSimpl.v</span>",
+    "c5": "<span class=\"inlinecode\">Xsimpl</span> <span class=\"inlinecode\">(Hla,</span> <span class=\"inlinecode\">Hlw,</span> <span class=\"inlinecode\">Hlt)</span> <span class=\"inlinecode\">HR</span>",
+    "c6": "<span class=\"inlinecode\">Hla</span>",
+    "c7": "<span class=\"inlinecode\">H<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">Hn</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[]</span>",
+    "c8": "<span class=\"inlinecode\">xsimpl_hook_hsingle</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">v</span>",
+    "c9": "<span class=\"inlinecode\">Hi</span>",
+    "c10": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v'</span>",
+    "c11": "<span class=\"inlinecode\">Hi</span>",
+    "c12": "<span class=\"inlinecode\">H<sub>1</sub></span>",
+    "c13": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c14": "<span class=\"inlinecode\">HR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "The tactic <c1>xsimpl_hook</c1> handles cancellation of heap predicates of the form <c2>p ~~&gt; v</c2>. It forces their cancellation against heap predicates of the form <c3>p ~~&gt; w</c3>, by asserting the equality <c4>v = w</c4>. Note: this tactic is later refined to also handle records.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl_hook</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">w</span>",
+    "c4": "<span class=\"inlinecode\">v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">w</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "One last hack is to improve the <c1>math</c1> tactic so that it is able to handle the <c2>val_int</c2> coercion in goals and hypotheses of the form <c3>val_int ?n = val_int ?m</c3>, and so that it is able to process the well-founded relations <c4>dowto</c4> and <c5>upto</c5> for induction on integers.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">math</span>",
+    "c2": "<span class=\"inlinecode\">val_int</span>",
+    "c3": "<span class=\"inlinecode\">val_int</span> <span class=\"inlinecode\">?n</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">val_int</span> <span class=\"inlinecode\">?m</span>",
+    "c4": "<span class=\"inlinecode\">dowto</span>",
+    "c5": "<span class=\"inlinecode\">upto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h2",
+   "src": "Properties of <c1>haffine</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">haffine</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "The lemma <c1>haffine_any</c1> asserts that <c2>haffine H</c2> holds for any <c3>H</c3>. Nevertheless, let us state corollaries of <c4>haffine_any</c4> for specific heap predicates, to illustrate how the <c5>xaffine</c5> tactic works in chapter <c6>Affine</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">haffine_any</span>",
+    "c2": "<span class=\"inlinecode\">haffine</span> <span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">H</span>",
+    "c4": "<span class=\"inlinecode\">haffine_any</span>",
+    "c5": "<span class=\"inlinecode\">xaffine</span>",
+    "c6": "<a href=\"Affine.html\"><span class=\"inlineref\">Affine</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "Using these lemmas, we are able to configure the <c1>xaffine</c1> tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xaffine</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "h1",
+   "src": "Reasoning Rules",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "h2",
+   "src": "Definition of Separation Logic Triples.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "The Separation Logic triple <c1>triple t H Q</c1> is defined in terms of the omni-big-step semantics predicate <c2>eval s t Q</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">eval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "We introduce a handy notation for postconditions of functions that return a pointer: <c1>funloc p ⇒ H</c1> is short for <c2>fun (r:val) ⇒ \\∃ (p:loc), \\[r = val_loc p] \\* H)</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">funloc</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">H</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(r:val)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>∃</span> <span class=\"inlinecode\">(p:loc),</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[r</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">val_loc</span> <span class=\"inlinecode\">p]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">H)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "h2",
+   "src": "Soundness of Triples w.r.t. the Small-Step Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "If one considers the omni-big-step semantics to be the starting point of a development, then the definition of <c1>triple</c1> is obviously sound with respect to that semantics, as it concludes <c2>eval s t Q</c2>. If, however, one considers the small-step semantics to be the starting point, then to establish soundness it is required to prove that <c3>triple t H Q</c3> ensures that all possible evaluations of <c4>t</c4> in a heap satisfy <c5>H</c5> are: (1) terminating, (2) always reaching a value, and (3) this value and the final state obtained satisfy the postconditon <c6>Q</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span>",
+    "c2": "<span class=\"inlinecode\">eval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">H</span>",
+    "c6": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "The judgment <c1>terminates s t</c1> is defined inductively. The execution starting from <c2>(s,t)</c2> terminates if, for any possible step leads to a configuration that terminates. Note that a configuration that has reached a value cannot take a step, hence is considered terminating.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">terminates</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">(s,t)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "The judgment <c1>safe s t</c1> asserts that no execution may reach a stuck term. In other words, for any configuration <c2>(s',t')</c2> reachable from <c3>(s,t)</c3>, it is the case that the configuration <c4>(s',t')</c4> is either a value or is reducible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">safe</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">(s',t')</span>",
+    "c3": "<span class=\"inlinecode\">(s,t)</span>",
+    "c4": "<span class=\"inlinecode\">(s',t')</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "The judgment <c1>correct s t Q</c1> asserts that if the execution of <c2>(s,t)</c2> reaches a final configuration, then this final configuration satisfies <c3>Q</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">correct</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">(s,t)</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "The aim is to show that <c1>triple t H Q</c1> entails that, for any <c2>s</c2> satisfying <c3>H</c3>, <c4>terminates s t</c4> and <c5>safe s t</c5> and <c6>correct s t Q</c6> holds.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">H</span>",
+    "c4": "<span class=\"inlinecode\">terminates</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">safe</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">correct</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "The judgment <c1>seval s t Q</c1> asserts that any execution of <c2>(s,t)</c2> terminates and reaches a configuration satisfying <c3>Q</c3>. In the \"base\" case, <c4>seval s v Q</c4> holds if the terminal configuration <c5>(s,v)</c5> satisfies <c6>Q</c6>. In the \"step\" case, <c7>seval s t Q</c7> holds if (1) the configuration <c8>(s,t)</c8> is reducible, and (2) if for any step that <c9>(s,t)</c9> may take to <c10>(s',t')</c10>, the predicate <c11>seval s' t' Q</c11> holds.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">(s,t)</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">Q</span>",
+    "c5": "<span class=\"inlinecode\">(s,v)</span>",
+    "c6": "<span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c8": "<span class=\"inlinecode\">(s,t)</span>",
+    "c9": "<span class=\"inlinecode\">(s,t)</span>",
+    "c10": "<span class=\"inlinecode\">(s',t')</span>",
+    "c11": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s'</span> <span class=\"inlinecode\">t'</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "comment",
+   "src": "(* (exists s' t', step s t s' t') *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "The judgment <c1>seval s t Q</c1> satisfies the 3 targeted soundness properties.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "<c1>false_step</c1> is a handy tactic to get rid of goals with assumptions of the form <c2>step s v s' t'</c2> or <c3>step s (op v) s' t'</c3> for a binary operator <c4>op</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false_step</span>",
+    "c2": "<span class=\"inlinecode\">step</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">s'</span> <span class=\"inlinecode\">t'</span>",
+    "c3": "<span class=\"inlinecode\">step</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">(op</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">s'</span> <span class=\"inlinecode\">t'</span>",
+    "c4": "<span class=\"inlinecode\">op</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "The proof that <c1>eval s t Q</c1> entails <c2>seval s t Q</c2> begins with a bunch of auxiliary lemmas.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">seval</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "comment",
+   "src": "(* alternative: inverts HE; inverts R; try false_step; applys* seval_val. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "Final soundness theorem with respect to the small-step semantics.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "h2",
+   "src": "Structural Properties of the <c1>eval</c1> Predicate",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "Covariance property",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "Frame property",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "h2",
+   "src": "Structural Rules",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "Consequence and frame rule.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "Extraction Rules",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "A corollary of <c1>triple_hpure</c1> useful for the course",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_hpure</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Heap-naming rule",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "Combined and ramified rules.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "h2",
+   "src": "Rules for Terms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "h2",
+   "src": "Rules for Heap-Manipulating Primitive Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h2",
+   "src": "Rules for Other Primitive Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "comment",
+   "src": "(* DEPRECATED? *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "comment",
+   "src": "(* purepostin heap_empty P Q -&gt;*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "h3",
+   "src": "Structural Rule for <c1>wp</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "Definition of <c1>wp</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "Equivalence between <c1>wp</c1> and <c2>triple</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>",
+    "c2": "<span class=\"inlinecode\">triple</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "Consequence rule for <c1>wp</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "Frame rule for <c1>wp</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Corollaries, including ramified frame rule.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "h3",
+   "src": "Weakest-Precondition Style Reasoning Rules for Terms.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "h1",
+   "src": "WP Generator",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "This section defines a \"weakest-precondition style characteristic formula generator\". This technology adapts the technique of \"characteristic formulae\" (originally developed in CFML 1.0) to produce weakest preconditions. (The formulae, their manipulation, and their correctness proofs are simpler in wp-style.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "The goal of the section is to define a function <c1>wpgen t</c1>, recursively over the structure of <c2>t</c2>, such that <c3>wpgen t Q</c3> entails <c4>wp t Q</c4>. Unlike <c5>wp t Q</c5>, which is defined semantically, <c6>wpgen t Q</c6> is defined following the syntax of <c7>t</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c5": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "Technically, we define <c1>wpgen E t</c1>, where <c2>E</c2> is a list of bindings, to compute a formula that entails <c3>wp (isubst E t)</c3>, where <c4>isubst E t</c4> denotes the iterated substitution of bindings from <c5>E</c5> inside <c6>t</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t)</span>",
+    "c4": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">E</span>",
+    "c6": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "h2",
+   "src": "Definition of Context as List of Bindings",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "In order to define a structurally recursive and relatively efficient characteristic formula generator, we need to introduce contexts, that essentially serve to apply substitutions lazily.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "p",
+   "src": "A context is an association list from variables to values.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "<c1>lookup x E</c1> returns <c2>Some v</c2> if <c3>x</c3> is bound to a value <c4>v</c4>, and <c5>None</c5> otherwise.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">None</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "<c1>rem x E</c1> denotes the removal of bindings on <c2>x</c2> from <c3>E</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "<c1>ctx_disjoint E1 E2</c1> asserts that the two contexts have disjoint domains.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ctx_disjoint</span> <span class=\"inlinecode\">E<sub>1</sub></span> <span class=\"inlinecode\">E<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "<c1>ctx_equiv E1 E2</c1> asserts that the two contexts bind same keys to same values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ctx_equiv</span> <span class=\"inlinecode\">E<sub>1</sub></span> <span class=\"inlinecode\">E<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "Basic properties of context operations follow.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "h2",
+   "src": "Multi-Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "h3",
+   "src": "Definition of Multi-Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "The specification of the characteristic formula generator is expressed using the multi-substitution function, which substitutes a list of bindings inside a term.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "h3",
+   "src": "Properties of Multi-Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "The goal of this entire section is only to establish <c1>isubst_nil</c1> and <c2>isubst_rem</c2>, which assert: <br/> <c3>isubst nil t = t and isubst ((x,v)::E) t = subst x v (isubst (rem x E) t)</c3>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst_nil</span>",
+    "c2": "<span class=\"inlinecode\">isubst_rem</span>",
+    "c3": "<span class=\"inlinecode\">        isubst nil t = t<br />\n    and<br />\n        isubst ((x,v)::E) t = subst x v (isubst (rem x E) t)\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "p",
+   "src": "<c1>isubst_nil</c1> explains that the empty substitution is the identity.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst_nil</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "<c1>subst_eq_isubst_one</c1> relates <c2>subst</c2> and <c3>isubst</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst_eq_isubst_one</span>",
+    "c2": "<span class=\"inlinecode\">subst</span>",
+    "c3": "<span class=\"inlinecode\">isubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "The next lemma shows that equivalent contexts produce equal results for <c1>isubst</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "<c1>isubst_app</c1> asserts that <c2>isubst</c2> distribute over concatenation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst_app</span>",
+    "c2": "<span class=\"inlinecode\">isubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "<c1>isubst_cons</c1> is a corollary",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst_cons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "p",
+   "src": "The next lemma asserts that the concatenation order is irrelevant in a substitution if the contexts have disjoint domains.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "We are ready to derive the second targeted property of <c1>isubst</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "A variant useful for <c1>trm_fix</c1> is proved next.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_fix</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "h2",
+   "src": "Definition of <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "The definition of <c1>wpgen E t</c1> comes next. It depends on a predicate called <c2>mkstruct</c2> for handling structural rules, and on one auxiliary definition for each term rule.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "h3",
+   "src": "Definition of <c1>mkstruct</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "p",
+   "src": "Let <c1>formula</c1> denote the type of <c2>wp t</c2> and <c3>wpgen t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">formula</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "<c1>mkstruct F</c1> transforms a formula <c2>F</c2> into one that satisfies structural rules of Separation Logic. This predicate transformer enables integrating support for the frame rule (and other structural rules), in characteristic formulae.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F</span>",
+    "c2": "<span class=\"inlinecode\">F</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "h3",
+   "src": "Definition of Auxiliary Definition for <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "we state auxiliary definitions for <c1>wpgen</c1>, one per term construct. For simplicity, we here assume the term <c2>t</c2> to be in A-normal form. If it is not, the formula generated will be incomplete, that is, useless to prove triples about the term <c3>t</c3>. Note that the actual generator in CFML2 does support terms that are not in A-normal form.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "h3",
+   "src": "Recursive Definition of <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "<c1>wpgen E t</c1> is structurally recursive on <c2>t</c2>. Note that this function does not recurse through values. Note also that the context <c3>E</c3> gets extended when traversing bindings, in the let-binding and the function cases.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "h3",
+   "src": "Soundness of <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "<c1>formula_sound t F</c1> asserts that, for any <c2>Q</c2>, the Separation Logic judgment <c3>triple (F Q) t Q</c3> is valid. In other words, it states that <c4>F</c4> is a stronger formula than <c5>wp t</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">formula_sound</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">F</span>",
+    "c2": "<span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(F</span> <span class=\"inlinecode\">Q)</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">F</span>",
+    "c5": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "The soundness theorem that we are ultimately interested in asserts that <c1>formula_sound (isubst E t) (wpgen E t)</c1> holds for any <c2>E</c2> and <c3>t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">formula_sound</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t)</span> <span class=\"inlinecode\">(wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t)</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "One soundness lemma for <c1>mkstruct</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "One soundness lemma for each term construct.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "The main inductive proof for the soundness theorem.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "The final theorem for closed terms.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "h1",
+   "src": "Practical Proofs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "p",
+   "src": "This last section shows the techniques involved in setting up the lemmas and tactics required to carry out verification in practice, through concise proof scripts.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "h2",
+   "src": "Lemmas for Tactics to Manipulate <c1>wpgen</c1> Formulae",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "h2",
+   "src": "Tactics to Manipulate <c1>wpgen</c1> Formulae",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "The tactic are presented in chapter <c1>WPgen</c1>.",
+   "table": {
+    "c1": "<a href=\"WPgen.html\"><span class=\"inlineref\">WPgen</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "Database of hints for <c1>xapp</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "<c1>xstruct</c1> removes the leading <c2>mkstruct</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstruct</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "<c1>xstruct_if_needed</c1> removes the leading <c2>mkstruct</c2> if there is one.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstruct_if_needed</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "<c1>xapp_try_clear_unit_result</c1> implements some post-processing for cleaning up unused variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_try_clear_unit_result</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "<c1>xapp_simpl</c1> performs the final step of the tactic <c2>xapp</c2>. It leverages <c3>xsimpl_no_cancel_wand tt</c3> which is a restricted version of <c4>xsimpl</c4> that does not attempt to cancel out magic wands.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_simpl</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">xsimpl_no_cancel_wand</span> <span class=\"inlinecode\">tt</span>",
+    "c4": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "comment",
+   "src": "(* handles specification coming from xfun *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "<c1>xapp_nosubst E</c1> implements the heart of <c2>xapp E</c2>. If the argument <c3>E</c3> was always a triple, it would suffice to run <c4>applys xapp_lemma E; xapp_simpl</c4>. Yet, <c5>E</c5> might be an specification involving quantifiers. These quantifiers need to be first instantiated. This instantiation is achieved by means of the tactic <c6>forwards_nounfold_then</c6> offered by the TLC library.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst</span> <span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">applys</span> <span class=\"inlinecode\">xapp_lemma</span> <span class=\"inlinecode\">E;</span> <span class=\"inlinecode\">xapp_simpl</span>",
+    "c5": "<span class=\"inlinecode\">E</span>",
+    "c6": "<span class=\"inlinecode\">forwards_nounfold_then</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "<c1>xapp_apply_spec</c1> implements the heart of <c2>xapp</c2>, when called without argument. If finds out the specification triple, either in the hint data base named <c3>triple</c3>, or in the context by looking for an induction hypothesis. Disclaimer: as explained in chapter <c4>WPgen</c4>, the simple implementation of <c5>xapp_apply_spec</c5> which we use here does not apply when the specification includes premises that cannot be solved by <c6>eauto</c6>; it such cases, the tactic <c7>xapp E</c7> must be called, providing the specification <c8>E</c8> explicitly. This limitation is overcome using more involved <c9>Hint Extern</c9> tricks in CFML 2.0.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_apply_spec</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">triple</span>",
+    "c4": "<a href=\"WPgen.html\"><span class=\"inlineref\">WPgen</span></a>",
+    "c5": "<span class=\"inlinecode\">xapp_apply_spec</span>",
+    "c6": "<span class=\"inlinecode\">eauto</span>",
+    "c7": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">E</span>",
+    "c8": "<span class=\"inlinecode\">E</span>",
+    "c9": "<span class=\"inlinecode\">Hint</span> <span class=\"inlinecode\">Extern</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "<c1>xapp_nosubst_for_records</c1> is place holder for implementing <c2>xapp</c2> on records. It is implemented further on.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst_for_records</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "<c1>xapp</c1> first calls <c2>xtriple</c2> if the goal is <c3>triple t H Q</c3> instead of <c4>H ==&gt; wp t Q</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">xtriple</span>",
+    "c3": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "<c1>xapp_try_subst</c1> checks if the goal is of the form:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_try_subst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "either <c1>∀ (r:val), (r = ...) → ...</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">(r:val),</span> <span class=\"inlinecode\">(r</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">...)</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">...</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "p",
+   "src": "or <c1>∀ (r:val), ∀ x, (r = ...) → ...</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">(r:val),</span> <span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">x,</span> <span class=\"inlinecode\">(r</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">...)</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">...</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "in which case it substitutes <c1>r</c1> away.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">r</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "<c1>xapp</c1> is essentially equivalent to <c2>xapp_view; [ xapp_apply_spec | xapp_simpl ]</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\"></span> <span class=\"inlinecode\">xapp_view;</span> <span class=\"inlinecode\">[</span> <span class=\"inlinecode\">xapp_apply_spec</span> <span class=\"inlinecode\">|</span> <span class=\"inlinecode\">xapp_simpl</span> <span class=\"inlinecode\">]</span> <span class=\"inlinecode\"></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "p",
+   "src": "<c1>xfun</c1> handles local functions, only for functions of one argument.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "p",
+   "src": "<c1>xvars</c1> may be called for unfolding \"program variables as definitions\", which take the form <c2>Vars.x</c2>, and revealing the underlying string.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xvars</span>",
+    "c2": "<span class=\"inlinecode\">Vars.x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "p",
+   "src": "<c1>xwp_simpl</c1> is a specialized version of <c2>simpl</c2> to be used for getting the function <c3>wp</c3> to compute properly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp_simpl</span>",
+    "c2": "<span class=\"inlinecode\">simpl</span>",
+    "c3": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "<c1>xwp</c1> evaluates <c2>wpgen</c2> for the term appearing in the goal. This implementation of <c3>xwp</c3> is for functions of arity one only, refined further on for arbitrary arities.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">xwp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "h2",
+   "src": "Additional Tooling for <c1>xapp</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "<c1>xapp*</c1> is a convenient notation for <c2>xapp; auto_star</c2>. <c3>xapp* E</c3> is a convenient notation for <c4>xapp E; auto_star</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp*</span>",
+    "c2": "<span class=\"inlinecode\">xapp;</span> <span class=\"inlinecode\">auto_star</span>",
+    "c3": "<span class=\"inlinecode\">xapp*</span> <span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">E;</span> <span class=\"inlinecode\">auto_star</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "p",
+   "src": "<c1>xapp_debug</c1> is a tactic to help debugging a call to <c2>xapp</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_debug</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "h2",
+   "src": "Notations for Triples and <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "p",
+   "src": "Notation for printing proof obligations arising from <c1>wpgen</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "p",
+   "src": "Custom grammar for the display of characteristic formulae.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "comment",
+   "src": "(* NOTE: For compilation with Rocq 8.12, replace \"name\" with \"ident\",\n\n               here and in the next 3 occurrences in the rest of the section. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "h2",
+   "src": "Notation for Concrete Terms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "p",
+   "src": "The custom grammar for <c1>trm</c1> is defined in <c2>LibSepVar</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm</span>",
+    "c2": "<span class=\"inlinecode\">LibSepVar</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "p",
+   "src": "Terms",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "comment",
+   "src": "(* at level 0 ? *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "comment",
+   "src": "(* Let-functions *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "comment",
+   "src": "(* On-the-fly functions, as values *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "comment",
+   "src": "(* On-the-fly functions, as terms *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "Notation for Primitive Operations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "comment",
+   "src": "(* TESTING\n\nModule TestingNotation.\n\nLocal Open Scope val_scope.\n\nLocal Open Scope trm_scope.\n\n\n\nDefinition test_app1 t1 t2 : trm :=\n\n  &lt;{ t1 t2 }&gt;.\n\n\n\nDefinition test_app2 t1 t2 t3 : trm :=\n\n  &lt;{ t1 t2 t3 }&gt;.\n\n\n\nDefinition test_fun1 x1 t : val :=\n\n  &lt;{ fun x1 =&gt; t }&gt;.\n\n\n\nDefinition test_fun2 x1 x2 t : val :=\n\n  &lt;{ fun x1 x2 =&gt; t }&gt;.\n\n\n\nDefinition test_fun3 x1 x2 x3 t : val :=\n\n  &lt;{ fun x1 x2 x3 =&gt; t }&gt;.\n\n\n\nDefinition test_fix1 f x1 t : val :=\n\n  &lt;{ fun f x1 =&gt; t }&gt;.\n\n\n\nDefinition test_fix2 f x1 x2 t : val :=\n\n  &lt;{ fun f x1 x2 =&gt; t }&gt;.\n\n\n\nDefinition test_fix3 f x1 x2 x3 t : val :=\n\n  &lt;{ fun f x1 x2 x3 =&gt; t }&gt;.\n\n\n\nDefinition test_trmfun_1 f x1 : trm :=\n\n  &lt;{ fun_ f x1 =&gt; x1 }&gt;.\n\n\n\nDefinition test_trmfun_2 f x1 x2 : trm :=\n\n  &lt;{ fun_ f x1 x2 =&gt; x1 }&gt;.\n\n\n\nDefinition test_trmfun_3 f x1 x2 x3 : trm :=\n\n  &lt;{ fun_ f x1 x2 x3 =&gt; x1 }&gt;.\n\n\n\nDefinition test_trmfix1 f x1 t : trm :=\n\n  &lt;{ fix_ f x1 =&gt; t }&gt;.\n\n\n\nDefinition test_trmfix2 f x1 x2 t : trm :=\n\n  &lt;{ fix_ f x1 x2 =&gt; t }&gt;.\n\n\n\nDefinition test_trmfix3 f x1 x2 x3 t : trm :=\n\n  &lt;{ fix_ f x1 x2 x3 =&gt; t }&gt;.\n\n\n\nDefinition test_letfun_1 f x1 t : trm :=\n\n  &lt;{ let f x1 = x1 in t }&gt;.\n\n\n\nDefinition test_letfun_2 f x1 x2 t : trm :=\n\n  &lt;{ let f x1 x2 = x1 in t }&gt;.\n\n\n\nDefinition test_letfun_3 f x1 x2 x3 t : trm :=\n\n  &lt;{ let f x1 x2 x3 = x1 in t }&gt;.\n\n\n\nDefinition test_letfix_1 f x1 t : trm :=\n\n  &lt;{ let rec f x1 = x1 in t }&gt;.\n\n\n\nDefinition test_letfix_2 f x1 x2 t : trm :=\n\n  &lt;{ let rec f x1 x2 = x1 in t }&gt;.\n\n\n\nDefinition test_letfix_3 f x1 x2 x3 t : trm :=\n\n  &lt;{ let rec f x1 x2 x3 = x1 in t }&gt;.\n\n\n\nPrint test_app1.\n\nPrint test_app2.\n\nPrint test_trmfix3.\n\nPrint test_fun3.\n\n\n\nEnd TestingNotation.\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "h2",
+   "src": "Scopes, Coercions and Notations for Concrete Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "h1",
+   "src": "Additional Separation Logic Operators",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "h2",
+   "src": "Disjunction: Definition and Properties of <c1>hor</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hor</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "h2",
+   "src": "Conjunction: Definition and Properties of <c1>hand</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hand</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "h1",
+   "src": "Generalization to N-ary Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "h2",
+   "src": "Smart Constructors for N-ary Functions and Applications",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "p",
+   "src": "<c1>trm_apps f ts</c1> builds the application of the function <c2>f</c2> to the list of terms <c3>ts</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_apps</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">ts</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">ts</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "p",
+   "src": "<c1>trm_funs xs t</c1> builds a term describing a function that expects arguments with names <c2>xs</c2>, and that has <c3>t</c3> for body.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">xs</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "p",
+   "src": "<c1>val_funs xs t</c1> is similar to <c2>trm_funs xs t</c2> but produces a value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">trm_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "p",
+   "src": "<c1>trm_fixs f xs t</c1> builds a term describing a recursive function named <c2>f</c2> that expects arguments with names <c3>xs</c3>, and that has <c4>t</c4> for body.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_fixs</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">xs</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "p",
+   "src": "<c1>val_fixs xs t</c1> is similar to <c2>trm_fixs xs t</c2> but produces a value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_fixs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">trm_fixs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "<c1>var_funs xs n</c1> asserts that <c2>xs</c2> is a nonempty list made of <c3>n</c3> distinct variable names.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">var_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">xs</span>",
+    "c3": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "<c1>trms_vals vs</c1> converts a list of values <c2>vs</c2> into a list of terms made of the corresponding values, each converted using <c3>trm_val</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trms_vals</span> <span class=\"inlinecode\">vs</span>",
+    "c2": "<span class=\"inlinecode\">vs</span>",
+    "c3": "<span class=\"inlinecode\">trm_val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "h2",
+   "src": "Evaluation Rules for N-ary Constructs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "<c1>subst_trm_funs</c1> distributes <c2>subst</c2> over <c3>trm_funs</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst_trm_funs</span>",
+    "c2": "<span class=\"inlinecode\">subst</span>",
+    "c3": "<span class=\"inlinecode\">trm_funs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "p",
+   "src": "Evaluation rule for reducing <c1>trm_funs</c1> into <c2>val_funs</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_funs</span>",
+    "c2": "<span class=\"inlinecode\">val_funs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "p",
+   "src": "Auxiliary lemma: evaluation rule for reducing the first argument of a <c1>val_funs</c1> applied to an argument.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_funs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "p",
+   "src": "Auxiliary lemma: evaluation rule for reducing a <c1>val_funs</c1> applied to its last argument.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_funs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 231,
+   "kind": "p",
+   "src": "Evaluation rule for the application of a <c1>val_funs</c1> with <c2>n</c2> variables to a list of <c3>n</c3> values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_funs</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 232,
+   "kind": "p",
+   "src": "Evaluation rule for application of a recursive n-ary function of the form <c1>val_fix f (trm_funs xs t1)</c1> to a list of values of the appropriate length.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">(trm_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "h2",
+   "src": "Tooling for N-ary Functions and Applications",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "p",
+   "src": "<c1>var_funs_exec xs n</c1> is a computable version of <c2>var_funs xs n</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">var_funs_exec</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">var_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "<c1>trms_to_vals</c1> is the reciprocal of <c2>trms_vals</c2>, in the sense that <c3>trms_to_vals ts = Some vs</c3> ensurse that <c4>ts = trms_vals vs</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trms_to_vals</span>",
+    "c2": "<span class=\"inlinecode\">trms_vals</span>",
+    "c3": "<span class=\"inlinecode\">trms_to_vals</span> <span class=\"inlinecode\">ts</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">vs</span>",
+    "c4": "<span class=\"inlinecode\">ts</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">trms_vals</span> <span class=\"inlinecode\">vs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "p",
+   "src": "<c1>trm_apps_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>trm_apps f ts</c3>, assuming it is possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_apps_of_trm</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">trm_apps</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">ts</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "p",
+   "src": "<c1>prove_eq_trm_apps</c1> applies to a goal of the form <c2>t = trm_apps ?f ?vs</c2>, and solve it by instantiating <c3>f</c3> and <c4>vs</c4>, assuming it is possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">prove_eq_trm_apps</span>",
+    "c2": "<span class=\"inlinecode\">t</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">trm_apps</span> <span class=\"inlinecode\">?f</span> <span class=\"inlinecode\">?vs</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">vs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "p",
+   "src": "<c1>trm_funs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>trm_funs xs t1</c3>, assuming it is possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_funs_of_trm</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">trm_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 239,
+   "kind": "p",
+   "src": "<c1>val_funs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>val_funs xs t1</c3>, assuming it is possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_funs_of_trm</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">val_funs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 240,
+   "kind": "p",
+   "src": "<c1>prove_eq_val_funs</c1> applies to a goal of the form <c2>v = val_funs ?xs ?t1</c2> and solves it is possible by instantiating <c3>xs</c3> and <c4>t1</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">prove_eq_val_funs</span>",
+    "c2": "<span class=\"inlinecode\">v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">val_funs</span> <span class=\"inlinecode\">?xs</span> <span class=\"inlinecode\">?t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">xs</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 241,
+   "kind": "p",
+   "src": "<c1>val_fixs_of_trm t</c1> is a tactic that takes a term <c2>t</c2> and returns a corresponding term in the form <c3>val_fixs xs t1</c3>, if possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_fixs_of_trm</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">val_fixs</span> <span class=\"inlinecode\">xs</span> <span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 242,
+   "kind": "p",
+   "src": "<c1>prove_eq_val_fix_trm_funs</c1> applies to a goal of the form <c2>v = val_fix ?f (trm_funs ?xs ?t1)</c2> and solves it is possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">prove_eq_val_fix_trm_funs</span>",
+    "c2": "<span class=\"inlinecode\">v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">val_fix</span> <span class=\"inlinecode\">?f</span> <span class=\"inlinecode\">(trm_funs</span> <span class=\"inlinecode\">?xs</span> <span class=\"inlinecode\">?t<sub>1</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 243,
+   "kind": "h2",
+   "src": "Implementation of the Tactic <c1>xwp</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 244,
+   "kind": "h2",
+   "src": "Specification of Array Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 245,
+   "kind": "p",
+   "src": "See chapter <c1>Array</c1>.",
+   "table": {
+    "c1": "<a href=\"Array.html\"><span class=\"inlineref\">Array</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 246,
+   "kind": "h2",
+   "src": "Specification of Record Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 247,
+   "kind": "p",
+   "src": "The chapter <c1>Struct</c1> shows how to these specifications may be realized.",
+   "table": {
+    "c1": "<a href=\"Struct.html\"><span class=\"inlineref\">Struct</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 248,
+   "kind": "h3",
+   "src": "Representation of Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 249,
+   "kind": "p",
+   "src": "A field name is implemented as a natural number",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 250,
+   "kind": "p",
+   "src": "A record field is described as the pair of a field and a value stored in that field.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 251,
+   "kind": "p",
+   "src": "A record consists of a list of fields.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 252,
+   "kind": "p",
+   "src": "Record fields syntax, e.g., <c1>`{ head := x; tail := q }</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 253,
+   "kind": "p",
+   "src": "<c1>hrecord kvs p</c1>, written <c2>p ~~~&gt; kvs</c2>, describes a record at location <c3>p</c3>, with fields described by the list <c4>kvs</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">kvs</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 254,
+   "kind": "p",
+   "src": "The heap predicate <c1>hrecord kvs p</c1> captures in particular the invariant that the location <c2>p</c2> is not null.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 255,
+   "kind": "h3",
+   "src": "Read Operation on Record Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 256,
+   "kind": "p",
+   "src": "<c1>val_get_field k p</c1>, written <c2>p'.k</c2>, reads field <c3>k</c3> from the record at location <c4>p</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p'.k</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 257,
+   "kind": "p",
+   "src": "Generator of specifications of <c1>val_get_field</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 258,
+   "kind": "p",
+   "src": "Specification of <c1>val_get_field</c1> in terms of <c2>hrecord</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 259,
+   "kind": "h3",
+   "src": "Write Operation on Record Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 260,
+   "kind": "p",
+   "src": "<c1>val_set_field k p v</c1>, written <c2>Set p'.k ':= v</c2>, update the contents of the field <c3>k</c3> from the record at location <c4>p</c4>, with the value <c5>v</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">p'.k</span> <span class=\"inlinecode\">':=</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 261,
+   "kind": "p",
+   "src": "Generator of specifications for <c1>val_set_field</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 262,
+   "kind": "p",
+   "src": "Specification of <c1>val_set_field</c1> in terms of <c2>hrecord</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 263,
+   "kind": "h3",
+   "src": "Allocation of Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 264,
+   "kind": "p",
+   "src": "<c1>val_alloc_hrecord ks</c1> allocates a record with fields <c2>ks</c2>, storing uninitialized contents.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc_hrecord</span> <span class=\"inlinecode\">ks</span>",
+    "c2": "<span class=\"inlinecode\">ks</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 265,
+   "kind": "p",
+   "src": "An arity-generic version of the definition of allocation combined with initialization is beyond the scope of this course. We only include constructors for arity 2 and 3.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 266,
+   "kind": "p",
+   "src": "<c1>val_new_record_2 k1 k2 v1 v2</c1>, written <c2>`{ k1 := v1 ; k2 := v2 }</c2>, allocates a record with two fields and initialize the fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_new_record_2</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 267,
+   "kind": "p",
+   "src": "<c1>val_new_record_3 k1 k2 k3 v1 v2 v3</c1>, written <c2>`{ k1 := v1 ; k2 := v2 ; k3 := v3 }</c2>, allocates a record with three fields and initialize the fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_new_record_3</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">k<sub>3</sub></span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">v<sub>3</sub></span>",
+    "c2": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">k<sub>3</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>3</sub></span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 268,
+   "kind": "h3",
+   "src": "Deallocation of Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 269,
+   "kind": "p",
+   "src": "<c1>val_dealloc_hrecord p</c1>, written <c2>delete p</c2>, deallocates the record at location <c3>p</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_dealloc_hrecord</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">delete</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 270,
+   "kind": "h3",
+   "src": "Extending <c1>xapp</c1> to Support Record Access Operations",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 271,
+   "kind": "p",
+   "src": "The tactic <c1>xapp</c1> is refined to automatically invoke the lemmas <c2>triple_get_field_hrecord</c2> and <c3>triple_set_field_hrecord</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">triple_get_field_hrecord</span>",
+    "c3": "<span class=\"inlinecode\">triple_set_field_hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 272,
+   "kind": "h3",
+   "src": "Extending <c1>xsimpl</c1> to Simplify Record Equalities",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 273,
+   "kind": "p",
+   "src": "<c1>fequals_fields</c1> simplifies equalities between values of types <c2>hrecord_fields</c2>, i.e. list of pairs of field names and values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fequals_fields</span>",
+    "c2": "<span class=\"inlinecode\">hrecord_fields</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 274,
+   "kind": "p",
+   "src": "At this point, the tactic <c1>xsimpl</c1> is refined to take into account simplifications of predicates of the form <c2>p ~~~&gt; kvs</c2>. The idea is to find a matching predicate of the form <c3>p ~~~&gt; kvs'</c3> on the right-hand side of the entailment, then to simplify the list equality <c4>kvs = kvs'</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xsimpl</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">kvs</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">kvs'</span>",
+    "c4": "<span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">kvs'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 275,
+   "kind": "h1",
+   "src": "Demo Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 276,
+   "kind": "h3",
+   "src": "Definition and Verification of <c1>incr</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 277,
+   "kind": "p",
+   "src": "Here is an implementation of the increment function, written in A-normal form.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 278,
+   "kind": "p",
+   "src": "The notation <c1>'p</c1> stands for <c2>(\"x\":var)</c2>. It is defined in <c3>LibSepVar.v</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">'p</span>",
+    "c2": "<span class=\"inlinecode\">(\"x\":var)</span>",
+    "c3": "<span class=\"inlinecode\">LibSepVar.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 279,
+   "kind": "p",
+   "src": "Here is the Separation Logic triple specifying increment. And the proof follows. Note that the script contains explicit references to the specification lemmas of the functions being called (e.g. <c1>triple_get</c1> for the <c2>get</c2> operation). The actual CFML2 setup is able to automatically infer those names.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_get</span>",
+    "c2": "<span class=\"inlinecode\">get</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 280,
+   "kind": "p",
+   "src": "We register this specification so that it may be automatically invoked in further examples.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 281,
+   "kind": "p",
+   "src": "Alternative definition using variable names without quotes, obtained by importing the module <c1>Vars</c1> from <c2>LibSepVar.v</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Vars</span>",
+    "c2": "<span class=\"inlinecode\">LibSepVar.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 282,
+   "kind": "h3",
+   "src": "The Decrement Function",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 283,
+   "kind": "h3",
+   "src": "Definition and Verification of <c1>mysucc</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mysucc</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 284,
+   "kind": "p",
+   "src": "Another example, involving a call to <c1>incr</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 285,
+   "kind": "h3",
+   "src": "Definition and Verification of <c1>myrec</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">myrec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 286,
+   "kind": "p",
+   "src": "Another example, involving a function involving 3 arguments, as well as record operations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 287,
+   "kind": "h3",
+   "src": "Definition and Verification of <c1>myfun</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">myfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 288,
+   "kind": "p",
+   "src": "Another example involving a local function definition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 289,
+   "kind": "h3",
+   "src": "Demo of a Function with Multiple Arguments.",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

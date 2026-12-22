@@ -1,0 +1,313 @@
+<chunk chapter="lf/Logic" n="3" of="7">
+<seg id="90" kind="h2">Truth</seg>
+<seg id="91" kind="p">Besides <c1>False</c1>, Rocq's standard library also defines <c2>True</c2>, a proposition that is trivially true. To prove it, we use the constant <c3>I : True</c3>, which is also defined in the standard library:</seg>
+<code-context>
+Lemma True_is_true : True.
+
+Proof. apply I. Qed.
+</code-context>
+<seg id="92" kind="p">Unlike <c1>False</c1>, which is used extensively, <c2>True</c2> is used relatively rarely: it is trivial (and therefore uninteresting) to prove as a goal, and it provides no useful information when it appears as a hypothesis.</seg>
+<seg id="93" kind="p">However, <c1>True</c1> can be quite useful when defining complex <c2>Prop</c2>s using conditionals or as a parameter to higher-order <c3>Prop</c3>s. We'll come back to this later.</seg>
+<seg id="94" kind="p">For now, let's take a look at how we can use <c1>True</c1> and <c2>False</c2> to achieve an effect similar to that of the <c3>discriminate</c3> tactic, without literally using <c4>discriminate</c4>.</seg>
+<seg id="95" kind="p">Pattern-matching lets us do different things for different constructors. If the result of applying two different constructors were hypothetically equal, then we could use <c1>match</c1> to convert an unprovable statement (like <c2>False</c2>) to one that is provable (like <c3>True</c3>).</seg>
+<code-context>
+Definition disc_fn (n: nat) : Prop :=
+
+  match n with
+
+  | O ⇒ True
+
+  | S _ ⇒ False
+
+  end.
+
+Theorem disc_example : ∀ n, ¬ (O = S n).
+
+Proof.
+
+  intros n contra.
+
+  assert (H : disc_fn O). { simpl. apply I. }
+
+  rewrite contra in H. simpl in H. apply H.
+
+Qed.
+</code-context>
+<seg id="96" kind="p">To generalize this to other constructors, we simply have to provide an appropriate variant of <c1>disc_fn</c1>. To generalize it to other conclusions, we can use <c2>exfalso</c2> to replace them with <c3>False</c3>.</seg>
+<seg id="97" kind="p">The built-in <c1>discriminate</c1> tactic takes care of all this for us.</seg>
+<seg id="99" kind="p">Use the same technique as above to show that <c1>nil ≠ x :: xs</c1>. Do not use the <c2>discriminate</c2> tactic.</seg>
+<code-context>
+Theorem nil_is_not_cons : ∀ X (x : X) (xs : list X), ¬ (nil = x :: xs).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="100" kind="h2">Logical Equivalence</seg>
+<code-context>
+Print "&lt;-&gt;".
+</code-context>
+<seg id="101" kind="p">The handy "if and only if" connective, which asserts that two propositions have the same truth value, is simply the conjunction of two implications. <br/> <c1>Print "&lt;-&gt;".</c1></seg>
+<code-context>
+(* ===&gt;
+
+     Notation "A &lt;-&gt; B" := (iff A B)
+
+
+
+     iff = fun A B : Prop =&gt; (A -&gt; B) /\ (B -&gt; A)
+
+         : Prop -&gt; Prop -&gt; Prop
+
+
+
+     Arguments iff (A B)*)
+
+Theorem iff_sym : ∀ P Q : Prop,
+
+  (P ↔ Q) → (Q ↔ P).
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros P Q [HAB HBA].
+
+  split.
+
+  - (* -&gt; *) apply HBA.
+
+  - (* &lt;- *) apply HAB. Qed.
+
+Lemma not_true_iff_false : ∀ b,
+
+  b ≠ true ↔ b = false.
+
+Proof.
+
+  intros b. split.
+
+  - (* -&gt; *) apply not_true_is_false.
+
+  - (* &lt;- *)
+
+    intros H. rewrite H. intros H'. discriminate H'.
+
+Qed.
+</code-context>
+<seg id="102" kind="comment">(* ===&gt;
+
+     Notation "A &lt;-&gt; B" := (iff A B)
+
+
+
+     iff = fun A B : Prop =&gt; (A -&gt; B) /\ (B -&gt; A)
+
+         : Prop -&gt; Prop -&gt; Prop
+
+
+
+     Arguments iff (A B)*)</seg>
+<seg id="103" kind="p">We can also use <c1>apply</c1> with an <c2>↔</c2> in either direction, without explicitly thinking about the fact that it is really an <c3>and</c3> underneath.</seg>
+<code-context>
+Lemma apply_iff_example1:
+
+  ∀ P Q R : Prop, (P ↔ Q) → (Q → R) → (P → R).
+
+Proof.
+
+  intros P Q R Hiff H HP. apply H. apply Hiff (* P -&gt; Q *). apply HP.
+
+Qed.
+
+Lemma apply_iff_example2:
+
+  ∀ P Q R : Prop, (P ↔ Q) → (P → R) → (Q → R).
+
+Proof.
+
+  intros P Q R Hiff H HQ. apply H. apply Hiff (* Q -&gt; P *). apply HQ.
+
+Qed.
+</code-context>
+<seg id="105" kind="p">Using the above proof that <c1>↔</c1> is symmetric (<c2>iff_sym</c2>) as a guide, prove that it is also reflexive and transitive.</seg>
+<code-context>
+Theorem iff_refl : ∀ P : Prop,
+
+  P ↔ P.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem iff_trans : ∀ P Q R : Prop,
+
+  (P ↔ Q) → (Q ↔ R) → (P ↔ R).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem or_distributes_over_and : ∀ P Q R : Prop,
+
+  P ∨ (Q ∧ R) ↔ (P ∨ Q) ∧ (P ∨ R).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="107" kind="h2">Setoids and Logical Equivalence</seg>
+<seg id="108" kind="p">Some of Rocq's tactics treat <c1>iff</c1> statements specially, avoiding some low-level proof-state manipulation. In particular, <c2>rewrite</c2> and <c3>reflexivity</c3> can be used with <c4>iff</c4> statements, not just equalities. To enable this behavior, we have to import the Rocq library that supports it:</seg>
+<code-context>
+From Stdlib Require Import Setoids.Setoid.
+</code-context>
+<seg id="109" kind="p">A "setoid" is a set equipped with an equivalence relation -- that is, a relation that is reflexive, symmetric, and transitive. When two elements of a set are equivalent according to the relation, <c1>rewrite</c1> can be used to replace one by the other.</seg>
+<seg id="110" kind="p">We've seen this already with the equality relation <c1>=</c1> in Rocq: when <c2>x = y</c2>, we can use <c3>rewrite</c3> to replace <c4>x</c4> with <c5>y</c5> or vice-versa.</seg>
+<seg id="111" kind="p">Similarly, the logical equivalence relation <c1>↔</c1> is reflexive, symmetric, and transitive, so we can use it to replace one part of a proposition with another: if <c2>P ↔ Q</c2>, then we can use <c3>rewrite</c3> to replace <c4>P</c4> with <c5>Q</c5>, or vice-versa.</seg>
+<seg id="112" kind="p">Here is a simple example demonstrating how these tactics work with <c1>iff</c1>.</seg>
+<seg id="113" kind="p">First, let's prove a couple of basic iff equivalences. (For these proofs we are not using setoids yet.)</seg>
+<code-context>
+Lemma mul_eq_0 : ∀ n m, n × m = 0 ↔ n = 0 ∨ m = 0.
+
+
+
+Proof.
+
+  split.
+
+  - apply mult_is_O.
+
+  - apply factor_is_O.
+
+Qed.
+
+
+
+
+
+Theorem or_assoc :
+
+  ∀ P Q R : Prop, P ∨ (Q ∨ R) ↔ (P ∨ Q) ∨ R.
+
+
+
+Proof.
+
+  intros P Q R. split.
+
+  - intros [H | [H | H]].
+
+    + left. left. apply H.
+
+    + left. right. apply H.
+
+    + right. apply H.
+
+  - intros [[H | H] | H].
+
+    + left. apply H.
+
+    + right. left. apply H.
+
+    + right. right. apply H.
+
+Qed.
+</code-context>
+<seg id="114" kind="p">We can now use these facts with <c1>rewrite</c1> and <c2>reflexivity</c2> to prove a ternary version of the <c3>mult_eq_0</c3> fact above <i>without</i> splitting the top-level iff:</seg>
+<code-context>
+Lemma mul_eq_0_ternary :
+
+  ∀ n m p, n × m × p = 0 ↔ n = 0 ∨ m = 0 ∨ p = 0.
+
+Proof.
+
+  intros n m p.
+
+  rewrite mul_eq_0. rewrite mul_eq_0. rewrite or_assoc.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="115" kind="h2">Existential Quantification</seg>
+<seg id="116" kind="p">Another fundamental logical connective is <i>existential quantification</i>. To say that there is some <c1>x</c1> of type <c2>T</c2> such that some property <c3>P</c3> holds of <c4>x</c4>, we write <c5>∃ x : T, P</c5>. As with <c6>∀</c6>, the type annotation <c7>: T</c7> can be omitted if Rocq is able to infer from the context what the type of <c8>x</c8> should be.</seg>
+<seg id="117" kind="p">To prove a statement of the form <c1>∃ x, P</c1>, we must show that <c2>P</c2> holds for some specific choice for <c3>x</c3>, known as the <i>witness</i> of the existential. This is done in two steps: First, we explicitly tell Rocq which witness <c4>t</c4> we have in mind by invoking the tactic <c5>∃ t</c5>. Then we prove that <c6>P</c6> holds after all occurrences of <c7>x</c7> are replaced by <c8>t</c8>.</seg>
+<code-context>
+Definition Even x := ∃ n : nat, x = double n.
+
+Check Even : nat → Prop.
+
+Lemma four_is_Even : Even 4.
+
+Proof.
+
+  unfold Even. ∃ 2. reflexivity.
+
+Qed.
+</code-context>
+<seg id="118" kind="p">Conversely, if we have an existential hypothesis <c1>∃ x, P</c1> in the context, we can destruct it to obtain a witness <c2>x</c2> and a hypothesis stating that <c3>P</c3> holds of <c4>x</c4>.</seg>
+<code-context>
+Theorem exists_example_2 : ∀ n,
+
+  (∃ m, n = 4 + m) →
+
+  (∃ o, n = 2 + o).
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros n [m Hm]. (* note the implicit destruct here *)
+
+  ∃ (2 + m).
+
+  apply Hm. Qed.
+</code-context>
+<seg id="119" kind="comment">(* note the implicit destruct here *)</seg>
+<seg id="121" kind="p">Prove that "<c1>P</c1> holds for all <c2>x</c2>" implies "there is no <c3>x</c3> for which <c4>P</c4> does not hold." (Hint: <c5>destruct H as [x E]</c5> works on existential assumptions!)</seg>
+<code-context>
+Theorem dist_not_exists : ∀ (X:Type) (P : X → Prop),
+
+  (∀ x, P x) → ¬ (∃ x, ¬ P x).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="123" kind="p">Prove that existential quantification distributes over disjunction.</seg>
+<code-context>
+Theorem dist_exists_or : ∀ (X:Type) (P Q : X → Prop),
+
+  (∃ x, P x ∨ Q x) ↔ (∃ x, P x) ∨ (∃ x, Q x).
+
+Proof.
+
+   (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem leb_plus_exists : ∀ n m, n &lt;=? m = true → ∃ x, m = n+x.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Theorem plus_exists_leb : ∀ n m, (∃ x, m = n+x) → n &lt;=? m = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

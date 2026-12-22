@@ -1,0 +1,919 @@
+{
+ "volume": "plf",
+ "chapter": "PE",
+ "title_name": "PE",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Partial Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "comment",
+   "src": "(* Chapter written and maintained by Chung-chieh Shan *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "The <c1>Equiv</c1> chapter introduced constant folding as an example of a program transformation and proved that it preserves the meaning of programs. Constant folding operates on manifest constants such as <c2>ANum</c2> expressions. For example, it simplifies the command <c3>Y := 3 + 1</c3> to the command <c4>Y := 4</c4>. However, it does not propagate known constants along data flow. For example, it does not simplify the sequence <br/> <c5>X := 3; Y := X + 1</c5> to <br/> <c6>X := 3; Y := 4</c6> because it forgets that <c7>X</c7> is <c8>3</c8> by the time it gets to <c9>Y</c9>.",
+   "table": {
+    "c1": "<a href=\"Equiv.html\"><span class=\"inlineref\">Equiv</span></a>",
+    "c2": "<span class=\"inlinecode\">ANum</span>",
+    "c3": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">3</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">1</span>",
+    "c4": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">4</span>",
+    "c5": "<span class=\"inlinecode\">      X := 3; Y := X + 1\n</span>",
+    "c6": "<span class=\"inlinecode\">      X := 3; Y := 4\n</span>",
+    "c7": "<span class=\"inlinecode\">X</span>",
+    "c8": "<span class=\"inlinecode\">3</span>",
+    "c9": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "We might naturally want to enhance constant folding so that it propagates known constants and uses them to simplify programs. Doing so constitutes a rudimentary form of <i>partial evaluation</i>. As we will see, partial evaluation is so called because it is like running a program, except only part of the program can be evaluated because only part of the input to the program is known. For example, we can only simplify the program <br/> <c1>X := 3; Y := (X + 1) - Y</c1> to <br/> <c2>X := 3; Y := 4 - Y</c2> without knowing the initial value of <c3>Y</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      X := 3; Y := (X + 1) - Y\n</span>",
+    "c2": "<span class=\"inlinecode\">      X := 3; Y := 4 - Y\n</span>",
+    "c3": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "h1",
+   "src": "Generalizing Constant Folding",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "The starting point of partial evaluation is to represent our partial knowledge about the state. For example, between the two assignments above, the partial evaluator may know only that <c1>X</c1> is <c2>3</c2> and nothing about any other variable.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">3</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h2",
+   "src": "Partial States",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "Conceptually speaking, we can think of such partial states as the type <c1>string → option nat</c1> (as opposed to the type <c2>string → nat</c2> of concrete, full states). However, in addition to looking up and updating the values of individual variables in a partial state, we may also want to compare two partial states to see if and where they differ, to handle conditional control flow. It is not possible to compare two arbitrary functions in this way, so we represent partial states in a more concrete format: as a list of <c3>string × nat</c3> pairs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">string</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">option</span> <span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">string</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">nat</span>",
+    "c3": "<span class=\"inlinecode\">string</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "The idea is that a variable (of type <c1>string</c1>) appears in the list if and only if we know its current <c2>nat</c2> value. The <c3>pe_lookup</c3> function thus interprets this concrete representation. (If the same variable appears multiple times in the list, the first occurrence wins, but we will define our partial evaluator to never construct such a <c4>pe_state</c4>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">string</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>",
+    "c3": "<span class=\"inlinecode\">pe_lookup</span>",
+    "c4": "<span class=\"inlinecode\">pe_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "For example, <c1>empty_pe_state</c1> represents complete ignorance about every variable -- the function that maps every identifier to <c2>None</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty_pe_state</span>",
+    "c2": "<span class=\"inlinecode\">None</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "More generally, if the <c1>list</c1> representing a <c2>pe_state</c2> does not contain some identifier, then that <c3>pe_state</c3> must map that identifier to <c4>None</c4>. Before we prove this fact, we first define a useful tactic for reasoning with <c5>string</c5> equality. The tactic <br/> <c6>compare V V'</c6> means to reason by cases over <c7>String.eqb V V'</c7>. In the case where <c8>V = V'</c8>, the tactic substitutes <c9>V</c9> for <c10>V'</c10> throughout.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">list</span>",
+    "c2": "<span class=\"inlinecode\">pe_state</span>",
+    "c3": "<span class=\"inlinecode\">pe_state</span>",
+    "c4": "<span class=\"inlinecode\">None</span>",
+    "c5": "<span class=\"inlinecode\">string</span>",
+    "c6": "<span class=\"inlinecode\">      compare V V'\n</span>",
+    "c7": "<span class=\"inlinecode\">String.eqb</span> <span class=\"inlinecode\">V</span> <span class=\"inlinecode\">V'</span>",
+    "c8": "<span class=\"inlinecode\">V</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">V'</span>",
+    "c9": "<span class=\"inlinecode\">V</span>",
+    "c10": "<span class=\"inlinecode\">V'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "In what follows, we will make heavy use of the <c1>In</c1> property from the standard library, also defined in <c2>Logic.v</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">In</span>",
+    "c2": "<span class=\"inlinecode\">Logic.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "comment",
+   "src": "(* ===&gt; Fixpoint In {A:Type} (a: A) (l:list A) : Prop :=\n\n           match l with\n\n           |  =&gt; False\n\n           | b :: m =&gt; b = a \\/ In a m\n\n            end\n\n        : forall A : Type, A -&gt; list A -&gt; Prop *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "Besides the various lemmas about <c1>In</c1> that we've already come across, the following one (taken from the standard library) will also be useful:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">In</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "comment",
+   "src": "(* ===&gt; filter_In : forall (A : Type) (f : A -&gt; bool) (x : A) (l : list A),\n\n            In x (filter f l) &lt;-&gt; In x l /\\ f x = true  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "If a type <c1>A</c1> has an operator <c2>eqb</c2> for testing equality of its elements, we can compute a boolean <c3>inb eqb a l</c3> for testing whether <c4>In a l</c4> holds or not.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">A</span>",
+    "c2": "<span class=\"inlinecode\">eqb</span>",
+    "c3": "<span class=\"inlinecode\">inb</span> <span class=\"inlinecode\">eqb</span> <span class=\"inlinecode\">a</span> <span class=\"inlinecode\">l</span>",
+    "c4": "<span class=\"inlinecode\">In</span> <span class=\"inlinecode\">a</span> <span class=\"inlinecode\">l</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "It is easy to relate <c1>inb</c1> to <c2>In</c2> with the <c3>reflect</c3> property:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">inb</span>",
+    "c2": "<span class=\"inlinecode\">In</span>",
+    "c3": "<span class=\"inlinecode\">reflect</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "h2",
+   "src": "Arithmetic Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "Partial evaluation of <c1>aexp</c1> is straightforward -- it is basically the same as constant folding, <c2>fold_constants_aexp</c2>, except that sometimes the partial state tells us the current value of a variable and we can replace it by a constant expression.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aexp</span>",
+    "c2": "<span class=\"inlinecode\">fold_constants_aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "comment",
+   "src": "(* &lt;----- NEW *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "This partial evaluator folds constants but does not apply the associativity of addition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "Now, in what sense is <c1>pe_aexp</c1> correct? It is reasonable to define the correctness of <c2>pe_aexp</c2> as follows: whenever a full state <c3>st:state</c3> is <i>consistent</i> with a partial state <c4>pe_st:pe_state</c4> (in other words, every variable to which <c5>pe_st</c5> assigns a value is assigned the same value by <c6>st</c6>), evaluating <c7>a</c7> and evaluating <c8>pe_aexp pe_st a</c8> in <c9>st</c9> yields the same result. This statement is indeed true.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_aexp</span>",
+    "c2": "<span class=\"inlinecode\">pe_aexp</span>",
+    "c3": "<span class=\"inlinecode\">st:state</span>",
+    "c4": "<span class=\"inlinecode\">pe_st:pe_state</span>",
+    "c5": "<span class=\"inlinecode\">pe_st</span>",
+    "c6": "<span class=\"inlinecode\">st</span>",
+    "c7": "<span class=\"inlinecode\">a</span>",
+    "c8": "<span class=\"inlinecode\">pe_aexp</span> <span class=\"inlinecode\">pe_st</span> <span class=\"inlinecode\">a</span>",
+    "c9": "<span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "comment",
+   "src": "(* Compared to fold_constants_aexp_sound,\n\n     the only interesting case is AId *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "comment",
+   "src": "(* AId *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* Some *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* None *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "However, we will soon want our partial evaluator to remove assignments. For example, it will simplify <br/> <c1>X := 3; Y := X - Y; X := 4</c1> to just <br/> <c2>Y := 3 - Y; X := 4</c2> by delaying the assignment to <c3>X</c3> until the end. To accomplish this simplification, we need the result of partial evaluating <br/> <c4>pe_aexp [(X,3)] (X - Y)</c4> to be equal to <c5>3 - Y</c5> and <i>not</i> the original expression <c6>X - Y</c6>. After all, it would be incorrect, not just inefficient, to transform <br/> <c7>X := 3; Y := X - Y; X := 4</c7> to <br/> <c8>Y := X - Y; X := 4</c8> even though the output expressions <c9>3 - Y</c9> and <c10>X - Y</c10> both satisfy the correctness criterion that we just proved. Indeed, if we were to just define <c11>pe_aexp pe_st a = a</c11> then the theorem <c12>pe_aexp_correct_weak</c12> would already trivially hold.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    X := 3; Y := X - Y; X := 4\n</span>",
+    "c2": "<span class=\"inlinecode\">    Y := 3 - Y; X := 4\n</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">    pe_aexp [(X,3)] (X - Y)\n</span>",
+    "c5": "<span class=\"inlinecode\">3</span> <span class=\"inlinecode\">-</span> <span class=\"inlinecode\">Y</span>",
+    "c6": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">-</span> <span class=\"inlinecode\">Y</span>",
+    "c7": "<span class=\"inlinecode\">    X := 3; Y := X - Y; X := 4\n</span>",
+    "c8": "<span class=\"inlinecode\">    Y := X - Y; X := 4\n</span>",
+    "c9": "<span class=\"inlinecode\">3</span> <span class=\"inlinecode\">-</span> <span class=\"inlinecode\">Y</span>",
+    "c10": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">-</span> <span class=\"inlinecode\">Y</span>",
+    "c11": "<span class=\"inlinecode\">pe_aexp</span> <span class=\"inlinecode\">pe_st</span> <span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">a</span>",
+    "c12": "<span class=\"inlinecode\">pe_aexp_correct_weak</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Instead, we want to prove that the <c1>pe_aexp</c1> is correct in a stronger sense: evaluating the expression produced by partial evaluation (<c2>aeval st (pe_aexp pe_st a)</c2>) must not depend on those parts of the full state <c3>st</c3> that are already specified in the partial state <c4>pe_st</c4>. To be more precise, let us define a function <c5>pe_override</c5>, which updates <c6>st</c6> with the contents of <c7>pe_st</c7>. In other words, <c8>pe_override</c8> carries out the assignments listed in <c9>pe_st</c9> on top of <c10>st</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_aexp</span>",
+    "c2": "<span class=\"inlinecode\">aeval</span> <span class=\"inlinecode\">st</span> <span class=\"inlinecode\">(pe_aexp</span> <span class=\"inlinecode\">pe_st</span> <span class=\"inlinecode\">a)</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">pe_st</span>",
+    "c5": "<span class=\"inlinecode\">pe_override</span>",
+    "c6": "<span class=\"inlinecode\">st</span>",
+    "c7": "<span class=\"inlinecode\">pe_st</span>",
+    "c8": "<span class=\"inlinecode\">pe_override</span>",
+    "c9": "<span class=\"inlinecode\">pe_st</span>",
+    "c10": "<span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Although <c1>pe_update</c1> operates on a concrete <c2>list</c2> representing a <c3>pe_state</c3>, its behavior is defined entirely by the <c4>pe_lookup</c4> interpretation of the <c5>pe_state</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_update</span>",
+    "c2": "<span class=\"inlinecode\">list</span>",
+    "c3": "<span class=\"inlinecode\">pe_state</span>",
+    "c4": "<span class=\"inlinecode\">pe_lookup</span>",
+    "c5": "<span class=\"inlinecode\">pe_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* A handy consequence of eqb_neq *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "We can relate <c1>pe_consistent</c1> to <c2>pe_update</c2> in two ways. First, overriding a state with a partial state always gives a state that is consistent with the partial state. Second, if a state is already consistent with a partial state, then overriding the state with the partial state gives the same state.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_consistent</span>",
+    "c2": "<span class=\"inlinecode\">pe_update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "Now we can state and prove that <c1>pe_aexp</c1> is correct in the stronger sense that will help us define the rest of the partial evaluator.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "Intuitively, running a program using partial evaluation is a two-stage process. In the first, <i>static</i> stage, we partially evaluate the given program with respect to some partial state to get a <i>residual</i> program. In the second, <i>dynamic</i> stage, we evaluate the residual program with respect to the rest of the state. This dynamic state provides values for those variables that are unknown in the static (partial) state. Thus, the residual program should be equivalent to <i>prepending</i> the assignments listed in the partial state to the original program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "comment",
+   "src": "(* Compared to fold_constants_aexp_sound, the only\n\n     interesting case is AId. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "h2",
+   "src": "Boolean Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "The partial evaluation of boolean expressions is similar. (In fact, it is entirely analogous to the constant folding of boolean expressions, because our language has no boolean variables.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The correctness of <c1>pe_bexp</c1> is analogous to the correctness of <c2>pe_aexp</c2> above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_bexp</span>",
+    "c2": "<span class=\"inlinecode\">pe_aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h1",
+   "src": "Partial Evaluation of Commands, Without Loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "What about the partial evaluation of commands? The analogy between partial evaluation and full evaluation continues: Just as full evaluation of a command turns an initial state into a final state, partial evaluation of a command turns an initial partial state into a final partial state. The difference is that, because the state is partial, some parts of the command may not be executable at the static stage. Therefore, just as <c1>pe_aexp</c1> returns a residual <c2>aexp</c2> and <c3>pe_bexp</c3> returns a residual <c4>bexp</c4> above, partially evaluating a command yields a residual command.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_aexp</span>",
+    "c2": "<span class=\"inlinecode\">aexp</span>",
+    "c3": "<span class=\"inlinecode\">pe_bexp</span>",
+    "c4": "<span class=\"inlinecode\">bexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "Another way in which our partial evaluator is similar to a full evaluator is that it does not terminate on all commands. It is not hard to build a partial evaluator that terminates on all commands; what is hard is building a partial evaluator that terminates on all commands yet automatically performs desired optimizations such as unrolling loops. Often a partial evaluator can be coaxed into terminating more often and performing more optimizations by writing the source program differently so that the separation between static and dynamic information becomes more apparent. Such coaxing is the art of <i>binding-time improvement</i>. The binding time of a variable tells when its value is known -- either \"static\", or \"dynamic.\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Anyway, for now we will just live with the fact that our partial evaluator is not a total function from the source command and the initial partial state to the residual command and the final partial state. To model this non-termination, just as with the full evaluation of commands, we use an inductively defined relation. We write <br/> <c1>c1 / st ==&gt; c1' / st'</c1> to mean that partially evaluating the source command <c2>c1</c2> in the initial partial state <c3>st</c3> yields the residual command <c4>c1'</c4> and the final partial state <c5>st'</c5>. For example, we want something like <br/> <c6>[] / (X := 3 ; Y := Z × (X + X)) ==&gt; (Y := Z × 6) / [(X,3)]</c6> to hold. The assignment to <c7>X</c7> appears in the final partial state, not the residual command.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      c<sub>1</sub> / st ==&gt; c<sub>1</sub>' / st'\n</span>",
+    "c2": "<span class=\"inlinecode\">c<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">c<sub>1</sub>'</span>",
+    "c5": "<span class=\"inlinecode\">st'</span>",
+    "c6": "<span class=\"inlinecode\">      [] / (X := 3 ; Y := Z × (X + X)) ==&gt; (Y := Z × 6) / [(X,3)]\n</span>",
+    "c7": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "(Writing something like <c1>st =[ c1 ]=&gt; c1' / st'</c1> would be closer to the notation used in <c2>Imp</c2>; perhaps this should be changed!)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c<sub>1</sub></span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">c<sub>1</sub>'</span> <span class=\"inlinecode\">/</span> <span class=\"inlinecode\">st'</span>",
+    "c2": "<a href=\"Imp.html\"><span class=\"inlineref\">Imp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "h2",
+   "src": "Assignment",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "Let's start by considering how to partially evaluate an assignment. The two assignments in the source program above needs to be treated differently. The first assignment <c1>X := 3</c1>, is <i>static</i>: its right-hand-side is a constant (more generally, simplifies to a constant), so we should update our partial state at <c2>X</c2> to <c3>3</c3> and produce no residual code. (Actually, we produce a residual <c4>skip</c4>.) The second assignment <c5>Y := Z × (X + X)</c5> is <i>dynamic</i>: its right-hand-side does not simplify to a constant, so we should leave it in the residual code and remove <c6>Y</c6>, if present, from our partial state. To implement these two cases, we define the functions <c7>pe_add</c7> and <c8>pe_remove</c8>. Like <c9>pe_update</c9> above, these functions operate on a concrete <c10>list</c10> representing a <c11>pe_state</c11>, but the theorems <c12>pe_add_correct</c12> and <c13>pe_remove_correct</c13> specify their behavior by the <c14>pe_lookup</c14> interpretation of the <c15>pe_state</c15>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">3</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">3</span>",
+    "c4": "<span class=\"inlinecode\">skip</span>",
+    "c5": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">(X</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">X)</span>",
+    "c6": "<span class=\"inlinecode\">Y</span>",
+    "c7": "<span class=\"inlinecode\">pe_add</span>",
+    "c8": "<span class=\"inlinecode\">pe_remove</span>",
+    "c9": "<span class=\"inlinecode\">pe_update</span>",
+    "c10": "<span class=\"inlinecode\">list</span>",
+    "c11": "<span class=\"inlinecode\">pe_state</span>",
+    "c12": "<span class=\"inlinecode\">pe_add_correct</span>",
+    "c13": "<span class=\"inlinecode\">pe_remove_correct</span>",
+    "c14": "<span class=\"inlinecode\">pe_lookup</span>",
+    "c15": "<span class=\"inlinecode\">pe_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "comment",
+   "src": "(* equal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "comment",
+   "src": "(* not equal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "We will use the two theorems below to show that our partial evaluator correctly deals with dynamic assignments and static assignments, respectively.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "h2",
+   "src": "Conditional",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "Trickier than assignments to partially evaluate is the conditional, <c1>if b1 then c1 else c2 end</c1>. If <c2>b1</c2> simplifies to <c3>BTrue</c3> or <c4>BFalse</c4> then it's easy: we know which branch will be taken, so just take that branch. If <c5>b1</c5> does not simplify to a constant, then we need to take both branches, and the final partial state may differ between the two branches!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">b<sub>1</sub></span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">c<sub>1</sub></span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">c<sub>2</sub></span> <span class=\"inlinecode\">end</span>",
+    "c2": "<span class=\"inlinecode\">b<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">BTrue</span>",
+    "c4": "<span class=\"inlinecode\">BFalse</span>",
+    "c5": "<span class=\"inlinecode\">b<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "The following program illustrates the difficulty: <br/> <c1>X := 3; if Y ≤ 4 then Y := 4; if X ≤ Y then Y := 999 else skip end else skip end</c1> Suppose the initial partial state is empty. We don't know statically how <c2>Y</c2> compares to <c3>4</c3>, so we must partially evaluate both branches of the (outer) conditional. On the <c4>then</c4> branch, we know that <c5>Y</c5> is set to <c6>4</c6> and can even use that knowledge to simplify the code somewhat. On the <c7>else</c7> branch, we still don't know the exact value of <c8>Y</c8> at the end. What should the final partial state and residual program be?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      X := 3;<br />\n      if Y ≤ 4 then<br />\n          Y := 4;<br />\n          if X ≤ Y then Y := 999 else skip end<br />\n      else skip end\n</span>",
+    "c2": "<span class=\"inlinecode\">Y</span>",
+    "c3": "<span class=\"inlinecode\">4</span>",
+    "c4": "<span class=\"inlinecode\">then</span>",
+    "c5": "<span class=\"inlinecode\">Y</span>",
+    "c6": "<span class=\"inlinecode\">4</span>",
+    "c7": "<span class=\"inlinecode\">else</span>",
+    "c8": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "One way to handle such a dynamic conditional is to take the intersection of the final partial states of the two branches. In this example, we take the intersection of <c1>(Y,4),(X,3)</c1> and <c2>(X,3)</c2>, so the overall final partial state is <c3>(X,3)</c3>. To compensate for forgetting that <c4>Y</c4> is <c5>4</c5>, we need to add an assignment <c6>Y := 4</c6> to the end of the <c7>then</c7> branch. So, the residual program will be something like <br/> <c8>skip; if Y ≤ 4 then skip; skip; Y := 4 else skip end</c8> Programming this case in Rocq calls for several auxiliary functions: we need to compute the intersection of two <c9>pe_state</c9>s and turn their difference into sequences of assignments.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(Y,4),(X,3)</span>",
+    "c2": "<span class=\"inlinecode\">(X,3)</span>",
+    "c3": "<span class=\"inlinecode\">(X,3)</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>",
+    "c5": "<span class=\"inlinecode\">4</span>",
+    "c6": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">4</span>",
+    "c7": "<span class=\"inlinecode\">then</span>",
+    "c8": "<span class=\"inlinecode\">      skip;<br />\n      if Y ≤ 4 then<br />\n          skip;<br />\n          skip;<br />\n          Y := 4<br />\n      else skip end\n</span>",
+    "c9": "<span class=\"inlinecode\">pe_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "First, we show how to compute whether two <c1>pe_state</c1>s to disagree at a given variable. In the theorem <c2>pe_disagree_domain</c2>, we prove that two <c3>pe_state</c3>s can only disagree at variables that appear in at least one of them.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_state</span>",
+    "c2": "<span class=\"inlinecode\">pe_disagree_domain</span>",
+    "c3": "<span class=\"inlinecode\">pe_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "We define the <c1>pe_compare</c1> function to list the variables where two given <c2>pe_state</c2>s disagree. This list is exact, according to the theorem <c3>pe_compare_correct</c3>: a variable appears on the list if and only if the two given <c4>pe_state</c4>s disagree at that variable. Furthermore, we use the <c5>pe_unique</c5> function to eliminate duplicates from the list.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_compare</span>",
+    "c2": "<span class=\"inlinecode\">pe_state</span>",
+    "c3": "<span class=\"inlinecode\">pe_compare_correct</span>",
+    "c4": "<span class=\"inlinecode\">pe_state</span>",
+    "c5": "<span class=\"inlinecode\">pe_unique</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* Proof of assertion *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "The intersection of two partial states is the result of removing from one of them all the variables where the two disagree. We define the function <c1>pe_removes</c1>, in terms of <c2>pe_remove</c2> above, to perform such a removal of a whole list of variables at once.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_removes</span>",
+    "c2": "<span class=\"inlinecode\">pe_remove</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "The theorem <c1>pe_compare_removes</c1> testifies that the <c2>pe_lookup</c2> interpretation of the result of this intersection operation is the same no matter which of the two partial states we remove the variables from. Because <c3>pe_update</c3> only depends on the <c4>pe_lookup</c4> interpretation of partial states, <c5>pe_update</c5> also does not care which of the two partial states we remove the variables from; that theorem <c6>pe_compare_update</c6> is used in the correctness proof shortly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_compare_removes</span>",
+    "c2": "<span class=\"inlinecode\">pe_lookup</span>",
+    "c3": "<span class=\"inlinecode\">pe_update</span>",
+    "c4": "<span class=\"inlinecode\">pe_lookup</span>",
+    "c5": "<span class=\"inlinecode\">pe_update</span>",
+    "c6": "<span class=\"inlinecode\">pe_compare_update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Finally, we define an <c1>assign</c1> function to turn the difference between two partial states into a sequence of assignment commands. More precisely, <c2>assign pe_st ids</c2> generates an assignment command for each variable listed in <c3>ids</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assign</span>",
+    "c2": "<span class=\"inlinecode\">assign</span> <span class=\"inlinecode\">pe_st</span> <span class=\"inlinecode\">ids</span>",
+    "c3": "<span class=\"inlinecode\">ids</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "The command generated by <c1>assign</c1> always terminates, because it is just a sequence of assignments. The (total) function <c2>assigned</c2> below computes the effect of the command on the (dynamic state). The theorem <c3>assign_removes</c3> then confirms that the generated assignments perfectly compensate for removing the variables from the partial state.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assign</span>",
+    "c2": "<span class=\"inlinecode\">assigned</span>",
+    "c3": "<span class=\"inlinecode\">assign_removes</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "comment",
+   "src": "(* V::ids *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "h2",
+   "src": "The Partial Evaluation Relation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "At long last, we can define a partial evaluator for commands without loops, as an inductive relation! The inequality conditions in <c1>PE_AsgnDynamic</c1> and <c2>PE_If</c2> are just to keep the partial evaluator deterministic; they are not required for correctness.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">PE_AsgnDynamic</span>",
+    "c2": "<span class=\"inlinecode\">PE_If</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "h2",
+   "src": "Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Below are some examples of using the partial evaluator. To make the <c1>pe_com</c1> relation actually usable for automatic partial evaluation, we would need to define more automation tactics in Rocq. That is not hard to do, but it is not needed here.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "h2",
+   "src": "Correctness of Partial Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Finally let's prove that this partial evaluator is correct!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "comment",
+   "src": "(* E'IfTrue *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "The main theorem. Thanks to David Menendez for this formulation!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "h1",
+   "src": "Partial Evaluation of Loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "It may seem straightforward at first glance to extend the partial evaluation relation <c1>pe_com</c1> above to loops. Indeed, many loops are easy to deal with. Considered this repeated-squaring loop, for example: <br/> <c2>while 1 ≤ X do Y := Y × Y; X := X - 1 end</c2> If we know neither <c3>X</c3> nor <c4>Y</c4> statically, then the entire loop is dynamic and the residual command should be the same. If we know <c5>X</c5> but not <c6>Y</c6>, then the loop can be unrolled all the way and the residual command should be, for example, <br/> <c7>Y := Y × Y; Y := Y × Y; Y := Y × Y</c7> if <c8>X</c8> is initially <c9>3</c9> (and finally <c10>0</c10>). In general, a loop is easy to partially evaluate if the final partial state of the loop body is equal to the initial state, or if its guard condition is static.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pe_com</span>",
+    "c2": "<span class=\"inlinecode\">      while 1 ≤ X do<br />\n          Y := Y × Y;<br />\n          X := X - 1<br />\n      end\n</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>",
+    "c5": "<span class=\"inlinecode\">X</span>",
+    "c6": "<span class=\"inlinecode\">Y</span>",
+    "c7": "<span class=\"inlinecode\">      Y := Y × Y;<br />\n      Y := Y × Y;<br />\n      Y := Y × Y\n</span>",
+    "c8": "<span class=\"inlinecode\">X</span>",
+    "c9": "<span class=\"inlinecode\">3</span>",
+    "c10": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "But there are other loops for which it is hard to express the residual program we want in Imp. For example, take this program for checking whether <c1>Y</c1> is even or odd: <br/> <c2>X := 0; while 1 ≤ Y do Y := Y - 1 ; X := 1 - X end</c2> The value of <c3>X</c3> alternates between <c4>0</c4> and <c5>1</c5> during the loop. Ideally, we would like to unroll this loop, not all the way but <i>two-fold</i>, into something like <br/> <c6>while 1 ≤ Y do Y := Y - 1; if 1 ≤ Y then Y := Y - 1 else X := 1; EXIT end end; X := 0</c6> Unfortunately, there is no <c7>EXIT</c7> command in Imp. Without extending the range of control structures available in our language, the best we can do is to repeat loop-guard tests or add flag variables. Neither option is terribly attractive.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span>",
+    "c2": "<span class=\"inlinecode\">      X := 0;<br />\n      while 1 ≤ Y do<br />\n          Y := Y - 1 ;<br />\n          X := 1 - X<br />\n      end\n</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">0</span>",
+    "c5": "<span class=\"inlinecode\">1</span>",
+    "c6": "<span class=\"inlinecode\">      while 1 ≤ Y do<br />\n          Y := Y - 1;<br />\n          if 1 ≤ Y then<br />\n              Y := Y - 1<br />\n          else<br />\n              X := 1; EXIT<br />\n          end<br />\n      end;<br />\n      X := 0\n</span>",
+    "c7": "<span class=\"inlinecode\">EXIT</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "Still, as a digression, below is an attempt at performing partial evaluation on Imp commands. We add one more command argument <c1>c''</c1> to the <c2>pe_com</c2> relation, which keeps track of a loop to roll up.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c''</span>",
+    "c2": "<span class=\"inlinecode\">pe_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(* Because we have an infinite loop, we should actually\n\n         start to throw away the rest of the program:\n\n         (while b1 do c1 end) / pe_st\n\n         ==&gt; skip / pe_st / (while true do skip end) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h2",
+   "src": "Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "h2",
+   "src": "Correctness",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "Because this partial evaluator can unroll a loop n-fold where n is a (finite) integer greater than one, in order to show it correct we need to perform induction not structurally on dynamic evaluation but on the number of times dynamic evaluation enters a loop body.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "comment",
+   "src": "(* E'WhileFalse *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "comment",
+   "src": "(* E'WhileTrue *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "comment",
+   "src": "(* c2'' = skip *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "comment",
+   "src": "(* c2'' = while b1 do c1 end *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h1",
+   "src": "Partial Evaluation of Flowchart Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "Instead of partially evaluating <c1>while</c1> loops directly, the standard approach to partially evaluating imperative programs is to convert them into <i>flowcharts</i>. In other words, it turns out that adding labels and jumps to our language makes it much easier to partially evaluate. The result of partially evaluating a flowchart is a residual flowchart. If we are lucky, the jumps in the residual flowchart can be converted back to <c2>while</c2> loops, but that is not possible in general; we do not pursue it here.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>",
+    "c2": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "h2",
+   "src": "Basic blocks",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "A flowchart is made of <i>basic blocks</i>, which we represent with the inductive type <c1>block</c1>. A basic block is a sequence of assignments (the constructor <c2>Assign</c2>), concluding with a conditional jump (the constructor <c3>If</c3>) or an unconditional jump (the constructor <c4>Goto</c4>). The destinations of the jumps are specified by <i>labels</i>, which can be of any type. Therefore, we parameterize the <c5>block</c5> type by the type of labels.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">block</span>",
+    "c2": "<span class=\"inlinecode\">Assign</span>",
+    "c3": "<span class=\"inlinecode\">If</span>",
+    "c4": "<span class=\"inlinecode\">Goto</span>",
+    "c5": "<span class=\"inlinecode\">block</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "We use the \"even or odd\" program, expressed above in Imp, as our running example. Converting this program into a flowchart turns out to require 4 labels, so we define the following type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "The following <c1>block</c1> is the basic block found at the <c2>body</c2> label of the example program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">block</span>",
+    "c2": "<span class=\"inlinecode\">body</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "To evaluate a basic block, given an initial state, is to compute the final state and the label to jump to next. Because basic blocks do not <i>contain</i> loops or other control structures, evaluation of basic blocks is a total function -- we don't need to worry about non-termination.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "h2",
+   "src": "Flowchart programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "A flowchart program is simply a lookup function that maps labels to basic blocks. Actually, some labels are <i>halting states</i> and do not map to any basic block. So, more precisely, a flowchart <c1>program</c1> whose labels are of type <c2>L</c2> is a function from <c3>L</c3> to <c4>option (block L)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">program</span>",
+    "c2": "<span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">L</span>",
+    "c4": "<span class=\"inlinecode\">option</span> <span class=\"inlinecode\">(block</span> <span class=\"inlinecode\">L)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "comment",
+   "src": "(* halt *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "Unlike a basic block, a program may not terminate, so we model the evaluation of programs by an inductive relation <c1>peval</c1> rather than a recursive function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">peval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h2",
+   "src": "Partial Evaluation of Basic Blocks and Flowchart Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "Partial evaluation changes the label type in a systematic way: if the label type used to be <c1>L</c1>, it becomes <c2>pe_state × L</c2>. So the same label in the original program may be unfolded, or blown up, into multiple labels by being paired with different partial states. For example, the label <c3>loop</c3> in the <c4>parity</c4> program will become two labels: <c5>([(X,0)], loop)</c5> and <c6>([(X,1)], loop)</c6>. This change of label type is reflected in the types of <c7>pe_block</c7> and <c8>pe_program</c8> defined presently.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">pe_state</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">L</span>",
+    "c3": "<span class=\"inlinecode\">loop</span>",
+    "c4": "<span class=\"inlinecode\">parity</span>",
+    "c5": "<span class=\"inlinecode\">([(X,0)],</span> <span class=\"inlinecode\">loop)</span>",
+    "c6": "<span class=\"inlinecode\">([(X,1)],</span> <span class=\"inlinecode\">loop)</span>",
+    "c7": "<span class=\"inlinecode\">pe_block</span>",
+    "c8": "<span class=\"inlinecode\">pe_program</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "comment",
+   "src": "(* Goto *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "comment",
+   "src": "(* If *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "comment",
+   "src": "(* Assign *)",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

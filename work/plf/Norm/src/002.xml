@@ -1,0 +1,198 @@
+<chunk chapter="plf/Norm" n="2" of="6">
+<seg id="33" kind="h2">Determinism</seg>
+<seg id="34" kind="p">To prove determinism, we introduce a helpful tactic that identifies cases in which a value takes a step and solves them using <c1>value__normal</c1>.</seg>
+<code-context>
+Ltac solve_by_value_nf :=
+
+  match goal with | H : value ?v, H' : ?v --&gt; ?v' ⊢ _ ⇒
+
+  exfalso; apply value__normal in H; eauto
+
+  end.
+
+Lemma step_deterministic :
+
+   deterministic step.
+
+
+
+Proof with eauto.
+
+   unfold deterministic.
+
+   intros t t' t'' E1 E2.
+
+   generalize dependent t''.
+
+   induction E1; intros t'' E2; inv E2;
+
+   try solve_by_invert; try f_equal; try solve_by_value_nf; eauto.
+
+   - inv E1; solve_by_value_nf.
+
+   - inv H2; solve_by_value_nf.
+
+   - inv E1; solve_by_value_nf.
+
+   - inv H2; solve_by_value_nf.
+
+Qed.
+</code-context>
+<seg id="35" kind="h1">Normalization</seg>
+<seg id="36" kind="p">Now for the actual normalization proof.</seg>
+<seg id="37" kind="p">Our goal is to prove that every well-typed term reduces to a normal form. In the terminology of Chapter <c1>Smallstep</c1>, we want to show <c2>normalizing step</c2>. In fact, it turns out to be convenient to prove something slightly stronger, namely that every well-typed term reduces to a <i>value</i>. This follows from the weaker property via progress (why?) but otherwise we don't need progress, and we didn't bother re-proving it above.</seg>
+<seg id="38" kind="p">Here's the key definition:</seg>
+<code-context>
+Definition halts  (t:tm) : Prop :=  ∃ t', t --&gt;* t' ∧  value t'.
+</code-context>
+<seg id="40" kind="p">Complete the proof of the this simple but useful fact:</seg>
+<code-context>
+Lemma value_halts : ∀ {v}, value v → halts v.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="42" kind="p">Another useful and suggestive fact: the property of halting is preserved by taking a reduction step <i>or</i> "undoing" a reduction step. Complete the proof of this lemma.</seg>
+<seg id="43" kind="p">(The proof does not depend on the precise details of the step relation, but in one direction you will want to use <c1>value__normal</c1> and <c2>step_deterministic</c2>. The lemma might still be true for nondeterministic languages, but the proof would be harder!)</seg>
+<code-context>
+Lemma step_preserves_halting :
+
+  ∀ {t t'}, (t --&gt; t') → (halts t ↔ halts t').
+
+
+
+Proof.
+
+ intros t t' ST. unfold halts.
+
+ split.
+
+ (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="44" kind="h2">First Proof Attempt</seg>
+<seg id="45" kind="p">The normalization proof is quite complicated, and it requires several different kinds of auxiliary mechanisms. To understand the motivation for these, it is instructive to look at some failed proof attempts.</seg>
+<seg id="46" kind="p">First of all, let's try to prove normalization directly using just induction on the typing judgments. We wouldn't expect this to succeed, but it is useful to see just where it goes wrong.</seg>
+<code-context>
+Theorem normalization_try1: ∀ {t T},
+
+    empty |-- t \in T →
+
+    halts t.
+
+Proof.
+
+  intros t T HT.
+
+  (* We want to induct over the typing hypothesis.  Recall that Rocq's
+
+     induction tactic forces us to generalize to an arbitrary context
+
+     Gamma first and keep track separately of the fact that Gamma
+
+     is really always empty. *)
+
+  remember empty as Gamma.
+
+  induction HT; subst Gamma; intros.
+
+  - (* Var *)
+
+    (* This case is impossible because a bare variable is not typable
+
+       in an empty enivonment. *)
+
+    rewrite apply_empty in H. inv H.
+
+  - (* Abs *)
+
+    (* This case is immediate because an abstraction is already a value *)
+
+    apply value_halts.
+
+    econstructor.
+
+  - (* App *)
+
+    unfold halts.
+
+    (* This is the hard (actually impossible) case, but let's see how
+
+       far we can get.  The only way that an application can reduce to
+
+       a value is if we can somehow use the ST_AppAbs rule (otherwise
+
+       the reduction sequence will get stuck while still at a term that
+
+       is still an application, which is never a value). To make that
+
+       rule applicable, t1 must reduce to an abstraction term and
+
+… (생략: 코드 1625자)
+</code-context>
+<seg id="47" kind="comment">(* We want to induct over the typing hypothesis.  Recall that Rocq's
+
+     induction tactic forces us to generalize to an arbitrary context
+
+     Gamma first and keep track separately of the fact that Gamma
+
+     is really always empty. *)</seg>
+<seg id="48" kind="comment">(* Var *)</seg>
+<seg id="49" kind="comment">(* This case is impossible because a bare variable is not typable
+
+       in an empty enivonment. *)</seg>
+<seg id="50" kind="comment">(* Abs *)</seg>
+<seg id="51" kind="comment">(* This case is immediate because an abstraction is already a value *)</seg>
+<seg id="52" kind="comment">(* App *)</seg>
+<seg id="53" kind="comment">(* This is the hard (actually impossible) case, but let's see how
+
+       far we can get.  The only way that an application can reduce to
+
+       a value is if we can somehow use the ST_AppAbs rule (otherwise
+
+       the reduction sequence will get stuck while still at a term that
+
+       is still an application, which is never a value). To make that
+
+       rule applicable, t1 must reduce to an abstraction term and
+
+       t2 must reduce to a value. The inductive hypotheses get us
+
+       almost there... *)</seg>
+<seg id="54" kind="comment">(* We still need to show that v1 is an abstraction term, which
+
+       we can do by repeated use of preservation and some reasoning
+
+       about canonical forms. *)</seg>
+<seg id="55" kind="comment">(* Now we can show that reduction will indeed reach a use
+
+       of ST_AppAbs, by repeated use of ST_App1 and ST_App2. *)</seg>
+<seg id="56" kind="comment">(* using ST_App1 *)</seg>
+<seg id="57" kind="comment">(* using ST_App2 *)</seg>
+<seg id="58" kind="comment">(* using ST_AppAbs *)</seg>
+<seg id="59" kind="comment">(* But this is as far as we can go. The induction hypotheses don't
+
+       tell us anything about &lt;{ [x := v2] t &gt;}, because it is not a
+
+       syntactic subterm of the original term. So we have no way to
+
+       show that it ultimately reduces to a value, and we cannot do
+
+       anything more with this case.  (For what it's worth, the remaining
+
+       cases actually go through successfully.) *)</seg>
+<seg id="60" kind="h2">The <c1>N</c1> relation</seg>
+<seg id="61" kind="p">The key issue in the normalization proof (as in many proofs by induction) is finding a strong enough induction hypothesis. To this end, we begin by defining, for each type <c1>T</c1>, a set <c2>N_T</c2> of closed terms of type <c3>T</c3>, where N stands for "normalizing." We will specify these sets using a relation <c4>N</c4> and write <c5>N T t</c5> when <c6>t</c6> is in <c7>N_T</c7>. (The sets <c8>N_T</c8> are sometimes called <i>saturated sets</i> or <i>reducibility candidates</i>.)</seg>
+<seg id="62" kind="p">Here is the definition of <c1>N</c1> for the base language:</seg>
+<seg id="63" kind="p"><c1>N bool t</c1> iff <c2>t</c2> is a closed term of type <c3>bool</c3> and <c4>t</c4> halts in a value</seg>
+<seg id="64" kind="p"><c1>N (T1 → T2) t</c1> iff <c2>t</c2> is a closed term of type <c3>T1 → T2</c3> and <c4>t</c4> halts in a value <i>and</i>, for any term <c5>s</c5> such that <c6>N T1 s</c6>, we have <c7>N T2 (t s)</c7>.</seg>
+<seg id="65" kind="p">This definition gives us the strengthened induction hypothesis that we need. Our primary goal is to show that all <i>programs</i> ---i.e., all closed terms of base type---halt. But closed terms of base type can contain subterms of functional type, so we need to know something about these as well. Moreover, it is not enough to know that these subterms halt, because the application of a normalized function to a normalized argument involves a substitution, which may enable more reduction steps. So we need a stronger condition for terms of functional type: not only should they halt themselves, but, when applied to halting arguments, they should yield halting results.</seg>
+<seg id="66" kind="p">We also have to define the predicate for any other types in the language---in our case, products. (Even though the cases of the proof attempt above that deal with products are not problematic, once we choose to introduce <c1>N</c1> to handle functions properly, we have to consider its interaction with <i>all</i> other types -- think about products of functions, for example.) This part of the <c2>N</c2> definition, and the subsequent proof cases that involve it, are left as an exercise for you.</seg>
+<seg id="67" kind="p">The form of <c1>N</c1> is characteristic of the <i>logical relations</i> proof technique. If we want to prove some property <c2>P</c2> of all closed terms of type <c3>A</c3>, we proceed by proving, by induction on types, that all terms of type <c4>A</c4> <i>possess</i> property <c5>P</c5>, all terms of type <c6>A→A</c6> <i>preserve</i> property <c7>P</c7>, all terms of type <c8>(A→A)-&gt;(A→A)</c8> <i>preserve the property of preserving</i> property <c9>P</c9>, and so on. We do this by defining a family of predicates, indexed by types. For the base type <c10>A</c10>, the predicate just enforces property <c11>P</c11>. For functional types, it says that the function should map values satisfying the property at the input type to values satisfying the property at the output type.</seg>
+<seg id="68" kind="p">A warning about terminology: "logical relations" refers to relations that are "logical" in a very special sense; "type-indexed inductive relations" might be a better name. In general, one can study logical relations between two or more terms, but here we are only considering single terms, so we should more properly say <i>logical predicates</i>. (Confusingly, since these predicates are indexed by types, they have the form of a relation between types and terms---but this is not a "logical" relation!) In addition to using the logical predicates technique to prove normalization, we will also apply it to give an alternative proof of type safety at the end of this chapter. See <c1>[Ahmed 2015]</c1> and <c2>[Mitchell 1996]</c2> for more details and applications of logical relations.</seg>
+<seg id="69" kind="p">When we come to formalize the definition of <c1>N</c1> in Rocq, we hit a problem. The most obvious formulation would be as a parameterized Inductive proposition like this: <br/> <c2>Inductive N : ty → tm → Prop := | N_bool : ∀ b t, empty |-- t \in &lt;{ Bool }&gt; → halts t → N &lt;{ Bool }&gt; t | N_arrow : ∀ T1 T2 t, empty |-- t \in &lt;{ T1 → T2 }&gt; → halts t → (∀ s, N T1 s → N T2 &lt;{t s}&gt;) → N &lt;{ T1 → T2 }&gt; t.</c2> Unfortunately, Rocq rejects this definition because it violates the <i>strict positivity requirement</i> for inductive definitions, which says that the type being defined must not occur to the left of an arrow in the type of a constructor argument. Here, it is the third argument to <c3>N_arrow</c3>, namely <c4>(∀ s, N T1 s → N T2 &lt;{t s}&gt;)</c4>, and specifically the <c5>N T1 s</c5> part, that violates this rule. (The outermost arrows separating the constructor arguments don't count when applying this rule; if they did, we could never have genuinely inductive properties at all!) The reason for the rule is that types defined with non-positive recursion can be used to build non-terminating functions, which as we know would be a disaster for Rocq's logical soundness. Even though the relation we want in this case might be perfectly innocent, Rocq still rejects it because it fails the positivity test.</seg>
+<seg id="70" kind="p">Fortunately, it turns out that we <i>can</i> define <c1>N</c1> using a <c2>Fixpoint</c2>, as shown below.</seg>
+<seg id="72" kind="p">Fix the product case for this definition.</seg>
+</chunk>

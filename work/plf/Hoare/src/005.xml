@@ -1,0 +1,434 @@
+<chunk chapter="plf/Hoare" n="5" of="7">
+<seg id="159" kind="h2">Conditionals</seg>
+<seg id="160" kind="p">What sort of rule do we want for reasoning about conditional commands?</seg>
+<seg id="161" kind="p">Certainly, if the same assertion <c1>Q</c1> holds after executing either of the branches, then it holds after the whole conditional. So we might be tempted to write:</seg>
+<seg id="162" kind="p">However, this is rather weak. For example, using this rule, we cannot show <br/> <c1>{{ True }} if X = 0 then Y := 2 else Y := X + 1 end {{ X ≤ Y }}</c1> since the rule doesn't tell us enough about the state in which the assignments take place in the "then" and "else" branches.</seg>
+<seg id="163" kind="p">Fortunately, we can say something more precise. In the "then" branch, we know that the boolean expression <c1>b</c1> evaluates to <c2>true</c2>, and in the "else" branch, we know it evaluates to <c3>false</c3>. Making this information available in the premises of the rule gives us more information to work with when reasoning about the behavior of <c4>c1</c4> and <c5>c2</c5> (i.e., the reasons why they establish the postcondition <c6>Q</c6>).</seg>
+<seg id="164" kind="p">To interpret this rule formally, we need to do a little work. Strictly speaking, the assertion we've written, <c1>P ∧ b</c1>, is the conjunction of an assertion and a boolean expression -- i.e., it doesn't typecheck. To fix this, we need a way of formally "lifting" any bexp <c2>b</c2> to an assertion. We'll write <c3>bassertion b</c3> for the assertion "the boolean expression <c4>b</c4> evaluates to <c5>true</c5> (in the given state)."</seg>
+<code-context>
+Definition bassertion b : Assertion :=
+
+  fun st ⇒ (beval st b = true).
+
+Coercion bassertion : bexp &gt;-&gt; Assertion.
+
+Arguments bassertion /.
+</code-context>
+<seg id="165" kind="p">A useful fact about <c1>bassertion</c1>:</seg>
+<code-context>
+Lemma bexp_eval_false : ∀ b st,
+
+  beval st b = false → ¬ ((bassertion b) st).
+
+
+
+Proof. congruence. Qed.
+
+
+
+
+
+Hint Resolve bexp_eval_false : core.
+</code-context>
+<seg id="166" kind="p">We mentioned the <c1>congruence</c1> tactic in passing in <c2>Auto</c2> when building the <c3>find_rwd</c3> tactic. Like <c4>find_rwd</c4>, <c5>congruence</c5> is able to automatically find that both <c6>beval st b = false</c6> and <c7>beval st b = true</c7> are being assumed, notice the contradiction, and <c8>discriminate</c8> to complete the proof.</seg>
+<seg id="167" kind="p">Now we can formalize the Hoare proof rule for conditionals and prove it correct.</seg>
+<code-context>
+Theorem hoare_if : ∀ P Q (b:bexp) c1 c2,
+
+  {{ P ∧ b }} c1 {{Q}} →
+
+  {{ P ∧ ¬ b}} c2 {{Q}} →
+
+  {{P}} if b then c1 else c2 end {{Q}}.
+</code-context>
+<seg id="168" kind="p">That is (unwrapping the notations): <br/> <c1>Theorem hoare_if : ∀ P Q b c1 c2, {{fun st ⇒ P st ∧ bassertion b st}} c1 {{Q}} → {{fun st ⇒ P st ∧ ¬ (bassertion b st)}} c2 {{Q}} → {{P}} if b then c1 else c2 end {{Q}}.</c1></seg>
+<code-context>
+Proof.
+
+  intros P Q b c1 c2 HTrue HFalse st st' HE HP.
+
+  inversion HE; subst; eauto.
+
+Qed.
+</code-context>
+<seg id="169" kind="h3">Example</seg>
+<seg id="170" kind="p">Here is a formal proof that the program we used to motivate the rule satisfies the specification we wanted.</seg>
+<code-context>
+Example if_example :
+
+  {{True}}
+
+    if (X = 0)
+
+      then Y := 2
+
+      else Y := X + 1
+
+    end
+
+  {{X ≤ Y}}.
+
+Proof.
+
+  apply hoare_if.
+
+  - (* Then *)
+
+    eapply hoare_consequence_pre.
+
+    + apply hoare_asgn.
+
+    + assertion_auto. (* no progress *)
+
+      unfold "-&gt;&gt;", assertion_sub, t_update, bassertion.
+
+      simpl. intros st [_ H]. apply eqb_eq in H.
+
+      rewrite H. lia.
+
+  - (* Else *)
+
+    eapply hoare_consequence_pre.
+
+    + apply hoare_asgn.
+
+    + assertion_auto.
+
+Qed.
+</code-context>
+<seg id="171" kind="comment">(* Then *)</seg>
+<seg id="172" kind="comment">(* Else *)</seg>
+<seg id="173" kind="p">As we did earlier, it would be nice to eliminate all the low-level proof script that isn't about the Hoare rules. Unfortunately, the <c1>assertion_auto</c1> tactic we wrote wasn't quite up to the job. Looking at the proof of <c2>if_example</c2>, we can see why. We had to unfold a definition (<c3>bassertion</c3>) and use a theorem (<c4>eqb_eq</c4>) that we didn't need in earlier proofs. So, let's add those into our tactic, and clean it up a little in the process.</seg>
+<code-context>
+Ltac assertion_auto' :=
+
+  unfold "-&gt;&gt;", assertion_sub, t_update, bassertion;
+
+  intros; simpl in *;
+
+  try rewrite → eqb_eq in *; (* for equalities *)
+
+  auto; try lia.
+</code-context>
+<seg id="174" kind="comment">(* for equalities *)</seg>
+<seg id="175" kind="p">Now the proof is quite streamlined.</seg>
+<code-context>
+Example if_example'' :
+
+  {{True}}
+
+    if X = 0
+
+      then Y := 2
+
+      else Y := X + 1
+
+    end
+
+  {{X ≤ Y}}.
+
+Proof.
+
+  apply hoare_if.
+
+  - eapply hoare_consequence_pre.
+
+    + apply hoare_asgn.
+
+    + assertion_auto'.
+
+  - eapply hoare_consequence_pre.
+
+    + apply hoare_asgn.
+
+    + assertion_auto'.
+
+Qed.
+</code-context>
+<seg id="176" kind="p">We can even shorten it a little bit more.</seg>
+<code-context>
+Example if_example''' :
+
+  {{True}}
+
+    if X = 0
+
+      then Y := 2
+
+      else Y := X + 1
+
+    end
+
+  {{X ≤ Y}}.
+
+Proof.
+
+  apply hoare_if; eapply hoare_consequence_pre;
+
+    try apply hoare_asgn; try assertion_auto'.
+
+Qed.
+</code-context>
+<seg id="177" kind="p">For later proofs, it will help to extend <c1>assertion_auto'</c1> to handle inequalities, too.</seg>
+<code-context>
+Ltac assertion_auto'' :=
+
+  unfold "-&gt;&gt;", assertion_sub, t_update, bassertion;
+
+  intros; simpl in *;
+
+  try rewrite → eqb_eq in *;
+
+  try rewrite → leb_le in *;  (* for inequalities *)
+
+  auto; try lia.
+</code-context>
+<seg id="178" kind="comment">(* for inequalities *)</seg>
+<seg id="180" kind="p">Prove the theorem below using <c1>hoare_if</c1>. Do not use <c2>unfold valid_hoare_triple</c2>. The <c3>assertion_auto''</c3> tactic we just defined may be useful.</seg>
+<code-context>
+Theorem if_minus_plus :
+
+  {{True}}
+
+    if (X ≤ Y)
+
+      then Z := Y - X
+
+      else Y := X + Z
+
+    end
+
+  {{Y = X + Z}}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="181" kind="h3">Exercise: One-sided conditionals</seg>
+<seg id="182" kind="p">In this exercise we consider extending Imp with "one-sided conditionals" of the form <c1>if1 b then c end</c1>. Here <c2>b</c2> is a boolean expression, and <c3>c</c3> is a command. If <c4>b</c4> evaluates to <c5>true</c5>, then command <c6>c</c6> is evaluated. If <c7>b</c7> evaluates to <c8>false</c8>, then <c9>if1 b then c end</c9> does nothing.</seg>
+<seg id="183" kind="p">We recommend that you complete this exercise before attempting the ones that follow, as it should help solidify your understanding of the material.</seg>
+<seg id="184" kind="p">The first step is to extend the syntax of commands and introduce the usual notations. (We've done this for you, in a separate module to prevent polluting the global name space.)</seg>
+<code-context>
+Module If1.
+
+Inductive com : Type :=
+
+  | CSkip : com
+
+  | CAsgn : string → aexp → com
+
+  | CSeq : com → com → com
+
+  | CIf : bexp → com → com → com
+
+  | CWhile : bexp → com → com
+
+  | CIf1 : bexp → com → com.
+
+Notation "'if1' x 'then' y 'end'" :=
+
+         (CIf1 x y)
+
+             (in custom com at level 0, x custom com at level 99).
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+</code-context>
+<seg id="186" kind="p">Add two new evaluation rules to relation <c1>ceval</c1>, below, for <c2>if1</c2>. Let the rules for <c3>if</c3> guide you.</seg>
+<code-context>
+Inductive ceval : com → state → state → Prop :=
+
+  | E_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st
+
+  | E_Asgn  : ∀ st a1 n x,
+
+      aeval st a1 = n →
+
+      st =[ x := a1 ]=&gt; (x !-&gt; n ; st)
+
+  | E_Seq : ∀ c1 c2 st st' st'',
+
+      st  =[ c1 ]=&gt; st'  →
+
+      st' =[ c2 ]=&gt; st'' →
+
+      st  =[ c1 ; c2 ]=&gt; st''
+
+  | E_IfTrue : ∀ st st' b c1 c2,
+
+      beval st b = true →
+
+      st =[ c1 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end ]=&gt; st'
+
+  | E_IfFalse : ∀ st st' b c1 c2,
+
+      beval st b = false →
+
+      st =[ c2 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end ]=&gt; st'
+
+  | E_WhileFalse : ∀ b st c,
+
+      beval st b = false →
+
+      st =[ while b do c end ]=&gt; st
+
+  | E_WhileTrue : ∀ st st' st'' b c,
+
+      beval st b = true →
+
+      st  =[ c ]=&gt; st' →
+
+      st' =[ while b do c end ]=&gt; st'' →
+
+      st  =[ while b do c end ]=&gt; st''
+
+(* FILL IN HERE *)
+
+
+
+where "st '=[' c ']=&gt;' st'" := (ceval c st st').
+
+Hint Constructors ceval : core.
+</code-context>
+<seg id="187" kind="p">The following unit tests should be provable simply by <c1>eauto</c1> if you have defined the rules for <c2>if1</c2> correctly.</seg>
+<code-context>
+Example if1true_test :
+
+  empty_st =[ if1 X = 0 then X := 1 end ]=&gt; (X !-&gt; 1).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+Example if1false_test :
+
+  (X !-&gt; 2) =[ if1 X = 0 then X := 1 end ]=&gt; (X !-&gt; 2).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="188" kind="p">Now we have to repeat the definition and notation of Hoare triples, so that they will use the updated <c1>com</c1> type.</seg>
+<code-context>
+Definition valid_hoare_triple
+
+           (P : Assertion) (c : com) (Q : Assertion) : Prop :=
+
+  ∀ st st',
+
+       st =[ c ]=&gt; st' →
+
+       P st  →
+
+       Q st'.
+
+Hint Unfold valid_hoare_triple : core.
+
+Notation "{{ P }} c {{ Q }}" :=
+
+  (valid_hoare_triple P c Q)
+
+    (at level 2, P custom assn at level 99, c custom com at level 99, Q custom assn at level 99)
+
+    : hoare_spec_scope.
+</code-context>
+<seg id="190" kind="p">Invent a Hoare logic proof rule for <c1>if1</c1>. State and prove a theorem named <c2>hoare_if1</c2> that shows the validity of your rule. Use <c3>hoare_if</c3> as a guide. Try to invent a rule that is <i>complete</i>, meaning it can be used to prove the correctness of as many one-sided conditionals as possible. Also try to keep your rule <i>compositional</i>, meaning that any Imp command that appears in a premise should syntactically be a part of the command in the conclusion.</seg>
+<seg id="191" kind="p">Hint: if you encounter difficulty getting Rocq to parse part of your rule as an assertion, try manually indicating that it should be in the assertion scope. For example, if you want <c1>e</c1> to be parsed as an assertion, write it as <c2>(e)%assertion</c2>.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="192" kind="p">For example (<c1>hoare_if1_good</c1>) your rule should be strong enough to show the following Hoare triple is valid: <br/> <c2>{{ X + Y = Z }} if1 Y ≠ 0 then X := X + Y end {{ X = Z }}</c2></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_hoare_if1 : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="194" kind="p">Before the next exercise, we need to restate the Hoare rules of consequence (for preconditions) and assignment for the new <c1>com</c1> type.</seg>
+<code-context>
+Theorem hoare_consequence_pre : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+Proof.
+
+  eauto.
+
+Qed.
+
+Theorem hoare_asgn : ∀ Q X a,
+
+  {{Q [X ⊢&gt; a]}} (X := a) {{Q}}.
+
+Proof.
+
+  intros Q X a st st' Heval HQ.
+
+  inversion Heval; subst.
+
+  auto.
+
+Qed.
+</code-context>
+<seg id="196" kind="p">Use your <c1>if1</c1> rule to prove the following (valid) Hoare triple.</seg>
+<seg id="197" kind="p">Hint: <c1>assertion_auto''</c1> will once again get you most but not all the way to a completely automated proof. You can finish manually, or tweak the tactic further.</seg>
+<seg id="198" kind="p">Hint: If you see a message like <c1>Unable to unify "Imp.ceval Imp.CSkip st st'" with...</c1>, it probably means you are using a definition or theorem <c2>e.g., hoare_skip</c2> from above this exercise without re-proving it for the new version of Imp with if<sub>1</sub>.</seg>
+<code-context>
+Lemma hoare_if1_good :
+
+  {{ X + Y = Z }}
+
+    if1 Y ≠ 0 then
+
+      X := X + Y
+
+    end
+
+  {{ X = Z }}.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End If1.
+</code-context>
+</chunk>

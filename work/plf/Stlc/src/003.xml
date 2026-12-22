@@ -1,0 +1,404 @@
+<chunk chapter="plf/Stlc" n="3" of="3">
+<seg id="88" kind="h2">Reduction</seg>
+<seg id="89" kind="p">The small-step reduction relation for STLC now follows the same pattern as the ones we have seen before. Intuitively, to reduce a function application, we first reduce its left-hand side (the function) until it becomes an abstraction; then we reduce its right-hand side (the argument) until it is also a value; and finally we substitute the argument for the bound variable in the body of the abstraction. This last rule, written informally as <br/> <c1>(\x:T,t12) v2 --&gt; [x:=v2] t12</c1> is traditionally called <i>beta-reduction</i>.</seg>
+<seg id="90" kind="p">... plus the usual rules for conditionals:</seg>
+<seg id="91" kind="p">This is <i>call by value</i> reduction: to reduce an application <c1>(t1 t2)</c1>, we</seg>
+<seg id="92" kind="p">first reduce <c1>t1</c1> to a value: a function <c2>\x:T,t</c2></seg>
+<seg id="93" kind="p">then reduce the argument <c1>t2</c1> to a value <c2>v</c2></seg>
+<seg id="94" kind="p">then reduce the application itself by substituting <c1>v</c1> for the bound variable <c2>x</c2> in the body <c3>t</c3>.</seg>
+<seg id="95" kind="p">Formally:</seg>
+<code-context>
+Reserved Notation "t '--&gt;' t'" (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_AppAbs : ∀ x T t v,
+
+         value v →
+
+         &lt;{(\x:T, t) v}&gt; --&gt; &lt;{ [x:=v]t }&gt;
+
+  | ST_App1 : ∀ t1 t1' t2,
+
+         t1 --&gt; t1' →
+
+         &lt;{t1 t2}&gt; --&gt; &lt;{t1' t2}&gt;
+
+  | ST_App2 : ∀ v1 t2 t2',
+
+         value v1 →
+
+         t2 --&gt; t2' →
+
+         &lt;{v1 t2}&gt; --&gt; &lt;{v1  t2'}&gt;
+
+  | ST_IfTrue : ∀ t1 t2,
+
+      &lt;{if true then t1 else t2}&gt; --&gt; t1
+
+  | ST_IfFalse : ∀ t1 t2,
+
+      &lt;{if false then t1 else t2}&gt; --&gt; t2
+
+  | ST_If : ∀ t1 t1' t2 t3,
+
+      t1 --&gt; t1' →
+
+      &lt;{if t1 then t2 else t3}&gt; --&gt; &lt;{if t1' then t2 else t3}&gt;
+
+
+
+where "t '--&gt;' t'" := (step t t').
+
+Hint Constructors step : core.
+
+Notation multistep := (multi step).
+
+Notation "t1 '--&gt;*' t2" := (multistep t1 t2) (at level 40).
+</code-context>
+<seg id="96" kind="h2">Examples</seg>
+<seg id="97" kind="p">Example: <br/> <c1>(\x:Bool→Bool, x) (\x:Bool, x) --&gt;* \x:Bool, x</c1> i.e., <br/> <c2>idBB idB --&gt;* idB</c2></seg>
+<code-context>
+Lemma step_example1 :
+
+  &lt;{idBB idB}&gt; --&gt;* idB.
+
+Proof.
+
+  eapply multi_step.
+
+  - apply ST_AppAbs.
+
+    apply v_abs.
+
+  - simpl.
+
+    apply multi_refl. Qed.
+</code-context>
+<seg id="98" kind="p">Example: <br/> <c1>(\x:Bool→Bool, x) ((\x:Bool→Bool, x) (\x:Bool, x)) --&gt;* \x:Bool, x</c1> i.e., <br/> <c2>(idBB (idBB idB)) --&gt;* idB.</c2></seg>
+<code-context>
+Lemma step_example2 :
+
+  &lt;{idBB (idBB idB)}&gt; --&gt;* idB.
+
+Proof.
+
+  eapply multi_step.
+
+  - apply ST_App2.
+
+    + auto.
+
+    + apply ST_AppAbs. auto.
+
+  - eapply multi_step.
+
+    + apply ST_AppAbs. simpl. auto.
+
+    + simpl. apply multi_refl. Qed.
+</code-context>
+<seg id="99" kind="p">Example: <br/> <c1>(\x:Bool→Bool, x) (\x:Bool, if x then false else true) true --&gt;* false</c1> i.e., <br/> <c2>(idBB notB) true --&gt;* false.</c2></seg>
+<code-context>
+Lemma step_example3 :
+
+  &lt;{idBB notB true}&gt; --&gt;* &lt;{false}&gt;.
+
+Proof.
+
+  eapply multi_step.
+
+  - apply ST_App1. apply ST_AppAbs. auto.
+
+  - simpl. eapply multi_step.
+
+    + apply ST_AppAbs. auto.
+
+    + simpl. eapply multi_step.
+
+      × apply ST_IfTrue.
+
+      × apply multi_refl. Qed.
+</code-context>
+<seg id="100" kind="p">Example: <br/> <c1>(\x:Bool → Bool, x) ((\x:Bool, if x then false else true) true) --&gt;* false</c1> i.e., <br/> <c2>idBB (notB true) --&gt;* false.</c2> (Note that this term doesn't actually typecheck; even so, we can ask how it reduces.)</seg>
+<code-context>
+Lemma step_example4 :
+
+  &lt;{idBB (notB true)}&gt; --&gt;* &lt;{false}&gt;.
+
+Proof.
+
+  eapply multi_step.
+
+  - apply ST_App2; auto.
+
+  - eapply multi_step.
+
+    + apply ST_App2; auto.
+
+      apply ST_IfTrue.
+
+    + eapply multi_step.
+
+      × apply ST_AppAbs. auto.
+
+      × simpl. apply multi_refl. Qed.
+</code-context>
+<seg id="101" kind="p">We can use the <c1>normalize</c1> tactic defined in the <c2>Smallstep</c2> chapter to simplify these proofs.</seg>
+<code-context>
+Lemma step_example1' :
+
+  &lt;{idBB idB}&gt; --&gt;* idB.
+
+Proof. normalize. Qed.
+
+Lemma step_example2' :
+
+  &lt;{idBB (idBB idB)}&gt; --&gt;* idB.
+
+Proof. normalize. Qed.
+
+Lemma step_example3' :
+
+  &lt;{idBB notB true}&gt; --&gt;* &lt;{false}&gt;.
+
+Proof. normalize. Qed.
+
+Lemma step_example4' :
+
+  &lt;{idBB (notB true)}&gt; --&gt;* &lt;{false}&gt;.
+
+Proof. normalize. Qed.
+</code-context>
+<seg id="103" kind="p">Try to do this one both with and without <c1>normalize</c1>.</seg>
+<code-context>
+Lemma step_example5 :
+
+       &lt;{idBBBB idBB idB}&gt;
+
+  --&gt;* idB.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Lemma step_example5_with_normalize :
+
+       &lt;{idBBBB idBB idB}&gt;
+
+  --&gt;* idB.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="104" kind="h1">Typing</seg>
+<seg id="105" kind="p">Next we consider the typing relation of the STLC, which is meant to prevent reduction from getting stuck.</seg>
+<seg id="106" kind="p">For instance, the following two STLC terms are both stuck <c1>if \x:Bool,x then true else false</c1> (where we branch on a function as a boolean) and <c2>true false</c2> (where we apply a boolean as a function).</seg>
+<seg id="107" kind="h2">Contexts</seg>
+<seg id="108" kind="p">Although we are primarily interested in the binary relation <c1>|-- t</c1> ∈ <c2>T</c2>, relating a closed term <c3>t</c3> to its type <c4>T</c4>, we need to generalize a bit to make the definitions work.</seg>
+<seg id="109" kind="p">Consider checking that <c1>\x:T11,t12</c1> has type <c2>T11→T12</c2>. Intuitively, we need to check that <c3>t12</c3> has type <c4>T12</c4>. However, we have removed the binder <c5>\x</c5>, so <c6>x</c6> may occur free in <c7>t12</c7> (that is, <c8>t12</c8> may be <i>open</i>). While checking that <c9>t12</c9> has type <c10>T12</c10>, we must remember that <c11>x</c11> has type <c12>T11</c12>, in order to deal with these free occurrences of <c13>x</c13>. Similarly, <c14>t12</c14> itself could contain abstractions, and typechecking their bodies could require looking up the declared types of yet more free variables.</seg>
+<seg id="110" kind="p">To keep track of all this, we add a third element to the relation, a <i>typing context</i> <c1>Gamma</c1>, which records the types of the variables that may occur free in a term -- that is, Gamma is a partial map from variables to types.</seg>
+<seg id="111" kind="p">The new <i>typing judgment</i> is written <c1>Gamma |-- t</c1> ∈ <c2>T</c2> and informally read as "term <c3>t</c3> has type <c4>T</c4>, given the types of free variables in <c5>t</c5> as specified by <c6>Gamma</c6>".</seg>
+<seg id="112" kind="p">We'll also write <c1>x ⊢&gt; T ; Gamma</c1> for "update the partial map <c2>Gamma</c2> so that it maps <c3>x</c3> to <c4>T</c4>," following the notation from the <c5>Maps</c5> chapter.</seg>
+<seg id="113" kind="p">With these refinements, we are ready to give informal and formal specifications of the typing relation.</seg>
+<code-context>
+Definition context := partial_map ty.
+</code-context>
+<seg id="114" kind="h2">Typing Relation</seg>
+<seg id="115" kind="p">We can read the three-place relation <c1>Gamma |-- t</c1> ∈ <c2>T</c2> as: "under the assumptions in Gamma, the term <c3>t</c3> has the type <c4>T</c4>."</seg>
+<seg id="116" kind="p">In the formal development, we write this judgment in <c1>&lt;{ .. }&gt;</c1> brackets, as introduced by the following notational conventions.</seg>
+<code-context>
+Notation "x '⊢&gt;' v ';' m " := (update m x v)
+
+  (in custom stlc_tm at level 0, x constr at level 0, v  custom stlc_ty, right associativity) : stlc_scope.
+
+Notation "x '⊢&gt;' v " := (update empty x v)
+
+  (in custom stlc_tm at level 0, x constr at level 0, v custom stlc_ty) : stlc_scope.
+
+Notation "'empty'" := empty (in custom stlc_tm) : stlc_scope.
+
+Reserved Notation "&lt;{ Gamma '|--' t '∈' T }&gt;"
+
+            (at level 0, Gamma custom stlc_tm at level 200, t custom stlc_tm, T custom stlc_ty).
+
+Inductive has_type : context → tm → ty → Prop :=
+
+  | T_Var : ∀ Gamma x T1,
+
+      Gamma x = Some T1 →
+
+      &lt;{ Gamma |-- x \in T1 }&gt;
+
+  | T_Abs : ∀ Gamma x T1 T2 t1,
+
+      &lt;{ x ⊢&gt; T2 ; Gamma |-- t1 \in T1 }&gt; →
+
+      &lt;{ Gamma |-- \x:T2, t1 \in T2 → T1 }&gt;
+
+  | T_App : ∀ T1 T2 Gamma t1 t2,
+
+      &lt;{ Gamma |-- t1 \in T2 → T1 }&gt; →
+
+      &lt;{ Gamma |-- t2 \in T2 }&gt; →
+
+      &lt;{ Gamma |-- t1 t2 \in T1 }&gt;
+
+  | T_True : ∀ Gamma,
+
+      &lt;{ Gamma |-- true \in Bool }&gt;
+
+  | T_False : ∀ Gamma,
+
+      &lt;{ Gamma |-- false \in Bool }&gt;
+
+  | T_If : ∀ t1 t2 t3 T1 Gamma,
+
+       &lt;{ Gamma |-- t1 \in Bool }&gt; →
+
+       &lt;{ Gamma |-- t2 \in T1 }&gt; →
+
+       &lt;{ Gamma |-- t3 \in T1 }&gt; →
+
+… (생략: 코드 163자)
+</code-context>
+<seg id="117" kind="h2">Examples</seg>
+<code-context>
+Example typing_example_1 :
+
+  &lt;{ empty |-- \x:Bool, x \in Bool → Bool }&gt;.
+
+Proof. eauto. Qed.
+</code-context>
+<seg id="118" kind="p">Note that, since we added the <c1>has_type</c1> constructors to the hints database, <c2>eauto</c2> can solve this one immediately.</seg>
+<seg id="119" kind="p">For what it's worth, in this case <c1>auto</c1> works too, since our term contains no application nodes:</seg>
+<code-context>
+Example typing_example_1' :
+
+  &lt;{ empty |-- \x:Bool, x \in Bool → Bool }&gt;.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="120" kind="p">More examples: <br/> <c1>empty |-- \x:Bool, \y:Bool→Bool, y (y x) \in Bool → (Bool→Bool) → Bool.</c1></seg>
+<code-context>
+Example typing_example_2 :
+
+  &lt;{ empty |--
+
+    \x:Bool,
+
+       \y:Bool→Bool,
+
+          (y (y x)) \in
+
+    Bool → (Bool → Bool) → Bool }&gt;.
+
+Proof. eauto 20. Qed.
+</code-context>
+<seg id="122" kind="p">Prove the same result without using <c1>auto</c1>, <c2>eauto</c2>, or <c3>eapply</c3> (or <c4>...</c4>).</seg>
+<code-context>
+Example typing_example_2_full :
+
+ &lt;{ empty |--
+
+    \x:Bool,
+
+       \y:Bool→Bool,
+
+          (y (y x)) \in
+
+    Bool → (Bool → Bool) → Bool }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="124" kind="p">Formally prove the following typing derivation holds: <br/> <c1>∃ T, empty |-- \x:Bool→Bool, \y:Bool→Bool, \z:Bool, y (x z) \in T.</c1></seg>
+<code-context>
+Example typing_example_3 :
+
+  ∃ T,
+
+   &lt;{ empty |--
+
+      \x:Bool→Bool,
+
+         \y:Bool→Bool,
+
+            \z:Bool,
+
+               (y (x z)) \in
+
+      T }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="125" kind="p">We can also show that some terms are <i>not</i> typable. For example, we can check that there is no typing derivation assigning a type to the term <c1>\x:Bool, \y:Bool, x y</c1> -- i.e., <br/> <c2>¬ ∃ T, empty |-- \x:Bool, \y:Bool, x y \in T.</c2></seg>
+<code-context>
+Example typing_nonexample_1 :
+
+  ¬ ∃ T,
+
+    &lt;{  empty |--
+
+        \x:Bool,
+
+            \y:Bool,
+
+               (x y) \in
+
+        T }&gt;.
+
+Proof.
+
+  intros Hc. destruct Hc as [T Hc].
+
+  (* The clear tactic is useful here for tidying away bits of
+
+     the context that we're not going to need again. *)
+
+  inversion Hc; subst; clear Hc.
+
+  inversion H4; subst; clear H4.
+
+  inversion H5; subst; clear H5 H4.
+
+  inversion H2; subst; clear H2.
+
+  discriminate H1.
+
+Qed.
+</code-context>
+<seg id="126" kind="comment">(* The clear tactic is useful here for tidying away bits of
+
+     the context that we're not going to need again. *)</seg>
+<seg id="128" kind="p">Another nonexample: <br/> <c1>¬ (∃ S T, empty |-- \x:S, x x \in T).</c1></seg>
+<code-context>
+Example typing_nonexample_3 :
+
+  ¬ (∃ S T,
+
+      &lt;{ empty |--
+
+          \x:S, x x \in T }&gt;).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End STLC.
+
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

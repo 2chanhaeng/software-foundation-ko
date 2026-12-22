@@ -1,0 +1,258 @@
+<chunk chapter="vc/Spec_stdlib" n="1" of="1">
+<seg id="1" kind="subtitle">Specification of external malloc, free, exit functions</seg>
+<seg id="2" kind="h1">Abstract Predicate Definition</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+
+Require Import VST.floyd.proofauto.
+
+Require Import VC.stdlib.
+</code-context>
+<seg id="3" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="4" kind="p">In the first view chapters of this volume (<c1>Verif_stack</c1>, <c2>Verif_triang</c2>, etc.) we demonstrated all-in-one-file C programs, and we used a form of <c3>malloc_token</c3> with the type,</seg>
+<code-context>
+Require VST.floyd.library. (* Only needed for the next line *)
+
+About VST.floyd.library.malloc_token.
+
+(*  library.malloc_token : compspecs -&gt; share -&gt; type -&gt; val -&gt; mpred
+
+    Arguments library.malloc_token {cs}     *)
+</code-context>
+<seg id="5" kind="comment">(* Only needed for the next line *)</seg>
+<seg id="6" kind="comment">(*  library.malloc_token : compspecs -&gt; share -&gt; type -&gt; val -&gt; mpred
+
+    Arguments library.malloc_token {cs}     *)</seg>
+<seg id="7" kind="p">That is, <c1>malloc_token</c1> takes an implicit compspecs argument, and the interpretation of the <c2>type</c2> argument depends on the compspecs. Basically, the <c3>malloc_token</c3> needs to know how many bytes the malloc'd record is, so it needs the compspecs in order to interpret the type. But now we are doing <i>modular</i> C programming, in which each .c file can have its own struct and union types -- that is, its own compspecs. Our <c4>malloc_token</c4> with a compspecs parameter cannot assume that every module will have the same compspecs. For modular programming, we'll start with a more primitive form, <c5>malloc_token_sz</c5>, that just depends on the <i>size</i> of the object, of type <c6>Z</c6>. No compspecs required. Later in this file, we show how to recover the type-based <c7>malloc_token</c7> <i>within</i> each module.</seg>
+<seg id="8" kind="p">In the memory-manager APD we have two abstract predicates, <c1>mem_mgr</c1> and <c2>malloc_token</c2>. The predicate <c3>mem_mgr</c3> represents the state of the memory manager's free list. That is, when you call <c4>free(p)</c4> you might imagine that the memory-block at address p gets added back into a free list (or some other data structure), and when you call <c5>malloc(n)</c5> then it takes a block from the free list. Since the internal representation of the free list is private to this module (<c6>stdlib</c6>), it's an abstract predicate.</seg>
+<code-context>
+Record MallocFreeAPD := {
+
+   mem_mgr: globals → mpred;
+
+   malloc_token_sz: share → Z → val → mpred;
+
+   malloc_token_sz_valid_pointer: ∀ sh sz p, 
+
+      sz ≤ 0 → malloc_token_sz sh sz p |-- valid_pointer p;
+
+   malloc_token_sz_local_facts:  ∀ sh sz p, 
+
+      malloc_token_sz sh sz p |-- !! malloc_compatible sz p
+
+}.
+
+#[export] Hint Resolve malloc_token_sz_valid_pointer : valid_pointer.
+
+#[export] Hint Resolve malloc_token_sz_local_facts : saturate_local.
+</code-context>
+<seg id="9" kind="h1">Abstract Specification Interface</seg>
+<seg id="10" kind="p">As usual, build a Section to parameterize the interface by the APD:</seg>
+<code-context>
+Section MallocFreeASI.
+
+Variable M:MallocFreeAPD.
+</code-context>
+<seg id="11" kind="p">Specification of <c1>malloc</c1> has the same issue with <c2>compspecs</c2> that we discussed above for <c3>malloc_token</c3>: That is, we need the ASI to be independent of any particular module's struct/union declarations. So we will define <c4>malloc_spec_sz</c4> which is a size-based, not type-based, specification.</seg>
+<code-context>
+Definition malloc_spec_sz :=
+
+ DECLARE _malloc
+
+   WITH n:Z, gv: globals
+
+   PRE [ size_t ]
+
+       PROP (0 ≤ n ≤ Ptrofs.max_unsigned)
+
+       PARAMS (Vptrofs (Ptrofs.repr n)) GLOBALS (gv)
+
+       SEP (mem_mgr M gv)
+
+    POST [ tptr tvoid ] EX p:_,
+
+       PROP ()
+
+       LOCAL (temp ret_temp p)
+
+       SEP (mem_mgr M gv;
+
+             if eq_dec p nullval then emp
+
+            else (malloc_token_sz M Ews n p × memory_block Ews n p)).
+
+Definition free_spec_sz :=
+
+ DECLARE _free
+
+   WITH n:Z, p:val, gv: globals
+
+   PRE [ tptr tvoid ]
+
+       PROP ()
+
+       PARAMS (p) GLOBALS (gv)
+
+       SEP (mem_mgr M gv;
+
+              if eq_dec p nullval then emp
+
+              else (malloc_token_sz M Ews n p × memory_block Ews n p))
+
+    POST [ Tvoid ]
+
+       PROP ()
+
+       LOCAL ()
+
+       SEP (mem_mgr M gv).
+</code-context>
+<seg id="12" kind="p">Of course the <c1>exit</c1> system call is not really part of the malloc/free library, but this is a convenient place to put its specification.</seg>
+<code-context>
+Definition exit_spec :=
+
+ DECLARE _exit
+
+ WITH i: Z
+
+ PRE [tint]
+
+   PROP () PARAMS (Vint (Int.repr i)) GLOBALS () SEP()
+
+ POST [ tvoid ]
+
+   PROP(False) LOCAL() SEP().
+</code-context>
+<seg id="13" kind="p">And now we can construct the ASI, which (as usual) is just a list of (APD-parameterized) funspecs.</seg>
+<code-context>
+Definition MallocFreeASI:funspecs := [ malloc_spec_sz; free_spec_sz; exit_spec].
+
+End MallocFreeASI.
+</code-context>
+<seg id="14" kind="h1">Type-based specification of malloc and free</seg>
+<seg id="15" kind="p">Of course, it is much easer for the user to use a funspec for malloc whose postcondition has a <c1>data_at_</c1> of the right type. So here we will define an alternate <c2>malloc_token</c2> and <c3>malloc_spec</c3> that uses compspecs and types.</seg>
+<code-context>
+Definition malloc_token {cs: compspecs} (M:MallocFreeAPD) sh t v := 
+
+   !! field_compatible t [] v &amp;&amp; 
+
+   malloc_token_sz M sh (sizeof t) v.
+
+Lemma malloc_token_valid_pointer: ∀ {cs: compspecs} M sh t p, 
+
+      sizeof t ≤ 0 → malloc_token M sh t p |-- valid_pointer p.
+
+Proof. intros. unfold malloc_token.
+
+ apply andp_left2. apply malloc_token_sz_valid_pointer; auto.
+
+Qed.
+
+Ltac malloc_token_data_at_valid_pointer :=
+
+  (* If the size of t is unknown, can still prove valid pointer
+
+      from (malloc_token sh t p * ... * data_at_ sh t p)  *)
+
+  match goal with ⊢ ?A |-- valid_pointer ?p ⇒
+
+   match A with
+
+   | context [malloc_token _ _ ?t p] ⇒
+
+         try (assert (sizeof t ≤ 0)
+
+          by (simpl sizeof in *; rep_lia); fail 1);
+
+         try (assert (sizeof t &gt; 0)
+
+          by (simpl sizeof in *; rep_lia); fail 1);
+
+         destruct (zlt 0 (sizeof t));
+
+         auto with valid_pointer
+
+   | context [malloc_token_sz _ _ ?n p] ⇒
+
+         try (assert (n ≤ 0) by rep_lia; fail 1);
+
+         try (assert (n &gt; 0) by rep_lia; fail 1);
+
+         destruct (zlt 0 n);
+
+         auto with valid_pointer
+
+   end
+
+ end.
+
+#[export] Hint Extern 1 (malloc_token _ _ _ _ |-- valid_pointer _) ⇒
+… (생략: 코드 1566자)
+</code-context>
+<seg id="16" kind="comment">(* If the size of t is unknown, can still prove valid pointer
+
+      from (malloc_token sh t p * ... * data_at_ sh t p)  *)</seg>
+<seg id="17" kind="h2">How to use the type-based <c1>malloc_spec</c1></seg>
+<seg id="18" kind="p">Both <c1>malloc_spec_sz</c1> and <c2>malloc_spec</c2> are specifications of the same malloc function, so any given program (.c file) can be verified using either of the specs. However, since the ASI provides <c3>malloc_spec_sz</c3>, then in order to use <c4>malloc_spec</c4> in the verification of the client, one must do <c5>forward_call</c5> with the (optional) <c6>funspec_sub</c6> argument.</seg>
+<seg id="19" kind="p">Here we prove that (for any compspecs), <c1>malloc_spec_sz</c1> implies <c2>malloc_spec</c2>.</seg>
+<code-context>
+Lemma malloc_spec_sub:
+
+ ∀  (M:MallocFreeAPD) {cs: compspecs} (t: type), 
+
+   funspec_sub (snd (malloc_spec_sz M)) (snd (malloc_spec M t)).
+
+Proof.
+
+  do_funspec_sub. rename w into gv. clear H.
+
+  Exists (sizeof t, gv) emp. simpl; entailer!.
+
+  intros tau ? ?. Exists (eval_id ret_temp tau).
+
+  entailer!.
+
+  if_tac; auto.
+
+  unfold malloc_token.
+
+  assert_PROP (field_compatible t [] (eval_id ret_temp tau)).
+
+  { entailer!.
+
+    apply malloc_compatible_field_compatible; auto. }
+
+  entailer!.
+
+  rewrite memory_block_data_at_; auto.
+
+Qed.
+
+Lemma free_spec_sub:
+
+ ∀ (M:MallocFreeAPD) {cs: compspecs} (t: type), 
+
+   funspec_sub (snd (free_spec_sz M)) (snd (free_spec M t)).
+
+Proof.
+
+  do_funspec_sub. destruct w as [p gv]. clear H.
+
+  Exists (sizeof t, p, gv) emp. simpl; entailer!.
+
+  if_tac; trivial.
+
+  sep_apply data_at__memory_block_cancel.
+
+  unfold malloc_token; entailer!.
+
+Qed.
+</code-context>
+<seg id="20" kind="p">Now, the pattern for using <c1>malloc_spec</c1> will be as shown in <c2>VSU_stack</c2>, like this:</seg>
+<seg id="21" kind="p">It works like this: <c1>t</c1> (or, for example, <c2>Tstruct _cons noattr</c2>) is any type of the client's choosing, interpreted using the client's own compspecs. <c3>forward_call</c3> looks up <c4>malloc</c4> in the imported ASIs (that is, in the Gprog), and finds <c5>malloc_spec_sz</c5> as its specification. Then it uses the <c6>funspec_sub</c6> proof to adapt the spec into <c7>malloc_spec M {cs} t</c7>, where the <c8>cs</c8> argument is instantiated using the <i>client's</i> compspecs, as desired.</seg>
+<seg id="22" kind="p">And similarly for <c1>free</c1>.</seg>
+<seg id="23" kind="h2">Next Chapter: <c1>VSU_stack</c1></seg>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

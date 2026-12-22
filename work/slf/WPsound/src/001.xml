@@ -1,0 +1,285 @@
+<chunk chapter="slf/WPsound" n="1" of="2">
+<seg id="1" kind="subtitle">Soundness of the Weakest Precondition Generator</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import WPsem WPgen.
+
+Import WPgenRec.
+
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types v : val.
+
+Implicit Types h : heap.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">More Details</seg>
+<seg id="3" kind="p">This chapter develops the soundness proof for <c1>wpgen</c1>. The key theorem asserts that, for any term and and postcondition, <c2>wpgen</c2> (on an empty substitution context) yields a formula that entails <c3>wp</c3>. Formally: <c4>wpgen nil t Q ==&gt; wp t Q</c4>. The present "more details" section contains the proof of this theorem. The "optional material" section details the proofs of two technical lemmas related to permutation of substitutions. This chapter may be safely skipped.</seg>
+<seg id="4" kind="h2">Definition of the Predicate <c1>formula_sound</c1></seg>
+<seg id="5" kind="p">The soundness theorem that we aim to establish for <c1>wpgen</c1> is: <br/> <c2>Parameter wpgen_sound : ∀ E t Q, wpgen E t Q ==&gt; wp (isubst E t) Q.</c2></seg>
+<seg id="6" kind="p">Before entering into the details of the proof, let us reformulate the statement of the soundness theorem to make proof obligations and induction hypotheses easier to read. To that end, we introduce the predicate <c1>formula_sound t F</c1>, read "F is a formula sound for t". It asserts that <c2>F</c2> is a weakest-precondition style formula that entails <c3>wp t</c3>. Formally:</seg>
+<code-context>
+Definition formula_sound (t:trm) (F:formula) : Prop :=
+
+  ∀ Q, F Q ==&gt; wp t Q.
+</code-context>
+<seg id="7" kind="p">Using <c1>formula_sound</c1>, the soundness theorem for <c2>wpgen</c2> is reformulated as follows. <br/> <c3>Parameter wpgen_sound : ∀ E t, formula_sound (isubst E t) (wpgen E t).</c3></seg>
+<seg id="8" kind="p">The soundness theorem <c1>wpgen_sound</c1> is proved by induction on <c2>t</c2>. Each case of this inductive proof corresponds to a term construct. For each term construct, we need to exploit two lemmas. The first lemma, common to all term constructs, is called <c3>mkstruct_sound</c3>, and is used to argue that the presence of <c4>mkstruct</c4> in the definition of <c5>wpgen</c5> is sound. The second lemma is specific to the term construct. For example, <c6>wpgen_sound_seq</c6> is of the form <c7>formula_sound (trm_seq t1 t2) (wpgen_seq F1 F2)</c7>. We next explain the details of how to state and prove <c8>wpgen_sound_seq</c8>, then present the other auxiliary lemmas useful for completing the proof by induction of <c9>wpgen_sound</c9>.</seg>
+<seg id="9" kind="h2">Soundness for the Case of Sequences</seg>
+<seg id="10" kind="p">Consider the soundness theorem <c1>wpgen_sound</c1> and let us specialize it to the particular case where <c2>t</c2> is of the form <c3>trm_seq t1 t2</c3>. The corresponding statement is:</seg>
+<code-context>
+Parameter wpgen_sound_seq_1 : ∀ E t1 t2,
+
+  formula_sound (isubst E (trm_seq t1 t2))
+
+                (wpgen E (trm_seq t1 t2)).
+</code-context>
+<seg id="11" kind="p">Let us ignore <c1>mkstruct</c1> for a minute -- that is, pretend that <c2>wpgen</c2> is defined without <c3>mkstruct</c3>. Under this assumption, <c4>wpgen E (trm_seq t1 t2)</c4> evaluates to <c5>wpgen_seq (wpgen E t1) (wpgen E t2)</c5>. Besides, the expression <c6>isubst E (trm_seq t1 t2)</c6> evaluates to <c7>trm_seq (isubst E t1) (isubst E t2)</c7>. Therefore, the soundness statement to establish can be reformulated as:</seg>
+<code-context>
+Parameter wpgen_sound_seq_2 : ∀ E t1 t2,
+
+  formula_sound (trm_seq (isubst E t1) (isubst E t2))
+
+                (wpgen_seq (wpgen E t1) (wpgen E t2)).
+</code-context>
+<seg id="12" kind="p">By induction hypothesis, we can assume that <c1>wpgen E t1</c1> is a sound formula for <c2>isubst E t1</c2>, and likewise <c3>wpgen E t2</c3> is a sound formula for <c4>isubst E t2</c4>. Thus, what we actually will need to prove as part of the induction is:</seg>
+<code-context>
+Parameter wpgen_sound_seq_3 : ∀ E t1 t2,
+
+  formula_sound (isubst E t1) (wpgen E t1) →
+
+  formula_sound (isubst E t2) (wpgen E t2) →
+
+  formula_sound (trm_seq (isubst E t1) (isubst E t2))
+
+                (wpgen_seq (wpgen E t1) (wpgen E t2)).
+</code-context>
+<seg id="13" kind="p">In the above statement, let us abstract <c1>isubst E t1</c1> as <c2>t1'</c2> and <c3>wpgen t1</c3> as <c4>F1</c4>, and similarly <c5>isubst E t2</c5> as <c6>t2'</c6> and <c7>wpgen t2</c7> as <c8>F2</c8>. The statement reformulates as:</seg>
+<code-context>
+Lemma wpgen_seq_sound : ∀ t1' t2' F1 F2,
+
+  formula_sound t1' F1 →
+
+  formula_sound t2' F2 →
+
+  formula_sound (trm_seq t1' t2') (wpgen_seq F1 F2).
+</code-context>
+<seg id="14" kind="p">This statement captures the essence of the correctness of the definition of <c1>wpgen_seq</c1>. Now let's prove it.</seg>
+<code-context>
+Proof using.
+
+  introv S1 S2.
+
+  (* Reveal the soundness statement *)
+
+  unfolds formula_sound.
+
+  (* Consider a postcondition Q *)
+
+  intros Q.
+
+  (* Reveal wpgen_seq F1 F2, which is defined as F1 (fun v ⇒ F2 Q). *)
+
+  unfolds wpgen_seq.
+
+  (* By transitivity of entailment *)
+
+  applys himpl_trans.
+
+  (* Apply the wp-style reasoning rule for sequences:
+
+     wp t1 (fun v ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q. *)
+
+  2:{ applys wp_seq. }
+
+  (* Exploit the induction hypotheses to conclude *)
+
+  { applys himpl_trans.
+
+    { applys S1. }
+
+    { applys wp_conseq. intros v. applys S2. } }
+
+Qed.
+</code-context>
+<seg id="15" kind="comment">(* Reveal the soundness statement *)</seg>
+<seg id="16" kind="comment">(* Consider a postcondition Q *)</seg>
+<seg id="17" kind="comment">(* Reveal wpgen_seq F1 F2, which is defined as F1 (fun v ⇒ F2 Q). *)</seg>
+<seg id="18" kind="comment">(* By transitivity of entailment *)</seg>
+<seg id="19" kind="comment">(* Apply the wp-style reasoning rule for sequences:
+
+     wp t1 (fun v ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q. *)</seg>
+<seg id="20" kind="comment">(* Exploit the induction hypotheses to conclude *)</seg>
+<seg id="21" kind="h2">Soundness for the Other Term Constructs</seg>
+<seg id="22" kind="p">Similarly, for every other language construct, we state and prove a lemma about <c1>formula_sound</c1>. The reader may skip over the proof details. What is most interesting here is the pattern followed by the statements.</seg>
+<code-context>
+Lemma wpgen_val_sound : ∀ v,
+
+  formula_sound (trm_val v) (wpgen_val v).
+
+Proof using. intros. intros Q. unfolds wpgen_val. applys wp_val. Qed.
+
+Lemma wpgen_let_sound : ∀ F1 F2of x t1 t2,
+
+  formula_sound t1 F1 →
+
+  (∀ v, formula_sound (subst x v t2) (F2of v)) →
+
+  formula_sound (trm_let x t1 t2) (wpgen_let F1 F2of).
+
+Proof using.
+
+  introv S1 S2. intros Q. unfolds wpgen_let. applys himpl_trans_r wp_let.
+
+  applys himpl_trans S1. applys wp_conseq. intros v. applys S2.
+
+Qed.
+
+Lemma wpgen_if_sound : ∀ F1 F2 t0 t1 t2,
+
+  formula_sound t1 F1 →
+
+  formula_sound t2 F2 →
+
+  formula_sound (trm_if t0 t1 t2) (wpgen_if t0 F1 F2).
+
+Proof using.
+
+  introv S1 S2. intros Q. unfold wpgen_if. xpull. intros b →.
+
+  applys himpl_trans_r wp_if. case_if. { applys S1. } { applys S2. }
+
+Qed.
+
+Lemma wpgen_app_sound : ∀ t,
+
+  formula_sound t (wpgen_app t).
+
+Proof using.
+
+  intros t Q. unfold wpgen_app. xpull. intros H M. rewrite wp_equiv. apply M.
+
+Qed.
+
+Lemma wpgen_fail_sound : ∀ t,
+
+  formula_sound t wpgen_fail.
+
+Proof using. intros. intros Q. unfold wpgen_fail. xpull. Qed.
+
+Lemma wpgen_fun_sound : ∀ x t1 Fof,
+
+  (∀ vx, formula_sound (subst x vx t1) (Fof vx)) →
+
+… (생략: 코드 661자)
+</code-context>
+<seg id="23" kind="p">Additional lemmas establishing the soundness of a version of <c1>wpgen</c1> that does not recurse inside local function definitions.</seg>
+<code-context>
+Lemma wpgen_fun_val_sound : ∀ x t,
+
+  formula_sound (trm_fun x t) (wpgen_val (val_fun x t)).
+
+Proof using. intros. intros Q. unfolds wpgen_val. applys wp_fun. Qed.
+
+Lemma wpgen_fix_val_sound : ∀ f x t,
+
+  formula_sound (trm_fix f x t) (wpgen_val (val_fix f x t)).
+
+Proof using. intros. intros Q. unfolds wpgen_val. applys wp_fix. Qed.
+</code-context>
+<seg id="24" kind="h2">Soundness of the Predicate Transformer <c1>mkstruct</c1></seg>
+<seg id="25" kind="p">Above, we have ignored the existence of <c1>mkstruct</c1> at the head of formulae produced by <c2>wpgen</c2>. We next show that the insertion of <c3>mkstruct</c3> in formulae preserves their soundness. In other words, if the formula <c4>F</c4> is a valid weakest precondition for <c5>t</c5>, then so is <c6>mkstruct F</c6>. <br/> <c7>Lemma mkstruct_sound : ∀ t F, formula_sound t F → formula_sound t (mkstruct F).</c7> In order to prove this result, we first need to show that <c8>mkstruct</c8> is a predicate transformer that does not affect the meaning of any formula of the form <c9>wp t</c9>. Intuitively, <c10>mkstruct</c10> adds support for applying structural rules of Separation Logic; but a formula <c11>wp t</c11> <i>inherently</i> satisfies all the structural rules; hence wrapping <c12>wp t</c12> inside a call to <c13>mkstruct</c13> does not increase (nor decrease) its expressive power.</seg>
+<code-context>
+Lemma mkstruct_wp : ∀ t,
+
+  mkstruct (wp t) = (wp t).
+
+Proof using.
+
+  intros. applys fun_ext_1. intros Q. applys himpl_antisym.
+
+  { unfold mkstruct. xpull. intros H Q' M. applys wp_conseq_frame M. xsimpl. }
+
+  { applys mkstruct_erase. }
+
+Qed.
+</code-context>
+<seg id="26" kind="p">We are now ready to prove the desired result <c1>mkstruct_sound</c1>.</seg>
+<code-context>
+Lemma mkstruct_sound : ∀ t F,
+
+  formula_sound t F →
+
+  formula_sound t (mkstruct F).
+
+Proof using.
+
+  introv M. unfolds formula_sound. intros Q.
+
+  rewrite &lt;- mkstruct_wp. applys mkstruct_monotone. applys M.
+
+Qed.
+</code-context>
+<seg id="27" kind="p">Another, lower-level proof for the same result reveals the definition of <c1>mkstruct</c1> and exploits the consequence-frame rule for <c2>wp</c2>.</seg>
+<code-context>
+Lemma mkstruct_sound' : ∀ t F,
+
+  formula_sound t F →
+
+  formula_sound t (mkstruct F).
+
+Proof using.
+
+  introv M. unfolds formula_sound.
+
+  (* Consider a postcondition Q *)
+
+  intros Q.
+
+  (* Reveal the definition of mkstruct *)
+
+  unfolds mkstruct.
+
+  (* Extract the Q' quantified in the definition of mkstruct *)
+
+  xsimpl. intros Q'.
+
+  (* Exploit the assumption on ∀ Q, F Q ==&gt; wp t Q *)
+
+  xchange (M Q').
+
+  (* Conclude using the structural rules for wp. *)
+
+  applys wp_ramified.
+
+Qed.
+</code-context>
+<seg id="28" kind="comment">(* Reveal the definition of mkstruct *)</seg>
+<seg id="29" kind="comment">(* Extract the Q' quantified in the definition of mkstruct *)</seg>
+<seg id="30" kind="comment">(* Exploit the assumption on ∀ Q, F Q ==&gt; wp t Q *)</seg>
+<seg id="31" kind="comment">(* Conclude using the structural rules for wp. *)</seg>
+<seg id="32" kind="p">Another interesting property of <c1>mkstruct</c1> is its idempotence property, that is, it is such that <c2>mkstruct (mkstruct F) = mkstruct F</c2>. Idempotence asserts that applying the predicate <c3>mkstruct</c3> more than once does not provide more expressiveness than applying it just once.</seg>
+<seg id="33" kind="p">Intuitively, idempotence reflects in particular the fact that two nested applications of the rule of consequence can always be combined into a single application of that rule (due to the transitivity of entailment); and that, similarly, two nested applications of the frame rule can always be combined into a single application of that rule (framing on <c1>H1</c1> then framing on <c2>H2</c2> is equivalent to framing on <c3>H1 \* H2</c3>).</seg>
+<seg id="35" kind="p">Complete the proof of the idempotence of <c1>mkstruct</c1>. Hint: leverage <c2>xpull</c2> and <c3>xsimpl</c3>.</seg>
+<code-context>
+Lemma mkstruct_idempotent : ∀ F,
+
+  mkstruct (mkstruct F) = mkstruct F.
+
+Proof using.
+
+  intros. apply fun_ext_1. intros Q. applys himpl_antisym.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

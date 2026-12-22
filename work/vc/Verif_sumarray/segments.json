@@ -1,0 +1,1644 @@
+{
+ "volume": "vc",
+ "chapter": "Verif_sumarray",
+ "title_name": "Verif_sumarray",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Introduction to Verifiable C",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h2",
+   "src": "Verified Software Toolchain",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "The Verified Software Toolchain is a toolset for proving the functional correctness of C programs, with",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "a <i>program logic</i> called Verifiable C, based on separation logic.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "a <i>proof automation system</i> called VST-Floyd that assists you in applying the program logic to your program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "a soundness proof in Rocq, guaranteeing that whatever properties you prove about your program will actually hold in any execution of the C source-language operational semantics. And this proof <i>composes</i> with the correctness proof of the CompCert verified optimizing C compiler, so you can also get a guarantee about the behavior of the assembly language program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "This volume of <i>Software Foundations</i> teaches you how to use Verifiable C and VST-Floyd to prove C programs correct. In the process you'll learn some key concepts of Hoare Logic and Separation Logic. This book does <i>not</i> cover VST's soundness proof (which is described in the book <i>Program Logics for Certified Compilers</i> <c1>[Appel 2014]</c1>).",
+   "table": {
+    "c1": "<a href=\"Bib.html#Appel-2014\"><span class=\"inlineref\">[Appel 2014]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h2",
+   "src": "How to use this textbook",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "The first two chapters (this one and <c1>Verif_reverse</c1>) are a feature-by-feature introduction to Verifiable C, demonstrated on two example C programs: adding up an array and reversing a linked list. These chapters are best understood if you step through them in Rocq, where you can see the proof goals at each stage; they are less useful to read in HTML. These two chapters closely follow the first 48 mini-chapters of the <i>Verifiable C Reference Manual</i>, <c2>VC.pdf</c2>, that is distributed with VST -- and you can find a copy distributed with this volume of <i>Software Foundations</i>. The first two chapters have no exercises.",
+   "table": {
+    "c1": "<a href=\"Verif_reverse.html\"><span class=\"inlineref\">Verif_reverse</span></a>",
+    "c2": "<span class=\"inlinecode\">VC.pdf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "This <i>Verifiable C</i> volume of <i>Software Foundations</i> is self-contained, so you should not need to look things up in the reference manual <c1>VC.pdf</c1>. But to use features of Verifiable C beyond what's needed for this textbook, <c2>VC.pdf</c2> can be very useful. The words SEE ALSO suggest which chapters of the reference manual cover the features discussed in this text.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">VC.pdf</span>",
+    "c2": "<span class=\"inlinecode\">VC.pdf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "The remaining 7 chapters are <i>mainly</i> exercises. The best way to learn is by doing it yourself -- so each chapter presents a little C program, and guides you through verifying it yourself. The \"capstone exercise\" is the verification of a hash table with external chaining.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "h2",
+   "src": "A C program to add up an array",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "Here is a little C program, <c1>sumarray.c</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray.c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "pre",
+   "src": "    #include &lt;stddef.h&gt;\n\n    unsigned sumarray(unsigned a[], int n) {\n      int i; unsigned s;\n      i=0;\n      s=0;\n      while (i&lt;n) {\n        s+=a[i];\n        i++;\n      }\n      return s;\n    }\n\n    unsigned four[4] = {1,2,3,4};\n\n    int main(void) {\n      unsigned int s;\n      s = sumarray(four,4);\n      return (int)s;\n    }",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "h2",
+   "src": "Workflow",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 3 (<i>Workflow</i>), Chapter 4 (<i>Verifiable C</i>), Chapter 5 (<i>clightgen</i>), Chapter 6 (<i>ASTs</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "To verify a C program, such as <c1>sumarray.c</c1>, use the CompCert front end to parse it into an Abstract Syntax Tree (AST). For all the chapters in this volume of <i>Software Foundations</i> we've done that for you, so you don't have to install clightgen; but generally what you would do is,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray.c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "pre",
+   "src": "   clightgen -normalize sumarray.c",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "You would have installed <c1>clightgen</c1> as part of the CompCert tools, by mentioning the -clightgen option when you run ./configure when building CompCert.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">clightgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "The output of <c1>clightgen</c1> would be a file <c2>sumarray.v</c2> that contains the Rocq inductive data structure describing the syntax trees of the source program. You can open <c3>sumarray.v</c3> in the current directory and inspect it.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">clightgen</span>",
+    "c2": "<span class=\"inlinecode\">sumarray.v</span>",
+    "c3": "<span class=\"inlinecode\">sumarray.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "h2",
+   "src": "Let's verify!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 8 (<i>Functional model, API spec</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "This file, <c1>Verif_sumarray.v</c1>, contains a <i>specification</i> of the functional correctness of the program <c2>sumarray.c</c2>, followed by a proof that the program satisfies its specification.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Verif_sumarray.v</span>",
+    "c2": "<span class=\"inlinecode\">sumarray.c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "For larger programs, one would typically break this down into three or more files:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "Functional model (often in the form of a Rocq function)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "API specification",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "Function-body correctness proofs, one per file.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "h3",
+   "src": "Make sure you have the right version of VST installed",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* Check for the right version of VST *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "h3",
+   "src": "Standard boilerplate",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "Every API specification begins with the same standard boilerplate; the only thing that changes is the name of the program -- in this case, <c1>sumarray</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The first line imports Verifiable C and its <i>Floyd</i> proof-automation library. The second line imports the AST of the program to be verified. The third line processes all the struct and union definitions in the AST, and the fourth line processes global variable declarations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "h3",
+   "src": "Functional model",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "To prove correctness of <c1>sumarray.c</c1>, we start by writing a <i>functional model</i> of adding up a sequence. We can use a list-fold to express the sum of all the elements in a list of integers:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray.c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "Then we prove properties of the functional model: in this case, how <c1>sum_Z</c1> interacts with list append.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sum_Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "The data types used in a functional model can be any kind of mathematics at all, as long as we have a way to relate them to the integers, tuples, and sequences used in a C program. But the mathematical integers <c1>Z</c1> and the 32-bit modular integers <c2>Int.int</c2> are often relevant. Notice that this functional spec does not depend on <c3>sumarray.v</c3> or on anything in the Verifiable C libraries. This is typical, and desirable: the functional model is about mathematics, not about C programming.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Z</span>",
+    "c2": "<span class=\"inlinecode\">Int.int</span>",
+    "c3": "<span class=\"inlinecode\">sumarray.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "h2",
+   "src": "API spec for the sumarray.c program",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "The Application Programmer Interface (API) of a C program is expressed in its header file: function prototypes and data-structure definitions that explain how to call upon the modules' functionality. In Verifiable C, an <i>API specification</i> is written as a series of <i>function specifications</i> (<c1>funspec</c1>s) corresponding to the function prototypes.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">funspec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "This <c1>DECLARE</c1> statement has type <c2>ident×funspec</c2>. That is, it associates the name of a function (the identifier <c3>_sumarray</c3>) with a function-specification. The identifier <c4>_sumarray</c4> comes directly from the C program, as parsed by <c5>clightgen</c5>. If you are curious, you can look in <c6>sumarray.v</c6> (the output of <c7>clightgen</c7>) for <c8>Definition _sumarray := ...</c8>. Later in <c9>sumarray.v</c9>, you can see <c10>Definition f_sumarray</c10> that is the C-language function body (represented as a syntax tree).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DECLARE</span>",
+    "c2": "<span class=\"inlinecode\">ident×funspec</span>",
+    "c3": "<span class=\"inlinecode\">_sumarray</span>",
+    "c4": "<span class=\"inlinecode\">_sumarray</span>",
+    "c5": "<span class=\"inlinecode\">clightgen</span>",
+    "c6": "<span class=\"inlinecode\">sumarray.v</span>",
+    "c7": "<span class=\"inlinecode\">clightgen</span>",
+    "c8": "<span class=\"inlinecode\">Definition</span> <span class=\"inlinecode\">_sumarray</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">...</span>",
+    "c9": "<span class=\"inlinecode\">sumarray.v</span>",
+    "c10": "<span class=\"inlinecode\">Definition</span> <span class=\"inlinecode\">f_sumarray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "A function is specified by its <i>precondition</i> and its <i>postcondition</i>. The <c1>WITH</c1> clause quantifies over Rocq values that may appear in both the precondition and the postcondition. The precondition has access to the function parameters (in this case <c2>a</c2> and <c3>size</c3>) and the postcondition has access to the return value <c4>(sum_Z contents)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">WITH</span>",
+    "c2": "<span class=\"inlinecode\">a</span>",
+    "c3": "<span class=\"inlinecode\">size</span>",
+    "c4": "<span class=\"inlinecode\">(sum_Z</span> <span class=\"inlinecode\">contents)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Function preconditions, postconditions, and loop invariants are <i>assertions</i> about the state of variables and memory at a particular program point. In an assertion <c1>PROP(P) LOCAL(Q) SEP(R)</c1>, the propositions in the sequence <c2>P</c2> are all of Rocq type <c3>Prop</c3>. They describe things that are true independent of program state. In the precondition above, the statement <c4>0 ≤ size ≤ Int.max_signed</c4> is true <i>just within the scope of the quantification of the variable</i> <c5>size</c5>; that variable is bound by <c6>WITH</c6>, and spans the <c7>PRE</c7> and <c8>POST</c8> assertions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">PROP(P)</span> <span class=\"inlinecode\">LOCAL(Q)</span> <span class=\"inlinecode\">SEP(R)</span>",
+    "c2": "<span class=\"inlinecode\">P</span>",
+    "c3": "<span class=\"inlinecode\">Prop</span>",
+    "c4": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">size</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">Int.max_signed</span>",
+    "c5": "<span class=\"inlinecode\">size</span>",
+    "c6": "<span class=\"inlinecode\">WITH</span>",
+    "c7": "<span class=\"inlinecode\">PRE</span>",
+    "c8": "<span class=\"inlinecode\">POST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "The <c1>LOCAL</c1> clause, describing what's in C local variables, takes different forms depending on context:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LOCAL</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "In a function-precondition, we write PROP/PARAMS/SEP, that is, the <c1>PARAMS</c1> lists the values of C function parameters (in order).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">PARAMS</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "In a function-postcondition, we write <c1>RETURN(v)</c1> to indicate the return value of the function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">RETURN(v)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "Within a function body (in assertions and invariants) we write <c1>LOCAL</c1> to describe the values of local variables (including parameters).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LOCAL</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Whether it is PARAMS or RETURN or LOCAL, we are talking about the <i>values</i> contained in parameters or local variables. In general, a C scalar variable holds something of type <c1>val</c1>; this type is defined by CompCert as,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "comment",
+   "src": "(*\n\n Inductive val: Type :=\n\n | Vundef: val\n\n | Vint: int -&gt; val\n\n | Vlong: int64 -&gt; val\n\n | Vfloat: float -&gt; val\n\n | Vsingle: float32 -&gt; val\n\n | Vptr: block -&gt; ptrofs -&gt; val. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "In an assertion <c1>PROP(P) LOCAL(Q) SEP(R)</c1>, the <c2>SEP</c2> conjuncts <c3>R</c3> are <i>spatial assertions</i> in separation logic. In our example precondition, there's just one SEP conjunct, a <c4>data_at</c4> assertion saying that at address <c5>a</c5> in memory, there is a data structure of type",
+   "table": {
+    "c1": "<span class=\"inlinecode\">PROP(P)</span> <span class=\"inlinecode\">LOCAL(Q)</span> <span class=\"inlinecode\">SEP(R)</span>",
+    "c2": "<span class=\"inlinecode\">SEP</span>",
+    "c3": "<span class=\"inlinecode\">R</span>",
+    "c4": "<span class=\"inlinecode\">data_at</span>",
+    "c5": "<span class=\"inlinecode\">a</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "pre",
+   "src": "  array[size] of unsigned int;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "with access-permission <c1>sh</c1>, and the contents of that array is the sequence <c2>map Vint (map Int.repr contents)</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sh</span>",
+    "c2": "<span class=\"inlinecode\">map</span> <span class=\"inlinecode\">Vint</span> <span class=\"inlinecode\">(map</span> <span class=\"inlinecode\">Int.repr</span> <span class=\"inlinecode\">contents)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "The postcondition is introduced by <c1>POST [ tuint ]</c1>, indicating that this function returns a value of type <c2>unsigned int</c2>. There are no <c3>PROP</c3> statements in this postcondition--no forever-true facts hold now, that weren't already true on entry to the function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">POST</span> <span class=\"inlinecode\">[</span> <span class=\"inlinecode\">tuint</span> <span class=\"inlinecode\">]</span>",
+    "c2": "<span class=\"inlinecode\">unsigned</span> <span class=\"inlinecode\">int</span>",
+    "c3": "<span class=\"inlinecode\">PROP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "<c1>RETURN(v)</c1> gives the return value <c2>v</c2>; <c3>RETURN()</c3> for void functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">RETURN(v)</span>",
+    "c2": "<span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">RETURN()</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "The postcondition's <c1>SEP</c1> clause mentions all the spatial resources from the precondition, minus ones that have been freed (deallocated), plus ones that have been malloc'd (allocated).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SEP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "So, overall, the specification for <c1>sumarray</c1> is this: \"At any call to sumarray, there exist values <c2>a, sh, contents, size</c2> such that <c3>sh</c3> gives at least read-permission; <c4>size</c4> is representable as a nonnegative 32-bit signed integer; function-parameter <c5>_a</c5> contains value <c6>a</c6> and <c7>_n</c7> contains the 32-bit representation of <c8>size</c8>; and there's an array in memory at address <c9>a</c9> with permission <c10>sh</c10> containing <c11>contents</c11>. The function returns a value equal to <c12>sum_int(contents)</c12>, and leaves the array in memory unaltered.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray</span>",
+    "c2": "<span class=\"inlinecode\">a,</span> <span class=\"inlinecode\">sh,</span> <span class=\"inlinecode\">contents,</span> <span class=\"inlinecode\">size</span>",
+    "c3": "<span class=\"inlinecode\">sh</span>",
+    "c4": "<span class=\"inlinecode\">size</span>",
+    "c5": "<span class=\"inlinecode\">_a</span>",
+    "c6": "<span class=\"inlinecode\">a</span>",
+    "c7": "<span class=\"inlinecode\">_n</span>",
+    "c8": "<span class=\"inlinecode\">size</span>",
+    "c9": "<span class=\"inlinecode\">a</span>",
+    "c10": "<span class=\"inlinecode\">sh</span>",
+    "c11": "<span class=\"inlinecode\">contents</span>",
+    "c12": "<span class=\"inlinecode\">sum_int(contents)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "h3",
+   "src": "Function specification for main()",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "The function-spec for <c1>main</c1> has a special form, which we discuss below in the section called <i>Global variables and main</i>. In particular, its precondition is defined using <c2>main_pre</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main</span>",
+    "c2": "<span class=\"inlinecode\">main_pre</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "This postcondition says we have indeed added up the global array <c1>four</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">four</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "h3",
+   "src": "Integer overflow",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "In Verifiable C's signed integer arithmetic, you must prove (if the system cannot prove automatically) that no overflow occurs. For unsigned integers, arithmetic is treated as modulo-2^n (where n is typically 32 or 64), and overflow is not an issue. The function <c1>Int.repr: Z → int</c1> truncates mathematical integers into 32-bit integers by taking the (sign-extended) low-order 32 bits. <c2>Int.signed: int → Z</c2> injects back into the signed integers.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Int.repr:</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">int</span>",
+    "c2": "<span class=\"inlinecode\">Int.signed:</span> <span class=\"inlinecode\">int</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "The <c1>sumarray</c1> program uses unsigned arithmetic for <c2>s</c2> and the array contents; it uses signed arithmetic for <c3>i</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sumarray</span>",
+    "c2": "<span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "The postcondition guarantees that the value returned is <c1>Int.repr (sum_Z contents)</c1>. But what if the sum of all the <c2>s</c2> is larger than 2^32, so the sum doesn't fit in a 32-bit signed integer? Then <c3>Int.unsigned(Int.repr (sum_Z contents)) ≠ sum_Z contents</c3>. In general, for a claim about <c4>Int.repr(x)</c4> to be <i>useful</i> one also needs to know that <c5>0 ≤ x ≤ Int.max_unsigned</c5> or <c6>Int.min_signed ≤ x ≤ Int.max_signed</c6>. The caller of <c7>sumarray</c7> will probably need to prove <c8>0 ≤ sum_Z contents ≤ Int.max_unsigned</c8> in order to make much use of the postcondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Int.repr</span> <span class=\"inlinecode\">(sum_Z</span> <span class=\"inlinecode\">contents)</span>",
+    "c2": "<span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">Int.unsigned(Int.repr</span> <span class=\"inlinecode\">(sum_Z</span> <span class=\"inlinecode\">contents))</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">sum_Z</span> <span class=\"inlinecode\">contents</span>",
+    "c4": "<span class=\"inlinecode\">Int.repr(x)</span>",
+    "c5": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">Int.max_unsigned</span>",
+    "c6": "<span class=\"inlinecode\">Int.min_signed</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">Int.max_signed</span>",
+    "c7": "<span class=\"inlinecode\">sumarray</span>",
+    "c8": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">sum_Z</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">Int.max_unsigned</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "h2",
+   "src": "Packaging the Gprog and Vprog",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 9 (<i>Proof of the sumarray program</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "To prove the correctness of a whole program,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "1. Collect the function-API specs together into <c1>Gprog</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gprog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "2. Prove that each function satisfies its own API spec (with a <c1>semax_body</c1> proof).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_body</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "3. Tie everything together with a <c1>semax_func</c1> proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_func</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "The first step is easy:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "comment",
+   "src": "(* Packaging the API specs all together. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "What's in <c1>Gprog</c1> are the funspecs that we built using <c2>DECLARE</c2>. (In multi-module programs we would also include imported funspecs.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gprog</span>",
+    "c2": "<span class=\"inlinecode\">DECLARE</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "In addition to <c1>Gprog</c1>, the API spec contains <c2>Vprog</c2>, the list of global-variable type-specs. This was computed automatically by the <c3>mk_varspecs</c3> tactic, in the \"boilerplate\" code above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gprog</span>",
+    "c2": "<span class=\"inlinecode\">Vprog</span>",
+    "c3": "<span class=\"inlinecode\">mk_varspecs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(*   = (_four, tarray tuint 4)  : varspecs *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "comment",
+   "src": "(*   = list (ident * type) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "That is, for each C language global variable, <c1>Vprog</c1> gives its name and its C-language type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Vprog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "h2",
+   "src": "Proof of the sumarray program",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "Now comes the proof that <c1>f_sumarray</c1>, the body of the <c2>sumarray()</c2> function, satisfies <c3>sumarray_spec</c3>, in global context <c4>(Vprog,Gprog)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f_sumarray</span>",
+    "c2": "<span class=\"inlinecode\">sumarray()</span>",
+    "c3": "<span class=\"inlinecode\">sumarray_spec</span>",
+    "c4": "<span class=\"inlinecode\">(Vprog,Gprog)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Here, <c1>f_sumarray</c1> is the actual function body (AST of the C code) as parsed by <c2>clightgen</c2>; you can read it in <c3>sumarray.v</c3>. You can read <c4>body_sumarray</c4> as claiming: In the context of <c5>Vprog</c5> and <c6>Gprog</c6>, the function body <c7>f_sumarray</c7> satisfies its specification <c8>sumarray_spec</c8>. We need the context in case the sumarray function refers to a global variable (<c9>Vprog</c9> provides the variable's type) or calls a global function (<c10>Gprog</c10> provides the function's API spec).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f_sumarray</span>",
+    "c2": "<span class=\"inlinecode\">clightgen</span>",
+    "c3": "<span class=\"inlinecode\">sumarray.v</span>",
+    "c4": "<span class=\"inlinecode\">body_sumarray</span>",
+    "c5": "<span class=\"inlinecode\">Vprog</span>",
+    "c6": "<span class=\"inlinecode\">Gprog</span>",
+    "c7": "<span class=\"inlinecode\">f_sumarray</span>",
+    "c8": "<span class=\"inlinecode\">sumarray_spec</span>",
+    "c9": "<span class=\"inlinecode\">Vprog</span>",
+    "c10": "<span class=\"inlinecode\">Gprog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "Now, the proof of <c1>body_sumarray</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">body_sumarray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "If you are reading this as a static document, you should consider switching to your favorite Rocq development environment, in which you can step through the rest of this chapter, tactic by tactic, and examine the proof state at each point.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h3",
+   "src": "start_function",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 10 (<i>start_function</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "The predicate <c1>semax_body</c1> states the Hoare triple of the function body, <c2>Delta ⊢ {Pre} c {Post}</c2>, where <c3>Pre</c3> and <c4>Post</c4> are taken from the <c5>funspec</c5>, <c6>c</c6> is the body of the function, and the type-context <c7>Delta</c7> is calculated from the global type-context overlaid with the parameter- and local-types of the function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_body</span>",
+    "c2": "<span class=\"inlinecode\">Delta</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">{Pre}</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">{Post}</span>",
+    "c3": "<span class=\"inlinecode\">Pre</span>",
+    "c4": "<span class=\"inlinecode\">Post</span>",
+    "c5": "<span class=\"inlinecode\">funspec</span>",
+    "c6": "<span class=\"inlinecode\">c</span>",
+    "c7": "<span class=\"inlinecode\">Delta</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "To prove this, we begin with the tactic <c1>start_function</c1>, which takes care of some simple bookkeeping and expresses the Hoare triple to be proved.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">start_function</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "comment",
+   "src": "(* Always do this at the beginning of a semax_body proof *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "Some of the assumptions you now see above the line are,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "<c1>a, sh, contents, size</c1>, taken directly from the WITH clause of <c2>sumarray_spec</c2>;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a,</span> <span class=\"inlinecode\">sh,</span> <span class=\"inlinecode\">contents,</span> <span class=\"inlinecode\">size</span>",
+    "c2": "<span class=\"inlinecode\">sumarray_spec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "<c1>Delta_specs</c1>, the context in which Floyd's proof tactics will look up the specifications of global functions;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Delta_specs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "<c1>Delta</c1>, the context in which Floyd will look up the types of local and global variables;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Delta</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "<c1>SH,H,H0</c1>, taken exactly from the <c2>PROP</c2> clauses of <c3>sumarray_spec</c3>'s precondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SH,H,H<sub>0</sub></span>",
+    "c2": "<span class=\"inlinecode\">PROP</span>",
+    "c3": "<span class=\"inlinecode\">sumarray_spec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "There are also two <i>abbreviations</i> above the line, <c1>POSTCONDITION</c1> and <c2>MORE_COMMANDS</c2>, discussed below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">POSTCONDITION</span>",
+    "c2": "<span class=\"inlinecode\">MORE_COMMANDS</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h3",
+   "src": "Forward symbolic execution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 11 (<i>forward</i>).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "We do Hoare logic proof by forward symbolic execution. At the beginning of this function body, our proof goal is a Hoare triple about the statement <c1>(i=0; ...more commands...)</c1>. In a forward Hoare logic proof of <c2>{P}(i=0;...more...){R}</c2> we might first apply the sequence rule,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(i=0;</span> <span class=\"inlinecode\">...more</span> <span class=\"inlinecode\">commands...)</span>",
+    "c2": "<span class=\"inlinecode\">{P}(i=0;...more...){R}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "pre",
+   "src": "    {P}(i=0;){Q}  {Q}(...more...){R}\n    ---------------------------------\n    {P}(i=0;...more...){R}",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "assuming we could derive some appropriate assertion <c1>Q</c1>. For many kinds of statements (assignments, return, break, continue) <c2>Q</c2> is derived automatically by the <c3>forward</c3> tactic, which applies a strongest-postcondition style of proof rule. Let us now apply the <c4>forward</c4> tactic:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">forward</span>",
+    "c4": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "Look at the precondition of the current proof goal, that is, the second argument of <c1>semax</c1>; it has the form <c2>PROP(...) LOCAL(...) SEP(...)</c2>. That precondition is also the <i>postcondition</i> of <c3>i=0;</c3>. It's much like the <i>precondition</i> of <c4>i=0;</c4> except for one change: we now know that <c5>i</c5> is equal to <c6>0</c6>, which is expressed in the <c7>LOCAL</c7> part as <c8>temp _i (Vint (Int.repr 0))</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax</span>",
+    "c2": "<span class=\"inlinecode\">PROP(...)</span> <span class=\"inlinecode\">LOCAL(...)</span> <span class=\"inlinecode\">SEP(...)</span>",
+    "c3": "<span class=\"inlinecode\">i=0;</span>",
+    "c4": "<span class=\"inlinecode\">i=0;</span>",
+    "c5": "<span class=\"inlinecode\">i</span>",
+    "c6": "<span class=\"inlinecode\">0</span>",
+    "c7": "<span class=\"inlinecode\">LOCAL</span>",
+    "c8": "<span class=\"inlinecode\">temp</span> <span class=\"inlinecode\">_i</span> <span class=\"inlinecode\">(Vint</span> <span class=\"inlinecode\">(Int.repr</span> <span class=\"inlinecode\">0))</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "comment",
+   "src": "(* : Z,   the mathematical integer zero. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "comment",
+   "src": "(* : int,   the 32-bit integer representing 0. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "comment",
+   "src": "(* : val,   the type of CompCert values *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "comment",
+   "src": "(* : localdef,  the type of LOCAL assertions *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "h3",
+   "src": "abbreviate, MORE_COMMANDS, POSTCONDITION",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "When doing forward symbolic execution (forward Floyd/Hoare proof) through a large function, you don't usually want to see the entire function-body in your proof subgoal. Therefore the system abbreviates some things for you, using the magic of Rocq's implicit arguments.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "comment",
+   "src": "(*   : forall A : Type, A -&gt; A *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "comment",
+   "src": "(*   Arguments A, x are implicit and maximally inserted  . . . *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "We see here that <c1>abbreviate</c1> is just the identity function, with <i>both</i> of its arguments implicit!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">abbreviate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "To examine the actual contents of MORE_COMMANDS, just do this:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "or alternately,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "Similarly, to see the POSTCONDITION, just do,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "h3",
+   "src": "Hint",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "In any VST proof state, the <c1>hint</c1> tactic will print a suggestion (if it can) that will help you make progress in the proof. In stepping through the case study in this chapter, insert <c2>hint</c2> at any point to see what it says.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hint</span>",
+    "c2": "<span class=\"inlinecode\">hint</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "Then delete the hints! (They slow down replay of your proof.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "The hint here suggests using <c1>abbreviate_semax</c1>, which will undo the <c2>unfold abbreviate</c2> that we did above. Really this is optional; if we don't do <c3>abbreviate_semax</c3>, the next <c4>forward</c4> tactic will do it for us.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">abbreviate_semax</span>",
+    "c2": "<span class=\"inlinecode\">unfold</span> <span class=\"inlinecode\">abbreviate</span>",
+    "c3": "<span class=\"inlinecode\">abbreviate_semax</span>",
+    "c4": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "This time, the hint suggests that we try 'forward'.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "h3",
+   "src": "Forward through another assignment statement.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "The <c1>forward</c1> tactic works on assignment statements, break, continue, and return.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "h3",
+   "src": "While loops, forward_while",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 13 (<i>if, while, for</i>) and Chapter 14 (<i>while loops</i>).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "To do symbolic execution through a <c1>while</c1> loop, use the <c2>forward_while</c2> tactic; you must supply a loop invariant.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>",
+    "c2": "<span class=\"inlinecode\">forward_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "A loop invariant is an assertion, almost always in the form of an existential quantifier, <c1>EX...PROP(...)LOCAL(...)SEP(...)</c1>. Each iteration of the loop has a state characterized by a different value of some iteration variable(s), the <c2>EX</c2> binds that value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EX...PROP(...)LOCAL(...)SEP(...)</span>",
+    "c2": "<span class=\"inlinecode\">EX</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "<c1>forward_while</c1> leaves four subgoals; here we label them with the - bullet.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "The first subgoal is to prove that the current assertion (precondition) entails the loop invariant.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h3",
+   "src": "Proving separation-logic entailments",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 15 (<i>PROP LOCAL SEP</i>) and Chapter 16 (<i>Entailments</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "This proof goal is an <i>entailment</i>, <c1>ENTAIL Delta, P |-- Q</c1>, meaning \"in context <c2>Delta</c2>, any state that satisfies <c3>P</c3> will also satisfy <c4>Q</c4>.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ENTAIL</span> <span class=\"inlinecode\">Delta,</span> <span class=\"inlinecode\">P</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">Delta</span>",
+    "c3": "<span class=\"inlinecode\">P</span>",
+    "c4": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "In this case, the right-hand-side of this entailment is existentially quantified; it says: there exists a value <c1>i</c1> such that (among other things) <c2>temp _i (Vint (Int.repr i))</c2>, that is, the C variable <c3>_i</c3> contains the value <c4>i</c4>. But the left-hand-side of the entailment says <c5>temp _i (Vint (Int.repr 0))</c5>, that is, the C variable <c6>_i</c6> contains 0.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">temp</span> <span class=\"inlinecode\">_i</span> <span class=\"inlinecode\">(Vint</span> <span class=\"inlinecode\">(Int.repr</span> <span class=\"inlinecode\">i))</span>",
+    "c3": "<span class=\"inlinecode\">_i</span>",
+    "c4": "<span class=\"inlinecode\">i</span>",
+    "c5": "<span class=\"inlinecode\">temp</span> <span class=\"inlinecode\">_i</span> <span class=\"inlinecode\">(Vint</span> <span class=\"inlinecode\">(Int.repr</span> <span class=\"inlinecode\">0))</span>",
+    "c6": "<span class=\"inlinecode\">_i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "This is analogous to the following situation:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "To prove such a goal, one uses Rocq's \"exists\" tactic to demonstrate a value for <c1>i</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "In a separation logic entailment, one can prove an <c1>EX</c1> on the right-hand side by using the <c2>Exists</c2> tactic to demonstrate a value for the quantified variable:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EX</span>",
+    "c2": "<span class=\"inlinecode\">Exists</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "comment",
+   "src": "(* Instantiate the existential on the right-side of |--   *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Notice that <c1>i</c1> has now been replaced with <c2>0</c2> on the right side.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "To prove entailments, we usually use the <c1>entailer!</c1> tactic to simplify the entailment as much as possible--or in many cases, to prove it entirely.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">entailer!</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "In this case, it solves entirely; in other cases, entailer! leaves subgoals for you to prove.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "h3",
+   "src": "Type-checking the loop test",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "The second subgoal of <c1>forward_while</c1> is always to prove that the loop-test expression can evaluate without crashing--that is, all the variables it references exist and are initialized, it doesn't divide by zero, et cetera.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "We call this a \"type-checking condition\", the predicate <c1>tc_expr</c1>. In this case, it's the while-loop test <c2>i&lt;n</c2> that must execute, so we see <c3>tc_expr Delta (! (_i &lt; _n))</c3> on the right-hand side of the entailment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">tc_expr</span>",
+    "c2": "<span class=\"inlinecode\">i&lt;n</span>",
+    "c3": "<span class=\"inlinecode\">tc_expr</span> <span class=\"inlinecode\">Delta</span> <span class=\"inlinecode\">(!</span> <span class=\"inlinecode\">(_i</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">_n))</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "Very often, these <c1>tc_expr</c1> goals solve automatically by <c2>entailer!</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">tc_expr</span>",
+    "c2": "<span class=\"inlinecode\">entailer!</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "and indeed, this subgoal is solved.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "h3",
+   "src": "Proving that the loop body preserves the loop invariant",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "The third subgoal of <c1>forward_while</c1> is to prove that the loop body preserves the loop invariant. We must forward-symbolic-execute through the loop body.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 17 (<i>Array subscripts</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "Examine the proof goal at the beginning of the loop body. Above the line is the variable <c1>i</c1>, introduced automatically by <c2>forward_while</c2> from the existential <c3>EX i:Z</c3> in the loop invariant.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">forward_while</span>",
+    "c3": "<span class=\"inlinecode\">EX</span> <span class=\"inlinecode\">i:Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "The first C command in the loop body is the array subscript, <c1>_x = a[_i];</c1>. In order to prove this statement, the <c2>forward</c2> tactic needs to be able to prove that <c3>i</c3> is within bounds of the array. When we try <c4>forward</c4>, it fails:",
+   "table": {
+    "c1": "<span class=\"inlinecode\"></span> <span class=\"inlinecode\">_x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">a[_i];</span> <span class=\"inlinecode\"></span>",
+    "c2": "<span class=\"inlinecode\">forward</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "comment",
+   "src": "(* x = ai *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "<c1>forward</c1> fails and tells us to first make <c2>0 ≤ i &lt; Zlength contents</c2> provable. This auxiliary fact will help it prove that the array subscript <c3>i</c3> is within the bounds of the array <c4>a</c4>. It asks us to assert and prove some fact strong enough to imply this.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward</span>",
+    "c2": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">a</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "Above the line we have <c1>0&lt;=i</c1> and <c2>i&lt;size</c2>, so if we could prove <c3>Zlength contents = size</c3> that would be enough. Unfortunately, it won't work to do <c4>assert (Zlength contents = size)</c4> because there is not enough information above the line to prove that.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0&lt;=i</span>",
+    "c2": "<span class=\"inlinecode\">i&lt;size</span>",
+    "c3": "<span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">size</span>",
+    "c4": "<span class=\"inlinecode\">assert</span> <span class=\"inlinecode\">(Zlength</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">size)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "SEE ALSO: VST.pdf, Chapter \"assert_PROP\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "The required information to prove <c1>Zlength contents = size</c1> comes from the <i>precondition</i> of the current <c2>semax</c2> goal. In the precondition, we have",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">size</span>",
+    "c2": "<span class=\"inlinecode\">semax</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "pre",
+   "src": "   data_at sh (tarray tuint size) (map Vint (map Int.repr contents)) a",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "p",
+   "src": "The <c1>data_at</c1> predicate always enforces that the \"contents\" list for an array is exactly the same length as the size of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">data_at</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "To make use of precondition facts in an assertion, use <c1>assert_PROP</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assert_PROP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "The proof goal is an entailment, with the current precondition on the left, and the proposition to be proved on the right. As usual, to prove an entailment, we use the <c1>entailer!</c1> tactic to simplify the proof goal:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">entailer!</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "Indeed, <c1>entailer!</c1> has done almost all the work. If you want to see how <c2>entailer!</c2> did it, undo the last step and use these two tactics: <c3>go_lower. saturate_local.</c3> The job of <c4>go_lower</c4> is to process the PROP and LOCAL parts of the entailment; and <c5>saturate_local</c5> derives all the propositional facts derivable from the <c6>mpred</c6>s on the left-hand-side, and puts those facts above the line. In this case, above the line is, <c7>Zlength (unfold_reptype (map Vint (map Int.repr contents))) = size</c7> which is the fact we need.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">entailer!</span>",
+    "c2": "<span class=\"inlinecode\">entailer!</span>",
+    "c3": "<span class=\"inlinecode\">go_lower.</span> <span class=\"inlinecode\">saturate_local.</span>",
+    "c4": "<span class=\"inlinecode\">go_lower</span>",
+    "c5": "<span class=\"inlinecode\">saturate_local</span>",
+    "c6": "<span class=\"inlinecode\">mpred</span>",
+    "c7": "<span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">(unfold_reptype</span> <span class=\"inlinecode\">(map</span> <span class=\"inlinecode\">Vint</span> <span class=\"inlinecode\">(map</span> <span class=\"inlinecode\">Int.repr</span> <span class=\"inlinecode\">contents)))</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">size</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "The <c1>hint</c1> suggests that <c2>list_solve</c2> solves this goal, <c3>Zlength contents = Zlength (map Vint (map Int.repr contents))</c3>. Indeed, <c4>list_solve</c4> knows a lot of things about the interaction of list operators: <c5>Zlength, map, sublist,</c5> etc.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hint</span>",
+    "c2": "<span class=\"inlinecode\">list_solve</span>",
+    "c3": "<span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">(map</span> <span class=\"inlinecode\">Vint</span> <span class=\"inlinecode\">(map</span> <span class=\"inlinecode\">Int.repr</span> <span class=\"inlinecode\">contents))</span>",
+    "c4": "<span class=\"inlinecode\">list_solve</span>",
+    "c5": "<span class=\"inlinecode\">Zlength,</span> <span class=\"inlinecode\">map,</span> <span class=\"inlinecode\">sublist,</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "p",
+   "src": "Or, we can solve the goal \"by hand\":",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "Now that we have <c1>Zlength contents = size</c1> above the line, we can go <c2>forward</c2> through the array-subscript statement.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">size</span>",
+    "c2": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "Now <c1>forward</c1> through the rest of the loop body.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 18 (<i>At the end of the loop body</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "We have reached the end of the loop body, and it's time to prove that the <i>current precondition</i> (which is the postcondition of the loop body) entails the loop invariant.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "Here the proof goal is,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "pre",
+   "src": "   sum_Z (sublist 0 (i + 1) contents) =\n   sum_Z (sublist 0 i contents) + Znth i contents",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "We will prove this in stages:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "pre",
+   "src": "   sum_Z (sublist 0 (i + 1) contents) =\n   sum_Z (sublist 0 i contents ++ sublist i (i+1) contents) =\n   sum_Z (sublist 0 i contents) + sum_Z (sublist i (i+1) contents) =\n   sum_Z (sublist 0 i contents) + sum_Z (Znth i contents :: nil) =\n   sum_Z (sublist 0 i contents) + Znth i contents",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "After the loop, our precondition is the conjunction of the loop invariant and the negation of the loop test.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 19 (<i>Returning from a function</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "You can always go <c1>forward</c1> through a <c2>return</c2> statement. The resulting proof goal is an entailment, that the current precondition implies the function's postcondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward</span>",
+    "c2": "<span class=\"inlinecode\">return</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "comment",
+   "src": "(* return s; *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "Here we prove that the postcondition of the function body entails the postcondition demanded by the function specification.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "h2",
+   "src": "Global variables and main()",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 20 (<i>Global variables and main</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "comment",
+   "src": "(* Contents of the extern global initialized array \"_four\" *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "C programs may have extern global variables, either with explicit initializers or implicitly initialized to zero. Because they live in memory, they need to be described by a separation logic predicate, a \"resource\" that gets passed from one function to another via the SEP part of funspec preconditions and postconditions. Initially, all the global-variable resources are passed into the <c1>main</c1> function, as its precondition. The built-in operator <c2>main_pre</c2> calculates this precondition of <c3>main</c3> by examining all the global declarations of the program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main</span>",
+    "c2": "<span class=\"inlinecode\">main_pre</span>",
+    "c3": "<span class=\"inlinecode\">main</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "In this program, there is one global variable,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "pre",
+   "src": "    unsigned four[4] = {1,2,3,4};",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "p",
+   "src": "and we can see its SEP assertion in the precondition of the current proof goal:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "pre",
+   "src": "   data_at Ews (tarray tuint 4)\n           (map Vint [Int.repr 1; Int.repr 2; Int.repr 3; Int.repr 4])\n           (gv _four)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 21 (<i>Function calls</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "We are ready to prove the function-call, <c1>s = sumarray(four,4);</c1> We use the <c2>forward_call</c2> tactic, and for the argument we must supply a tuple of values that instantiates the WITH clause of the called function's funspec. In <c3>DECLARE _sumarray</c3>, the <c4>WITH</c4> clause reads, <c5>WITH a: val, sh : share, contents : list Z, size: Z</c5>. Therefore the argument to <c6>forward_call</c6> must be a four-tuple of type, <c7>(val × share × list Z × Z)</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">sumarray(four,4);</span>",
+    "c2": "<span class=\"inlinecode\">forward_call</span>",
+    "c3": "<span class=\"inlinecode\">DECLARE</span> <span class=\"inlinecode\">_sumarray</span>",
+    "c4": "<span class=\"inlinecode\">WITH</span>",
+    "c5": "<span class=\"inlinecode\">WITH</span> <span class=\"inlinecode\">a:</span> <span class=\"inlinecode\">val,</span> <span class=\"inlinecode\">sh</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">share,</span> <span class=\"inlinecode\">contents</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">list</span> <span class=\"inlinecode\">Z,</span> <span class=\"inlinecode\">size:</span> <span class=\"inlinecode\">Z</span>",
+    "c6": "<span class=\"inlinecode\">forward_call</span>",
+    "c7": "<span class=\"inlinecode\">(val</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">share</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">list</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">Z)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "comment",
+   "src": "(*  s = sumarray(four,4); *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "The subgoal of <c1>forward_call</c1> is that we have to prove the PROP part of the <c2>sumarray</c2> function's precondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_call</span>",
+    "c2": "<span class=\"inlinecode\">sumarray</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "Now we are after the function-call, and we can go forward through the return statement.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "h2",
+   "src": "Tying all the functions together",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "SEE ALSO: VC.pdf Chapter 22 (<i>Tying all the functions together</i>)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "The C program may do input/output, affecting the state of the outside world. This state is described (abstractly) by the <c1>Espec</c1>, the \"external specification.\" The sumarray program does not do any input/output, so we can use a trivial <c2>Espec</c2>. We provide this to the <c3>semax_prog</c3> proofs (below, in the <c4>prog_correct</c4> lemma) as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Espec</span>",
+    "c2": "<span class=\"inlinecode\">Espec</span>",
+    "c3": "<span class=\"inlinecode\">semax_prog</span>",
+    "c4": "<span class=\"inlinecode\">prog_correct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "This is a <i>typeclass instance</i>. If you're not familiar with typeclasses, don't worry, just treat this as \"boilerplate\" that you can ignore.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "An entire C program is proved correct if all the functions satisfy their funspecs. We listed all those functions (upon whose specifications we depend) in the <c1>Gprog</c1> definition. The judgment <c2>semax_prog prog Vprog Gprog</c2> says, \"In the program <c3>prog</c3>, whose <c4>varspecs</c4> are <c5>Vprog</c5> and whose funspecs are <c6>Gprog</c6>, every function mentioned in <c7>Gprog</c7> does satisfy its specification.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gprog</span>",
+    "c2": "<span class=\"inlinecode\">semax_prog</span> <span class=\"inlinecode\">prog</span> <span class=\"inlinecode\">Vprog</span> <span class=\"inlinecode\">Gprog</span>",
+    "c3": "<span class=\"inlinecode\">prog</span>",
+    "c4": "<span class=\"inlinecode\">varspecs</span>",
+    "c5": "<span class=\"inlinecode\">Vprog</span>",
+    "c6": "<span class=\"inlinecode\">Gprog</span>",
+    "c7": "<span class=\"inlinecode\">Gprog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "h2",
+   "src": "Additional recommended reading",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "Recommended: read VC.pdf Chapters 23-49 (up to <i>Pointer comparisons</i>)",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

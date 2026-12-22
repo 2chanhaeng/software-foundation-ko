@@ -1,0 +1,320 @@
+<chunk chapter="vfa/Trie" n="1" of="3">
+<seg id="1" kind="subtitle">Number Representations and Efficient Lookup Tables</seg>
+<seg id="2" kind="h1">LogN Penalties in Functional Programming</seg>
+<seg id="3" kind="p">Purely functional algorithms sometimes suffer from an asymptotic slowdown of order logN compared to imperative algorithms. The reason is that imperative programs can do <i>indexed array update</i> in constant time, while functional programs cannot.</seg>
+<seg id="4" kind="p">Let's take an example. Give an algorithm for detecting duplicate values in a sequence of N integers, each in the range 0..2N. As an imperative program, there's a very simple linear-time algorithm:</seg>
+<seg id="5" kind="pre">  collisions=0;
+  for (i=0; i&lt;2N; i++)
+     a[i]=0;
+  for (j=0; j&lt;N; j++) {
+     i = input[j];
+     if (a[i] != 0)
+       collisions++;
+     a[i]=1;
+  }
+  return collisions;</seg>
+<seg id="6" kind="p">In a functional program, we must replace <c1>a[i]=1</c1> with the update of a finite map. If we use the inefficient maps in <c2>Maps.v</c2>, each lookup and update will take (worst-case) linear time, and the whole algorithm is quadratic time. If we use balanced binary search trees <c3>Redblack.v</c3>, each lookup and update will take (worst-case) logN time, and the whole algorithm takes NlogN. Comparing O(NlogN) to O(N), we see that there is a logN asymptotic penalty for using a functional implementation of finite maps. This penalty arises not only in this "duplicates" algorithm, but in any algorithm that relies on random access in arrays.</seg>
+<seg id="7" kind="p">One way to avoid this problem is to use the imperative (array) features of a not-really-functional language such as ML. But that's not really a functional program! In particular, in <i>Verified Functional Algorithms</i> we prove program correct by relying on the <i>tractable proof theory</i> of purely functional programs; if we use nonfunctional features of ML, then this style of proof will not work. We'd have to use something like Hoare logic instead (see <c1>Hoare.v</c1> in volume 2 of <i>Software Foundations</i>), and that is not <i>nearly</i> as nice.</seg>
+<seg id="8" kind="p">Another choice is to use a purely functional programming language designed for imperative programming: Haskell with the IO monad. The IO monad provides a pure-functional interface to efficient random-access arrays. This might be a reasonable approach, but we will not cover it here.</seg>
+<seg id="9" kind="p">Here, we accept the logN penalty, and focus on making the "constant factors" small: that is, let us at least have efficient functional finite maps.</seg>
+<seg id="10" kind="p"><c1>Extract</c1> showed one approach: use Ocaml integers. The advantage: constant-time greater-than comparison. The disadvantages: (1) Need to make sure you axiomatize them correctly in Coq, otherwise your proofs are unsound. (2) Can't easily axiomatize addition, multiplication, subtraction, because Ocaml integers don't behave like the "mathematical" integers upon 31-bit (or 63-bit) overflow. (3) Can <i>only</i> run the programs in Ocaml, not inside Coq.</seg>
+<seg id="11" kind="p">So let's examine another approach, which is quite standard inside Coq: use a construction in Coq of arbitrary-precision binary numbers, with logN-time addition, subtraction, and comparison.</seg>
+<seg id="12" kind="h1">A Simple Program That's Waaaaay Too Slow.</seg>
+<code-context>
+From Stdlib Require Import Strings.String. (* for manual grading *)
+
+From Stdlib Require Import ZArith.
+
+From Stdlib Require Import PArith.
+
+From VFA Require Import Perm.
+
+From VFA Require Import Maps.
+
+Import FunctionalExtensionality.
+
+Module VerySlow.
+
+Fixpoint loop (input: list nat) (c: nat) (table: total_map bool) : nat :=
+
+  match input with
+
+  | nil ⇒ c
+
+  | a::al ⇒ if table a
+
+                  then loop al (c+1) table
+
+                  else loop al c (t_update table a true)
+
+ end.
+
+Definition collisions (input: list nat) : nat :=
+
+       loop input 0 (t_empty false).
+
+Example collisions_pi: collisions [3;1;4;1;5;9;2;6] = 1.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="13" kind="comment">(* for manual grading *)</seg>
+<seg id="14" kind="p">This program takes cubic time, O(N^3). Let's assume that there are few duplicates, or none at all. There are <c1>N</c1> iterations of <c2>loop</c2>, each iteration does a <c3>table</c3> lookup, most iterations do a <c4>t_update</c4> as well, and those operations each do <c5>N</c5> comparisons. The average length of the <c6>table</c6> (the number of elements) averages only N/2, and (if there are few duplicates) the lookup will have to traverse the entire list, so really in each iteration there will be only <c7>N/2</c7> comparisons instead of <c8>N</c8>, but in asymptotic analysis we ignore the constant factors.</seg>
+<seg id="15" kind="p">So far it seems like this is a quadratic-time algorithm, O(N^2). But to compare Coq natural numbers for equality takes O(N) time as well:</seg>
+<code-context>
+Print eqb.
+
+ (* fix eqb (n m : nat) {struct n} : bool :=
+
+  match n with
+
+  | 0 =&gt; match m with 0 =&gt; true | S _ =&gt; false end
+
+  | S n1 =&gt; match m with 0 =&gt; false | S m1 =&gt; eqb n1 m1 end
+
+  end *)
+</code-context>
+<seg id="16" kind="comment">(* fix eqb (n m : nat) {struct n} : bool :=
+
+  match n with
+
+  | 0 =&gt; match m with 0 =&gt; true | S _ =&gt; false end
+
+  | S n1 =&gt; match m with 0 =&gt; false | S m1 =&gt; eqb n1 m1 end
+
+  end *)</seg>
+<seg id="17" kind="p">Remember, <c1>nat</c1> is a unary representation, with a number of <c2>S</c2> constructors proportional to the number being represented!</seg>
+<code-context>
+End VerySlow.
+</code-context>
+<seg id="18" kind="h1">Efficient Positive Numbers</seg>
+<seg id="19" kind="p">We can do better; we <i>must</i> do better. In fact, Coq's integer type, called <c1>Z</c1>, is a binary representation (not unary), so that operations such as <c2>plus</c2> and <c3>leq</c3> take time linear in the number of bits, that is, logarithmic in the value of the numbers. Here we will explore how <c4>Z</c4> is built.</seg>
+<code-context>
+Module Integers.
+</code-context>
+<seg id="20" kind="p">We start with positive numbers.</seg>
+<code-context>
+Inductive positive : Set :=
+
+  | xI : positive → positive
+
+  | xO : positive → positive
+
+  | xH : positive.
+</code-context>
+<seg id="21" kind="p">A positive number is either</seg>
+<seg id="22" kind="p">1, that is, <c1>xH</c1></seg>
+<seg id="23" kind="p">0+2n, that is, <c1>xO n</c1></seg>
+<seg id="24" kind="p">1+2n, that is, <c1>xI n</c1>.</seg>
+<seg id="25" kind="p">For example, ten is 0+2(1+2(0+2(1))).</seg>
+<code-context>
+Definition ten := xO (xI (xO xH)).
+</code-context>
+<seg id="26" kind="p">To interpret a <c1>positive</c1> number as a <c2>nat</c2>,</seg>
+<code-context>
+Fixpoint positive2nat (p: positive) : nat :=
+
+  match p with
+
+  | xI q ⇒ 1 + 2 × positive2nat q
+
+  | xO q ⇒ 0 + 2 × positive2nat q
+
+  | xH ⇒ 1
+
+ end.
+
+Eval compute in positive2nat ten. (* = 10 : nat *)
+</code-context>
+<seg id="27" kind="comment">(* = 10 : nat *)</seg>
+<seg id="28" kind="p">We can read the binary representation of a positive number as the <i>backwards</i> sequence of <c1>xO</c1> (meaning 0) and <c2>xI/xH</c2> (1). Thus, ten is 1010 in binary.</seg>
+<code-context>
+Fixpoint print_in_binary (p: positive) : list nat :=
+
+  match p with
+
+  | xI q ⇒ print_in_binary q ++ [1]
+
+  | xO q ⇒print_in_binary q ++ [0]
+
+  | xH ⇒ [1]
+
+ end.
+
+Eval compute in print_in_binary ten. (*  = 1; 0; 1; 0 *)
+</code-context>
+<seg id="29" kind="p">Another way to see the "binary representation" is to make up postfix notation for <c1>xI</c1> and <c2>xO</c2>, as follows</seg>
+<code-context>
+Notation "p ~ 1" := (xI p).
+
+Notation "p ~ 0" := (xO p).
+
+Print ten. (* = xH~0~1~0 : positive *)
+</code-context>
+<seg id="30" kind="comment">(* = xH~0~1~0 : positive *)</seg>
+<seg id="31" kind="p">Why are we using positive numbers anyway? Since the zero was invented 2300 years ago by the Babylonians, it's sort of old-fashioned to use number systems that start at 1.</seg>
+<seg id="32" kind="p">The answer is that it's highly inconvenient to have number systems with several different representations of the same number. For one thing, we don't want to worry about 00110=110. Then, when we extend this to the integers, with a "minus sign", we don't have to worry about -0 = +0.</seg>
+<seg id="33" kind="p">To find the successor of a binary number--that is to increment-- we work from low-order to high-order, until we hit a zero bit.</seg>
+<code-context>
+Fixpoint succ x :=
+
+  match x with
+
+    | p~1 ⇒ (succ p)~0
+
+    | p~0 ⇒ p~1
+
+    | xH ⇒ xH~0
+
+  end.
+</code-context>
+<seg id="34" kind="p">To add binary numbers, we work from low-order to high-order, keeping track of the carry.</seg>
+<code-context>
+Fixpoint addc (carry: bool) (x y: positive) {struct x} : positive :=
+
+  match carry, x, y with
+
+    | false, p~1, q~1 ⇒ (addc true p q)~0
+
+    | false, p~1, q~0 ⇒ (addc false p q)~1
+
+    | false, p~1, xH ⇒ (succ p)~0
+
+    | false, p~0, q~1 ⇒ (addc false p q)~1
+
+    | false, p~0, q~0 ⇒ (addc false p q)~0
+
+    | false, p~0, xH ⇒ p~1
+
+    | false, xH, q~1 ⇒ (succ q)~0
+
+    | false, xH, q~0 ⇒ q~1
+
+    | false, xH, xH ⇒ xH~0
+
+    | true, p~1, q~1 ⇒ (addc true p q)~1
+
+    | true, p~1, q~0 ⇒ (addc true p q)~0
+
+    | true, p~1, xH ⇒ (succ p)~1
+
+    | true, p~0, q~1 ⇒ (addc true p q)~0
+
+    | true, p~0, q~0 ⇒ (addc false p q)~1
+
+    | true, p~0, xH ⇒ (succ p)~0
+
+    | true, xH, q~1 ⇒ (succ q)~1
+
+    | true, xH, q~0 ⇒ (succ q)~0
+
+    | true, xH, xH ⇒ xH~1
+
+  end.
+
+Definition add (x y: positive) : positive := addc false x y.
+</code-context>
+<seg id="35" kind="p">In the rest of this chapter, you may use <c1>lia</c1> instead of proving results about arithmetic "by hand".</seg>
+<seg id="36" kind="p">Note that conceptually, however, that is a bit of a shortcut: the arithmetic reasoning that <c1>lia</c1> performs rests on the correctness of the standard-library number representations such as <c2>Z</c2> and <c3>positive</c3>, and their associated operations such as <c4>add</c4>. Therefore, in the Rocq standard library, lemmas like those below are proved first, and only afterward is <c5>lia</c5> be built on top of them.</seg>
+<seg id="37" kind="p">Nonetheless <c1>lia</c1> is allowed here so that you can focus on the algorithms and their correctness, rather than on routine arithmetic manipulation.</seg>
+<code-context>
+Lemma succ_correct: ∀ p,
+
+   positive2nat (succ p) = S (positive2nat p).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma addc_correct: ∀ (c: bool) (p q: positive),
+
+   positive2nat (addc c p q) =
+
+        (if c then 1 else 0) + positive2nat p + positive2nat q.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Theorem add_correct: ∀ (p q: positive),
+
+   positive2nat (add p q) = positive2nat p + positive2nat q.
+
+Proof.
+
+intros.
+
+unfold add.
+
+apply addc_correct.
+
+Qed.
+
+☐
+</code-context>
+<seg id="41" kind="p">Claim: the <c1>add</c1> function on positive numbers takes worst-case time proportional to the log base 2 of the result.</seg>
+<seg id="42" kind="p">We can't prove this in Coq, since Coq has no cost model for execution. But we can prove it informally. Notice that <c1>addc</c1> is structurally recursive on <c2>p</c2>, that is, the number of recursive calls is at most the height of the <c3>p</c3> structure; that's equal to log base 2 of <c4>p</c4> (rounded up to the nearest integer). The last call may call <c5>succ q</c5>, which is structurally recursive on <c6>q</c6>, but this <c7>q</c7> argument is what remained of the original <c8>q</c8> after stripping off a number of constructors equal to the height of <c9>p</c9>.</seg>
+<seg id="43" kind="p">To implement comparison algorithms on positives, the recursion (Fixpoint) is easier to implement if we compute not only "less-than / not-less-than", but actually, "less / equal / greater". To express these choices, we use an Inductive data type.</seg>
+<code-context>
+Inductive comparison : Set :=
+
+    Eq : comparison | Lt : comparison | Gt : comparison.
+</code-context>
+<code-context>
+Fixpoint compare x y {struct x}:=
+
+  match x, y with
+
+    | p~1, q~1 ⇒ compare p q
+
+    | p~1, q~0 ⇒ match compare p q with Lt ⇒ Lt | _ ⇒ Gt end
+
+    | p~1, xH ⇒ Gt
+
+
+
+  (* DELETE THIS CASE!  Replace it with cases that actually work. *)
+
+    | _, _ ⇒ Lt
+
+  end.
+
+Lemma positive2nat_pos:
+
+ ∀ p, positive2nat p &gt; 0.
+
+Proof.
+
+intros.
+
+induction p; simpl; lia.
+
+Qed.
+
+Theorem compare_correct:
+
+ ∀ x y,
+
+  match compare x y with
+
+  | Lt ⇒ positive2nat x &lt; positive2nat y
+
+  | Eq ⇒ positive2nat x = positive2nat y
+
+  | Gt ⇒ positive2nat x &gt; positive2nat y
+
+ end.
+
+Proof.
+
+induction x; destruct y; simpl.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="45" kind="comment">(* DELETE THIS CASE!  Replace it with cases that actually work. *)</seg>
+<seg id="46" kind="p">Claim: <c1>compare x y</c1> takes time proportional to the log base 2 of <c2>x</c2>. Proof: it's structurally inductive on the height of <c3>x</c3>.</seg>
+</chunk>

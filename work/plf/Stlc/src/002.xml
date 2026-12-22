@@ -1,0 +1,241 @@
+<chunk chapter="plf/Stlc" n="2" of="3">
+<seg id="39" kind="h2">Types</seg>
+<code-context>
+Inductive ty : Type :=
+
+  | Ty_Bool  : ty
+
+  | Ty_Arrow : ty → ty → ty.
+</code-context>
+<seg id="40" kind="h2">Terms</seg>
+<code-context>
+Inductive tm : Type :=
+
+  | tm_var   : string → tm
+
+  | tm_app   : tm → tm → tm
+
+  | tm_abs   : string → ty → tm → tm
+
+  | tm_true  : tm
+
+  | tm_false : tm
+
+  | tm_if    : tm → tm → tm → tm.
+</code-context>
+<seg id="41" kind="p">We need some notation magic to set up the concrete syntax, as we did in the <c1>Imp</c1> chapter...</seg>
+<code-context>
+Declare Scope stlc_scope.
+
+Delimit Scope stlc_scope with stlc.
+
+Open Scope stlc_scope.
+
+Declare Custom Entry stlc_ty.
+
+Declare Custom Entry stlc_tm.
+
+Notation "x" := x (in custom stlc_ty at level 0, x global) : stlc_scope.
+
+Notation "&lt;{{ x }}&gt;" := x (x custom stlc_ty).
+
+Notation "( t )" := t (in custom stlc_ty at level 0, t custom stlc_ty) : stlc_scope.
+
+Notation "S -&gt; T" := (Ty_Arrow S T) (in custom stlc_ty at level 99, right associativity) : stlc_scope.
+
+Notation "$( t )" := t (in custom stlc_ty at level 0, t constr) : stlc_scope.
+
+Notation "'Bool'" := Ty_Bool (in custom stlc_ty at level 0) : stlc_scope.
+
+Notation "'if' x 'then' y 'else' z" :=
+
+  (tm_if x y z) (in custom stlc_tm at level 200,
+
+                    x custom stlc_tm,
+
+                    y custom stlc_tm,
+
+                    z custom stlc_tm at level 200,
+
+                    left associativity).
+
+Notation "'true'"  := true (at level 1).
+
+Notation "'true'"  := tm_true (in custom stlc_tm at level 0).
+
+Notation "'false'"  := false (at level 1).
+
+Notation "'false'"  := tm_false (in custom stlc_tm at level 0).
+</code-context>
+<seg id="42" kind="p">We'll write types inside of <c1>&lt;{{ ... }}&gt;</c1> brackets:</seg>
+<code-context>
+Check &lt;{{ Bool }}&gt;.
+
+Check &lt;{{ Bool → Bool }}&gt;.
+
+Check &lt;{{ (Bool → Bool) → Bool }}&gt;.
+
+Notation "$( x )" := x (in custom stlc_tm at level 0, x constr, only parsing) : stlc_scope.
+
+Notation "x" := x (in custom stlc_tm at level 0, x constr at level 0) : stlc_scope.
+
+Notation "&lt;{ e }&gt;" := e (e custom stlc_tm at level 200) : stlc_scope.
+
+Notation "( x )" := x (in custom stlc_tm at level 0, x custom stlc_tm) : stlc_scope.
+
+Notation "x y" := (tm_app x y) (in custom stlc_tm at level 10, left associativity) : stlc_scope.
+
+Notation "\ x : t , y" :=
+
+  (tm_abs x t y) (in custom stlc_tm at level 200, x global,
+
+                     t custom stlc_ty,
+
+                     y custom stlc_tm at level 200,
+
+                     left associativity).
+
+Coercion tm_var : string &gt;-&gt; tm.
+
+Arguments tm_var _%_string.
+</code-context>
+<seg id="43" kind="p">The upshot of these notation definitions is that we can write STLC terms in these brackets: <c1>&lt;{ .. }&gt;</c1> (similar to how we wrote Imp commands) and STLC types in these brackets: <c2>&lt;{{ .. }}&gt;</c2>.</seg>
+<seg id="44" kind="p">As before, we can use <c1>$(..)</c1> to "escape" to arbitrary Rocq notation.</seg>
+<seg id="45" kind="p">And terms inside of <c1>&lt;{ .. }&gt;</c1> brackets:</seg>
+<seg id="46" kind="p">Examples...</seg>
+<code-context>
+Notation idB :=
+
+  &lt;{ \x:Bool, x }&gt;.
+
+Notation idBB :=
+
+  &lt;{ \x:Bool→Bool, x }&gt;.
+
+Notation idBBBB :=
+
+  &lt;{ \x: (Bool→Bool)→(Bool→Bool), x}&gt;.
+
+Notation k := &lt;{ \x:Bool, \y:Bool, x }&gt;.
+
+Notation notB := &lt;{ \x:Bool, if x then false else true }&gt;.
+</code-context>
+<seg id="47" kind="p">Note that an abstraction <c1>\x:T,t</c1> (formally, <c2>tm_abs x T t</c2>) is always annotated with the type <c3>T</c3> of its parameter, in contrast to Rocq (and other functional languages like ML, Haskell, etc.), which use type inference to fill in missing annotations. We're not considering type inference at all here.</seg>
+<seg id="48" kind="p">(We write these as <c1>Notation</c1>s rather than <c2>Definition</c2>s to make things easier for <c3>auto</c3>.)</seg>
+<seg id="49" kind="h1">Operational Semantics</seg>
+<seg id="50" kind="p">To define the small-step semantics of STLC terms, we begin, as always, by defining the set of values. Next, we define the critical notions of <i>free variables</i> and <i>substitution</i>, which are used in the reduction rule for application expressions. And finally we give the small-step relation itself.</seg>
+<seg id="51" kind="h2">Values</seg>
+<seg id="52" kind="p">To define the values of the STLC, we have a few cases to consider.</seg>
+<seg id="53" kind="p">First, for the boolean part of the language, the situation is clear: <c1>true</c1> and <c2>false</c2> are the only values. An <c3>if</c3> expression is never a value.</seg>
+<seg id="54" kind="p">Second, an application is not a value: it represents a function being invoked on some argument, which clearly still has work left to do.</seg>
+<seg id="55" kind="p">Third, for abstractions, we have a choice:</seg>
+<seg id="56" kind="p">We can say that <c1>\x:T, t</c1> is a value only when <c2>t</c2> is a value -- i.e., only if the function's body has been reduced (as much as it can be without knowing what argument it is going to be applied to).</seg>
+<seg id="57" kind="p">Or we can say that <c1>\x:T, t</c1> is always a value, no matter whether <c2>t</c2> is one or not -- in other words, we can say that reduction stops at abstractions.</seg>
+<seg id="58" kind="p">Our usual way of evaluating expressions in Gallina makes the first choice -- for example, <br/> <c1>Compute (fun x:bool ⇒ 3 + 4)</c1> yields: <br/> <c2>fun x:bool ⇒ 7</c2> But Gallina is rather unusual in this respect. Most functional programming languages make the second choice -- reduction of a function's body only begins when the function is actually applied to an argument.</seg>
+<seg id="59" kind="p">We also make the second choice here.</seg>
+<code-context>
+Inductive value : tm → Prop :=
+
+  | v_abs : ∀ x T2 t1,
+
+      value &lt;{\x:T2, t1}&gt;
+
+  | v_true :
+
+      value &lt;{true}&gt;
+
+  | v_false :
+
+      value &lt;{false}&gt;.
+
+Hint Constructors value : core.
+</code-context>
+<seg id="60" kind="p">Finally, we must consider what constitutes a <i>complete</i> program.</seg>
+<seg id="61" kind="p">Intuitively, a "complete program" must not refer to any undefined variables. We'll see shortly how to define the <i>free</i> variables in a STLC term. A complete program, then, is one that is <i>closed</i> -- that is, that contains no free variables.</seg>
+<seg id="62" kind="p">(Conversely, a term that may contain free variables is often called an <i>open term</i>.)</seg>
+<seg id="63" kind="p">Having made the choice not to reduce under abstractions, we don't need to worry about whether variables are values, since we'll always be reducing programs "from the outside in," and that means the <c1>step</c1> relation will always be working with closed terms.</seg>
+<seg id="64" kind="h2">Substitution</seg>
+<seg id="65" kind="p">Now we come to the heart of the STLC: the operation of substituting one term for a variable in another term. This operation is used below to define the operational semantics of function application, where we will need to substitute the argument term for the function parameter in the function's body. For example, we reduce <br/> <c1>(\x:Bool, if x then true else x) false</c1> to <br/> <c2>if false then true else false</c2> by substituting <c3>false</c3> for the parameter <c4>x</c4> in the body of the function.</seg>
+<seg id="66" kind="p">In general, we need to be able to substitute some given term <c1>s</c1> for occurrences of some variable <c2>x</c2> in another term <c3>t</c3>. Informally, this is written <c4>[x:=s]t</c4> and pronounced "substitute <c5>s</c5> for <c6>x</c6> in <c7>t</c7>."</seg>
+<seg id="67" kind="p">Here are some examples:</seg>
+<seg id="68" kind="p"><c1>[x:=true] (if x then true else false)</c1> yields <c2>if true then true else false</c2></seg>
+<seg id="69" kind="p"><c1>[x:=true] x</c1> yields <c2>true</c2></seg>
+<seg id="70" kind="p"><c1>[x:=true] (if x then x else y)</c1> yields <c2>if true then true else y</c2></seg>
+<seg id="71" kind="p"><c1>[x:=true] y</c1> yields <c2>y</c2></seg>
+<seg id="72" kind="p"><c1>[x:=true] false</c1> yields <c2>false</c2> (vacuous substitution)</seg>
+<seg id="73" kind="p"><c1>[x:=true] (\y:Bool, if y then x else false)</c1> yields <c2>\y:Bool, if y then true else false</c2></seg>
+<seg id="74" kind="p"><c1>[x:=true] (\y:Bool, x)</c1> yields <c2>\y:Bool, true</c2></seg>
+<seg id="75" kind="p"><c1>[x:=true] (\y:Bool, y)</c1> yields <c2>\y:Bool, y</c2></seg>
+<seg id="76" kind="p"><c1>[x:=true] (\x:Bool, x)</c1> yields <c2>\x:Bool, x</c2></seg>
+<seg id="77" kind="p">The last example is key: substituting <c1>x</c1> with <c2>true</c2> in <c3>\x:Bool, x</c3> does <i>not</i> yield <c4>\x:Bool, true</c4>! The reason for this is that the <c5>x</c5> in the body of <c6>\x:Bool, x</c6> is <i>bound</i> by the abstraction: it is a new, local name that just happens to be spelled the same as some global name <c7>x</c7>.</seg>
+<seg id="78" kind="p">Here is the definition, informally... <br/> <c1>[x:=s]x = s [x:=s]y = y if x ≠ y [x:=s](\x:T, t) = \x:T, t [x:=s](\y:T, t) = \y:T, [x:=s]t if x ≠ y [x:=s](t1 t2) = ([x:=s]t1) ([x:=s]t2) [x:=s]true = true [x:=s]false = false [x:=s](if t1 then t2 else t3) = if [x:=s]t1 then [x:=s]t2 else [x:=s]t3</c1></seg>
+<seg id="79" kind="p">... and formally:</seg>
+<code-context>
+Reserved Notation "'[' x ':=' s ']' t" (in custom stlc_tm at level 5, x global, s custom stlc_tm,
+
+      t custom stlc_tm at next level, right associativity).
+
+Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
+
+  match t with
+
+  | tm_var y ⇒
+
+      if String.eqb x y then s else t
+
+  | &lt;{\y:T, t1}&gt; ⇒
+
+      if String.eqb x y then t else &lt;{\y:T, [x:=s] t1}&gt;
+
+  | &lt;{t1 t2}&gt; ⇒
+
+      &lt;{[x:=s] t1 [x:=s] t2}&gt;
+
+  | &lt;{true}&gt; ⇒
+
+      &lt;{true}&gt;
+
+  | &lt;{false}&gt; ⇒
+
+      &lt;{false}&gt;
+
+  | &lt;{if t1 then t2 else t3}&gt; ⇒
+
+      &lt;{if [x:=s] t1 then [x:=s] t2 else [x:=s] t3}&gt;
+
+  end
+
+
+
+where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm).
+</code-context>
+<seg id="80" kind="p"><i>Technical note</i>: Substitution also becomes trickier to define if we consider the case where <c1>s</c1>, the term being substituted for a variable in some other term, may itself contain free variables.</seg>
+<seg id="81" kind="p">Here is an example of how things would become trickier if one were to substitute <i>open</i> terms. Using the simple definition of substitution above to substitute the open term <br/> <c1>s = \x:Bool, r</c1> (where <c2>r</c2> is a <i>free</i> reference to some global resource) for the free variable <c3>z</c3> in the term <br/> <c4>t = \r:Bool, z</c4> where <c5>r</c5> is a bound variable, we would get <br/> <c6>\r:Bool, \x:Bool, r</c6> where the free reference to <c7>r</c7> in <c8>s</c8> has been "captured" by the binder at the beginning of <c9>t</c9>.</seg>
+<seg id="82" kind="p">Why would this be bad? Because it violates the principle that the names of bound variables do not matter. For example, if we rename the bound variable in <c1>t</c1>, e.g., let <br/> <c2>t' = \w:Bool, z</c2> then <c3>[z:=s]t'</c3> is <br/> <c4>\w:Bool, \x:Bool, r</c4> which does not behave the same as the substituting in the original t: <br/> <c5>[z:=s]t = \r:Bool, \x:Bool, r</c5> That is, renaming a bound variable in <c6>t</c6> would change how <c7>t</c7> behaves under our simple substitution. So substitution gets more complicated in that setting, but fortunately we don't have that problem in our STLC variant.</seg>
+<seg id="83" kind="p">See, for example, <c1>[Aydemir 2008]</c1> for further discussion of this issue.</seg>
+<seg id="84" kind="p">Fortunately, since we are only interested here in defining the <c1>step</c1> relation on <i>closed</i> terms (i.e., terms like <c2>\x:Bool, x</c2> that include binders for all of the variables they mention), we can sidestep this extra complexity, but it must be dealt with when formalizing richer languages.</seg>
+<seg id="86" kind="p">The definition that we gave above uses Rocq's <c1>Fixpoint</c1> facility to define substitution as a <i>function</i>. Suppose, instead, we wanted to define substitution as an inductive <i>relation</i> <c2>substi</c2>. We've begun the definition by providing the <c3>Inductive</c3> header and one of the constructors; your job is to fill in the rest of the constructors and prove that the relation you've defined coincides with the function given above.</seg>
+<code-context>
+Inductive substi (s : tm) (x : string) : tm → tm → Prop :=
+
+  | s_var1 :
+
+      substi s x (tm_var x) s
+
+  (* FILL IN HERE *)
+
+.
+
+Hint Constructors substi : core.
+
+Theorem substi_correct : ∀ s x t t',
+
+  &lt;{ [x:=s]t }&gt; = t' ↔ substi s x t t'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

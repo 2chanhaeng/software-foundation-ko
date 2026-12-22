@@ -1,0 +1,376 @@
+<chunk chapter="secf/StaticIFC" n="4" of="8">
+<seg id="112" kind="h2"><c1>cf_well_typed</c1> too strong for just noninterference</seg>
+<seg id="113" kind="p">While we have just proved that <c1>cf_well_typed</c1> implies noninterference, this type system is too restrictive for enforcing just noninterference. For instance, the following program is rejected by the type system just because it branches on a secret:</seg>
+<seg id="115" kind="p">Use the type-checker to prove that the following program is not <c1>cf_well_typed</c1> (Hint: This can be proved very easily, if stuck see examples above):</seg>
+<code-context>
+Example not_cf_wt_noninterferent_com :
+
+  ~(LXP ⊢cf- &lt;{ if Y=0 (* check: L ⊢b- Y=0 ∈ public (fails!) *)
+
+                 then Z := 0
+
+                 else skip
+
+                 end }&gt;).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="116" kind="comment">(* check: L ⊢b- Y=0 ∈ public (fails!) *)</seg>
+<seg id="117" kind="p">Yet this program contains no explicit flows and no implicit flows (since the assigned variable <c1>Z</c1> is secret), so it is intuitively secure.</seg>
+<seg id="118" kind="p">With a bit more work we can prove this formally:</seg>
+<code-context>
+Example not_cf_wt_noninterferent_com_is_noninterferent:
+
+  noninterferent_com LXP &lt;{ if Y=0
+
+                             then Z := 0
+
+                             else skip
+
+                             end }&gt;.
+
+
+
+Proof.
+
+  unfold noninterferent_com.
+
+  intros s1 s2 s1' s2' H red1 red2.
+
+  invert red1; invert red2; invert H6; invert H8.
+
+  - (* both runs assign to the secret Z *)
+
+    apply pub_equiv_update_secret; [apply H | reflexivity].
+
+  - (* only the first run assigns to Z *)
+
+    apply pub_equiv_update_secret_l; [apply H | reflexivity].
+
+  - (* only the second run assigns to Z *)
+
+    apply pub_equiv_update_secret_r; [apply H | reflexivity].
+
+  - (* neither run assigns, so the states unchanged *)
+
+    apply H.
+
+Qed.
+</code-context>
+<seg id="119" kind="comment">(* both runs assign to the secret Z *)</seg>
+<seg id="120" kind="comment">(* only the first run assigns to Z *)</seg>
+<seg id="121" kind="comment">(* only the second run assigns to Z *)</seg>
+<seg id="122" kind="comment">(* neither run assigns, so the states unchanged *)</seg>
+<seg id="123" kind="p">We will later show that <c1>cf_well_typed</c1> enforces not just noninterference, but also a security notion called Control Flow security, which prevents some side-channel attacks and which also serves as the base for cryptographic constant-time.</seg>
+<seg id="124" kind="h1">IFC type system allowing branching on secrets</seg>
+<seg id="125" kind="p">Let's now investigate a more permissive type system for noninterference in which we do allow branching on secrets <c1>[Volpano et al 1996]</c1>.</seg>
+<seg id="126" kind="p">Now to prevent implicit flows we need to track whether we have branched on secrets. We do this with a <i>program counter</i> (<c1>pc</c1>) label, which records the labels of the branches we have taken at the current point in the execution (joined together).</seg>
+<seg id="127" kind="p">We now allow branching on arbitrary boolean expressions in <c1>if</c1> and <c2>while</c2>, but join the label of the branch expression to the <c3>pc</c3>. Then in the assignment rule we require that also the <c4>pc</c4> label flows to the label of the assigned variable, in order to still prevent implicit flows.</seg>
+<seg id="128" kind="p">Also the sequence rule is more interesting than it may look: both <c1>c1</c1> and <c2>c2</c2> are type-checked under the <i>same</i> <c3>pc</c3> label as the whole sequence. In particular, branching on secrets <i>inside</i> <c4>c1</c4> raises the pc label only for the branches of <c5>c1</c5>: once these branches finish, the control flow joins back at a single program point, and <c6>c2</c6> gets executed no matter which branch was taken. So it is fine to type-check <c7>c2</c7> at the original <c8>pc</c8> label, unaffected by the branching in <c9>c1</c9>. For instance, <c10>[if Y = 0 then Z := 0 else skip end; X := 42]</c10> is well-typed: the assignment to the public variable <c11>X</c11> happens only after the control flow has joined, so it doesn't leak any information about the secret <c12>Y</c12>. Resetting the pc label this way is possible because Imp only has structured control flow; in a language with unstructured jumps (e.g. <c13>goto</c13>) tracking the pc label would be much harder.</seg>
+<code-context>
+Reserved Notation "L ';;' pc '⊢ni-' c" (at level 40).
+
+Inductive ni_well_typed (L:label_map) : label → com → Prop :=
+
+  | NIWT_Com : ∀ pc,
+
+      L ;; pc ⊢ni- &lt;{ skip }&gt;
+
+  | NIWT_Asgn : ∀ pc X a la,
+
+      L ⊢a- a \in la →
+
+      can_flow (join pc la) (L X) = true →
+
+      L ;; pc ⊢ni- &lt;{ X := a }&gt;
+
+  | NIWT_Seq : ∀ pc c1 c2,
+
+      L ;; pc ⊢ni- c1 →
+
+      L ;; pc ⊢ni- c2 →
+
+      L ;; pc ⊢ni- &lt;{ c1 ; c2 }&gt;
+
+  | NIWT_If : ∀ pc b l c1 c2,
+
+      L ⊢b- b \in l →
+
+      L ;; (join pc l) ⊢ni- c1 →
+
+      L ;; (join pc l) ⊢ni- c2 →
+
+      L ;; pc ⊢ni- &lt;{ if b then c1 else c2 end }&gt;
+
+  | NIWT_While : ∀ pc b l c1,
+
+      L ⊢b- b \in l →
+
+      L ;; (join pc l) ⊢ni- c1 →
+
+      L ;; pc ⊢ni- &lt;{ while b do c1 end }&gt;
+
+
+
+where "L ';;' pc '⊢ni-' c" := (ni_well_typed L pc c).
+</code-context>
+<seg id="129" kind="h2">Type-Checker for <c1>ni_well_typed</c1> relation</seg>
+<code-context>
+Fixpoint ni_type_checker (L:label_map) (pc:label) (c:com) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ true
+
+  | &lt;{ X := a }&gt; ⇒ can_flow (join pc (label_of_aexp L a)) (L X)
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ ni_type_checker L pc c1 &amp;&amp; ni_type_checker L pc c2
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+      ni_type_checker L (join pc (label_of_bexp L b)) c1 &amp;&amp;
+
+      ni_type_checker L (join pc (label_of_bexp L b)) c2
+
+  | &lt;{ while b do c1 end }&gt; ⇒
+
+      ni_type_checker L (join pc (label_of_bexp L b)) c1
+
+  end.
+
+Lemma ni_type_checker_sound : ∀ L pc c,
+
+  ni_type_checker L pc c = true →
+
+  L ;; pc ⊢ni- c.
+
+
+
+Proof.
+
+  intros L pc c. generalize dependent pc.
+
+  induction c; intros pc H; simpl in *; econstructor;
+
+    try rewrite andb_true_iff in *;
+
+    try destruct H; try tauto;
+
+    eauto using label_of_aexp_sound, label_of_bexp_sound.
+
+Qed.
+
+
+
+
+
+Lemma ni_type_checker_complete : ∀ L pc c,
+
+  ni_type_checker L pc c = false →
+
+  ~(L ;; pc ⊢ni- c).
+
+
+
+Proof.
+
+  intros L pc c H Hc. induction Hc; simpl in *;
+
+    try rewrite andb_false_iff in *; try tauto; try congruence.
+
+  - apply label_of_aexp_unique in H0.
+
+    rewrite H0 in ×. congruence.
+
+… (생략: 코드 135자)
+</code-context>
+<seg id="130" kind="p">With this more permissive type system we can accept more noninterferent programs that were rejected by <c1>cf_well_typed</c1>, including an extension of the one we saw above:</seg>
+<code-context>
+Definition secure_com3 : com :=
+
+  &lt;{ if Y=0 (* raises pc label from public to secret *)
+
+     then Z := 0 (* check: can_flow secret secret (OK!) *)
+
+     else skip
+
+     end;
+
+     X := 42 (* pc reset to public;
+
+                check: can_flow public public (OK!) *) }&gt;.
+
+Example secure_com3_ni_well_typed :
+
+  LXP ;; public ⊢ni- secure_com3.
+
+Proof. apply ni_type_checker_sound. reflexivity. Qed.
+</code-context>
+<seg id="131" kind="comment">(* raises pc label from public to secret *)</seg>
+<seg id="132" kind="comment">(* check: can_flow secret secret (OK!) *)</seg>
+<seg id="133" kind="comment">(* pc reset to public;
+
+                check: can_flow public public (OK!) *)</seg>
+<seg id="134" kind="p">And we still prevent implicit flows:</seg>
+<code-context>
+Example not_ni_wt_insecure_com2 :
+
+  ~(LXP ;; public ⊢ni-
+
+    &lt;{ if Y=0  (* raises pc label from public to secret *)
+
+       then Y := 42
+
+       else X := X+1 (* check: can_flow secret public (FAILS!)  *)
+
+       end }&gt;).
+
+Proof. apply ni_type_checker_complete. reflexivity. Qed.
+</code-context>
+<seg id="135" kind="comment">(* check: can_flow secret public (FAILS!)  *)</seg>
+<seg id="136" kind="h2">Dealing with unsynchronized executions running different code</seg>
+<seg id="137" kind="p">For proving that the type system above still enforces noninterference even though it allows branching on secrets the <c1>different_code</c1> corollary below is crucial, and its proof follows easily from the following basic lemma:</seg>
+<code-context>
+Lemma secret_run : ∀ L c s s',
+
+  L;; secret ⊢ni- c →
+
+  s =[ c ]=&gt; s' →
+
+  pub_equiv L s s'.
+
+
+
+Proof.
+
+  intros L c s s' Hwt Heval. induction Heval; inversion Hwt;
+
+    subst; eauto using pub_equiv_trans, pub_equiv_refl.
+
+  - (* assignment case: crucial for preventing implicit flows *)
+
+    apply pub_equiv_update_secret_r.
+
+    + apply pub_equiv_refl.
+
+    + (* the type system prevents public variables from
+
+         being assigned after branching on secrets *)
+
+      rewrite join_secret_l in H4. apply can_flow_secret_l. apply H4.
+
+Qed.
+
+
+
+
+
+Corollary different_code : ∀ L c1 c2 s1 s2 s1' s2',
+
+  L;; secret ⊢ni- c1 →
+
+  L;; secret ⊢ni- c2 →
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c1 ]=&gt; s1' →
+
+  s2 =[ c2 ]=&gt; s2' →
+
+  pub_equiv L s1' s2'.
+
+
+
+Proof.
+
+  intros L c1 c2 s1 s2 s1' s2' Hwt1 Hwt2 Hequiv Heval1 Heval2.
+
+  eapply secret_run in Hwt1; [| eassumption].
+
+  eapply secret_run in Hwt2; [| eassumption].
+
+  apply pub_equiv_sym in Hwt1.
+
+  eapply pub_equiv_trans; try eassumption.
+
+  eapply pub_equiv_trans; eassumption.
+
+Qed.
+</code-context>
+<seg id="138" kind="comment">(* assignment case: crucial for preventing implicit flows *)</seg>
+<seg id="139" kind="comment">(* the type system prevents public variables from
+
+         being assigned after branching on secrets *)</seg>
+<seg id="140" kind="h2">We show that <c1>ni_well_typed</c1> commands are noninterferent</seg>
+<code-context>
+Theorem ni_well_typed_noninterferent : ∀ L pc c,
+
+  L;; pc ⊢ni- c →
+
+  noninterferent_com L c.
+
+
+
+Proof.
+
+  intros L pc c Hwt s1 s2 s1' s2' Heq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent pc.
+
+  induction Heval1; intros pc Hwt s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - assumption.
+
+  - (* Asgn *)
+
+    apply can_flow_true_iff in H9. destruct H9 as [Hla | Hx].
+
+    + (* la = public: both sides assign the same value to x *)
+
+      apply join_public in Hla. destruct Hla as [_ Hla]. subst.
+
+      rewrite (noninterferent_aexp Heq H8).
+
+      apply pub_equiv_update_same. assumption.
+
+    + (* L x = secret: the assigned values don't matter *)
+
+      apply pub_equiv_update_secret; assumption.
+
+  - eapply IHHeval1_2; try eassumption. eapply IHHeval1_1; eassumption.
+
+  - (* if true-true *)
+
+    eapply IHHeval1; eassumption.
+
+  - (* if true-false *) destruct l.
+
+    + rewrite (noninterferent_bexp Heq H11) in H.
+
+      rewrite H in H5. discriminate H5.
+
+    + repeat rewrite join_secret_r in ×.
+
+      eapply different_code with (c1:=c1) (c2:=c2); eassumption.
+
+  - (* if false-true *) destruct l.
+
+… (생략: 코드 1036자)
+</code-context>
+<seg id="141" kind="comment">(* if true-true *)</seg>
+<seg id="142" kind="comment">(* if true-false *)</seg>
+<seg id="143" kind="comment">(* if false-true *)</seg>
+<seg id="144" kind="comment">(* if false-false *)</seg>
+<seg id="145" kind="comment">(* while false-false *)</seg>
+<seg id="146" kind="comment">(* while false-true *)</seg>
+<seg id="147" kind="comment">(* while true-false *)</seg>
+<seg id="148" kind="comment">(* while true-true *)</seg>
+<seg id="149" kind="p">The noninterference proof is still relatively simple, since the cases in which we take different branches based on secret information are all handled by the <c1>different_code</c1> lemma.</seg>
+<seg id="150" kind="p">Another key ingredient for having a simple noninterference proof is working with a big-step semantics for Imp.</seg>
+</chunk>

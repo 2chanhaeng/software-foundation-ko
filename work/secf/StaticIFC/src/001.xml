@@ -1,0 +1,306 @@
+<chunk chapter="secf/StaticIFC" n="1" of="8">
+<seg id="1" kind="subtitle">Information-Flow-Control Type Systems</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing".
+
+Set Warnings "-deprecated-hint-without-locality".
+
+From Stdlib Require Import Strings.String.
+
+From SECF Require Import Maps.
+
+From Stdlib Require Import Bool.Bool.
+
+From Stdlib Require Import Arith.Arith.
+
+From Stdlib Require Import Arith.EqNat.
+
+From Stdlib Require Import Arith.PeanoNat. Import Nat.
+
+From Stdlib Require Import Lia.
+
+From SECF Require Import Imp.
+
+From SECF Require Import Noninterference.
+
+From Stdlib Require Import List. Import ListNotations.
+
+Set Default Goal Selector "!".
+
+Open Scope label_scope.
+</code-context>
+<seg id="2" kind="h1">Noninterference recap and more</seg>
+<seg id="3" kind="p">As explained in the <c1>Noninterference</c1> chapter, data confidentiality is most often expressed formally as a property called <i>noninterference</i>.</seg>
+<seg id="4" kind="p">To formalize noninterference for Imp programs, we partitioned the variables as either <c1>public</c1> or <c2>secret</c2> using a total map <c3>L : label_map</c3> assigning each variable a label:</seg>
+<code-context>
+Print label. (* = Inductive label := public | secret *)
+
+Print label_map. (* = total_map label = string -&gt; label *)
+</code-context>
+<seg id="5" kind="comment">(* = Inductive label := public | secret *)</seg>
+<seg id="6" kind="comment">(* = total_map label = string -&gt; label *)</seg>
+<seg id="7" kind="p">For simplicity, we assume that the label of each variable is assigned once and for all, and cannot change during execution.</seg>
+<seg id="8" kind="p">We assume a noninterference attacker that can observe the final values of public variables, but not of secret ones. This may not sound particularly realistic, but:</seg>
+<seg id="9" kind="p">as is, Imp doesn't have any other notion of outputs, so we use this model to keep things simple in the beginning, before we add more realistic outputs (e.g. an output command or side-channels);</seg>
+<seg id="10" kind="p">in an imperative language like Imp, being able to reason about how secrets influence the state will remain technically necessary even once we add more realistic forms of output.</seg>
+<seg id="11" kind="p">We formalized this as a notion of <i>publicly equivalent states</i> that agree on the values of all public variables:</seg>
+<code-context>
+Print pub_equiv.
+
+(* fun L s1 s2 =&gt; forall x : string, L x = public -&gt; s1 x = s2 x *)
+</code-context>
+<seg id="12" kind="comment">(* fun L s1 s2 =&gt; forall x : string, L x = public -&gt; s1 x = s2 x *)</seg>
+<seg id="13" kind="p">For any label map <c1>L</c1>, <c2>pub_equiv L</c2> is an equivalence relation on states, so reflexive, symmetric, and transitive.</seg>
+<seg id="14" kind="p">These three lemmas (<c1>pub_equiv_refl</c1>, <c2>pub_equiv_sym</c2>, and <c3>pub_equiv_trans</c3>) are proved in the <c4>Noninterference</c4> chapter.</seg>
+<seg id="15" kind="p">Program <c1>c</c1> is (termination-insensitive) <i>noninterferent</i> if for any two terminating program runs from two publicly equivalent initial states <c2>s1</c2> and <c3>s2</c3>, the obtained final states <c4>s1'</c4> and <c5>s2'</c5> are also publicly equivalent.</seg>
+<code-context>
+Print noninterferent_com. (* 
+
+fun L c ⇒ ∀ s1 s2 s1' s2',
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1' →
+
+  s2 =[ c ]=&gt; s2' →
+
+  pub_equiv L s1' s2'. 
+*)
+</code-context>
+<seg id="16" kind="comment">(* 
+
+fun L c ⇒ ∀ s1 s2 s1' s2',
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1' →
+
+  s2 =[ c ]=&gt; s2' →
+
+  pub_equiv L s1' s2'. 
+*)</seg>
+<seg id="17" kind="p">Intuitively, changing the value of the secret variables in the initial state (as allowed by <c1>pub_equiv L s1 s2</c1>) should lead to no change in the final value of the public variables (as required by <c2>pub_equiv L s1' s2'</c2>).</seg>
+<seg id="18" kind="p">For instance, consider the following command (taken from <c1>Noninterference</c1>):</seg>
+<code-context>
+Print secure_com. (* = &lt;{ X := X+1; Y := (X-1)+Y*2 }&gt; *)
+</code-context>
+<seg id="19" kind="p">Assuming that variable <c1>X</c1> is public and variable <c2>Y</c2> is secret, we have stated noninterference for <c3>secure_com</c3> as follows:</seg>
+<code-context>
+Print LXP. (* = (X !-&gt; public; __ !-&gt; secret) *)
+
+Check noninterferent_secure_com_a_bit_harder :
+
+  noninterferent_com LXP secure_com.
+</code-context>
+<seg id="20" kind="comment">(* = (X !-&gt; public; __ !-&gt; secret) *)</seg>
+<seg id="21" kind="p">We have already proved that <c1>secure_com</c1> is indeed noninterferent directly using the semantics (in <c2>Noninterference</c2>). This proof was manual though, while in this chapter we will show how this proof can be done syntactically and automatically using several <i>information-flow-control</i> (IFC) type systems that enforce noninterference for all well-typed programs <c3>[Sabelfeld and Myers 2003]</c3>.</seg>
+<seg id="22" kind="p">To understand what kinds of information leaks an IFC type system has to prevent, let us look at programs that are <i>not</i> noninterferent. For instance, a program that reads the contents of a secret variable and uses that to change the value of a public variable is unlikely to be noninterferent. We call this an <i>explicit flow</i> and all our type systems will prevent <i>all</i> explicit flows.</seg>
+<seg id="23" kind="p">Here is a program that has an explicit flow, which in this case breaks noninterference (as we also proved in <c1>Noninterference</c1>):</seg>
+<code-context>
+Print insecure_com1.
+
+(* = &lt;{ X := Y+1; (* &lt;- bad explicit flow! *)
+
+        Y := (X-1)+Y*2 }&gt; *)
+
+Lemma interferent_com_insecure_com1 :
+
+  ¬noninterferent_com LXP insecure_com1.
+
+
+
+Proof.
+
+  unfold noninterferent_com, insecure_com1. intros Hni.
+
+  assert (H1 : (Y !-&gt; 0) =[ X := Y+1; Y := (X-1)+Y×2 ]=&gt;
+
+               (Y !-&gt; 0; X !-&gt; 1; Y !-&gt; 0)).
+
+  { eapply E_Seq; apply E_Asgn; reflexivity. }
+
+  assert (H2 : (Y !-&gt; 1) =[ X := Y+1; Y := (X-1)+Y×2 ]=&gt;
+
+               (Y !-&gt; 3; X !-&gt; 2; Y !-&gt; 1)).
+
+  { eapply E_Seq; apply E_Asgn; reflexivity. }
+
+  assert (Heq : pub_equiv LXP (Y !-&gt; 0) (Y !-&gt; 1)).
+
+  { intros x Hx. apply LXP_public in Hx. subst. reflexivity. }
+
+  specialize (Hni _ _ _ _ Heq H1 H2 X LXPX).
+
+  (* Computing the final values of X yields contradiction 1 = 2 *)
+
+  unfold t_update in Hni. simpl in Hni. discriminate Hni.
+
+Qed.
+</code-context>
+<seg id="24" kind="comment">(* = &lt;{ X := Y+1; (* &lt;- bad explicit flow! *)
+
+        Y := (X-1)+Y*2 }&gt; *)</seg>
+<seg id="25" kind="comment">(* &lt;- bad explicit flow! *)</seg>
+<seg id="26" kind="comment">(* Computing the final values of X yields contradiction 1 = 2 *)</seg>
+<seg id="27" kind="p">Explicit flows are not the only way to leak secrets though: one can also leak secrets using the control flow of the program, by branching on secrets and then assigning to public variables. We call these leaks <i>implicit flows</i>.</seg>
+<code-context>
+Print insecure_com2.
+
+(* = &lt;{ if Y = 0
+
+        then Y := 42
+
+        else X := X+1 (* &lt;- bad implicit flow! *)
+
+        end }&gt; *)
+</code-context>
+<seg id="28" kind="comment">(* = &lt;{ if Y = 0
+
+        then Y := 42
+
+        else X := X+1 (* &lt;- bad implicit flow! *)
+
+        end }&gt; *)</seg>
+<seg id="29" kind="comment">(* &lt;- bad implicit flow! *)</seg>
+<seg id="30" kind="p">Here the expression <c1>X+1</c1> we are assigning to <c2>X</c2> is public information, but we are doing this assignment after we branched on a secret condition <c3>Y = 0</c3>, so we are indirectly leaking information about the value of <c4>Y</c4>. In this case we can infer that if <c5>X</c5> gets incremented the value of <c6>Y</c6> is not <c7>0</c7>. This program is insecure, so it will be rejected by our type systems, which enforce noninterference by also preventing <i>all</i> implicit flows.</seg>
+<code-context>
+Lemma interferent_insecure_com2_a_bit_harder :
+
+  ¬noninterferent_com LXP insecure_com2.
+
+
+
+Proof.
+
+  unfold noninterferent_com, insecure_com2. intros Hni.
+
+  assert (H1 : (Y !-&gt; 0) =[ if Y = 0 then Y := 42 else X := X+1 end ]=&gt;
+
+               (Y !-&gt; 42; Y !-&gt; 0)).
+
+  { apply E_IfTrue; [reflexivity | apply E_Asgn; reflexivity]. }
+
+  assert (H2 : (Y !-&gt; 1) =[ if Y = 0 then Y := 42 else X := X+1 end ]=&gt;
+
+               (X !-&gt; 1; Y !-&gt; 1)).
+
+  { apply E_IfFalse; [reflexivity | apply E_Asgn; reflexivity]. }
+
+  assert (Heq : pub_equiv LXP (Y !-&gt; 0) (Y !-&gt; 1)).
+
+  { intros x Hx. apply LXP_public in Hx. subst. reflexivity. }
+
+  specialize (Hni _ _ _ _ Heq H1 H2 X LXPX).
+
+  (* Computing the final values of X yields contradiction 0 = 1 *)
+
+  unfold t_update in Hni. simpl in Hni. discriminate Hni.
+
+Qed.
+</code-context>
+<seg id="31" kind="comment">(* Computing the final values of X yields contradiction 0 = 1 *)</seg>
+<seg id="32" kind="p">Our noninterference theorems will show that preventing all explicit and implicit flows is <i>sufficient</i> for enforcing noninterference.</seg>
+<seg id="33" kind="p">Not all explicit/implicit flows break noninterference though. Here is a program that is noninterferent, even though it contains both an explicit and an implicit flow:</seg>
+<code-context>
+Definition secure_com2 :=
+
+  &lt;{ if Y = 0
+
+     then X := Y (* &lt;- harmless explicit flow *)
+
+     else X := 0 (* &lt;- harmless implicit flow *)
+
+     end }&gt;.
+</code-context>
+<seg id="34" kind="comment">(* &lt;- harmless explicit flow *)</seg>
+<seg id="35" kind="comment">(* &lt;- harmless implicit flow *)</seg>
+<seg id="36" kind="p">Despite the explicit and the implicit flow, this program always assigns <c1>0</c1> to <c2>X</c2>, so no secret is leaked. We first prove semantically that this program always leaves <c3>X</c3> set to <c4>0</c4>:</seg>
+<code-context>
+Lemma secure_com2_leaves_X_eq_0 : ∀ s s',
+
+  s =[ secure_com2 ]=&gt; s' → s' X = 0.
+
+
+
+Proof.
+
+  unfold secure_com2. intros s s' H.
+
+  invert H.
+
+  - (* then branch: X := Y, but the guard says Y = 0 *)
+
+    invert H6. simpl. rewrite t_update_eq.
+
+    simpl in H5. rewrite Nat.eqb_eq in H5. apply H5.
+
+  - (* else branch: X := 0 *)
+
+    invert H6. simpl. rewrite t_update_eq. reflexivity.
+
+Qed.
+</code-context>
+<seg id="37" kind="comment">(* then branch: X := Y, but the guard says Y = 0 *)</seg>
+<seg id="38" kind="comment">(* else branch: X := 0 *)</seg>
+<seg id="39" kind="p">From this it follows that <c1>secure_com2</c1> is noninterferent:</seg>
+<code-context>
+Lemma noninterference_secure_com2 :
+
+  noninterferent_com LXP secure_com2.
+
+
+
+Proof.
+
+  unfold noninterferent_com, pub_equiv.
+
+  intros s1 s2 s1' s2' H H1 H2 x Hx.
+
+  (* LXP_public is proved in the Noninterference chapter *)
+
+  apply LXP_public in Hx. subst.
+
+  apply secure_com2_leaves_X_eq_0 in H1. rewrite H1.
+
+  apply secure_com2_leaves_X_eq_0 in H2. rewrite H2.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="40" kind="comment">(* LXP_public is proved in the Noninterference chapter *)</seg>
+<seg id="41" kind="p">Still, our type systems will reject programs containing any explicit or implicit flows, this one included. C'est la vie! Statically ensuring any non-trivial semantic property of programs is undecidable (Rice's theorem), and noninterference is definitely not trivial, so we need to statically overapproximate.</seg>
+<seg id="43" kind="p">As shown above, not all explicit flows break noninterference. As another example, the following variant of <c1>insecure_com1</c1> is noninterferent even though it has an explicit flow. The reason for this is that the variable <c2>X</c2> is overwritten with public information in a subsequent assignment and our noninterference attacker only observes the <i>final</i> values of public variables.</seg>
+<code-context>
+Definition secure_com1' : com :=
+
+  &lt;{ X := Y+1; (* &lt;- harmless explicit flow *)
+
+     Y := X+Y×2;
+
+     X := 42 (* &lt;- X is overwritten afterwards *) }&gt;.
+</code-context>
+<seg id="44" kind="comment">(* &lt;- X is overwritten afterwards *)</seg>
+<seg id="45" kind="p">Prove that the final value of <c1>X</c1> is the constant <c2>42</c2> in any execution:</seg>
+<code-context>
+Lemma secure_com1'_leaves_X_eq_42 : ∀ s s',
+
+  s =[ secure_com1' ]=&gt; s' → s' X = 42.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="47" kind="p">Using this prove that <c1>secure_com1'</c1> is noninterferent:</seg>
+<code-context>
+Lemma noninterferent_secure_com1' :
+
+  noninterferent_com LXP secure_com1'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

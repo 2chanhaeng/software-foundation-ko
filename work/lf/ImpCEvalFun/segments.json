@@ -1,0 +1,368 @@
+{
+ "volume": "lf",
+ "chapter": "ImpCEvalFun",
+ "title_name": "ImpCEvalFun",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "An Evaluation Function for Imp",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "We saw in the <c1>Imp</c1> chapter how a naive approach to defining a function representing evaluation for Imp runs into difficulties. There, we adopted the solution of changing from a functional to a relational definition of evaluation. In this optional chapter, we consider strategies for getting the functional approach to work.",
+   "table": {
+    "c1": "<a href=\"Imp.html\"><span class=\"inlineref\">Imp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "h1",
+   "src": "A Broken Evaluator",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "Here was our first try at an evaluation function for commands, omitting <c1>while</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "comment",
+   "src": "(* bogus *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "As we remarked in chapter <c1>Imp</c1>, in a traditional functional programming language like ML or Haskell we could write the while case as follows:",
+   "table": {
+    "c1": "<a href=\"Imp.html\"><span class=\"inlineref\">Imp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "pre",
+   "src": "    | while b1 do c1 end =&gt;\n        if (beval st b1) then\n          ceval_step1 st &lt;{ c1; while b1 do c1 end }&gt;\n        else st",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "Rocq doesn't accept such a definition (<c1>Error: Cannot guess decreasing argument of fix</c1>) because the function we want to define is not guaranteed to terminate. Indeed, the changed <c2>ceval_step1</c2> function applied to the <c3>loop</c3> program from <c4>Imp.v</c4> would never terminate. Since Rocq is not just a functional programming language, but also a consistent logic, any potentially non-terminating function needs to be rejected. Here is an invalid(!) Rocq program showing what would go wrong if Rocq allowed non-terminating recursive functions:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Error:</span> <span class=\"inlinecode\">Cannot</span> <span class=\"inlinecode\">guess</span> <span class=\"inlinecode\">decreasing</span> <span class=\"inlinecode\">argument</span> <span class=\"inlinecode\">of</span> <span class=\"inlinecode\">fix</span>",
+    "c2": "<span class=\"inlinecode\">ceval_step1</span>",
+    "c3": "<span class=\"inlinecode\">loop</span>",
+    "c4": "<span class=\"inlinecode\">Imp.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "pre",
+   "src": "     Fixpoint loop_false (n : nat) : False := loop_false n.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "That is, propositions like <c1>False</c1> would become provable (e.g., <c2>loop_false 0</c2> would be a proof of <c3>False</c3>), which would be a disaster for Rocq's logical consistency.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">False</span>",
+    "c2": "<span class=\"inlinecode\">loop_false</span> <span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "Thus, because it doesn't terminate on all inputs, the full version of <c1>ceval_step1</c1> cannot be written in Rocq -- at least not without one additional trick...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval_step1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "h1",
+   "src": "A Step-Indexed Evaluator",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "The trick we need is to pass an <i>additional</i> parameter to the evaluation function that tells it how long to run. Informally, we start the evaluator with a certain amount of \"gas\" in its tank, and we allow it to run until either it terminates in the usual way <i>or</i> it runs out of gas, at which point we simply stop evaluating and say that the final result is the empty memory. (We could also say that the result is the current state at the point where the evaluator runs out of gas -- it doesn't really matter because the result is going to be wrong in either case!)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "<i>Note</i>: It is tempting to think that the index <c1>i</c1> here is counting the \"number of steps of evaluation.\" But if you look closely you'll see that this is not the case: for example, in the rule for sequencing, the same <c2>i</c2> is passed to both recursive calls. Understanding the exact way that <c3>i</c3> is treated will be important in the proof of <c4>ceval__ceval_step</c4>, which is given as an exercise below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">ceval__ceval_step</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "One thing that is not so nice about this evaluator is that we can't tell, from its result, whether it stopped because the program terminated normally or because it ran out of gas. Our next version returns an <c1>option state</c1> instead of just a <c2>state</c2>, so that we can distinguish between normal and abnormal termination.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">option</span> <span class=\"inlinecode\">state</span>",
+    "c2": "<span class=\"inlinecode\">state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "We can improve the readability of this version by introducing a bit of auxiliary notation to hide the plumbing involved in repeatedly matching against optional states.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard, optional (pup_to_n)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준, 선택 (pup_to_n)"
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "Write an Imp program that sums the numbers from <c1>1</c1> to <c2>X</c2> (inclusive -- i.e., <c3>1 + 2 + ... + X</c3>) in the variable <c4>Y</c4>. Make sure your solution satisfies the test that follows.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">1</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "comment",
+   "src": "(* REPLACE THIS LINE WITH \":= _your_definition_ .\" *)",
+   "table": {},
+   "auto": "(* 이 줄을 \":= _여러분의_정의_ .\" 로 바꾸세요 *)"
+  },
+  {
+   "id": 20,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 21,
+   "kind": "comment",
+   "src": "(* \n\nProof. reflexivity. Qed.\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (peven)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (peven)"
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "Write an <c1>Imp</c1> program that sets <c2>Z</c2> to <c3>0</c3> if <c4>X</c4> is even and sets <c5>Z</c5> to <c6>1</c6> otherwise. Use <c7>test_ceval</c7> to test your program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Imp</span>",
+    "c2": "<span class=\"inlinecode\">Z</span>",
+    "c3": "<span class=\"inlinecode\">0</span>",
+    "c4": "<span class=\"inlinecode\">X</span>",
+    "c5": "<span class=\"inlinecode\">Z</span>",
+    "c6": "<span class=\"inlinecode\">1</span>",
+    "c7": "<span class=\"inlinecode\">test_ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "h1",
+   "src": "Relational vs. Step-Indexed Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "As for arithmetic and boolean expressions, we'd hope that the two alternative definitions of evaluation would actually amount to the same thing in the end. This section shows that this is the case.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* i = 0 -- contradictory *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* skip *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "comment",
+   "src": "(* Evaluation of r1 terminates normally *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* Otherwise -- contradiction *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* if *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "comment",
+   "src": "(* r = true *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "comment",
+   "src": "(* r = false *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "comment",
+   "src": "(* while *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "comment",
+   "src": "(* r1 = Some s *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "comment",
+   "src": "(* r1 = None *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (ceval_step__ceval_inf)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (ceval_step__ceval_inf)"
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Write an informal proof of <c1>ceval_step__ceval</c1>, following the usual template. (The template for case analysis on an inductively defined value should look the same as for induction, except that there is no induction hypothesis.) Make your proof communicate the main ideas to a human reader; do not simply transcribe the steps of the formal proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval_step__ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 39,
+   "kind": "comment",
+   "src": "(* st1'o = Some *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "comment",
+   "src": "(* st1'o = None *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "comment",
+   "src": "(* i1'o = None *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, especially useful (ceval__ceval_step)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 특히 유용 (ceval__ceval_step)"
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "Finish the following proof. You'll need <c1>ceval_step_more</c1> in a few places, as well as some basic facts about <c2>≤</c2> and <c3>plus</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval_step_more</span>",
+    "c2": "<span class=\"inlinecode\">≤</span>",
+    "c3": "<span class=\"inlinecode\">plus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "h1",
+   "src": "Determinism of Evaluation Again",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "Using the fact that the relational and step-indexed definition of evaluation are the same, we can give a slicker proof that the evaluation <i>relation</i> is deterministic.",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

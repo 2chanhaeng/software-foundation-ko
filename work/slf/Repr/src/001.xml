@@ -1,0 +1,103 @@
+<chunk chapter="slf/Repr" n="1" of="7">
+<seg id="1" kind="subtitle">Representation Predicates</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibSepReference.
+
+Import ProgramSyntax DemoPrograms.
+
+From SLF Require Import Basic.
+
+Open Scope liblist_scope.
+
+Implicit Types n m : int.
+
+Implicit Types p q s c : loc.
+
+Implicit Types x : val.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">The previous chapter (<c1>Basic</c1>) covered simple programs that manipulate individual mutable cells. This chapter focuses on the specification and verification of programs manipulating mutable data structures like lists and trees. In Separation Logic, such data structures are specified using <i>representation predicates</i>.</seg>
+<seg id="4" kind="p">A representation predicate is a heap predicate that describes a mutable data structure. For example, the heap predicate <c1>MList L p</c1> describes a mutable linked list whose head cell is at location <c2>p</c2> and whose elements are described by the Rocq list <c3>L</c3>. In this chapter, we will see how to define <c4>MList</c4> and how to use this predicate for specifying and verifying functions that operate on mutable linked lists. We will also study representation predicates for mutable trees, as well as for counter functions, which feature an internal state.</seg>
+<seg id="5" kind="p">As explained in the <c1>Preface</c1>, this chapter, like all the following ones, is structured in three parts:</seg>
+<seg id="6" kind="p">The <i>First Pass</i> section presents the most important ideas only.</seg>
+<seg id="7" kind="p">The <i>More Details</i> section presents additional material explaining in more depth the meaning and the consequences of the key results. By default, readers would eventually read all this material.</seg>
+<seg id="8" kind="p">The <i>Optional Material</i> section contains more advanced material, for readers who can afford to invest more time in the topic.</seg>
+<seg id="9" kind="p">While going through proofs, we will introduce a few additional tactics.</seg>
+<seg id="10" kind="p"><c1>xpull</c1> to extract pure facts and quantifiers from the LHS of <c2>==&gt;</c2>.</seg>
+<seg id="11" kind="p"><c1>xchange E</c1> for exploiting a lemma <c2>E</c2> with a conclusion of the form <c3>H1 ==&gt; H2</c3> or <c4>H1 = H2</c4>.</seg>
+<seg id="12" kind="p"><c1>xchange &lt;- E</c1> for exploiting an entailment <c2>H2 ==&gt; H1</c2> in the case <c3>E</c3> is a lemma with a conclusion of the form <c4>H1 = H2</c4>.</seg>
+<seg id="13" kind="p"><c1>xchanges</c1> is a shorthand for <c2>xchange</c2> followed with <c3>xsimpl</c3>.</seg>
+<seg id="14" kind="p"><c1>xfun</c1> to reason about function definitions.</seg>
+<seg id="15" kind="p"><c1>xtriple</c1> to establish specifications for abstract functions.</seg>
+<seg id="16" kind="p"><c1>introv</c1> (a TLC tactic) like <c2>intros</c2> but takes as arguments only the name of the hypotheses, not of all variables.</seg>
+<seg id="17" kind="p"><c1>rew_list</c1> (a TLC tactic) to normalize list expressions.</seg>
+<seg id="18" kind="p">Furthermore, TLC tactics and most x-tactics may be followed with a star symbol to invoke <c1>eauto</c1>. For example, <c2>xsimpl*</c2> is a shorthand for <c3>xsimpl; eauto</c3>. The star symbol is used to make proof scripts more concise, yet exercises can all be solved without this feature.</seg>
+<seg id="19" kind="h2">The List Representation Predicate</seg>
+<seg id="20" kind="p">The implementation of mutable lists and trees involves the use of records. For simplicity, field names are represented as natural numbers. For example, to represent a list cell with a head and a tail field, we define <c1>head</c1> as the constant zero, and <c2>tail</c2> as the constant one.</seg>
+<code-context>
+Definition head : field := 0%nat.
+
+Definition tail : field := 1%nat.
+</code-context>
+<seg id="21" kind="p">The heap predicate <c1>p ~~~&gt;`{ head := x; tail := q }</c1> describes a record allocated at location <c2>p</c2>, with a head field storing <c3>x</c3> and a tail field storing <c4>q</c4>. The arrow <c5>~~~&gt;</c5> is provided by the framework for describing records. The notation <c6>`{...}</c6> is a handy notation for a list of pairs of field names and values of arbitrary types. (Further details on the formalization of records are presented in chapter <c7>Records</c7>.)</seg>
+<seg id="22" kind="p">A mutable list consists of a chain of cells. Each cell stores a tail pointer that gives the location of the next cell in the chain. The last cell stores the <c1>null</c1> value in its tail field.</seg>
+<seg id="23" kind="p">The heap predicate <c1>MList L p</c1> describes a list whose head cell is at location <c2>p</c2> and whose elements are described by the list <c3>L</c3>. This predicate is defined recursively on the structure of <c4>L</c4>.</seg>
+<seg id="24" kind="p">If <c1>L</c1> is empty, then <c2>p</c2> is the null pointer.</seg>
+<seg id="25" kind="p">If <c1>L</c1> is of the form <c2>x::L'</c2>, then <c3>p</c3> is not null, the head field of <c4>p</c4> contains <c5>x</c5>, and the tail field of <c6>p</c6> contains a pointer <c7>q</c7> such that <c8>MList L' q</c8> describes the tail of the list.</seg>
+<seg id="26" kind="p">This definition is formalized as follows.</seg>
+<code-context>
+Fixpoint MList (L:list val) (p:loc) : hprop :=
+
+  match L with
+
+  | nil ⇒ \[p = null]
+
+  | x::L' ⇒ \∃ q, (p ~~~&gt; `{ head := x; tail := q}) \* (MList L' q)
+
+  end.
+</code-context>
+<seg id="27" kind="h2">Alternative Characterizations of <c1>MList</c1></seg>
+<seg id="28" kind="p">Carrying out proofs directly with <c1>MList</c1> can be slightly cumbersome, mainly due to Rocq's limited support for re-folding definitions. We find it more practical to explicitly state equalities that paraphrase the definition of <c2>MList</c2>. There is one equality for the <c3>nil</c3> case and one for the <c4>cons</c4> case.</seg>
+<code-context>
+Lemma MList_nil : ∀ p,
+
+  (MList nil p) = \[p = null].
+
+Proof using. auto. Qed.
+
+Lemma MList_cons : ∀ p x L',
+
+  MList (x::L') p =
+
+  \∃ q, (p ~~~&gt; `{ head := x; tail := q}) \* (MList L' q).
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="29" kind="p">In addition, it is also very useful in proofs to reformulate the definition of <c1>MList L p</c1> in the form of a case analysis on whether the pointer <c2>p</c2> is null or not. This corresponds to the programming pattern <c3>if p == null then ... else ...</c3>. This alternative characterization of <c4>MList L p</c4> asserts the following.</seg>
+<seg id="30" kind="p">If <c1>p</c1> is null, then <c2>L</c2> is empty.</seg>
+<seg id="31" kind="p">Otherwise, <c1>L</c1> decomposes as <c2>x::L'</c2>, the head field of <c3>p</c3> contains <c4>x</c4>, and the tail field of <c5>p</c5> contains a pointer <c6>q</c6> such that <c7>MList L' q</c7> describes the tail of the list.</seg>
+<seg id="32" kind="p">The corresponding lemma, shown below, is stated using the <c1>If P then X else Y</c1> construction, which generalizes Rocq's construction <c2>if b then X else Y</c2> to discriminate over a proposition <c3>P</c3> as opposed to a boolean value <c4>b</c4>. The <c5>If</c5> construct leverages classical logic; it is provided by the TLC library. The tactic <c6>case_if</c6> is convenient for performing the case analysis on whether <c7>P</c7> is true or false.</seg>
+<code-context>
+Lemma MList_if : ∀ (p:loc) (L:list val),
+
+      (MList L p)
+
+  ==&gt; (If p = null
+
+        then \[L = nil]
+
+        else \∃ x q L', \[L = x::L']
+
+             \* (p ~~~&gt; `{ head := x; tail := q}) \* (MList L' q)).
+</code-context>
+<seg id="33" kind="p">The proof is a bit technical: it may be skipped on a first reading.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="35" kind="p">Note that the reciprocal entailment to the one stated in <c1>MList_if</c1> is also true, but we do not need it so we do not bother proving it here. In the rest of the course, we will never unfold the definition <c2>MList</c2>, but only work with <c3>MList_nil</c3>, <c4>MList_cons</c4>, and <c5>MList_if</c5>. We therefore make the definition of <c6>MList</c6> opaque to prevent Rocq from performing undesired simplifications.</seg>
+<code-context>
+Global Opaque MList.
+</code-context>
+</chunk>

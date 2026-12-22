@@ -1,0 +1,222 @@
+<chunk chapter="qc/QuickChickInterface" n="1" of="3">
+<seg id="1" kind="subtitle">QuickChick Reference Manual</seg>
+<code-context>
+From QuickChick Require Import QuickChick.
+
+From Stdlib Require Import ZArith Strings.Ascii Strings.String.
+
+From ExtLib.Structures Require Import Functor Applicative.
+</code-context>
+<seg id="2" kind="p">QuickChick provides a large collection of combinators and notations for writing property-based random tests. This file documents the entire public interface (the module type <c1>QuickChickSig</c1>).</seg>
+<code-context>
+Module Type QuickChickSig.
+</code-context>
+<seg id="3" kind="h1">The <c1>Show</c1> Typeclass</seg>
+<seg id="4" kind="p"><c1>Show</c1> typeclass allows the test case to be printed as a string. <br/> <c2>Class Show (A : Type) : Type := { show : A → string }.</c2></seg>
+<seg id="5" kind="p">Here are some <c1>Show</c1> instances for some basic types:</seg>
+<code-context>
+#[export] Declare Instance showNat    : Show nat.
+
+#[export] Declare Instance showBool   : Show bool.
+
+#[export] Declare Instance showZ      : Show Z.
+
+#[export] Declare Instance showString : Show string.
+
+#[export] Declare Instance showList :
+
+  ∀ {A : Type} `{Show A}, Show (list A).
+
+#[export] Declare Instance showPair :
+
+  ∀ {A B : Type} `{Show A} `{Show B}, Show (A × B).
+
+#[export] Declare Instance showOpt :
+
+  ∀ {A : Type} `{Show A}, Show (option A).
+
+#[export] Declare Instance showEx :
+
+  ∀ {A} `{Show A} P, Show ({x : A | P x}).
+</code-context>
+<seg id="6" kind="p">When defining <c1>Show</c1> instance for your own datatypes, you sometimes need to start a new line for better printing. <c2>nl</c2> is a shorthand for it.</seg>
+<code-context>
+Definition nl : string := String (ascii_of_nat 10) EmptyString.
+</code-context>
+<seg id="7" kind="h1">Generators</seg>
+<seg id="8" kind="h2">Fundamental Types</seg>
+<seg id="9" kind="p">A <c1>RandomSeed</c1> represents a particular starting point in a pseudo-random sequence.</seg>
+<code-context>
+Parameter RandomSeed : Type.
+</code-context>
+<seg id="10" kind="p"><c1>G A</c1> is the type of random generators for type <c2>A</c2>.</seg>
+<code-context>
+Parameter G : Type → Type.
+</code-context>
+<seg id="11" kind="p">Run a generator with a size parameter (a natural number denoting the maximum depth of the generated A) and a random seed.</seg>
+<code-context>
+Parameter run  : ∀ {A : Type}, G A → nat → RandomSeed → A.
+</code-context>
+<seg id="12" kind="p">The semantics of a generator is its set of possible outcomes.</seg>
+<code-context>
+Parameter semGen : ∀ {A : Type} (g : G A), set A.
+
+Parameter semGenSize : ∀ {A : Type} (g : G A) (size : nat), set A.
+</code-context>
+<seg id="13" kind="h2">Structural Combinators</seg>
+<seg id="14" kind="p">Generators are also instances of several generic typeclasses. Many handy generator combinators can be found in the <c1>Monad</c1>, <c2>Functor</c2>, <c3>Applicative</c3>, <c4>Foldable</c4>, and <c5>Traversable</c5> modules in the <c6>ExtLib.Structures</c6> library from <c7>coq-ext-lib</c7>.</seg>
+<code-context>
+#[export] Declare Instance Monad_G : Monad G.
+
+#[export] Declare Instance Functor_G : Functor G.
+
+#[export] Declare Instance Applicative_G : Applicative G.
+</code-context>
+<seg id="15" kind="p">A variant of bind for the <c1>(G (option --))</c1> monad. Useful for chaining generators that can fail / backtrack.</seg>
+<code-context>
+Parameter bindGenOpt : ∀ {A B : Type},
+
+    G (option A) → (A → G (option B)) → G (option B).
+</code-context>
+<seg id="16" kind="h2">Basic Generator Combinators</seg>
+<seg id="17" kind="p">The <c1>listOf</c1> and <c2>vectorOf</c2> combinators construct generators for <c3>list A</c3>, provided a generator <c4>g</c4> for type <c5>A</c5>: <c6>listOf g</c6> yields an arbitrary-sized list (which might be empty), while <c7>vectorOf n g</c7> yields a list of fixed size <c8>n</c8>.</seg>
+<code-context>
+Parameter listOf : ∀ {A : Type}, G A → G (list A).
+
+Parameter vectorOf : ∀ {A : Type}, nat → G A → G (list A).
+</code-context>
+<seg id="18" kind="p"><c1>elems_ a l</c1> constructs a generator from a list <c2>l</c2> and a default element <c3>a</c3>. If <c4>l</c4> is non-empty, the generator picks an element from <c5>l</c5> uniformly; otherwise it always yields <c6>a</c6>.</seg>
+<code-context>
+Parameter elems_ : ∀ {A : Type}, A → list A → G A.
+</code-context>
+<seg id="19" kind="p">Similar to <c1>elems_</c1>, instead of choosing from a list of <c2>A</c2>s, <c3>oneOf_ g l</c3> returns <c4>g</c4> if <c5>l</c5> is empty; otherwise it uniformly picks a generator for <c6>A</c6> in <c7>l</c7>.</seg>
+<code-context>
+Parameter oneOf_ : ∀ {A : Type}, G A → list (G A) → G A.
+</code-context>
+<seg id="20" kind="p">We can also choose generators with distributions other than the uniform one. <c1>freq_ g l</c1> returns <c2>g</c2> if <c3>l</c3> is empty; otherwise it chooses a generator from <c4>l</c4>, where the first field indicates the chance that the second field is chosen. For example, <c5>freq_ z [(2, x); (3, y)]</c5> has 40% probability of choosing <c6>x</c6> and 60% probability of choosing <c7>y</c7>.</seg>
+<code-context>
+Parameter freq_ :
+
+  ∀ {A : Type}, G A → list (nat × G A) → G A.
+</code-context>
+<seg id="21" kind="p">Try all generators until one returns a <c1>Some</c1> value or all failed once with <c2>None</c2>. The generators are picked at random according to their weights (like <c3>frequency</c3>), and each one is run at most once.</seg>
+<code-context>
+Parameter backtrack :
+
+  ∀ {A : Type}, list (nat × G (option A)) → G (option A).
+</code-context>
+<seg id="22" kind="p">Internally, the G monad hides a <c1>size</c1> parameter that can be accessed by generators. The <c2>sized</c2> combinator provides such access. The <c3>resize</c3> combinator sets it.</seg>
+<code-context>
+Parameter sized : ∀ {A: Type}, (nat → G A) → G A.
+
+Parameter resize : ∀ {A: Type}, nat → G A → G A.
+</code-context>
+<seg id="23" kind="p">Generate-and-test approach to generate data with preconditions.</seg>
+<code-context>
+Parameter suchThatMaybe :
+
+  ∀ {A : Type}, G A → (A → bool) → G (option A).
+
+Parameter suchThatMaybeOpt :
+
+  ∀ {A : Type}, G (option A) → (A → bool) → G (option A).
+</code-context>
+<seg id="24" kind="p">The <c1>elems_</c1>, <c2>oneOf_</c2>, and <c3>freq_</c3> combinators all take default values; these are only used if their list arguments are empty, which should not normally happen. The <c4>QcDefaultNotation</c4> sub-module exposes notation (without the underscores) to hide this default.</seg>
+<code-context>
+Module QcDefaultNotation.
+</code-context>
+<seg id="25" kind="p"><c1>elems</c1> is a shorthand for <c2>elems_</c2> without a default argument.</seg>
+<code-context>
+  Notation " 'elems' [ x ] " :=
+
+    (elems_ x (cons x nil)) : qc_scope.
+
+  Notation " 'elems' [ x ; y ] " :=
+
+    (elems_ x (cons x (cons y nil))) : qc_scope.
+
+  Notation " 'elems' [ x ; y ; .. ; z ] " :=
+
+    (elems_ x (cons x (cons y .. (cons z nil) ..))) : qc_scope.
+</code-context>
+<seg id="26" kind="p"><c1>oneOf</c1> is a shorthand for <c2>oneOf_</c2> without a default argument.</seg>
+<code-context>
+  Notation " 'oneOf' [ x ] " :=
+
+    (oneOf_ x (cons x nil)) : qc_scope.
+
+  Notation " 'oneOf' [ x ; y ] " :=
+
+    (oneOf_ x (cons x (cons y nil))) : qc_scope.
+
+  Notation " 'oneOf' [ x ; y ; .. ; z ] " :=
+
+    (oneOf_ x (cons x (cons y .. (cons z nil) ..))) : qc_scope.
+</code-context>
+<seg id="27" kind="p"><c1>freq</c1> is a shorthand for <c2>freq_</c2> without a default argument.</seg>
+<code-context>
+  Notation " 'freq' [ x ] " :=
+
+    (freq_ x (cons x nil)) : qc_scope.
+
+  Notation " 'freq' [ ( n , x ) ; y ] " :=
+
+    (freq_ x (cons (n, x) (cons y nil))) : qc_scope.
+
+  Notation " 'freq' [ ( n , x ) ; y ; .. ; z ] " :=
+
+    (freq_ x (cons (n, x) (cons y .. (cons z nil) ..))) : qc_scope.
+
+End QcDefaultNotation.
+</code-context>
+<seg id="28" kind="p">The original version of QuickChick used <c1>elements</c1>, <c2>oneof</c2> and <c3>frequency</c3> as the default-argument versions of the corresponding combinators. These have since been deprecated in favor of a more consistent naming scheme.</seg>
+<seg id="29" kind="h2">Choosing from Intervals</seg>
+<seg id="30" kind="p">The combinators above allow us to generate elements by enumeration and lifting. However, for numeric data types, we sometimes hope to choose from an interval without writing down all the possible values.</seg>
+<seg id="31" kind="p">We also expect the random function to be able to pick every element in any given interval. This is encoded in the <c1>ChoosableFromInterval</c1> typeclass.</seg>
+<seg id="32" kind="p">QuickChick has provided some instances for ordered data types that are choosable from intervals, including <c1>nat</c1> and <c2>Z</c2>, using the ordering available in the standard library.</seg>
+<code-context>
+#[export] Declare Instance ChooseNat : ChoosableFromInterval nat Nat.le.
+
+#[export] Declare Instance ChooseZ : ChoosableFromInterval Z Z.le.
+</code-context>
+<seg id="33" kind="p"><c1>choose l r</c1> generates a value between <c2>l</c2> and <c3>r</c3>, inclusive the two extremes. It causes a runtime error if <c4>r &lt; l</c4>.</seg>
+<code-context>
+Parameter choose :
+
+  ∀ {A : Type} {le} `{ChoosableFromInterval A le}, (A × A) → G A.
+</code-context>
+<seg id="34" kind="h2">The <c1>Gen</c1> and <c2>GenSized</c2> Typeclasses</seg>
+<seg id="35" kind="p"><c1>GenSized</c1> and <c2>Gen</c2> are typeclasses whose instances can be generated randomly. More specifically, <c3>GenSized</c3> depends on a generator for any given natural number that indicate the size of output. <br/> <c4>Class GenSized (A : Type) := { arbitrarySized : nat → G A }. Class Gen (A : Type) := { arbitrary : G A }.</c4></seg>
+<seg id="36" kind="p">Given an instance of <c1>GenSized</c1>, we can convert it to <c2>Gen</c2> automatically, using <c3>sized</c3> function.</seg>
+<code-context>
+#[export] Declare Instance GenOfGenSized {A} `{GenSized A} : Gen A.
+</code-context>
+<seg id="37" kind="p">Here are some basic instances for generators:</seg>
+<code-context>
+#[export] Declare Instance genBoolSized : GenSized bool.
+
+#[export] Declare Instance genNatSized  : GenSized nat.
+
+#[export] Declare Instance genZSized    : GenSized Z.
+
+#[export] Declare Instance genListSized :
+
+  ∀ {A : Type} `{GenSized A}, GenSized (list A).
+
+#[export] Declare Instance genList :
+
+  ∀ {A : Type} `{Gen A}, Gen (list A).
+
+#[export] Declare Instance genOption :
+
+  ∀ {A : Type} `{Gen A}, Gen (option A).
+
+#[export] Declare Instance genPairSized :
+
+  ∀ {A B : Type} `{GenSized A} `{GenSized B}, GenSized (A×B).
+
+#[export] Declare Instance genPair :
+
+  ∀ {A B : Type} `{Gen A} `{Gen B}, Gen (A × B).
+</code-context>
+</chunk>

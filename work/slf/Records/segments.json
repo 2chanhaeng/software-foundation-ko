@@ -1,0 +1,882 @@
+{
+ "volume": "slf",
+ "chapter": "Records",
+ "title_name": "Records",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Reasoning about Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h1",
+   "src": "First Pass",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "This chapter explains how to specify operations on ML-style records in Separation Logic. In ML-like languages, a record is an allocated object whose header field stores the number of fields of the record. Concretely, each field is stored at a specific offset relative to the header. For example, consider a mutable list cell allocated at location <c1>p</c1>. It is represented in memory as:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "a header at location <c1>p</c1>, storing the number of fields, that is, the value <c2>2</c2>;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "a cell at location <c1>p+1</c1>, storing the contents of the head field,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "a cell at location <c1>p+2</c1>, storing the contents of the tail field.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p+2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "Thus, at a low level, such a record can be represented by the heap predicate: <c1>(hheader 2 p) \\* ((p+1) ~~&gt; x) \\* ((p+2) ~~&gt; q)</c1>. To avoid exposing pointer arithmetic to the end user, we introduce the predicate <c2>hfield p k v</c2>, written <c3>p`.k ~~&gt; v</c3>, to describe the contents of the field named <c4>k</c4> of the record at location <c5>p</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(hheader</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">p)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">((p+1)</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">((p+2)</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">q)</span>",
+    "c2": "<span class=\"inlinecode\">hfield</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "The chapter starts by presenting the representation predicate <c1>hfield</c1>, as well as a higher-level predicate named <c2>hrecord</c2> for describing all fields at once. The second part of the chapter presents the specification of access and allocation operations. The last part explains how to implement and verify these operations using block allocation and pointer arithmetic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfield</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "h2",
+   "src": "Representation of Individual Record Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "Let us assume that each field name corresponds to a nonnegative offset. Let <c1>field</c1> denote the type of field names, an alias for <c2>nat</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">field</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "The predicate <c1>hfield p k v</c1>, written <c2>p`.k ~~&gt; v</c2>, asserts that the field <c3>k</c3> of the record <c4>p</c4> stores the value <c5>v</c5>. This predicate is presented as an abstract predicate to the end user. Internally, it may be defined using pointer arithmetic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfield</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "Writing <c1>(hheader 2 p) \\* (p`.head ~~&gt; x) \\* (p`.tail ~~&gt; q)</c1> to describe a list cell record is fairly verbose and cumbersome to manipulate. To improve the situation, we introduce a generic representation predicate for records. This predicate allows us to describe the same list cell much more concisely as <c2>p ~~~&gt;`{ head := x; tail := q }</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(hheader</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">p)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">(p`.head</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">(p`.tail</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">q)</span>",
+    "c2": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "It what follows, we show how to implement this notation by introducing the heap predicates <c1>hfields</c1> and <c2>hrecords</c2>. These predicates will be used for stating both small-footprint and large-footprint specifications for record operations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields</span>",
+    "c2": "<span class=\"inlinecode\">hrecords</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "h2",
+   "src": "Representation of Sets of Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "A record field is described as the pair of a field and a value stored in this field.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "A record is described as a list of fields.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "We let the meta-variable <c1>kvs</c1> range over such lists.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "The heap predicate <c1>hfields kvs p</c1> asserts that, at location <c2>p</c2>, one finds the representation of the fields described by the list <c3>kvs</c3>. The predicate <c4>hfields kvs p</c4> is defined recursively on the list <c5>kvs</c5>. If <c6>kvs</c6> is empty, the predicate describes the empty heap predicate. Otherwise, <c7>kvs</c7> decomposes as a head <c8>(k,v)</c8> and a tail <c9>kvs'</c9>. The predicate <c10>p`.k ~~&gt; v</c10> describes the field at offset <c11>k</c11>, with contents <c12>v</c12>. The predicate <c13>hfields kvs' p</c13> describes the remaining fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">kvs</span>",
+    "c4": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">kvs</span>",
+    "c6": "<span class=\"inlinecode\">kvs</span>",
+    "c7": "<span class=\"inlinecode\">kvs</span>",
+    "c8": "<span class=\"inlinecode\">(k,v)</span>",
+    "c9": "<span class=\"inlinecode\">kvs'</span>",
+    "c10": "<span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c11": "<span class=\"inlinecode\">k</span>",
+    "c12": "<span class=\"inlinecode\">v</span>",
+    "c13": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs'</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "A list cell with head field <c1>x</c1> and tail field <c2>q</c2> is represented by the list <c3>(head,x)::(tail,q)::nil</c3>. To support the syntax <c4>`{ head := x; tail := q }</c4>, we introduce the following notation. For technical reasons associated with coercions, we need to separately define notation for parsing, where a cast to the type <c5>val</c5> is included, from notation for printing, where such a cast is not included.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">q</span>",
+    "c3": "<span class=\"inlinecode\">(head,x)::(tail,q)::nil</span>",
+    "c4": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>",
+    "c5": "<span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "h2",
+   "src": "Representation of Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "The heap predicate <c1>hrecord kvs p</c1> describes a record by covering not just all the fields of the record but also the header. The cells are described by <c2>hfields kvs p</c2>, and the header is described by <c3>hheader n p</c3>, where <c4>n</c4> should be such that the keys in the list <c5>kvs</c5> are between <c6>0</c6> inclusive and <c7>n</c7> exclusive.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">n</span>",
+    "c5": "<span class=\"inlinecode\">kvs</span>",
+    "c6": "<span class=\"inlinecode\">0</span>",
+    "c7": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "A permissive definition of <c1>hrecord kvs p</c1> would allow the fields from the list <c2>kvs</c2> to be permuted arbitrarily. However, to avoid complications related to permutations, we make in this course the simplifying assumptions that fields are always listed in the order of their offsets.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "The auxiliary predicate <c1>maps_all_fields z kvs</c1> asserts that the keys from the association list <c2>kvs</c2> correspond exactly to the sequence made of the first <c3>n</c3> natural numbers, that is, <c4>0; 1; ...; n-1</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">maps_all_fields</span> <span class=\"inlinecode\">z</span> <span class=\"inlinecode\">kvs</span>",
+    "c2": "<span class=\"inlinecode\">kvs</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">0;</span> <span class=\"inlinecode\">1;</span> <span class=\"inlinecode\">...;</span> <span class=\"inlinecode\">n-1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "The predicate <c1>hrecord kvs p</c1> exploits <c2>maps_all_fields n kvs</c2> to relate the value <c3>n</c3> stored in the header with the association list <c4>kvs</c4> that describes the contents of the fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">maps_all_fields</span> <span class=\"inlinecode\">n</span> <span class=\"inlinecode\">kvs</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "We introduce the notation <c1>p ~~~&gt; kvs</c1> for <c2>hrecord kvs p</c2>, allowing to write, e.g., <c3>p ~~~&gt;`{ head := x; tail := q }</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">kvs</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The following lemma may be used to convert a concrete <c1>hrecord</c1> predicate into a <c2>hheader</c2> and a conjunction of <c3>hfield</c3> predicates. In the statement below, <c4>LibListExec.length</c4> is a variant of <c5>LibList.length</c5> that computes in Rocq using <c6>simpl</c6> or <c7>reflexivity</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span>",
+    "c2": "<span class=\"inlinecode\">hheader</span>",
+    "c3": "<span class=\"inlinecode\">hfield</span>",
+    "c4": "<span class=\"inlinecode\">LibListExec.length</span>",
+    "c5": "<span class=\"inlinecode\">LibList.length</span>",
+    "c6": "<span class=\"inlinecode\">simpl</span>",
+    "c7": "<span class=\"inlinecode\">reflexivity</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "For example, let us show how to convert from <c1>p ~~~&gt; `{ head := x ; tail := q }</c1> to the conjunction of <c2>hheader 2 p</c2> and <c3>p`.head ~~&gt; x</c3> and <c4>p`.tail ~~&gt; q</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>",
+    "c2": "<span class=\"inlinecode\">hheader</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p`.head</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">p`.tail</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "h2",
+   "src": "Reasoning about Reads from Record Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "The read operation is described by an expression of the form <c1>val_get_field k p</c1>, where <c2>k</c2> denotes a field name and <c3>p</c3> denotes the location of a record.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "Observe that <c1>k</c1> is <i>not</i> a program value of type <c2>val</c2>, but rather a name for a natural number.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">k</span>",
+    "c2": "<span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "The expression <c1>val_get_field</c1> has type <c2>field → val</c2>, and for a given field <c3>k</c3> the expression <c4>val_get_field k</c4> is a value, which may be applied in the program syntax to a pointer <c5>p</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">field</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">val</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The read operation <c1>val_get_field k p</c1> is written <c2>p`.k</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p`.k</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "The operation <c1>val_get_field k p</c1> can be specified at three levels.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "First, its small-footprint specification operates at the level of a single field, described by <c1>p`.k ~~&gt; v</c1>. The specification is very similar to that of <c2>val_get</c2>. The return value is exactly <c3>v</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">val_get</span>",
+    "c3": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "Second, the read operation <c1>val_get_field</c1> can be specified with respect to a list of fields, described in the form <c2>hfields kvs p</c2>. To that end, we introduce a function called <c3>hfields_lookup</c3> for extracting the value <c4>v</c4> associated with a field <c5>k</c5> in a list of record fields <c6>kvs</c6>. Note that the operation <c7>hfields_lookup k kvs</c7> returns an <c8>option val</c8>, because we cannot presume that the field <c9>k</c9> occurs in <c10>kvs</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">hfields_lookup</span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">k</span>",
+    "c6": "<span class=\"inlinecode\">kvs</span>",
+    "c7": "<span class=\"inlinecode\">hfields_lookup</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">kvs</span>",
+    "c8": "<span class=\"inlinecode\">option</span> <span class=\"inlinecode\">val</span>",
+    "c9": "<span class=\"inlinecode\">k</span>",
+    "c10": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "Under the assumption that <c1>hfields_lookup k kvs</c1> returns <c2>Some v</c2>, the read operation <c3>val_get_field k p</c3> is specified to return <c4>v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields_lookup</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">kvs</span>",
+    "c2": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">val_get_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Third, the read operation <c1>val_get_field</c1> can be specified with respect to the predicate <c2>hrecord kvs p</c2>, describing the full record, including its header. The corresponding specification shown below follows a similar pattern as the specification of <c3>hfield</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">hfield</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h2",
+   "src": "Reasoning about Writes To Record Fields",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "The write operation is described by an expression of the form <c1>val_set_field k p v</c1>, where <c2>k</c2> denotes a field name, and where <c3>p</c3> denotes the location of a record, and where <c4>v</c4> is the new value for the field.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "The operation <c1>val_set_field k p v</c1> is abbreviated <c2>Set p`.k ':= v</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">':=</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "As for the read operation, the write operation can be specified at three levels. First, it may be specified at the level of an individual field.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "Alternatively, it may be specified in terms of <c1>hfields</c1> or <c2>hrecord</c2>, using an auxiliary function called <c3>hrecord_update</c3>. This function computes an updated list of fields to reflect the action of a write operation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span>",
+    "c3": "<span class=\"inlinecode\">hrecord_update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "Concretely, <c1>hrecord_update k w kvs</c1> replaces the contents of the field named <c2>k</c2> with the value <c3>w</c3>. It returns a description <c4>kvs'</c4> of the record fields, provided the update operation succeeded, i.e., provided that the field <c5>k</c5> on which the update is to be performed actually occurs in the list <c6>kvs</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord_update</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">w</span> <span class=\"inlinecode\">kvs</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">w</span>",
+    "c4": "<span class=\"inlinecode\">kvs'</span>",
+    "c5": "<span class=\"inlinecode\">k</span>",
+    "c6": "<span class=\"inlinecode\">kvs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "The specification in terms of <c1>hfields</c1> is as follows.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "The specification in terms of <c1>hrecord</c1> follows a similar pattern.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "h2",
+   "src": "Reasoning about Record Allocation with Initializers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "In ML, records may only be allocated by providing values to initialize every field. This allocation operation can be defined in an arity-generic way. However, to avoid technicalities, we here present only its specialization for arity 2. For example, the notation <c1>`{ head := x; tail := q }</c1> stands for the term <c2>(val_new_hrecord_2 head tail) x q</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>",
+    "c2": "<span class=\"inlinecode\">(val_new_hrecord_2</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">tail)</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Here, <c1>val_new_hrecord_2</c1> is a Rocq function that expects two names as arguments and produces a value. For example, the expression <c2>val_new_hrecord_2 head tail</c2> is a value that may be applied to two arguments in the program syntax.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_new_hrecord_2</span>",
+    "c2": "<span class=\"inlinecode\">val_new_hrecord_2</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">tail</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "The record allocation operation <c1>`{ k1 := v1 ; k2 := v2 }</c1> is specified as follows. The premises <c2>k1 = 0</c2> and <c3>k2 = 1</c3> enforce the field names to be provided in increasing order, starting from zero. The postcondition describes a record at address <c4>p</c4> using the predicate <c5>p ~~~&gt; `{ k1 := v1 ; k2 := v2 }</c5>, i.e., <c6>hrecord ((k1,v1)::(k2,v2)::nil) p</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">}</span>",
+    "c2": "<span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">1</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~~&gt;</span> <span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">k<sub>2</sub></span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">}</span>",
+    "c6": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">((k<sub>1</sub>,v<sub>1</sub>)::(k<sub>2</sub>,v<sub>2</sub>)::nil)</span> <span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "For example, the operation <c1>mcons x q</c1> allocates a list cell with head value <c2>x</c2> and tail pointer <c3>q</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mcons</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "This completes the presentation of the formalization of the mechanisms for reasoning about records. These mechanisms were illustrated throughout the chapter <c1>Repr</c1>.",
+   "table": {
+    "c1": "<a href=\"Repr.html\"><span class=\"inlineref\">Repr</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "h1",
+   "src": "Optional Material",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "In this section, we explain how <c1>val_get_field</c1>, <c2>val_set_field</c2>, and <c3>val_new_hrecord_2</c3> can be realized in terms of block allocation and pointer arithmetic, following the same approach as in the previous chapter on arrays. In particular, we use a similar proof set up.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">val_set_field</span>",
+    "c3": "<span class=\"inlinecode\">val_new_hrecord_2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "h2",
+   "src": "Implementation of Record Accesses using Pointer Arithmetic",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "The get operation on a field, written <c1>p`.k</c1>, is encoded as <c2>val_get (p+1+k)</c2>. In the definition shown below, the braces around <c3>nat_to_Z k</c3> are used to embed the Rocq natural number <c4>k</c4> into the code, in the form of an integer represented in the grammar of terms using the implicit coercion <c5>val_int</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p`.k</span>",
+    "c2": "<span class=\"inlinecode\">val_get</span> <span class=\"inlinecode\">(p+1+k)</span>",
+    "c3": "<span class=\"inlinecode\">nat_to_Z</span> <span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">val_int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "The set operation on a field, written <c1>Set p`.k := v</c1>, is encoded as <c2>val_set (p+1+k) v</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">p`.k</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">v</span>",
+    "c2": "<span class=\"inlinecode\">val_set</span> <span class=\"inlinecode\">(p+1+k)</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "h2",
+   "src": "Specification of Record Accesses w.r.t. <c1>hfields</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hfields</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "The specifications <c1>triple_get_field</c1> and <c2>triple_set_field</c2> proved in the previous section correspond to small-footprint specifications, with preconditions mentioning a single field. Corollaries to these specifications can be established with preconditions mentioning a list of fields, with preconditions expressed using <c3>hfields</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_get_field</span>",
+    "c2": "<span class=\"inlinecode\">triple_set_field</span>",
+    "c3": "<span class=\"inlinecode\">hfields</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "h2",
+   "src": "Specification of Record Accesses w.r.t. <c1>hrecord</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hrecord</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "This section further refines the specification for <c1>val_get_field</c1> and <c2>val_set_field</c2>, into specification expressed using <c3>hrecord</c3>. For <c4>val_get_field</c4>, the proof is straightforward.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_get_field</span>",
+    "c2": "<span class=\"inlinecode\">val_set_field</span>",
+    "c3": "<span class=\"inlinecode\">hrecord</span>",
+    "c4": "<span class=\"inlinecode\">val_get_field</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "For <c1>val_set_field</c1>, however, we need an auxiliary lemma about <c2>hfields_update</c2>, showing that the update operation preserves the names of the fields. This lemma is established in two steps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span>",
+    "c2": "<span class=\"inlinecode\">hfields_update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "We are then ready to derive the specification for <c1>val_set_field</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_set_field</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "h2",
+   "src": "Implementation of Record Allocation without Initialization",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "Recall that a record with <c1>n</c1> fields is represented as a memory block of size <c2>n+1</c2>. The first memory cell in the block corresponds to the header, and stores the number of fields, that is, the value <c3>n</c3>. The <c4>n</c4> other cells store the value associated with each of the fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n+1</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "The operation that allocates and initializes a fresh record with specific values can be implemented in two stages. The first function, named <c1>val_alloc_hrecord</c1>, takes a list of <c2>n</c2> field names, and allocates a record with <c3>n</c3> fields, with contents specified as \"uninitialized\". The second function, named <c4>val_new_hrecord</c4>, takes <c5>n</c5> field names and <c6>n</c6> values. It invokes the first function to allocate the record, then performs one write per field to store the provided values into the corresponding memory cells.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc_hrecord</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">val_new_hrecord</span>",
+    "c5": "<span class=\"inlinecode\">n</span>",
+    "c6": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "The present section focuses on the first part, namely the allocation without initialization. The Rocq value <c1>val_alloc_hrecord ks</c1> depends on a list of field names. This value corresponds to a function that, when applied to a unit argument, allocates a record with <c2>length ks</c2> fields. The operation <c3>(val_alloc_hrecord ks) ()</c3> is only specified when <c4>ks</c4> corresponds to a list of names whose unfolding is of the form <c5>0 :: 1 :: 2 :: ... (n-1)</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc_hrecord</span> <span class=\"inlinecode\">ks</span>",
+    "c2": "<span class=\"inlinecode\">length</span> <span class=\"inlinecode\">ks</span>",
+    "c3": "<span class=\"inlinecode\">(val_alloc_hrecord</span> <span class=\"inlinecode\">ks)</span> <span class=\"inlinecode\">()</span>",
+    "c4": "<span class=\"inlinecode\">ks</span>",
+    "c5": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">::</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">(n-1)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "The implementation of this operation allocates a block of size <c1>n+1</c1> at a fresh location <c2>p</c2>, then sets the header cell to the value <c3>n</c3>, then returns the address <c4>p</c4>. In the statement below, the expression <c5>{LibListExec.length ks}</c5> in braces computes in Rocq the expression <c6>length ks</c6>, and inserts the result in the code as a constant integer -- that is, as a value of the form <c7>val_int (LibListExec.length ks)</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n+1</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">{LibListExec.length</span> <span class=\"inlinecode\">ks}</span>",
+    "c6": "<span class=\"inlinecode\">length</span> <span class=\"inlinecode\">ks</span>",
+    "c7": "<span class=\"inlinecode\">val_int</span> <span class=\"inlinecode\">(LibListExec.length</span> <span class=\"inlinecode\">ks)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "A key auxiliary result asserts that, if <c1>kvs</c1> is a list of key-value pairs such that the keys correspond to consecutive field names, then a list of fields described as <c2>hfields kvs p</c2> corresponds to a range of consecutive cells as described by <c3>hrange (List.map snd kvs) (p+1)</c3>, for the definition of <c4>hrange</c4> given in <c5>Arrays</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">kvs</span>",
+    "c2": "<span class=\"inlinecode\">hfields</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">hrange</span> <span class=\"inlinecode\">(List.map</span> <span class=\"inlinecode\">snd</span> <span class=\"inlinecode\">kvs)</span> <span class=\"inlinecode\">(p+1)</span>",
+    "c4": "<span class=\"inlinecode\">hrange</span>",
+    "c5": "<a href=\"Arrays.html\"><span class=\"inlineref\">Arrays</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "The specification of <c1>val_alloc_hrecord ks</c1> involves an empty precondition and a postcondition of the form <c2>hrecord kvs p</c2>, where the list <c3>kvs</c3> maps the fields names from <c4>ks</c4> to the value <c5>val_uninit</c5>. The premise <c6>ks = nat_seq 0 (length ks)</c6> checks that the list <c7>ks</c7> contains consecutive offsets starting from zero.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_alloc_hrecord</span> <span class=\"inlinecode\">ks</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">kvs</span>",
+    "c4": "<span class=\"inlinecode\">ks</span>",
+    "c5": "<span class=\"inlinecode\">val_uninit</span>",
+    "c6": "<span class=\"inlinecode\">ks</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">nat_seq</span> <span class=\"inlinecode\">0</span> <span class=\"inlinecode\">(length</span> <span class=\"inlinecode\">ks)</span>",
+    "c7": "<span class=\"inlinecode\">ks</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "Recall that <c1>LibListExec.length</c1> is a variant of <c2>LibList.length</c2> that computes in Rocq (using <c3>simpl</c3> or <c4>reflexivity</c4>). Likewise <c5>LibListExec.map</c5> is a computable version of <c6>LibList.map</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibListExec.length</span>",
+    "c2": "<span class=\"inlinecode\">LibList.length</span>",
+    "c3": "<span class=\"inlinecode\">simpl</span>",
+    "c4": "<span class=\"inlinecode\">reflexivity</span>",
+    "c5": "<span class=\"inlinecode\">LibListExec.map</span>",
+    "c6": "<span class=\"inlinecode\">LibList.map</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "The interest of using the computable counterparts of the function <c1>length</c1> and <c2>map</c2> is that a call to <c3>simpl</c3> will yield exactly the expected result, with lists indexed using field names. For example, the allocation of a list cell is specified as follows.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">length</span>",
+    "c2": "<span class=\"inlinecode\">map</span>",
+    "c3": "<span class=\"inlinecode\">simpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(* Detailed proof: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "comment",
+   "src": "(* Short proof: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "h2",
+   "src": "Implementation of Record Allocation with Initialization",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "We now show the implementation of record initialization in the particular case of records with exactly 2 fields. Recall that <c1>val_new_hrecord_2 k1 k2</c1> denotes a Rocq value of type <c2>val</c2>, which may be applied in the grammar of terms to two arguments, <c3>x1</c3> and <c4>x2</c4>. The definition below shows an implementation for <c5>val_new_hrecord_2</c5>. In this definition, the expression in braces <c6>val_alloc_hrecord (k1::k2::nil)</c6> refers to a Rocq term, embedded in the syntax of program terms.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_new_hrecord_2</span> <span class=\"inlinecode\">k<sub>1</sub></span> <span class=\"inlinecode\">k<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">val</span>",
+    "c3": "<span class=\"inlinecode\">x<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">x<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">val_new_hrecord_2</span>",
+    "c6": "<span class=\"inlinecode\">val_alloc_hrecord</span> <span class=\"inlinecode\">(k<sub>1</sub>::k<sub>2</sub>::nil)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "To improve readability, we introduce notation to allow writing, e.g., <c1>`{ head := x; tail := q }</c1> for the allocation and initialization of a list cell.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">`{</span> <span class=\"inlinecode\">head</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">x;</span> <span class=\"inlinecode\">tail</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">q</span> <span class=\"inlinecode\">}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "This operation is specified as follows.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "This completes the verification of the implementation of record operations in terms of block allocation and pointer arithmetic. The generalization of <c1>val_new_hrecord_2</c1> to handle arbitrary arities involves more technical meta-programming, beyond the scope of this course.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">val_new_hrecord_2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "h2",
+   "src": "Extending <c1>xapp</c1> to Support Record Access Operations",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "This section generalizes the tactic <c1>xapp</c1> to enable it to automatically reason about read and write on records specified using <c2>hrecord</c2>. The lemma <c3>xapp_get_field_lemma</c3> reformulates the specification <c4>triple_get_field_hrecord</c4> in weakest-precondition form. Its statement takes the form: <c5>H ==&gt; \\∃ kvs, (hrecord kvs p) \\* (match ... with Some .. ⇒ ..)</c5>, where the <c6>match</c6> construct reflects the preconditions <c7>hfields_lookup k kvs = Some v</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">hrecord</span>",
+    "c3": "<span class=\"inlinecode\">xapp_get_field_lemma</span>",
+    "c4": "<span class=\"inlinecode\">triple_get_field_hrecord</span>",
+    "c5": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>∃</span> <span class=\"inlinecode\">kvs,</span> <span class=\"inlinecode\">(hrecord</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">p)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">(match</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">with</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">..)</span>",
+    "c6": "<span class=\"inlinecode\">match</span>",
+    "c7": "<span class=\"inlinecode\">hfields_lookup</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "Likewise, the lemma <c1>xapp_set_field_lemma</c1> reformulates the specification <c2>triple_set_field_hrecord</c2>. The assumption <c3>hfields_update k v kvs = Some ks'</c3> is also captured by a pattern matching.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_set_field_lemma</span>",
+    "c2": "<span class=\"inlinecode\">triple_set_field_hrecord</span>",
+    "c3": "<span class=\"inlinecode\">hfields_update</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">kvs</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">ks'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "The hook <c1>xapp_nosubst_for_records</c1>, invoked by <c2>xapp</c2>, is then implemented by exploiting the two lemmas above, in conjunction with <c3>xsimpl</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst_for_records</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "The above definition is the one used in <c1>LibSepReference</c1>. It was put to practice in the chapters <c2>Basic</c2> and <c3>Repr</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibSepReference</span>",
+    "c2": "<a href=\"Basic.html\"><span class=\"inlineref\">Basic</span></a>",
+    "c3": "<a href=\"Repr.html\"><span class=\"inlineref\">Repr</span></a>"
+   },
+   "auto": null
+  }
+ ]
+}

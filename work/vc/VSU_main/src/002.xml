@@ -1,0 +1,107 @@
+<chunk chapter="vc/VSU_main" n="2" of="2">
+<seg id="56" kind="h1">Proof of body_main</seg>
+<seg id="57" kind="p">The <c1>semax_body</c1> proof for <c2>main</c2> is <i>almost</i> like any other, except that before <c3>start_function</c3> we do <c4>pose proof Core_VSU</c4>. This signals to <c5>start_function</c5> that it can use the <c6>mkInitPred</c6> lemmas from <c7>Core_VSU</c7> to process all the global variables</seg>
+<code-context>
+Lemma body_main: semax_body Vprog Main_Gprog f_main main_spec.
+
+Proof.
+
+pose coreVSU.
+
+start_function.
+
+fold M. (* See "Exercise: Delete" below to see why this is needed *)
+</code-context>
+<seg id="58" kind="comment">(* See "Exercise: Delete" below to see why this is needed *)</seg>
+<seg id="59" kind="p">Now the SEP clause of the precondition is, <c1>(Spec_stdlib.mem_mgr M gv; has_ext tt)</c1></seg>
+<seg id="60" kind="p">In general, there will be one clause for each VSU that has a state predicate, plus a <c1>has_ext</c1> clause to characterize the external world. In this program, which does no I/O, the external world is trivial, characterized by the unit value <c2>tt</c2>. In this program, just one of the modules has a state predicate; that's the <c3>stdlib</c3> module with its <c4>mem_mgr</c4> predicate. That was put into the SEP clause by <c5>start_function</c5>, signalled to do so by <c6>pose proof Core_VSU</c6>.</seg>
+<seg id="61" kind="p">Now, as usual prove correctness of the function body. Start with a <c1>forward_call(XX)</c1> to the <c2>triang</c2> function. The parameter XX will depend on what you have put in the WITH clause of the <c3>triang_spec</c3> in <c4>Spec_triang</c4>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="63" kind="p">Exercise: Once you've finished the proof of <c1>body_main</c1>, go back and delete the <c2>fold M</c2> near the top of <c3>body_main</c3>, and proceed to the point immediately after the <c4>forward_call</c4>. You'll probably see an extra proof obligation here, which is provable by (fold M; cancel). That suggests why the <c5>fold M</c5> is useful at the top of the function.</seg>
+<seg id="64" kind="h1">The Main Component, the Whole Component</seg>
+<seg id="65" kind="p">There are several different concepts (and types) here:</seg>
+<seg id="66" kind="p"><c1>Clight.program</c1> is the Abstract Syntax Tree (AST) of a Clight program as produced by clightgen;</seg>
+<seg id="67" kind="p"><c1>QP.program</c1> is an alternate version of that AST that's more efficient to link computationally in Rocq;</seg>
+<seg id="68" kind="p"><c1>Component</c1> is a set of correctness proofs (and other property proofs) about a QP.program;</seg>
+<seg id="69" kind="p"><c1>VSU</c1> is a <c2>Component</c2> with its internal funspecs hidden by Rocq's abstraction mechanism (sigT), and with the component's varspecs in a standard form.</seg>
+<seg id="70" kind="p">Unlike ordinary modules, we don't turn main.c (or the module containing main()) into a VSU; it's slightly nonstandard because it imports the "varspecs" of all the other modules (i.e., global-variable-initializer specifications). We make a <c1>Component</c1>.</seg>
+<code-context>
+Definition MainComp:  MainCompType nil ltac:(QPprog prog) coreVSU whole_prog (snd main_spec) emp.
+
+Proof.
+
+mkComponent prog.
+</code-context>
+<seg id="71" kind="p">Now, for each function in the Main module, we have a solve_SF_internal just as we would (for ordinary components) after <c1>mkVSU</c1>.</seg>
+<code-context>
+- solve_SF_internal body_main.
+
+Qed.
+</code-context>
+<seg id="72" kind="p">The arguments of MainCompType (above) are,</seg>
+<seg id="73" kind="p">nil, the Externs of Main, just in case main() calls some system-calls directly (in this case, there are none);</seg>
+<seg id="74" kind="p">(QPprog prog), the main.c program,</seg>
+<seg id="75" kind="p">coreVSU, the VSU of the entire program except main.c;</seg>
+<seg id="76" kind="p">whole_prog, the whole program including main.c+core;</seg>
+<seg id="77" kind="p">snd main_spec, the funspec of the main function;</seg>
+<seg id="78" kind="p">emp, the separation-logic characterization of all the global variables of main.c (in this case, there are none).</seg>
+<seg id="79" kind="p">Having made the Main component, we link it with the coreVSU to form the Component corresponding to the whole program.</seg>
+<code-context>
+Lemma WholeComp: WholeCompType coreVSU MainComp.
+
+Proof. proveWholeComponent. Qed.
+</code-context>
+<seg id="80" kind="h1">Soundness!</seg>
+<code-context>
+Import SeparationLogicSoundness.VericMinimumSeparationLogic.CSHL_Defs.
+
+Require Import VST.veric.SequentialClight.
+</code-context>
+<seg id="81" kind="p">VST's program logic is proved sound with respect to the operational semantics of Clight. That means,</seg>
+<seg id="82" kind="p">if you prove in VST that some program satisfies its specification, written as <c1>@semax_prog Espec CompSpecs prog init V G</c1></seg>
+<seg id="83" kind="p">then (in the operational semantics of CompCert Clight) it will behave according to that specification.</seg>
+<code-context>
+About semax_prog. (*
+
+   semax_prog : forall {Espec : OracleKind},
+
+          compspecs -&gt; Clight.program -&gt; OK_ty -&gt; varspecs -&gt; funspecs -&gt; Prop *)
+</code-context>
+<seg id="84" kind="comment">(*
+
+   semax_prog : forall {Espec : OracleKind},
+
+          compspecs -&gt; Clight.program -&gt; OK_ty -&gt; varspecs -&gt; funspecs -&gt; Prop *)</seg>
+<seg id="85" kind="p"><c1>semax_prog</c1> basically means that all the function-bodies in prog satisfy their funspecs in G, along with some other useful side-conditions.</seg>
+<seg id="86" kind="p">If we could just prove <c1>semax_prog</c1> about a program, then we could apply the following soundness theorem to prove it runs correctly:</seg>
+<code-context>
+Check whole_program_sequential_safety_ext.
+</code-context>
+<seg id="87" kind="p">That's a complicated theorem-statement, but the main premise is</seg>
+<seg id="88" kind="p">meaning "you proved the program correct", and the main conclusion is</seg>
+<seg id="89" kind="p">meaning "the program runs safely, interacting correctly as specified with its external environment."</seg>
+<seg id="90" kind="p">What we want from the VSU system is a proof that the C program you get by linking all these VSUs together (with the MainComponent) satisfies <c1>semax_prog</c1>. And here is that theorem:</seg>
+<code-context>
+Lemma WholeProgSafe: WholeProgSafeType WholeComp tt.
+
+Proof. proveWholeProgSafe. Qed.
+</code-context>
+<seg id="91" kind="p">And you can see what was just proved by unfolding WholeProgSafeType:</seg>
+<code-context>
+Eval red in (WholeProgSafeType WholeComp tt).
+
+(*   {G : funspecs
+
+       | semax_prog (prog_of_component WholeComp) tt (QPvarspecs whole_prog) G} *)
+</code-context>
+<seg id="92" kind="comment">(*   {G : funspecs
+
+       | semax_prog (prog_of_component WholeComp) tt (QPvarspecs whole_prog) G} *)</seg>
+<seg id="93" kind="p">or in other words, there exists a complete set <c1>G</c1> of funspecs (for all the functions in the program) such that the Clight program corresponding to the WholeComponent is proved correct. Now we could apply <c2>whole_program_sequential_safety_ext</c2> to get the corollary that the program runs correctly.</seg>
+<seg id="94" kind="h2">Next Chapter: <c1>VSU_stdlib2</c1></seg>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

@@ -1,0 +1,1054 @@
+{
+ "volume": "vc",
+ "chapter": "Verif_strlib",
+ "title_name": "Verif_strlib",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "String functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "In this chapter we show how to prove the correctness of C programs that use null-terminated character strings.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Here are some functions from the C standard library, <c1>strlib.c</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strlib.c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "pre",
+   "src": "    #include &lt;stddef.h&gt;\n\n    size_t strlen(const char *str) {\n      size_t i;\n      for (i=0; ; i++)\n        if (str[i]==0) return i;\n    }\n\n    char *strcpy(char *dest, const char *src) {\n      size_t i;\n      for(i = 0;; i++){\n        char d = src[i];\n        dest[i] = d;\n        if(d == 0) return dest;\n      }\n    }\n\n    int strcmp(const char *str1, const char *str2) {\n      size_t i;\n      for(i = 0;; i++){\n        char d1 = str1[i];\n        char d2 = str2[i];\n        if(d1 == 0 &amp;&amp; d2 == 0) return 0;\n        else if(d1 &lt; d2) return -1;\n        else if(d1 &gt; d2) return 1;\n      }\n    }",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "h1",
+   "src": "Standard boilerplate",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "comment",
+   "src": "(* Check for the right version of VST *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "comment",
+   "src": "(* Import special hints for this tutorial. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h1",
+   "src": "Representation of null-terminated strings.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "Rocq represents a string as a list-like Inductive of Ascii characters:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "comment",
+   "src": "(* Coq.Strings.String.string *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "comment",
+   "src": "(* Inductive string : Set :=\n\n    EmptyString : string | String : Ascii.ascii -&gt; string -&gt; string *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "The C programming language represents a <i>character</i> as a byte, that is, an 8-bit signed or unsigned integer. In Rocq represent the 8-bit integers using the <c1>byte</c1> type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">byte</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "comment",
+   "src": "(* Notation byte := Byte.int *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "CompCert's <c1>Byte</c1> module is an 8-bit instantiation of the n-bit integers, just as the <c2>Int</c2> module is a 32-bit instantiation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Byte</span>",
+    "c2": "<span class=\"inlinecode\">Int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "Here, we can ask what <c1>Byte</c1> knows about the theory of 8-bit modular integers:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Byte</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "comment",
+   "src": "(* Too long a list of theorems to reproduce here! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "We can convert a Rocq string to a list of bytes:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "comment",
+   "src": "(* = Byte.repr 72; Byte.repr 101; Byte.repr 108;\n      Byte.repr 108; Byte.repr 111   :   list byte *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "comment",
+   "src": "(* Suppose we have an address in memory *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "To describe a single byte in memory, we can use <c1>data_at</c1> with the signed-character type:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">data_at</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "comment",
+   "src": "(* = Tint I8 Signed noattr : type *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "comment",
+   "src": "(* : mpred *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "This <c1>data_at Tsh tschar (Vint (Int.repr 72)) p</c1> is an <c2>mpred</c2>, that is, a memory predicate in separation logic. It says, at address <c3>p</c3> in memory there is a sequence of bytes whose length is appropriate for type <c4>tschar</c4>; that is, one byte. The contents of this sequence of bytes (one byte) is a representation of the integer 72. The ownership share (access permission) of memory at address <c5>p</c5> is the \"top share\" <c6>Tsh</c6>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">data_at</span> <span class=\"inlinecode\">Tsh</span> <span class=\"inlinecode\">tschar</span> <span class=\"inlinecode\">(Vint</span> <span class=\"inlinecode\">(Int.repr</span> <span class=\"inlinecode\">72))</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">mpred</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">tschar</span>",
+    "c5": "<span class=\"inlinecode\">p</span>",
+    "c6": "<span class=\"inlinecode\">Tsh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "We can express the same thing using <c1>Vbyte (Byte.repr 72)</c1>. In fact, <c2>Vbyte</c2> is not a primitive CompCert value, it is a definition:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Vbyte</span> <span class=\"inlinecode\">(Byte.repr</span> <span class=\"inlinecode\">72)</span>",
+    "c2": "<span class=\"inlinecode\">Vbyte</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* = fun c : byte =&gt; Vint (Int.repr (Byte.signed c))\n\n     : byte -&gt; val *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The C programming language represents a string of length <c1>k</c1> as an array of nonnull characters (bytes), terminated by a null character. We represent this in separation logic using the <c2>cstring</c2> memory-predicate:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">k</span>",
+    "c2": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* VST.floyd.entailer.cstring *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "comment",
+   "src": "(* =\n\n  fun {CS : compspecs} (sh : Share.t) (s : list byte) (p : val) =&gt;\n\n  !! (~ In Byte.zero s) &amp;&amp;\n\n  data_at sh (tarray tschar (Zlength s + 1)) (map Vbyte (s++Byte.zero)) p *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Here is an example of a <c1>cstring</c1> predicate that says, At address <c2>p</c2> there is a null-terminated string representing \"Hello\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>",
+    "c2": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "By unfolding the definition of <c1>cstring</c1> this is equivalent to,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "This says, no element of the list <c1>Hello'</c1> is equal to <c2>Byte.zero</c2>. In memory at address <c3>p</c3> there is an array of 6 bytes, whose contents are the contents of <c4>Hello'</c4> with a <c5>Byte.zero</c5> appended at the end.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Hello'</span>",
+    "c2": "<span class=\"inlinecode\">Byte.zero</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">Hello'</span>",
+    "c5": "<span class=\"inlinecode\">Byte.zero</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "Sometimes we know that there is a null-terminated string inside an array of length <c1>n</c1>. That is, there are <c2>k</c2> nonnull characters (where <c3>k&lt;n</c3>), followed by a null character, followed by <c4>n-(k+1)</c4> uninitialized (or don't-care) characters. We represent this with the <c5>cstringn</c5> predicate.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">k&lt;n</span>",
+    "c4": "<span class=\"inlinecode\">n-(k+1)</span>",
+    "c5": "<span class=\"inlinecode\">cstringn</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "comment",
+   "src": "(* =\n\n fun {CS : compspecs} (sh : Share.t) (s : list byte) (n : Z) (p : val) =&gt;\n\n !! (~ In Byte.zero s) &amp;&amp;\n\n data_at sh (tarray tschar n)\n\n  (map Vbyte (s ++ Byte.zero) ++\n\n   Zrepeat Vundef (n - (Zlength s + 1))) p *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "h1",
+   "src": "Reasoning about the contents of C strings",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "In separation logic proofs about C strings, we often find proof goals similar to the one exemplified by this lemma:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "A null-terminated string is an array of characters with three parts:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The contents of the string, none of which is the '\\0' character;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "The null termination character, equal to Byte.zero;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "the remaining garbage in the array, after the null.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "When processing a string, you should maintain three kinds of assumptions above the line:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Hypothesis <c1>H</c1> above the line says that none of the",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "contents is the null character;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "Hypothesis <c1>H0</c1> typically comes from a loop test, <c2>s[i]!=0</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>0</sub></span>",
+    "c2": "<span class=\"inlinecode\">s[i]!=0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "<c1>H1</c1> typically comes from a loop invariant: suppose a",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "a loop iteration variable <c1>_i</c1> (with value <c2>i</c2>) is traversing the array. We expect that loop to go up to but no farther than the null character, that is, one past the contents.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">_i</span>",
+    "c2": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "The <c1>cstring</c1> tactic processes all three of these hypotheses to conclude that <c2>i &lt; Zlength contents</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>",
+    "c2": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "But actually, <c1>cstring</c1> tactic will prove any rep_lia consequence of that fact. For example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Here is another demonstration. When your loop on the string contents reaches the end, the loop test <c1>s[i]!=0</c1> is false, so therefore <c2>s[i]=0</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s[i]!=0</span>",
+    "c2": "<span class=\"inlinecode\">s[i]=0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "Hypothesis <c1>H0</c1> expresses that the loop test determined <c2>s[i]=0</c2>. The <c3>cstring</c3> can then prove that <c4>i = Zlength contents</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H<sub>0</sub></span>",
+    "c2": "<span class=\"inlinecode\">s[i]=0</span>",
+    "c3": "<span class=\"inlinecode\">cstring</span>",
+    "c4": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Zlength</span> <span class=\"inlinecode\">contents</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "h1",
+   "src": "Function specs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "<c1>strlen(s)</c1> returns the length of the string <c2>s</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strlen(s)</span>",
+    "c2": "<span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "h2",
+   "src": "A digression about size_t",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Vptrofs? Ptrofs.repr? What's that?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "Programmers use <c1>size_t</c1> when writing C programs that are portable to 64-bit and 32-bit installations; this typedef stands for whatever size of unsigned (long) integer is the same size as a pointer. In Verifiable C, size_t is the corresponding C unsigned type:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(*   = if Archi.ptr64\n\n         then Tlong Unsigned noattr\n\n         else Tint I32 Unsigned noattr *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "Then, in the RETURN clause, instead of returning the value <c1>Vlong (Int64.repr (Zlength s))</c1> or <c2>Vint (Int.repr (Zlength s))</c2>, which would not be portable, we use Vptrofs, which stands for either Vlong or Vint, depending:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Vlong</span> <span class=\"inlinecode\">(Int64.repr</span> <span class=\"inlinecode\">(Zlength</span> <span class=\"inlinecode\">s))</span>",
+    "c2": "<span class=\"inlinecode\">Vint</span> <span class=\"inlinecode\">(Int.repr</span> <span class=\"inlinecode\">(Zlength</span> <span class=\"inlinecode\">s))</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "comment",
+   "src": "(*  =  fun n : ptrofs =&gt;\n\n          if Archi.ptr64\n\n          then Vlong (Ptrofs.to_int64 n)\n\n          else Vint (Ptrofs.to_int n) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "The unpronounceable \"ptrofs\" stands for \"pointer offset\". It's a CompCert thing. Don't ask. The argument of Vptrofs is a <c1>ptrofs</c1>, that is <c2>Ptrofs.int</c2>. The module Ptrofs is isomorphic to Int64 in a 64-bit configuration, and isomorphic to Int in a 32-bit configuration. Isomorphic, but not identical; there are lemmas relating them:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ptrofs</span>",
+    "c2": "<span class=\"inlinecode\">Ptrofs.int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "VST-Floyd has proof automation tactics that try to help you by applying these lemmas where appropriate. For example, in the proofs in this chapter, you don't have to do much special to deal with the Vptrofs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "h3",
+   "src": "End of digression about size_t",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "<c1>strcpy(dest,src)</c1> copies the string <c2>src</c2> to the array <c3>dest</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcpy(dest,src)</span>",
+    "c2": "<span class=\"inlinecode\">src</span>",
+    "c3": "<span class=\"inlinecode\">dest</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "<c1>strcmp(s1,s2)</c1> compares strings s<sub>1</sub> and s<sub>2</sub> for lexicographic order. This funspec is an underspecification of the actual behavior, in that it specifies equality testing only.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcmp(s<sub>1</sub>,s<sub>2</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "h1",
+   "src": "Proof of the <c1>strlen</c1> function",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strlen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (body_strlen)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (body_strlen)"
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Look at the proof goal below the line. We have the assertion, <br/> <c1>PROP ( ) LOCAL (temp _str str) SEP (cstring sh s str))</c1> When proving things about a string-manipulating function, the first decision is: Does this function treat the string <i>abstractly</i> or does it subscript the array and look at the individual characters?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">  PROP ( )  LOCAL (temp _str str)  SEP (cstring sh s str))\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "If abstract, then we should <i>not</i> unfold the definition <c1>cstring</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "If we subscript the array directly, we <i>must</i> unfold <c1>cstring</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "Since this <c1>strlen</c1> function does access the array contents, we start by unfolding <c2>cstring</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strlen</span>",
+    "c2": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Now, we have a <c1>Prop</c1>osition <c2>¬ In Byte.zero s</c2> in the <c3>SEP</c3> clause of our assertion; we can move it above the line by <c4>Intros</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Prop</span>",
+    "c2": "<span class=\"inlinecode\">¬</span> <span class=\"inlinecode\">In</span> <span class=\"inlinecode\">Byte.zero</span> <span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">SEP</span>",
+    "c4": "<span class=\"inlinecode\">Intros</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "Now we are at a for-loop. Unlike a simple while-loop, a for-loop may:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "<c1>break;</c1> (prematurely terminate the loop)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "<c1>continue;</c1> (prematurely terminate the body, skipping to the increment)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">continue;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "So therefore the simple Hoare-logic <i>while</i> rule is not always applicable. The general form of Verifiable C's loop tactic is: <br/> <c1>forward_loop Inv1 continue: Inv2 break: Inv3</c1> where <c2>Inv1</c2> is the invariant that holds right before the loop test, <c3>Inv2</c3> is the invariant that holds right before the increment, and <c4>Inv3</c4> is the postcondition of the loop.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">  forward_loop Inv1  continue: Inv2 break: Inv3\n</span>",
+    "c2": "<span class=\"inlinecode\">Inv1</span>",
+    "c3": "<span class=\"inlinecode\">Inv2</span>",
+    "c4": "<span class=\"inlinecode\">Inv3</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "Providing <c1>continue: Inv2</c1> is optional, as is <c2>break: Inv3</c2>. In many cases the <c3>forward_loop</c3> tactic can figure out that the <c4>continue:</c4> invariant is not needed (if the loop doesn't contain a <c5>continue</c5> statement), or the <c6>break:</c6> postcondition is not needed (if there's no <c7>break</c7> statement, or if there are no commands after the loop).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">continue:</span> <span class=\"inlinecode\">Inv2</span>",
+    "c2": "<span class=\"inlinecode\">break:</span> <span class=\"inlinecode\">Inv3</span>",
+    "c3": "<span class=\"inlinecode\">forward_loop</span>",
+    "c4": "<span class=\"inlinecode\">continue:</span>",
+    "c5": "<span class=\"inlinecode\">continue</span>",
+    "c6": "<span class=\"inlinecode\">break:</span>",
+    "c7": "<span class=\"inlinecode\">break</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "So let's try this loop with only a single loop invariant:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "Look at the <c1>LOCAL</c1> clause that binds <c2>temp _i</c2> to the value <c3>Vptrofs (Ptrofs.repr i)</c3>. What is that? The answer is, in reasoning about C programs, we need:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LOCAL</span>",
+    "c2": "<span class=\"inlinecode\">temp</span> <span class=\"inlinecode\">_i</span>",
+    "c3": "<span class=\"inlinecode\">Vptrofs</span> <span class=\"inlinecode\">(Ptrofs.repr</span> <span class=\"inlinecode\">i)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "8-bit integers, <c1>Byte.int</c1> or simply <c2>byte</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Byte.int</span>",
+    "c2": "<span class=\"inlinecode\">byte</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "32-bit integers, <c1>Int.int</c1> or simply <c2>int</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Int.int</span>",
+    "c2": "<span class=\"inlinecode\">int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "64-bit integers, <c1>Int64.int</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Int64.int</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "But there is also the concept expressed in C as <c1>size_t</c1>, that is, <i>The integer type with the same number of bits as a pointer</i>. In this might be the same as 32-bit int, or it might be the same as 64-bit int.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "So, just as CompCert has the <c1>Int</c1> module for reasoning about 32-bit integers and the Int64 module for 64-bit integers, it has also the <c2>Ptrofs</c2> module for reasoning about <i>pointer offsets</i>. <c3>Ptrofs</c3> is isomorphic to (but not identical to) either <c4>Int64</c4> or <c5>Int</c5>, depending on the boolean value <c6>Archi.ptr64</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Int</span>",
+    "c2": "<span class=\"inlinecode\">Ptrofs</span>",
+    "c3": "<span class=\"inlinecode\">Ptrofs</span>",
+    "c4": "<span class=\"inlinecode\">Int64</span>",
+    "c5": "<span class=\"inlinecode\">Int</span>",
+    "c6": "<span class=\"inlinecode\">Archi.ptr64</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "comment",
+   "src": "(* = false : bool *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "If this computes <c1>false</c1>, then this installation of Verifiable C is configured for 32-bit pointers; if <c2>true</c2>, then this Verifiable C is configured for 64-bit. But either way, to turn a <c3>Ptrofs.int</c3> value into a CompCert <c4>val</c4>, we have <c5>Vptrofs</c5>. And -- just as we can write C programs that are portable to 32-bit or 64-bit pointers using <c6>size_t</c6>, we can write proofs scripts portable by using <c7>Ptrofs</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">true</span>",
+    "c3": "<span class=\"inlinecode\">Ptrofs.int</span>",
+    "c4": "<span class=\"inlinecode\">val</span>",
+    "c5": "<span class=\"inlinecode\">Vptrofs</span>",
+    "c6": "<span class=\"inlinecode\">size_t</span>",
+    "c7": "<span class=\"inlinecode\">Ptrofs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "comment",
+   "src": "(* =\n\n fun n : ptrofs =&gt;\n\n   if Archi.ptr64 then Vlong (Ptrofs.to_int64 n)\n\n                  else Vint (Ptrofs.to_int n)\n\n     : ptrofs -&gt; val  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "And therefore, <c1>_i</c1> is a C variable of type <c2>size_t</c2>, <c3>i</c3> is a Rocq variable of type <c4>Z</c4>, and and <c5>Vptrofs (Ptrofs.repr i)</c5> is a CompCert <c6>val</c6> that <i>represents</i> <c7>i</c7> as a <c8>val</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">_i</span>",
+    "c2": "<span class=\"inlinecode\">size_t</span>",
+    "c3": "<span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">Z</span>",
+    "c5": "<span class=\"inlinecode\">Vptrofs</span> <span class=\"inlinecode\">(Ptrofs.repr</span> <span class=\"inlinecode\">i)</span>",
+    "c6": "<span class=\"inlinecode\">val</span>",
+    "c7": "<span class=\"inlinecode\">i</span>",
+    "c8": "<span class=\"inlinecode\">val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "comment",
+   "src": "(* in case Archi.ptr64 = true *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "comment",
+   "src": "(* In a 32-bit C system: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "Now it's time to prove all the subgoals of <c1>forward_loop</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_loop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "comment",
+   "src": "(* Prove the precondition entails the loop invariant *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 91,
+   "kind": "comment",
+   "src": "(* Prove the loop body preserves the invariant *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "h1",
+   "src": "Proof of the <c1>strcpy</c1> function",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcpy</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (strcpy_then_clause)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (strcpy_then_clause)"
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "The next lemma, or some variation of it, will be useful in the proof of the <c1>strcpy</c1> function (in the <i>then</i> clause of the <i>if</i> statement).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcpy</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "comment",
+   "src": "(* Hint: this lemma will be useful. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "comment",
+   "src": "(* Other useful lemmas will be map_app, app_assoc *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (strcpy_else_clause)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (strcpy_else_clause)"
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "Useful lemmas here will be: upd_Znth_app2, sublist_split, repeat_app', app_Znth1, map_app, app_assoc, sublist_len_1.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "h2",
+   "src": "data_at is not injective!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "The <c1>Vundef</c1> value means <i>uninitialized</i> or <i>undefined</i> or <i>defined but don't care</i>. Consider this lemma:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Vundef</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "The proof goal means: If cells <c1>0 ≤ j &lt; i+1</c1> are zero and cells <c2>i+1 ≤ j &lt; n</c2> are don't care, that implies the weaker statement that cells <c3>0 ≤ j &lt; i</c3> are zero and cells <c4>i ≤ j &lt; n</c4> are don't-care.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">j</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">i+1</span>",
+    "c2": "<span class=\"inlinecode\">i+1</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">j</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">j</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">i</span>",
+    "c4": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">j</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "Now, let's try to prove it using the same technique as in <c1>strcpy_then_clause</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcpy_then_clause</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "Oops! The current proof goal is False! The problem was that we should not have applied <c1>derives_refl'</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">derives_refl'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "comment",
+   "src": "(*  forall (cs : compspecs) (mid n : Z) (sh : Share.t)\n\n    (t : type) (v1 v2 : list (reptype t)) (p : val),\n\n  Zlength v1 = mid -&gt;\n\n  Zlength v2 = n - mid -&gt;\n\n  data_at sh (tarray t n) (v1 ++ v2) p =\n\n  data_at sh (tarray t mid) v1 p *\n\n  data_at sh (tarray t (n - mid)) v2\n\n    (field_address0 (tarray t n) ArraySubsc mid p)\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "Why did that work? Let's look at a simpler example.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "Uncomment the following line, and notice that it solves the goal.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "comment",
+   "src": "(* cancel. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "<c1>cancel</c1> breaks this into two subgoals:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cancel</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "In the first subgoal, we use the fact that <c1>|--</c1> is reflexive",
+   "table": {
+    "c1": "<span class=\"nowrap\">|--</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "In the second subgoal, we use the fact that <i>any</i> value implies a Vundef, or more generally, <i>any</i> value implies <c1>default_val t</c1> for any CompCert type t.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">default_val</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "The moral of the story is: When proving <br/> <c1>data_at sh t a p |-- data_at sh t b p</c1> if (a=b) you can simplify the goal using <br/> <c2>apply derives_refl'; f_equal.</c2> but if a is strictly more defined than b, then derives_refl' is not appropriate.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">   data_at sh t a p <span class=\"nowrap\">|--</span> data_at sh t b p\n</span>",
+    "c2": "<span class=\"inlinecode\">   apply derives_refl'; f_equal.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (body_strcpy)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (body_strcpy)"
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "Because this function subscripts the strings, it does <i>not</i> treat the strings abstractly, we must unfold <c1>cstring</c1> and <c2>cstringn</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstring</span>",
+    "c2": "<span class=\"inlinecode\">cstringn</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "comment",
+   "src": "(* Prove the precondition implies the loop invariant *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "comment",
+   "src": "(* Prove the loop body *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "In the <c1>then</c1> clause of this proof, you may reach a proof goal similar to Lemma strcpy_then_clause, but not identical. In that case you may want to use the same proof techniques you used in that exercise. Ditto for the else clause, and strcpy_else_clause.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">then</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (example_call_strcpy)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (example_call_strcpy)"
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Prove the correctness of a function that calls <c1>strcpy</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">strcpy</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "pre",
+   "src": "  int example_call_strcpy(void) {\n    char buf[10];\n    strcpy(buf,\"Hello\");\n    return buf[0];\n  }",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "This proof is fairly straightforward. First, figure out what WITH witness to give for forward_call. Hint: look at the SEP clause of the precondition of strcpy_spec, and see how the <c1>data_at</c1> and <c2>cstring</c2> conjuncts must match your current assertion.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">data_at</span>",
+    "c2": "<span class=\"inlinecode\">cstring</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "Second, after the forward_call, don't forget to unfold <c1>cstringn</c1>; this is necessary because after the call we subscript the <c2>_buf</c2> array directly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cstringn</span>",
+    "c2": "<span class=\"inlinecode\">_buf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, optional (body_strcmp)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 선택 (body_strcmp)"
+  }
+ ]
+}

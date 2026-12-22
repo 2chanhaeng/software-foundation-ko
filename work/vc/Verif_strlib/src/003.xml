@@ -1,0 +1,360 @@
+<chunk chapter="vc/Verif_strlib" n="3" of="3">
+<seg id="92" kind="h1">Proof of the <c1>strcpy</c1> function</seg>
+<seg id="94" kind="p">The next lemma, or some variation of it, will be useful in the proof of the <c1>strcpy</c1> function (in the <i>then</i> clause of the <i>if</i> statement).</seg>
+<code-context>
+Lemma strcpy_then_clause:
+
+  ∀ (wsh: share) (dest: val) (n: Z) (s: list byte),
+
+  Zlength s &lt; n →
+
+  ¬ In Byte.zero s →
+
+    data_at wsh (tarray tschar n)
+
+      (map Vbyte (sublist 0 (Zlength s) s) ++
+
+       upd_Znth 0 (Zrepeat Vundef (n - Zlength s))
+
+         (Vint (Int.repr (Byte.signed (Znth (Zlength s) (s ++ [Byte.zero]))))))
+
+      dest
+
+  |-- data_at wsh (tarray tschar n)
+
+        (map Vbyte (s ++ [Byte.zero]) ++
+
+             Zrepeat Vundef (n - (Zlength s + 1)))
+
+        dest.
+
+Proof.
+
+intros.
+
+apply derives_refl'.
+
+f_equal.
+
+Check Zrepeat_app. (* Hint: this lemma will be useful. *)
+
+Check upd_Znth_app1. (* Hint: this lemma will be useful. *)
+
+Check app_Znth2. (* Hint: this lemma will be useful. *)
+
+Check Znth_0_cons. (* Hint: this lemma will be useful. *)
+
+(* Other useful lemmas will be map_app, app_assoc *)
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="95" kind="comment">(* Hint: this lemma will be useful. *)</seg>
+<seg id="96" kind="comment">(* Other useful lemmas will be map_app, app_assoc *)</seg>
+<code-context>
+Lemma strcpy_else_clause: ∀ wsh dest n s i,
+
+  Zlength s &lt; n →
+
+  ¬ In Byte.zero s →
+
+  0 ≤ i &lt; Zlength s + 1 →
+
+  Znth i (s ++ [Byte.zero]) ≠ Byte.zero →
+
+     data_at wsh (tarray tschar n)
+
+      (upd_Znth i (map Vbyte (sublist 0 i s)
+
+                       ++ Zrepeat Vundef (n - i))
+
+             (Vint (Int.repr (Byte.signed (Znth i (s ++ [Byte.zero])))))) dest
+
+  |-- data_at wsh (tarray tschar n)
+
+      (map Vbyte (sublist 0 (i + 1) s)
+
+           ++ Zrepeat Vundef (n - (i + 1))) dest.
+
+Proof.
+
+intros.
+
+apply derives_refl'.
+
+f_equal.
+</code-context>
+<seg id="98" kind="p">Useful lemmas here will be: upd_Znth_app2, sublist_split, repeat_app', app_Znth1, map_app, app_assoc, sublist_len_1.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="99" kind="h2">data_at is not injective!</seg>
+<seg id="100" kind="p">The <c1>Vundef</c1> value means <i>uninitialized</i> or <i>undefined</i> or <i>defined but don't care</i>. Consider this lemma:</seg>
+<code-context>
+Lemma data_at_Vundef_example:
+
+  ∀ i n sh p,
+
+    0 ≤ i &lt; n →
+
+  data_at sh (tarray tschar n)
+
+          (Zrepeat (Vbyte Byte.zero) (i+1)
+
+             ++ Zrepeat Vundef (n-(i+1))) p
+
+ |--
+
+  data_at sh (tarray tschar n)
+
+          (Zrepeat (Vbyte Byte.zero) i
+
+             ++ Zrepeat Vundef (n-i)) p.
+
+Proof.
+
+intros.
+</code-context>
+<seg id="101" kind="p">The proof goal means: If cells <c1>0 ≤ j &lt; i+1</c1> are zero and cells <c2>i+1 ≤ j &lt; n</c2> are don't care, that implies the weaker statement that cells <c3>0 ≤ j &lt; i</c3> are zero and cells <c4>i ≤ j &lt; n</c4> are don't-care.</seg>
+<seg id="102" kind="p">Now, let's try to prove it using the same technique as in <c1>strcpy_then_clause</c1>:</seg>
+<code-context>
+apply derives_refl'.
+
+f_equal.
+
+rewrite &lt;- Zrepeat_app by lia.
+
+replace (n-i) with (1 + (n-(i+1))) by lia.
+
+rewrite &lt;- Zrepeat_app by lia.
+
+rewrite !app_assoc.
+
+f_equal.
+
+f_equal.
+</code-context>
+<seg id="103" kind="p">Oops! The current proof goal is False! The problem was that we should not have applied <c1>derives_refl'</c1>.</seg>
+<code-context>
+Abort.
+
+Lemma data_at_Vundef_example:
+
+  ∀ i n sh p,
+
+    0 ≤ i &lt; n →
+
+  data_at sh (tarray tschar n)
+
+          (Zrepeat (Vbyte Byte.zero) (i+1)
+
+             ++ Zrepeat Vundef (n-(i+1))) p
+
+ |--
+
+  data_at sh (tarray tschar n)
+
+          (Zrepeat (Vbyte Byte.zero) i
+
+             ++ Zrepeat Vundef (n-i) ) p.
+
+Proof.
+
+intros.
+
+rewrite &lt;- Zrepeat_app by lia.
+
+replace (n-i) with (1 + (n-(i+1))) by lia.
+
+rewrite &lt;- Zrepeat_app by lia.
+
+rewrite &lt;- !app_assoc.
+
+Check split2_data_at_Tarray_app.
+
+(*  forall (cs : compspecs) (mid n : Z) (sh : Share.t)
+
+    (t : type) (v1 v2 : list (reptype t)) (p : val),
+
+  Zlength v1 = mid -&gt;
+
+  Zlength v2 = n - mid -&gt;
+
+  data_at sh (tarray t n) (v1 ++ v2) p =
+
+  data_at sh (tarray t mid) v1 p *
+
+  data_at sh (tarray t (n - mid)) v2
+
+    (field_address0 (tarray t n) ArraySubsc mid p)
+
+*)
+
+rewrite (split2_data_at_Tarray_app i) by list_solve.
+
+rewrite (split2_data_at_Tarray_app 1) by list_solve.
+
+rewrite (split2_data_at_Tarray_app i) by list_solve.
+
+rewrite (split2_data_at_Tarray_app 1) by list_solve.
+
+cancel.
+
+Qed.
+</code-context>
+<seg id="104" kind="comment">(*  forall (cs : compspecs) (mid n : Z) (sh : Share.t)
+
+    (t : type) (v1 v2 : list (reptype t)) (p : val),
+
+  Zlength v1 = mid -&gt;
+
+  Zlength v2 = n - mid -&gt;
+
+  data_at sh (tarray t n) (v1 ++ v2) p =
+
+  data_at sh (tarray t mid) v1 p *
+
+  data_at sh (tarray t (n - mid)) v2
+
+    (field_address0 (tarray t n) ArraySubsc mid p)
+
+*)</seg>
+<seg id="105" kind="p">Why did that work? Let's look at a simpler example.</seg>
+<code-context>
+Lemma cancel_example:
+
+ ∀ sh i j p q,
+
+   data_at sh tint (Vint i) p × data_at sh tint (Vint j) q
+
+ |-- data_at sh tint (Vint i) p × data_at sh tint (Vundef) q.
+
+Proof.
+
+intros.
+</code-context>
+<seg id="106" kind="p">Uncomment the following line, and notice that it solves the goal.</seg>
+<code-context>
+(* cancel. *)
+</code-context>
+<seg id="107" kind="comment">(* cancel. *)</seg>
+<seg id="108" kind="p"><c1>cancel</c1> breaks this into two subgoals:</seg>
+<code-context>
+apply sepcon_derives.
+
+-
+</code-context>
+<seg id="109" kind="p">In the first subgoal, we use the fact that <c1>|--</c1> is reflexive</seg>
+<code-context>
+apply derives_refl.
+
+-
+</code-context>
+<seg id="110" kind="p">In the second subgoal, we use the fact that <i>any</i> value implies a Vundef, or more generally, <i>any</i> value implies <c1>default_val t</c1> for any CompCert type t.</seg>
+<code-context>
+apply stronger_default_val.
+
+Qed.
+</code-context>
+<seg id="111" kind="p">The moral of the story is: When proving <br/> <c1>data_at sh t a p |-- data_at sh t b p</c1> if (a=b) you can simplify the goal using <br/> <c2>apply derives_refl'; f_equal.</c2> but if a is strictly more defined than b, then derives_refl' is not appropriate.</seg>
+<code-context>
+Lemma body_strcpy: semax_body Vprog Gprog f_strcpy strcpy_spec.
+
+Proof.
+
+start_function.
+</code-context>
+<seg id="113" kind="p">Because this function subscripts the strings, it does <i>not</i> treat the strings abstractly, we must unfold <c1>cstring</c1> and <c2>cstringn</c2>.</seg>
+<code-context>
+unfold cstring,cstringn in ×.
+
+forward.
+
+Intros.
+
+forward_loop (EX i : Z,
+
+  PROP (0 ≤ i &lt; Zlength s + 1)
+
+  LOCAL (temp _i (Vptrofs (Ptrofs.repr i)); temp _dest dest; temp _src src)
+
+  SEP (data_at wsh (tarray tschar n)
+
+        (map Vbyte (sublist 0 i s) ++ Zrepeat Vundef (n - i)) dest;
+
+       data_at rsh (tarray tschar (Zlength s + 1)) (map Vbyte (s ++ [Byte.zero])) src)).
+
++ (* Prove the precondition implies the loop invariant *)
+
+(* FILL IN HERE *) admit.
+
++ (* Prove the loop body *)
+</code-context>
+<seg id="114" kind="comment">(* Prove the precondition implies the loop invariant *)</seg>
+<seg id="115" kind="comment">(* Prove the loop body *)</seg>
+<seg id="116" kind="p">In the <c1>then</c1> clause of this proof, you may reach a proof goal similar to Lemma strcpy_then_clause, but not identical. In that case you may want to use the same proof techniques you used in that exercise. Ditto for the else clause, and strcpy_else_clause.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="118" kind="p">Prove the correctness of a function that calls <c1>strcpy</c1>.</seg>
+<seg id="119" kind="pre">  int example_call_strcpy(void) {
+    char buf[10];
+    strcpy(buf,"Hello");
+    return buf[0];
+  }</seg>
+<code-context>
+Definition stringlit_1_contents := Hello' ++ [Byte.zero].
+
+Definition example_call_strcpy_spec :=
+
+ DECLARE _example_call_strcpy
+
+  WITH gv: globals
+
+  PRE [  ]
+
+    PROP ()
+
+    PARAMS() GLOBALS (gv)
+
+    SEP (cstring Ews Hello' (gv ___stringlit_1))
+
+  POST [ tint ]
+
+    PROP ()
+
+    RETURN (Vint (Int.repr (Z.of_N (Ascii.N_of_ascii "H"%char))))
+
+    SEP (cstring Ews Hello' (gv ___stringlit_1)).
+
+Lemma body_example_call_strcpy: semax_body Vprog Gprog
+
+         f_example_call_strcpy example_call_strcpy_spec.
+
+Proof.
+
+start_function.
+</code-context>
+<seg id="120" kind="p">This proof is fairly straightforward. First, figure out what WITH witness to give for forward_call. Hint: look at the SEP clause of the precondition of strcpy_spec, and see how the <c1>data_at</c1> and <c2>cstring</c2> conjuncts must match your current assertion.</seg>
+<seg id="121" kind="p">Second, after the forward_call, don't forget to unfold <c1>cstringn</c1>; this is necessary because after the call we subscript the <c2>_buf</c2> array directly.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma body_strcmp: semax_body Vprog Gprog f_strcmp strcmp_spec.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

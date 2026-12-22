@@ -1,0 +1,309 @@
+<chunk chapter="qc/QC" n="5" of="6">
+<seg id="200" kind="h1">Automation</seg>
+<seg id="201" kind="p">Writing <c1>Show</c1> and <c2>Arbitrary</c2> instances is usually not hard, but it can get tedious when we are testing code that involves many new <c3>Inductive</c3> type declarations. To streamline this process, <c4>QuickChick</c4> provides some automation for deriving such instances for simple datatypes automatically!</seg>
+<code-context>
+QCDerive Arbitrary for Tree.
+</code-context>
+<seg id="202" kind="pre">     ===&gt; GenSizedree is defined
+     ===&gt; ShrinkTree is defined</seg>
+<code-context>
+Print GenSizedTree.
+
+Print ShrinkTree.
+
+QCDerive Show for Tree.
+</code-context>
+<code-context>
+Print ShowTree.
+</code-context>
+<seg id="203" kind="h1">Collecting Statistics</seg>
+<seg id="204" kind="p">Earlier in this tutorial we observed that our first definition of <c1>genTreeSized</c1> seemed to be producing too many <c2>Leaf</c2> constructors.</seg>
+<seg id="205" kind="p">In that case, just eyeballing at a few results from <c1>Sample</c1> gave us an idea that something was wrong with the distribution of test cases, but it's often useful to collect more extensive statistics from larger sets of samples.</seg>
+<seg id="206" kind="p">This is where <c1>collect</c1>, another property combinator, comes in.</seg>
+<code-context>
+Check @collect.
+</code-context>
+<seg id="207" kind="pre">     ===&gt;
+     @collect
+       : forall A prop : Type, Show A -&gt; Checkable prop -&gt;
+           A -&gt; prop -&gt; Checker</seg>
+<seg id="208" kind="p">That is, <c1>collect</c1> takes a checkable proposition and returns a new <c2>Checker</c2> (for the same proposition).</seg>
+<seg id="209" kind="p">On the side, it takes a value from some <c1>Show</c1>able type <c2>A</c2>, which it remembers internally (in an enriched variant of the <c3>Result</c3> structure that we saw above) so that it can be collated and displayed at the end.</seg>
+<seg id="210" kind="p">For example, suppose we measure the <c1>size</c1> of <c2>Tree</c2>s like this:</seg>
+<code-context>
+Fixpoint size {A} (t : Tree A) : nat :=
+
+  match t with
+
+    | Leaf ⇒ O
+
+    | Node _ l r ⇒ 1 + size l + size r
+
+  end.
+</code-context>
+<seg id="211" kind="p">We can write a dummy property <c1>treeProp</c1> to collect the sizes of the trees we are generating.</seg>
+<code-context>
+Definition treeProp (g : nat → G nat → G (Tree nat)) n :=
+
+  forAll (g n (choose (0,n))) (fun t ⇒ collect (size t) true).
+
+(* QuickChick (treeProp genTreeSized 5). *)
+</code-context>
+<seg id="212" kind="comment">(* QuickChick (treeProp genTreeSized 5). *)</seg>
+<seg id="213" kind="pre">     ===&gt;
+       4947 : 0
+       1258 : 1
+       673 : 2
+       464 : 6
+       427 : 5
+       393 : 3
+       361 : 7
+       302 : 4
+       296 : 8
+       220 : 9
+       181 : 10
+       127 : 11
+       104 : 12
+       83 : 13
+       64 : 14
+       32 : 15
+       25 : 16
+       16 : 17
+       13 : 18
+       6 : 19
+       5 : 20
+       2 : 21
+       1 : 23
+
+       +++ OK, passed 10000 tests</seg>
+<seg id="214" kind="p">We see that 62.5% of the tests (4947 + 1258 / 10000) are either <c1>Leaf</c1>s or empty <c2>Node</c2>s, while rather few tests have larger sizes.</seg>
+<seg id="215" kind="p">Compare this with <c1>genTreeSized'</c1>.</seg>
+<code-context>
+(* QuickChick (treeProp genTreeSized' 5). *)
+</code-context>
+<seg id="216" kind="comment">(* QuickChick (treeProp genTreeSized' 5). *)</seg>
+<seg id="217" kind="pre">     ===&gt;
+       1624 : 0
+       571 : 10
+       564 : 12
+       562 : 11
+       559 : 9
+       545 : 8
+       539 : 14
+       534 : 13
+       487 : 7
+       487 : 15
+       437 : 16
+       413 : 6
+       390 : 17
+       337 : 5
+       334 : 1
+       332 : 18
+       286 : 19
+       185 : 4
+       179 : 20
+       179 : 2
+       138 : 21
+       132 : 3
+       87 : 22
+       62 : 23
+       19 : 24
+       10 : 25
+       6 : 26
+       2 : 27
+
+       +++ OK, passed 10000 tests</seg>
+<seg id="218" kind="p">This generates far fewer tiny examples, likely leading to more efficient testing of interesting properties. However, there are still a lot of empty trees being generated. Can we do something about that?</seg>
+<seg id="220" kind="p">Write a generator <c1>genTreeSized''</c1> that generates fewer empty trees. Check your results using <c2>collect</c2>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="221" kind="h1">Dealing with Preconditions</seg>
+<seg id="222" kind="p">A large class of properties that are commonly encountered in property-based testing are <i>properties with preconditions</i>. The default QuickChick approach of generating inputs based on type information can be inefficient for such properties, especially for those with sparse preconditions (i.e. ones that are satisfied rarely with respect to their input domain).</seg>
+<seg id="223" kind="p">Consider a function that inserts a natural number into a sorted list.</seg>
+<code-context>
+Fixpoint sorted (l : list nat) :=
+
+  match l with
+
+  | [] ⇒ true
+
+  | x::xs ⇒ match xs with
+
+             | [] ⇒ true
+
+             | y :: ys ⇒ (x &lt;=? y) &amp;&amp; (sorted xs)
+
+             end
+
+  end.
+
+Fixpoint insert (x : nat) (l : list nat) :=
+
+  match l with
+
+  | [] ⇒ [x]
+
+  | y::ys ⇒ if x &lt;=? y then x :: l
+
+             else y :: insert x ys
+
+  end.
+</code-context>
+<seg id="224" kind="p">We could test <c1>insert</c1> using a <i>conditional</i> property, which uses _==&gt;_ to encode implication:</seg>
+<code-context>
+Check implication.
+
+(*
+
+&lt;&lt;
+
+     ===&gt; implication : bool -&gt; Checker -&gt; Checker
+
+&gt;&gt;
+
+*)
+</code-context>
+<seg id="225" kind="comment">(*
+
+&lt;&lt;
+
+     ===&gt; implication : bool -&gt; Checker -&gt; Checker
+
+&gt;&gt;
+
+*)</seg>
+<seg id="226" kind="p">The <i>implication</i> function takes a boolean (the precondition) and a Checker (the conclusion of the property); if the boolean is true, it tests the Checker, otherwise, it rejects the current test. The _==&gt;_ notation is in <i>Checker_scope</i>.</seg>
+<code-context>
+Open Scope Checker_scope.
+
+Definition insert_spec (x : nat) (l : list nat) :=
+
+  sorted l ==&gt; sorted (insert x l).
+
+Definition test_insert_spec :=
+
+  forAll (choose (0,10)) (fun x ⇒
+
+  forAll (listOf (choose (0,10))) (fun l ⇒
+
+  insert_spec x l)).
+
+(* QuickChick test_insert_spec. *)
+</code-context>
+<seg id="227" kind="comment">(* QuickChick test_insert_spec. *)</seg>
+<seg id="228" kind="pre">     ===&gt;
+       QuickChecking test_insert_spec
+       +++ Passed 10000 tests (17325 discards)</seg>
+<seg id="229" kind="p">To test this property, QuickChick will try to generate random integers <c1>x</c1> and lists <c2>l</c2>, <i>check</i> whether the generated <c3>l</c3> is sorted, and, if it is, proceed to check the conclusion. If it is not, it will discard the generated inputs and try again.</seg>
+<seg id="230" kind="p">As we can see, this can lead to many discarded tests (in this case, about twice as many as successful ones), which wastes a lot of CPU and leads to inefficient testing.</seg>
+<seg id="231" kind="p">But the wasted effort is the least of our problems! Let's take a peek at the distribution of the lengths of generated lists using <c1>collect</c1>.</seg>
+<code-context>
+Definition insert_spec' (x : nat) (l : list nat) :=
+
+  collect (List.length l) (insert_spec x l).
+
+Definition test_insert_spec' :=
+
+  forAll (choose (0,10)) (fun x ⇒
+
+  forAll (listOf (choose (0,10))) (fun l ⇒
+
+  insert_spec' x l)).
+
+(* QuickChick test_insert_spec'. *)
+</code-context>
+<seg id="232" kind="comment">(* QuickChick test_insert_spec'. *)</seg>
+<seg id="233" kind="pre">     ===&gt;
+   QuickChecking insert_spec'
+   3652 : (Discarded) 7
+   3582 : 0
+   3568 : (Discarded) 6
+   3542 : 1
+   3469 : (Discarded) 5
+   3200 : (Discarded) 4
+   2830 : (Discarded) 3
+   1842 : 2
+   1606 : (Discarded) 2
+   716 : 3
+   248 : 4
+   61 : 5
+   8 : 6
+   1 : 7
+   +++ Passed 10000 tests (18325 discards)</seg>
+<seg id="234" kind="p">The vast majority of inputs have length 2 or less, while the larger lists are almost always discarded!</seg>
+<seg id="235" kind="p">(This explains something you might have found suspicious in the previous statistics: that 1/3 of the randomly generated lists were already sorted!)</seg>
+<seg id="236" kind="p">When dealing with properties with preconditions, it is common practice to write custom generators for well-distributed random data that satisfy the property.</seg>
+<seg id="237" kind="p">For example, we can generate sorted lists with elements between <c1>low</c1> and <c2>high</c2> like this...</seg>
+<code-context>
+Fixpoint genSortedList (low high : nat) (size : nat)
+
+             : G (list nat) :=
+
+  match size with
+
+  | O ⇒ ret []
+
+  | S size' ⇒
+
+    if high &lt;? low then
+
+      ret []
+
+    else
+
+      freq [ (1, ret []) ;
+
+             (size, x &lt;- choose (low, high);;
+
+                    xs &lt;- genSortedList x high size';;
+
+                    ret (x :: xs)) ] end.
+</code-context>
+<seg id="238" kind="p">We use a <c1>size</c1> parameter as usual to control the length of generated lists.</seg>
+<seg id="239" kind="p">If <c1>size</c1> is zero, we can only return the empty list which is always sorted. If <c2>size</c2> is nonzero, we need to perform an additional check whether <c3>high</c3> is less than <c4>low</c4> (in which case we also return the empty list). If it is not, we can proceed to choose to generate a cons cell, with its head generated between <c5>low</c5> and <c6>high</c6> and its tail generated recursively.</seg>
+<code-context>
+(* Sample (genSortedList 0 10 10). *)
+</code-context>
+<seg id="240" kind="comment">(* Sample (genSortedList 0 10 10). *)</seg>
+<seg id="241" kind="p">Finally, we can use <c1>forAllShrink</c1> to define a property using the new generator:</seg>
+<code-context>
+Definition insert_spec_sorted (x : nat) :=
+
+  forAllShrink
+
+    (genSortedList 0 10 10)
+
+    shrink
+
+    (fun l ⇒ insert_spec' x l).
+</code-context>
+<seg id="242" kind="p">Now the distribution of lengths looks much better, and we don't discard any tests!</seg>
+<code-context>
+QuickChick insert_spec_sorted.
+</code-context>
+<seg id="243" kind="pre">     ===&gt;
+       QuickChecking insert_spec_sorted
+       947 : 0
+       946 : 4
+       946 : 10
+       938 : 6
+       922 : 9
+       916 : 2
+       900 : 7
+       899 : 3
+       885 : 8
+       854 : 5
+       847 : 1
+       +++ Passed 10000 tests (0 discards)</seg>
+<seg id="244" kind="p">Does this mean we are happy?</seg>
+<seg id="246" kind="p">Using "collect", find out whether generating a sorted list of numbers between 0 and 5 is uniform in the frequencies with which different <i>numbers</i> are found in the generated lists.</seg>
+<seg id="247" kind="p">If not, figure out why. Then write a different generator that achieves a more uniform distribution (preserving uniformity in the lengths).</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

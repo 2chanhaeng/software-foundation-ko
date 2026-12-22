@@ -1,0 +1,260 @@
+<chunk chapter="vc/Verif_append2" n="1" of="3">
+<seg id="1" kind="subtitle">Magic wand, partial data structure</seg>
+<seg id="2" kind="h2">Separating Implication</seg>
+<seg id="3" kind="p">Separating implication is another separation logic operator. It is written as <c1>−∗</c1> in Verifiable C. Because of its shape, it is usually called "magic wand". The following <c2>Locate</c2> command and <c3>Check</c3> command show this notation definition and its typing information.</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+
+Require Import VST.floyd.proofauto.
+
+Locate "−∗".
+
+   (* Notation "P '−∗' Q" := wand P Q : logic (default interpretation) *)
+
+Check wand. (* : mpred -&gt; mpred -&gt; mpred *)
+</code-context>
+<seg id="4" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="5" kind="comment">(* Notation "P '−∗' Q" := wand P Q : logic (default interpretation) *)</seg>
+<seg id="6" kind="comment">(* : mpred -&gt; mpred -&gt; mpred *)</seg>
+<seg id="7" kind="p">In separation logic, a heaplet (piece of memory) <c1>m</c1> satisfies <c2>P −∗ Q</c2> if and only if: for any possible heaplet <c3>n</c3>, if <c4>n</c4> and <c5>m</c5> are disjoint and <c6>n</c6> satisfies <c7>P</c7>, then the combination of <c8>n</c8> and <c9>m</c9> will satisfy <c10>Q</c10>.</seg>
+<seg id="8" kind="p">The most important proof rule for separating implication is the adjoint property. It says, <c1>P×Q</c1> derives <c2>R</c2> if and only if <c3>P</c3> derives <c4>Q−∗R</c4>. This rule is called <c5>wand_sepcon_adjoint</c5> in Verifiable C.</seg>
+<code-context>
+Check wand_sepcon_adjoint.
+
+  (* : forall P Q R : mpred, P * Q |-- R   &lt;-&gt;   P |-- Q −∗ R *)
+</code-context>
+<seg id="9" kind="comment">(* : forall P Q R : mpred, P * Q |-- R   &lt;-&gt;   P |-- Q −∗ R *)</seg>
+<seg id="10" kind="p">Because of this property, we also call <c1>−∗</c1> a right adjoint of <c2>×</c2>. In propositional logic, implication <c3>→</c3> is a right adjoint of conjunction <c4>∧</c4>.</seg>
+<code-context>
+Lemma implies_and_adjoint:
+
+   ∀ P Q R : Prop, (P ∧ Q → R)  ↔  (P → (Q → R)).
+
+Proof. intuition. Qed.
+</code-context>
+<seg id="11" kind="p">This intrinsic similarity gives <c1>−∗</c1> the name "separating implication". The following are two other important properties of <c2>−∗</c2>; we can easily find their counterparts about propositional-logic "implication".</seg>
+<seg id="12" kind="p">Proof rules for separating implication:</seg>
+<code-context>
+Check wand_derives.
+
+  (* : forall P P' Q Q' : mpred,
+
+       P' |-- P -&gt; Q |-- Q' -&gt; P −∗ Q |-- P' −∗ Q' *)
+
+Check modus_ponens_wand.
+
+  (*   : forall P Q : mpred, P * (P −∗ Q) |-- Q  *)
+</code-context>
+<seg id="13" kind="comment">(* : forall P P' Q Q' : mpred,
+
+       P' |-- P -&gt; Q |-- Q' -&gt; P −∗ Q |-- P' −∗ Q' *)</seg>
+<seg id="14" kind="comment">(*   : forall P Q : mpred, P * (P −∗ Q) |-- Q  *)</seg>
+<seg id="15" kind="p">Now, we learn to use the adjoint property to prove other separation-logic rules about <c1>−∗</c1>. We will start from an easy one.</seg>
+<code-context>
+Lemma wand_trivial: ∀ P Q: mpred, P |-- Q −∗ (P × Q).
+
+Proof.
+
+  intros.
+
+  rewrite &lt;- wand_sepcon_adjoint.
+
+  apply derives_refl.
+
+Qed.
+</code-context>
+<seg id="16" kind="p">Then, we will reprove the modus ponens rule for <c1>−∗</c1> and <c2>×</c2> from the adjoint property.</seg>
+<code-context>
+Lemma modus_ponens_wand_from_adjoint: ∀ P Q : mpred, P × (P −∗ Q) |-- Q.
+
+Proof.
+
+  intros.
+
+  rewrite sepcon_comm.
+
+  rewrite → wand_sepcon_adjoint.
+
+  apply derives_refl.
+
+Qed.
+</code-context>
+<seg id="17" kind="p">Now prove <c1>wand_derives</c1> using <c2>wand_sepcon_adjoint</c2> and <c3>modus_ponens_wand</c3>. You can use other proof rules about <c4>×</c4>, such as <c5>sepcon_derives</c5>. Also, the tactic <c6>sep_apply</c6> may be useful.</seg>
+<seg id="18" kind="h4">Exercise: 2 stars, standard: (wand_derives)</seg>
+<code-context>
+Lemma wand_derives_from_adjoint_and_modus_ponens:
+
+  ∀ P P' Q Q' : mpred, 
+
+   P' |-- P  →  Q |-- Q'  →  P −∗ Q |-- P' −∗ Q'.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="20" kind="p">Theorem <c1>wand_frame_ver</c1> is the counterpart of implication's transitivity. As we will see, it allows "vertical composition" of wand frames.</seg>
+<code-context>
+Check wand_frame_ver.
+
+  (*   : forall P Q R : mpred, (P −∗ Q) * (Q −∗ R) |-- P −∗ R  *)
+</code-context>
+<seg id="21" kind="comment">(*   : forall P Q R : mpred, (P −∗ Q) * (Q −∗ R) |-- P −∗ R  *)</seg>
+<seg id="22" kind="p">Prove it by <c1>wand_sepcon_adjoint</c1> and <c2>sep_apply (modus_ponens_wand ...)</c2></seg>
+<seg id="23" kind="h4">Exercise: 2 stars, standard: (wand_frame_ver)</seg>
+<code-context>
+Lemma wand_frame_ver_from_adjoint_and_modus_ponens:
+
+  ∀ P Q R : mpred, (P −∗ Q) × (Q −∗ R) |-- P −∗ R.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="24" kind="p">More exercises: prove that <c1>emp −∗ emp</c1> and <c2>emp</c2> are equivalent.</seg>
+<seg id="25" kind="h4">Exercise: 3 stars, standard: (emp_wand_emp)</seg>
+<code-context>
+Lemma emp_wand_emp_right: emp |-- emp −∗ emp.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma emp_wand_emp_left: emp −∗ emp |-- emp.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="26" kind="h2">List segments by magic wand</seg>
+<code-context>
+Require Import VC.append.
+
+Require Import VC.Verif_append1.
+</code-context>
+<seg id="27" kind="p">In <c1>Verif_append1</c1>, we recursively defined a new separation logic predicate: list segment. That predicate describes a heaplet that contains a partial linked list.</seg>
+<seg id="28" kind="p">In this chapter, we learn a different way of describing partial data structures--we use magic wand together with quantifiers.</seg>
+<seg id="29" kind="p">This is a natural idea. Using linked lists as an example, adding a linked list to the tail of a partial linked list (or a list segment) will result in a complete linked list from the head. Thus, a partial linked list can be described by "the added list <c1>−∗</c1> the complete list". Formally:</seg>
+<code-context>
+Definition wlseg (contents: list val) (x y: val) : mpred :=
+
+  ALL tail: list val, listrep tail y −∗ listrep (contents ++ tail) x.
+</code-context>
+<seg id="30" kind="p">Here, "w" in "wlseg" represents "wand".</seg>
+<seg id="31" kind="p">This definition is very different from <c1>lseg</c1> and is beautifully simple, and it generalizes nicely to other data structures such as trees.</seg>
+<seg id="32" kind="p">Let's prove some basic properties of <c1>wlseg</c1>. The following lemmas show how a wand expression can be introduced (<c2>emp_wlseg</c2> and <c3>singleton_wlseg</c3>), how a wand expression can be eliminated (<c4>wlseg_list</c4>) and how two wand expressions can merge (<c5>wlseg_wlseg</c5>).</seg>
+<seg id="33" kind="p">There are two logical operators in this definition, <c1>−∗</c1> and the universal quantifier. Previously, we have learned how to prove properties about <c2>×</c2> and <c3>−∗</c3>. To prove properties about universal quantifiers, we will use <c4>allp_left</c4> and <c5>allp_right</c5>.</seg>
+<code-context>
+Check allp_left.
+
+  (*  : forall (P : ?B -&gt; mpred) (x : ?B) (Q : mpred),
+
+       P x |-- Q -&gt; ALL x : _ , P x |-- Q   *)
+
+Check allp_right.
+
+  (*  : forall (P : mpred) (Q : ?B -&gt; mpred),
+
+       (forall v : ?B, P |-- Q v) -&gt; P |-- ALL x : _ , Q x  *)
+</code-context>
+<seg id="34" kind="comment">(*  : forall (P : ?B -&gt; mpred) (x : ?B) (Q : mpred),
+
+       P x |-- Q -&gt; ALL x : _ , P x |-- Q   *)</seg>
+<seg id="35" kind="comment">(*  : forall (P : mpred) (Q : ?B -&gt; mpred),
+
+       (forall v : ?B, P |-- Q v) -&gt; P |-- ALL x : _ , Q x  *)</seg>
+<seg id="36" kind="p">The first property of <c1>wlseg</c1> is that we can introduce <c2>wlseg</c2> from <c3>emp</c3>.</seg>
+<code-context>
+Lemma emp_wlseg: ∀ (x: val),
+
+  emp |-- wlseg [] x x.
+
+Proof.
+
+  intros.
+
+  unfold wlseg.
+
+  apply allp_right; intro tail.
+
+  rewrite &lt;- wand_sepcon_adjoint.
+
+  rewrite emp_sepcon.
+
+  simpl app.
+
+  apply derives_refl.
+
+Qed.
+</code-context>
+<seg id="37" kind="p">Next, we show that two <c1>wlseg</c1> predicates can be merged into one.</seg>
+<code-context>
+Lemma wlseg_wlseg: ∀ (s1 s2: list val) (x y z: val),
+
+  wlseg s2 y z × wlseg s1 x y |-- wlseg (s1 ++ s2) x z.
+
+Proof.
+
+ intros.
+
+ unfold wlseg.
+</code-context>
+<seg id="38" kind="p">First, extract the universally quantified variable <c1>tail</c1> on the right side.</seg>
+<code-context>
+ apply allp_right; intro tail.
+</code-context>
+<seg id="39" kind="p">Next, instantiate the first quantified <c1>tail0</c1> on the left with <c2>tail</c2>.</seg>
+<code-context>
+ rewrite → wand_sepcon_adjoint.
+
+ apply (allp_left _ tail).
+
+ rewrite &lt;- wand_sepcon_adjoint.
+</code-context>
+<seg id="40" kind="p">Then, instantiate the other quantified <c1>tail0</c1> on the left with <c2>s2 ++ tail</c2>.</seg>
+<code-context>
+ rewrite sepcon_comm, → wand_sepcon_adjoint.
+
+ apply (allp_left _ (s2 ++ tail)).
+
+ rewrite &lt;- wand_sepcon_adjoint, sepcon_comm.
+</code-context>
+<seg id="41" kind="p">Finally, complete the proof with wand_frame_ver.</seg>
+<code-context>
+ rewrite &lt;- app_assoc.
+
+ apply wand_frame_ver.
+
+Qed.
+</code-context>
+<seg id="42" kind="p">This theorem <c1>wlseg_wlseg</c1> shares the same form with <c2>lseg_lseg</c2>. In fact, properties about <c3>lseg</c3> and <c4>wlseg</c4> are very similar. The following exercises are to prove the counterparts of <c5>singleton_lseg</c5> and <c6>lseg_list</c6>.</seg>
+<seg id="43" kind="h4">Exercise: 2 stars, standard: (singleton_wlseg)</seg>
+<code-context>
+Lemma singleton_wlseg: ∀ (a: val) (x y: val),
+
+  data_at Tsh t_list (a, y) x |-- wlseg [a] x y.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="44" kind="h4">Exercise: 2 stars, standard: (wlseg_list)</seg>
+<code-context>
+Lemma wlseg_list: ∀ (s1 s2: list val) (x y: val),
+
+  wlseg s1 x y × listrep s2 y |-- listrep (s1 ++ s2) x.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

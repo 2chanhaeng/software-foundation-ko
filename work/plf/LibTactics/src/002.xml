@@ -1,0 +1,421 @@
+<chunk chapter="plf/LibTactics" n="2" of="11">
+<seg id="41" kind="h2">Databases of Lemmas</seg>
+<seg id="42" kind="p">Use the hint facility to implement a database mapping terms to terms. To declare a new database, use a definition: <c1>Definition mydatabase := True.</c1></seg>
+<seg id="43" kind="p">Then, to map <c1>mykey</c1> to <c2>myvalue</c2>, write the hint: <c3>Hint Extern 1 (Register mydatabase mykey) ⇒ Provide myvalue.</c3></seg>
+<seg id="44" kind="p">Finally, to query the value associated with a key, run the tactic <c1>ltac_database_get mydatabase mykey</c1>. This will leave at the head of the goal the term <c2>myvalue</c2>. It can then be named and exploited using <c3>intro</c3>.</seg>
+<code-context>
+Inductive Ltac_database_token : Prop := ltac_database_token.
+
+Definition ltac_database (D:Boxer) (T:Boxer) (A:Boxer) := Ltac_database_token.
+
+Notation "'Register' D T" := (ltac_database (boxer D) (boxer T) _)
+
+  (at level 69, D at level 0, T at level 0).
+
+Lemma ltac_database_provide : ∀ (A:Boxer) (D:Boxer) (T:Boxer),
+
+  ltac_database D T A.
+
+Proof using. split. Qed.
+
+Ltac Provide T := apply (@ltac_database_provide (boxer T)).
+
+Ltac ltac_database_get D T :=
+
+  let A := fresh "TEMP" in evar (A:Boxer);
+
+  let H := fresh "TEMP" in
+
+  assert (H : ltac_database (boxer D) (boxer T) A);
+
+  [ subst A; auto
+
+  | subst A; match type of H with ltac_database _ _ (boxer ?L) ⇒
+
+               generalize L end; clear H ].
+
+(* Note for a possible alternative implementation of the ltac_database_token:
+
+   Inductive Ltac_database : Type :=
+
+     | ltac_database : forall A, A -&gt; Ltac_database.
+
+   Implicit Arguments ltac_database A.
+
+*)
+</code-context>
+<seg id="45" kind="comment">(* Note for a possible alternative implementation of the ltac_database_token:
+
+   Inductive Ltac_database : Type :=
+
+     | ltac_database : forall A, A -&gt; Ltac_database.
+
+   Implicit Arguments ltac_database A.
+
+*)</seg>
+<seg id="46" kind="h2">On-the-Fly Removal of Hypotheses</seg>
+<seg id="47" kind="p">In a list of arguments <c1>&gt;&gt; H1 H2 .. HN</c1> passed to a tactic such as <c2>lets</c2> or <c3>applys</c3> or <c4>forwards</c4> or <c5>specializes</c5>, the term <c6>rm</c6>, an identity function, can be placed in front of the name of an hypothesis to be deleted.</seg>
+<code-context>
+Definition rm (A:Type) (X:A) := X.
+</code-context>
+<seg id="48" kind="p"><c1>rm_term E</c1> removes one hypothesis that admits the same type as <c2>E</c2>.</seg>
+<code-context>
+Ltac rm_term E :=
+
+  let T := type of E in
+
+  match goal with H: T ⊢ _ ⇒ try clear H end.
+</code-context>
+<seg id="49" kind="p"><c1>rm_inside E</c1> calls <c2>rm_term Ei</c2> for any subterm of the form <c3>rm Ei</c3> found in E</seg>
+<code-context>
+Ltac rm_inside E :=
+
+  let go E := rm_inside E in
+
+  match E with
+
+  | rm ?X ⇒ rm_term X
+
+  | ?X1 ?X2 ⇒
+
+     go X1; go X2
+
+  | ?X1 ?X2 ?X3 ⇒
+
+     go X1; go X2; go X3
+
+  | ?X1 ?X2 ?X3 ?X4 ⇒
+
+     go X1; go X2; go X3; go X4
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ⇒
+
+     go X1; go X2; go X3; go X4; go X5
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ⇒
+
+     go X1; go X2; go X3; go X4; go X5; go X6
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X7 ⇒
+
+     go X1; go X2; go X3; go X4; go X5; go X6; go X7
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X7 ?X8 ⇒
+
+     go X1; go X2; go X3; go X4; go X5; go X6; go X7; go X8
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X7 ?X8 ?X9 ⇒
+
+     go X1; go X2; go X3; go X4; go X5; go X6; go X7; go X8; go X9
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X7 ?X8 ?X9 ?X10 ⇒
+
+     go X1; go X2; go X3; go X4; go X5; go X6; go X7; go X8; go X9; go X10
+
+  | _ ⇒ idtac
+
+  end.
+</code-context>
+<seg id="50" kind="p">For faster performance, one may deactivate <c1>rm_inside</c1> by replacing the body of this definition with <c2>idtac</c2>.</seg>
+<code-context>
+Ltac fast_rm_inside E :=
+
+  rm_inside E.
+</code-context>
+<seg id="51" kind="h2">Numbers as Arguments</seg>
+<seg id="52" kind="p">When tactic takes a natural number as argument, it may be parsed either as a natural number or as a relative number. In order for tactics to convert their arguments into natural numbers, we provide a conversion tactic.</seg>
+<seg id="53" kind="p">Note: the tactic <c1>number_to_nat</c1> is extended in <c2>LibInt</c2> to take into account the <c3>Z</c3> type.</seg>
+<code-context>
+From Stdlib Require Import BinNums BinInt.
+
+Definition ltac_int_to_nat (x:BinInt.Z) : nat :=
+
+  match x with
+
+  | BinInt.Z0 ⇒ 0%nat
+
+  | BinInt.Zpos p ⇒ BinPos.nat_of_P p
+
+  | BinInt.Zneg p ⇒ 0%nat
+
+  end.
+
+Ltac number_to_nat N :=
+
+  match type of N with
+
+  | nat ⇒ constr:(N)
+
+  | BinInt.Z ⇒ let N' := constr:(ltac_int_to_nat N) in eval compute in N'
+
+  end.
+</code-context>
+<seg id="54" kind="p"><c1>ltac_pattern E at K</c1> is the same as <c2>pattern E at K</c2> except that <c3>K</c3> is a Rocq number (nat or Z) rather than a Ltac integer. Syntax <c4>ltac_pattern E as K in H</c4> is also available.</seg>
+<code-context>
+Tactic Notation "ltac_pattern" constr(E) "at" constr(K) :=
+
+  match number_to_nat K with
+
+  | 1 ⇒ pattern E at 1
+
+  | 2 ⇒ pattern E at 2
+
+  | 3 ⇒ pattern E at 3
+
+  | 4 ⇒ pattern E at 4
+
+  | 5 ⇒ pattern E at 5
+
+  | 6 ⇒ pattern E at 6
+
+  | 7 ⇒ pattern E at 7
+
+  | 8 ⇒ pattern E at 8
+
+  | _ ⇒ fail "ltac_pattern: arity not supported"
+
+  end.
+
+Tactic Notation "ltac_pattern" constr(E) "at" constr(K) "in" hyp(H) :=
+
+  match number_to_nat K with
+
+  | 1 ⇒ pattern E at 1 in H
+
+  | 2 ⇒ pattern E at 2 in H
+
+  | 3 ⇒ pattern E at 3 in H
+
+  | 4 ⇒ pattern E at 4 in H
+
+  | 5 ⇒ pattern E at 5 in H
+
+  | 6 ⇒ pattern E at 6 in H
+
+  | 7 ⇒ pattern E at 7 in H
+
+  | 8 ⇒ pattern E at 8 in H
+
+  | _ ⇒ fail "ltac_pattern: arity not supported"
+
+  end.
+</code-context>
+<seg id="55" kind="p"><c1>ltac_set (x := E) at K</c1> is the same as <c2>set (x := E) at K</c2> except that <c3>K</c3> is a Rocq number (nat or Z) rather than a Ltac integer.</seg>
+<code-context>
+Tactic Notation "ltac_set" "(" ident(X) ":=" constr(E) ")" "at" constr(K) :=
+
+  match number_to_nat K with
+
+  | 1%nat ⇒ set (X := E) at 1
+
+  | 2%nat ⇒ set (X := E) at 2
+
+  | 3%nat ⇒ set (X := E) at 3
+
+  | 4%nat ⇒ set (X := E) at 4
+
+  | 5%nat ⇒ set (X := E) at 5
+
+  | 6%nat ⇒ set (X := E) at 6
+
+  | 7%nat ⇒ set (X := E) at 7
+
+  | 8%nat ⇒ set (X := E) at 8
+
+  | 9%nat ⇒ set (X := E) at 9
+
+  | 10%nat ⇒ set (X := E) at 10
+
+  | 11%nat ⇒ set (X := E) at 11
+
+  | 12%nat ⇒ set (X := E) at 12
+
+  | 13%nat ⇒ set (X := E) at 13
+
+  | _ ⇒ fail "ltac_set: arity not supported"
+
+  end.
+</code-context>
+<seg id="56" kind="h2">Testing Tactics</seg>
+<seg id="57" kind="p"><c1>show tac</c1> executes a tactic <c2>tac</c2> that produces a result, and then display its result.</seg>
+<code-context>
+Tactic Notation "show" tactic(tac) :=
+
+  let R := tac in pose R.
+</code-context>
+<seg id="58" kind="p"><c1>dup N</c1> produces <c2>N</c2> copies of the current goal. It is useful for building examples on which to illustrate behaviour of tactics. <c3>dup</c3> is short for <c4>dup 2</c4>.</seg>
+<code-context>
+Lemma dup_lemma : ∀ P, P → P → P.
+
+Proof using. auto. Qed.
+
+Ltac dup_tactic N :=
+
+  match number_to_nat N with
+
+  | 0 ⇒ idtac
+
+  | S 0 ⇒ idtac
+
+  | S ?N' ⇒ apply dup_lemma; [ | dup_tactic N' ]
+
+  end.
+
+Tactic Notation "dup" constr(N) :=
+
+  dup_tactic N.
+
+Tactic Notation "dup" :=
+
+  dup 2.
+</code-context>
+<seg id="59" kind="h2">Testing evars and non-evars</seg>
+<seg id="60" kind="p"><c1>is_not_evar E</c1> succeeds only if <c2>E</c2> is not an evar; it fails otherwise. It thus implements the negation of <c3>is_evar</c3></seg>
+<code-context>
+Ltac is_not_evar E :=
+
+  first [ is_evar E; fail 1
+
+        | idtac ].
+</code-context>
+<seg id="61" kind="p"><c1>is_evar_as_bool E</c1> evaluates to <c2>true</c2> if <c3>E</c3> is an evar and to <c4>false</c4> otherwise.</seg>
+<code-context>
+Ltac is_evar_as_bool E :=
+
+  constr:(ltac:(first
+
+    [ is_evar E; exact true
+
+    | exact false ])).
+</code-context>
+<seg id="62" kind="p"><c1>has_no_evar E</c1> succeeds if <c2>E</c2> contains no evars.</seg>
+<code-context>
+Ltac has_no_evar E :=
+
+  first [ has_evar E; fail 1 | idtac ].
+</code-context>
+<seg id="63" kind="h2">Check No Evar in Goal</seg>
+<code-context>
+Ltac check_noevar M :=
+
+  first [ has_evar M; fail 2 | idtac ].
+
+Ltac check_noevar_hyp H :=
+
+  let T := type of H in check_noevar T.
+
+Ltac check_noevar_goal :=
+
+  match goal with ⊢ ?G ⇒ check_noevar G end.
+</code-context>
+<seg id="64" kind="h2">Helper Function for Introducing Evars</seg>
+<seg id="65" kind="p"><c1>with_evar T (fun M ⇒ tac)</c1> creates a new evar that can be used in the tactic <c2>tac</c2> under the name <c3>M</c3>.</seg>
+<code-context>
+Ltac with_evar_base T cont :=
+
+  let x := fresh "TEMP" in evar (x:T); cont x; subst x.
+
+Tactic Notation "with_evar" constr(T) tactic(cont) :=
+
+  with_evar_base T cont.
+</code-context>
+<seg id="66" kind="h2">Tagging of Hypotheses</seg>
+<seg id="67" kind="p"><c1>get_last_hyp tt</c1> is a function that returns the last hypothesis at the bottom of the context. It is useful to obtain the default name associated with the hypothesis, e.g. <c2>intro; let H := get_last_hyp tt in let H' := fresh "P" H in ...</c2></seg>
+<code-context>
+Ltac get_last_hyp tt :=
+
+  match goal with H: _ ⊢ _ ⇒ constr:(H) end.
+</code-context>
+<seg id="68" kind="h2">More Tagging of Hypotheses</seg>
+<seg id="69" kind="p"><c1>ltac_tag_subst</c1> is a specific marker for hypotheses which is used to tag hypotheses that are equalities to be substituted.</seg>
+<code-context>
+Definition ltac_tag_subst (A:Type) (x:A) := x.
+</code-context>
+<seg id="70" kind="p"><c1>ltac_to_generalize</c1> is a specific marker for hypotheses to be generalized.</seg>
+<code-context>
+Definition ltac_to_generalize (A:Type) (x:A) := x.
+
+Ltac gen_to_generalize :=
+
+  repeat match goal with
+
+    H: ltac_to_generalize _ ⊢ _ ⇒ generalize H; clear H end.
+
+Ltac mark_to_generalize H :=
+
+  let T := type of H in
+
+  change T with (ltac_to_generalize T) in H.
+</code-context>
+<seg id="71" kind="h2">Deconstructing Terms</seg>
+<seg id="72" kind="p"><c1>get_head E</c1> is a tactic that returns the head constant of the term <c2>E</c2>, ie, when applied to a term of the form <c3>P x1 ... xN</c3> it returns <c4>P</c4>. If <c5>E</c5> is not an application, it returns <c6>E</c6>. Warning: the tactic seems to loop in some cases when the goal is a product and one uses the result of this function.</seg>
+<code-context>
+Ltac get_head E :=
+
+  match E with
+
+  | ?E' ?x ⇒ get_head E'
+
+  | _ ⇒ constr:(E)
+
+  end.
+</code-context>
+<seg id="73" kind="p"><c1>get_fun_arg E</c1> is a tactic that decomposes an application term <c2>E</c2>, ie, when applied to a term of the form <c3>X1 ... XN</c3> it returns a pair made of <c4>X1 .. X(N-1)</c4> and <c5>XN</c5>.</seg>
+<code-context>
+Ltac get_fun_arg E :=
+
+  match E with
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X7 ?X ⇒ constr:((X1 X2 X3 X4 X5 X6 X7,X))
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X6 ?X ⇒ constr:((X1 X2 X3 X4 X5 X6,X))
+
+  | ?X1 ?X2 ?X3 ?X4 ?X5 ?X ⇒ constr:((X1 X2 X3 X4 X5,X))
+
+  | ?X1 ?X2 ?X3 ?X4 ?X ⇒ constr:((X1 X2 X3 X4,X))
+
+  | ?X1 ?X2 ?X3 ?X ⇒ constr:((X1 X2 X3,X))
+
+  | ?X1 ?X2 ?X ⇒ constr:((X1 X2,X))
+
+  | ?X1 ?X ⇒ constr:((X1,X))
+
+  end.
+</code-context>
+<seg id="74" kind="h2">Action at Occurence and Action Not at Occurence</seg>
+<seg id="75" kind="p"><c1>ltac_action_at K of E do Tac</c1> isolates the <c2>K</c2>-th occurence of <c3>E</c3> in the goal, setting it in the form <c4>P E</c4> for some named pattern <c5>P</c5>, then calls tactic <c6>Tac</c6>, and finally unfolds <c7>P</c7>. Syntax <c8>ltac_action_at K of E in H do Tac</c8> is also available.</seg>
+<code-context>
+Tactic Notation "ltac_action_at" constr(K) "of" constr(E) "do" tactic(Tac) :=
+
+  let p := fresh "TEMP" in ltac_pattern E at K;
+
+  match goal with ⊢ ?P _ ⇒ set (p:=P) end;
+
+  Tac; unfold p; clear p.
+
+Tactic Notation "ltac_action_at" constr(K) "of" constr(E) "in" hyp(H) "do" tactic(Tac) :=
+
+  let p := fresh "TEMP" in ltac_pattern E at K in H;
+
+  match type of H with ?P _ ⇒ set (p:=P) in H end;
+
+  Tac; unfold p in H; clear p.
+</code-context>
+<seg id="76" kind="p"><c1>protects E do Tac</c1> temporarily assigns a name to the expression <c2>E</c2> so that the execution of tactic <c3>Tac</c3> will not modify <c4>E</c4>. This is useful for instance to restrict the action of <c5>simpl</c5>.</seg>
+<code-context>
+Tactic Notation "protects" constr(E) "do" tactic(Tac) :=
+
+  (* let x := fresh "TEMP" in sets_eq x: E; T; subst x. *)
+
+  let x := fresh "TEMP" in let H := fresh "TEMP" in
+
+  set (X := E) in *; assert (H : X = E) by reflexivity;
+
+  clearbody X; Tac; subst x.
+
+Tactic Notation "protects" constr(E) "do" tactic(Tac) "/" :=
+
+  protects E do Tac.
+</code-context>
+<seg id="77" kind="comment">(* let x := fresh "TEMP" in sets_eq x: E; T; subst x. *)</seg>
+</chunk>

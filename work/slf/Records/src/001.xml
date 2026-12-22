@@ -1,0 +1,174 @@
+<chunk chapter="slf/Records" n="1" of="4">
+<seg id="1" kind="subtitle">Reasoning about Records</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibSepReference LibSepTLCbuffer.
+
+From SLF Require Import Arrays. Import Realization.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+
+Implicit Type p q : loc.
+
+Implicit Type k : nat.
+
+Implicit Type i : int.
+
+Implicit Type n z : nat.
+
+Implicit Type v : val.
+
+Implicit Type L : list val.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">This chapter explains how to specify operations on ML-style records in Separation Logic. In ML-like languages, a record is an allocated object whose header field stores the number of fields of the record. Concretely, each field is stored at a specific offset relative to the header. For example, consider a mutable list cell allocated at location <c1>p</c1>. It is represented in memory as:</seg>
+<seg id="4" kind="p">a header at location <c1>p</c1>, storing the number of fields, that is, the value <c2>2</c2>;</seg>
+<seg id="5" kind="p">a cell at location <c1>p+1</c1>, storing the contents of the head field,</seg>
+<seg id="6" kind="p">a cell at location <c1>p+2</c1>, storing the contents of the tail field.</seg>
+<seg id="7" kind="p">Thus, at a low level, such a record can be represented by the heap predicate: <c1>(hheader 2 p) \* ((p+1) ~~&gt; x) \* ((p+2) ~~&gt; q)</c1>. To avoid exposing pointer arithmetic to the end user, we introduce the predicate <c2>hfield p k v</c2>, written <c3>p`.k ~~&gt; v</c3>, to describe the contents of the field named <c4>k</c4> of the record at location <c5>p</c5>.</seg>
+<seg id="8" kind="p">The chapter starts by presenting the representation predicate <c1>hfield</c1>, as well as a higher-level predicate named <c2>hrecord</c2> for describing all fields at once. The second part of the chapter presents the specification of access and allocation operations. The last part explains how to implement and verify these operations using block allocation and pointer arithmetic.</seg>
+<seg id="9" kind="h2">Representation of Individual Record Fields</seg>
+<seg id="10" kind="p">Let us assume that each field name corresponds to a nonnegative offset. Let <c1>field</c1> denote the type of field names, an alias for <c2>nat</c2>.</seg>
+<code-context>
+Definition field : Type := nat.
+</code-context>
+<seg id="11" kind="p">The predicate <c1>hfield p k v</c1>, written <c2>p`.k ~~&gt; v</c2>, asserts that the field <c3>k</c3> of the record <c4>p</c4> stores the value <c5>v</c5>. This predicate is presented as an abstract predicate to the end user. Internally, it may be defined using pointer arithmetic.</seg>
+<code-context>
+Definition hfield (p:loc) (k:field) (v:val) : hprop :=
+
+  (p+1+k)%nat ~~&gt; v.
+
+Global Opaque hfield.
+
+Notation "p `. k '~~&gt;' v" := (hfield p k v)
+
+  (at level 32, k at level 0, no associativity,
+
+   format "p `. k  '~~&gt;'  v").
+</code-context>
+<seg id="12" kind="p">Writing <c1>(hheader 2 p) \* (p`.head ~~&gt; x) \* (p`.tail ~~&gt; q)</c1> to describe a list cell record is fairly verbose and cumbersome to manipulate. To improve the situation, we introduce a generic representation predicate for records. This predicate allows us to describe the same list cell much more concisely as <c2>p ~~~&gt;`{ head := x; tail := q }</c2>.</seg>
+<seg id="13" kind="p">It what follows, we show how to implement this notation by introducing the heap predicates <c1>hfields</c1> and <c2>hrecords</c2>. These predicates will be used for stating both small-footprint and large-footprint specifications for record operations.</seg>
+<seg id="14" kind="h2">Representation of Sets of Fields</seg>
+<seg id="15" kind="p">A record field is described as the pair of a field and a value stored in this field.</seg>
+<code-context>
+Definition hrecord_field : Type := (field * val).
+</code-context>
+<seg id="16" kind="p">A record is described as a list of fields.</seg>
+<code-context>
+Definition hrecord_fields : Type := list hrecord_field.
+</code-context>
+<seg id="17" kind="p">We let the meta-variable <c1>kvs</c1> range over such lists.</seg>
+<code-context>
+Implicit Types kvs : hrecord_fields.
+</code-context>
+<seg id="18" kind="p">The heap predicate <c1>hfields kvs p</c1> asserts that, at location <c2>p</c2>, one finds the representation of the fields described by the list <c3>kvs</c3>. The predicate <c4>hfields kvs p</c4> is defined recursively on the list <c5>kvs</c5>. If <c6>kvs</c6> is empty, the predicate describes the empty heap predicate. Otherwise, <c7>kvs</c7> decomposes as a head <c8>(k,v)</c8> and a tail <c9>kvs'</c9>. The predicate <c10>p`.k ~~&gt; v</c10> describes the field at offset <c11>k</c11>, with contents <c12>v</c12>. The predicate <c13>hfields kvs' p</c13> describes the remaining fields.</seg>
+<code-context>
+Fixpoint hfields (kvs:hrecord_fields) (p:loc) : hprop :=
+
+  match kvs with
+
+  | nil ⇒ \[]
+
+  | (k,v)::kvs' ⇒ (p`.k ~~&gt; v) \* (hfields kvs' p)
+
+  end.
+</code-context>
+<seg id="19" kind="p">A list cell with head field <c1>x</c1> and tail field <c2>q</c2> is represented by the list <c3>(head,x)::(tail,q)::nil</c3>. To support the syntax <c4>`{ head := x; tail := q }</c4>, we introduce the following notation. For technical reasons associated with coercions, we need to separately define notation for parsing, where a cast to the type <c5>val</c5> is included, from notation for printing, where such a cast is not included.</seg>
+<code-context>
+Notation "`{ k1 := v1 }" :=
+
+  ((k1,(v1:val))::nil)
+
+  (at level 0, k1 at level 0, only parsing).
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  ((k1,(v1:val))::(k2,(v2:val))::nil)
+
+  (at level 0, k1, k2 at level 0, only parsing).
+
+Notation "`{ k1 := v1 ; k2 := v2 ; k3 := v3 }" :=
+
+  ((k1,(v1:val))::(k2,(v2:val))::(k3,(v3:val))::nil)
+
+  (at level 0, k1, k2, k3 at level 0, only parsing).
+
+Notation "`{ k1 := v1 }" :=
+
+  ((k1,v1)::nil)
+
+  (at level 0, k1 at level 0, only printing).
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  ((k1,v1)::(k2,v2)::nil)
+
+  (at level 0, k1, k2 at level 0, only printing).
+
+Notation "`{ k1 := v1 ; k2 := v2 ; k3 := v3 }" :=
+
+  ((k1,v1)::(k2,v2)::(k3,v3)::nil)
+
+  (at level 0, k1, k2, k3 at level 0, only printing).
+
+Open Scope val_scope.
+</code-context>
+<seg id="20" kind="h2">Representation of Records</seg>
+<seg id="21" kind="p">The heap predicate <c1>hrecord kvs p</c1> describes a record by covering not just all the fields of the record but also the header. The cells are described by <c2>hfields kvs p</c2>, and the header is described by <c3>hheader n p</c3>, where <c4>n</c4> should be such that the keys in the list <c5>kvs</c5> are between <c6>0</c6> inclusive and <c7>n</c7> exclusive.</seg>
+<seg id="22" kind="p">A permissive definition of <c1>hrecord kvs p</c1> would allow the fields from the list <c2>kvs</c2> to be permuted arbitrarily. However, to avoid complications related to permutations, we make in this course the simplifying assumptions that fields are always listed in the order of their offsets.</seg>
+<seg id="23" kind="p">The auxiliary predicate <c1>maps_all_fields z kvs</c1> asserts that the keys from the association list <c2>kvs</c2> correspond exactly to the sequence made of the first <c3>n</c3> natural numbers, that is, <c4>0; 1; ...; n-1</c4>.</seg>
+<code-context>
+Definition maps_all_fields (n:nat) (kvs:hrecord_fields) : Prop :=
+
+  LibList.map fst kvs = nat_seq 0 n.
+</code-context>
+<seg id="24" kind="p">The predicate <c1>hrecord kvs p</c1> exploits <c2>maps_all_fields n kvs</c2> to relate the value <c3>n</c3> stored in the header with the association list <c4>kvs</c4> that describes the contents of the fields.</seg>
+<code-context>
+Definition hrecord (kvs:hrecord_fields) (p:loc) : hprop :=
+
+  \∃ n, hheader n p \* hfields kvs p \* \[maps_all_fields n kvs].
+</code-context>
+<seg id="25" kind="p">We introduce the notation <c1>p ~~~&gt; kvs</c1> for <c2>hrecord kvs p</c2>, allowing to write, e.g., <c3>p ~~~&gt;`{ head := x; tail := q }</c3>.</seg>
+<code-context>
+Notation "p '~~~&gt;' kvs" := (hrecord kvs p)
+
+  (at level 32).
+</code-context>
+<seg id="26" kind="p">The following lemma may be used to convert a concrete <c1>hrecord</c1> predicate into a <c2>hheader</c2> and a conjunction of <c3>hfield</c3> predicates. In the statement below, <c4>LibListExec.length</c4> is a variant of <c5>LibList.length</c5> that computes in Rocq using <c6>simpl</c6> or <c7>reflexivity</c7>.</seg>
+<code-context>
+Lemma hrecord_elim : ∀ p kvs,
+
+  hrecord kvs p ==&gt; hheader (LibListExec.length kvs) p \* hfields kvs p.
+
+Proof using.
+
+  intros. unfold hrecord. xpull. intros z Hz. xsimpl. xsimpl.
+
+  rewrite LibListExec.length_eq. applys himpl_of_eq. fequal. gen Hz.
+
+  unfold maps_all_fields. generalize 0%nat. gen z.
+
+  induction kvs; intros; destruct z as [|z']; rew_listx in *; tryfalse.
+
+  { math. } { inverts Hz. forwards*: IHkvs H1. math. }
+
+Qed.
+</code-context>
+<seg id="27" kind="p">For example, let us show how to convert from <c1>p ~~~&gt; `{ head := x ; tail := q }</c1> to the conjunction of <c2>hheader 2 p</c2> and <c3>p`.head ~~&gt; x</c3> and <c4>p`.tail ~~&gt; q</c4>.</seg>
+<code-context>
+Definition head : field := 0%nat.
+
+Definition tail : field := 1%nat.
+
+Lemma demo_hrecord_intro_elim : ∀ p x q,
+
+      p ~~~&gt; `{ head := x ; tail := q } ==&gt; \[].
+
+Proof using. intros. xchange hrecord_elim; simpl. Abort.
+</code-context>
+</chunk>

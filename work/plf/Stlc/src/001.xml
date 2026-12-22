@@ -1,0 +1,54 @@
+<chunk chapter="plf/Stlc" n="1" of="3">
+<seg id="1" kind="subtitle">The Simply Typed Lambda-Calculus</seg>
+<seg id="2" kind="p">The simply typed lambda-calculus (STLC) is a tiny core calculus embodying the key concept of <i>functional abstraction</i>. This concept shows up in pretty much every real-world programming language in some form (functions, procedures, methods, etc.).</seg>
+<seg id="3" kind="p">We will follow exactly the same pattern as in the previous chapter when formalizing this calculus (syntax, small-step semantics, typing rules) and its main properties (progress and preservation). The new technical challenges arise from the mechanisms of <i>variable binding</i> and <i>substitution</i>. It will take some work to deal with these.</seg>
+<seg id="4" kind="p">The STLC lives in the lower-left front corner of the famous <i>lambda cube</i> (also called the <i>Barendregt Cube</i>), which visualizes three sets of features that can be added to its simple core: <br/> <c1>Calculus of Constructions type operators +--------+ /| /| / | / | polymorphism +--------+ | | | | | | +-----|--+ | / | / |/ |/ +--------+ dependent types STLC</c1> Moving from bottom to top in the cube corresponds to adding <i>polymorphic types</i> like <c2>∀ X, X → X</c2>. Adding <i>just</i> polymorphism gives us the famous Girard-Reynolds calculus, System F.</seg>
+<seg id="5" kind="p">Moving from front to back corresponds to adding <i>type operators</i> like <c1>list</c1>.</seg>
+<seg id="6" kind="p">Moving from left to right corresponds to adding <i>dependent types</i> like <c1>∀ n, array-of-size n</c1>.</seg>
+<seg id="7" kind="p">The top right corner on the back, which combines all three features, is called the <i>Calculus of Constructions</i>. First studied by Coquand and Huet, it forms the foundation of Rocq's logic.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Strings.String.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Smallstep.
+
+Set Default Goal Selector "!".
+</code-context>
+<seg id="8" kind="h1">Overview</seg>
+<seg id="9" kind="p">The STLC is built on some collection of <i>base types</i>: booleans, numbers, strings, etc. The exact choice of base types doesn't matter much -- the definition of the language as well as its theoretical properties work out the same no matter what we choose -- so for the sake of brevity let's take just <c1>Bool</c1> for the moment. In the next chapter we'll see how to add more base types, and in later chapters we'll enrich the pure STLC with other useful constructs like pairs, records, subtyping, and mutable state.</seg>
+<seg id="10" kind="p">Starting from boolean constants and conditionals, we add three things:</seg>
+<seg id="11" kind="p">variables</seg>
+<seg id="12" kind="p">function abstractions</seg>
+<seg id="13" kind="p">application</seg>
+<seg id="14" kind="p">This gives us the following collection of abstract syntax constructors (written out first in informal BNF notation -- we'll formalize it below). <br/> <c1>t ::= x (variable) | \x:T,t (abstraction) | t1 t2 (application) | true (constant true) | false (constant false) | if t1 then t2 else t3 (conditional)</c1> The <c2>\</c2> symbol in a function abstraction <c3>\x:T,t</c3> is usually written as a Greek letter "lambda" (hence the name of the calculus). The variable <c4>x</c4> is called the <i>parameter</i> to the function; the term <c5>t</c5> is its <i>body</i>. The annotation <c6>:T</c6> specifies the type of arguments that the function can be applied to.</seg>
+<seg id="15" kind="p">If you've seen lambda-calculus notation elsewhere, you might be wondering why abstraction is written here as <c1>\x:T,t</c1> instead of the usual "<c2>\x:T.t</c2>". The reason is that some user interfaces for interacting with Rocq use periods to separate a file into "sentences" to be passed separately to the Rocq top level.</seg>
+<seg id="16" kind="p">Some examples:</seg>
+<seg id="17" kind="p">The identity function for booleans.</seg>
+<seg id="18" kind="p">The identity function for booleans, applied to the boolean <c1>true</c1>.</seg>
+<seg id="19" kind="p">The boolean "not" function.</seg>
+<seg id="20" kind="p">The constant function that takes every (boolean) argument to <c1>true</c1>.</seg>
+<seg id="21" kind="p">A two-argument function that takes two booleans and returns the first one.</seg>
+<seg id="22" kind="p">(As in Rocq, a two-argument function in the lambda-calculus is really a one-argument function whose body is also a one-argument function.)</seg>
+<seg id="23" kind="p">A two-argument function that takes two booleans and returns the first one, applied to the booleans <c1>false</c1> and <c2>true</c2>.</seg>
+<seg id="24" kind="p">(As in Rocq, application associates to the left -- i.e., this expression is parsed as <c1>((\x:Bool, \y:Bool, x) false) true</c1>.)</seg>
+<seg id="25" kind="p">A higher-order function that takes a <i>function</i> <c1>f</c1> (from booleans to booleans) as an argument, applies <c2>f</c2> to <c3>true</c3>, and applies <c4>f</c4> again to the result.</seg>
+<seg id="26" kind="p">The same higher-order function, applied to the constantly <c1>false</c1> function.</seg>
+<seg id="27" kind="p">As the last several examples show, the STLC is a language of <i>higher-order</i> functions: we can write down functions that take other functions as arguments and/or return other functions as results.</seg>
+<seg id="28" kind="p">The STLC doesn't provide any primitive syntax for defining <i>named</i> functions: i.e., all functions are "anonymous." We'll see in chapter <c1>MoreStlc</c1> that it is easy to add named functions -- indeed, the fundamental naming and binding mechanisms are exactly the same.</seg>
+<seg id="29" kind="p">The <i>types</i> of the STLC include <c1>Bool</c1>, which classifies the boolean constants <c2>true</c2> and <c3>false</c3> as well as more complex computations that yield booleans, plus <i>arrow types</i> that classify functions. <br/> <c4>T ::= Bool | T → T</c4></seg>
+<seg id="30" kind="p">For example:</seg>
+<seg id="31" kind="p"><c1>\x:Bool, false</c1> has type <c2>Bool→Bool</c2></seg>
+<seg id="32" kind="p"><c1>\x:Bool, x</c1> has type <c2>Bool→Bool</c2></seg>
+<seg id="33" kind="p"><c1>(\x:Bool, x) true</c1> has type <c2>Bool</c2></seg>
+<seg id="34" kind="p"><c1>\x:Bool, \y:Bool, x</c1> has type <c2>Bool→Bool→Bool</c2> (i.e., <c3>Bool → (Bool→Bool)</c3>)</seg>
+<seg id="35" kind="p"><c1>(\x:Bool, \y:Bool, x) false</c1> has type <c2>Bool→Bool</c2></seg>
+<seg id="36" kind="p"><c1>(\x:Bool, \y:Bool, x) false true</c1> has type <c2>Bool</c2></seg>
+<seg id="37" kind="h1">Syntax</seg>
+<seg id="38" kind="p">We next formalize the syntax of the STLC.</seg>
+<code-context>
+Module STLC.
+</code-context>
+</chunk>

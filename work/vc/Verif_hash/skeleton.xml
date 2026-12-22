@@ -1,0 +1,892 @@
+<main>
+
+<h1 class="libtitle">Verif_hash<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><h4 class="section" id="lab128"><sfseg n="3"></sfseg></h4></div>
+<div class="code">
+<span class="k">Require</span> VC.Preface. <span class="comment"><sfseg n="4"></sfseg></span><br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.library.<br />
+<span class="k">Require</span> <span class="k">Import</span>  VC.hash.<br />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">CompSpecs</span> : <span class="r">compspecs</span>. <span class="v">make_compspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+<span class="k">Definition</span> <span class="d">Vprog</span> : <span class="d">varspecs</span>. <span class="v">mk_varspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.hints. <span class="comment"><sfseg n="5"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="6"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Require</span> <span class="k">Import</span> VST.msl.wand_frame.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.msl.iter_sepcon.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.reassoc_seq.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.field_at_wand.<br />
+</div>
+
+<div class="doc"><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+<span class="k">Require</span> <span class="k">Import</span> VC.Hashfun.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab129"><sfseg n="8"></sfseg></h1><h3 class="section" id="lab130"><sfseg n="9"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">strcmp_spec</span> :=<br />
+ DECLARE <span class="d">_strcmp</span><br />
+  WITH str1 : <span class="t">val</span>, s<sub>1</sub> : <span class="t">list</span> <span class="d">byte</span>, str2 : <span class="t">val</span>, s<sub>2</sub> : <span class="t">list</span> <span class="d">byte</span><br />
+  PRE [ <span class="d">tptr</span> <span class="d">tschar</span>, <span class="d">tptr</span> <span class="d">tschar</span> ]<br />
+    PROP ()<br />
+    PARAMS (<span class="v">str1</span>; <span class="v">str2</span>)<br />
+    SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s<sub>1</sub></span> <span class="v">str1</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s<sub>2</sub></span> <span class="v">str2</span>)<br />
+  POST [ <span class="d">tint</span> ]<br />
+   EX i : <span class="d">int</span>,<br />
+    PROP (<span class="k">if</span> <span class="d">Int.eq_dec</span> <span class="v">i</span> <span class="d">Int.zero</span> <span class="k">then</span> <span class="v">s<sub>1</sub></span> = <span class="v">s<sub>2</sub></span> <span class="k">else</span> <span class="v">s<sub>1</sub></span> ≠ <span class="v">s<sub>2</sub></span>)<br />
+    RETURN (<span class="c">Vint</span> <span class="v">i</span>)<br />
+    SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s<sub>1</sub></span> <span class="v">str1</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s<sub>2</sub></span> <span class="v">str2</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">strcpy_spec</span> :=<br />
+ DECLARE <span class="d">_strcpy</span><br />
+  WITH dest : <span class="t">val</span>, n : <span class="t">Z</span>, src : <span class="t">val</span>, s : <span class="t">list</span> <span class="d">byte</span><br />
+  PRE [ <span class="d">tptr</span> <span class="d">tschar</span>, <span class="d">tptr</span> <span class="d">tschar</span> ]<br />
+    PROP (<span class="d">Zlength</span> <span class="v">s</span> &lt; <span class="v">n</span>)<br />
+    PARAMS (<span class="v">dest</span>; <span class="v">src</span>)<br />
+    SEP (<span class="d">data_at_</span> <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> <span class="v">n</span>) <span class="v">dest</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s</span> <span class="v">src</span>)<br />
+  POST [ <span class="d">tptr</span> <span class="d">tschar</span> ]<br />
+    PROP ()<br />
+    RETURN (<span class="v">dest</span>)<br />
+    SEP (<span class="d">cstringn</span> <span class="d">Ews</span> <span class="v">s</span> <span class="v">n</span> <span class="v">dest</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s</span> <span class="v">src</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">strlen_spec</span> :=<br />
+ DECLARE <span class="d">_strlen</span><br />
+  WITH s : <span class="t">list</span> <span class="d">byte</span>, str: <span class="t">val</span><br />
+  PRE [ <span class="d">tptr</span> <span class="d">tschar</span> ]<br />
+    PROP ( )<br />
+    PARAMS (<span class="v">str</span>)<br />
+    SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s</span> <span class="v">str</span>)<br />
+  POST [ <span class="d">size_t</span> ]<br />
+    PROP ()<br />
+    RETURN (<span class="d">Vptrofs</span> (<span class="d">Ptrofs.repr</span> (<span class="d">Zlength</span> <span class="v">s</span>)))<br />
+    SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">s</span> <span class="v">str</span>).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab131"><sfseg n="10"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">copy_string_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_copy_string</span><br />
+ WITH s: <span class="t">val</span>, sigma : <span class="t">list</span> <span class="d">byte</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> <span class="d">tschar</span> ] <br />
+    PROP ()<br />
+    PARAMS (<span class="v">s</span>) GLOBALS(<span class="v">gv</span>)<br />
+    SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> <span class="d">tschar</span> ] <br />
+    EX p: <span class="t">val</span>,<br />
+      PROP ( ) RETURN (<span class="v">p</span>) <br />
+      SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>;<br />
+           <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">p</span>;<br />
+           malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">sigma</span> + 1)) <span class="v">p</span>;<br />
+           mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hash_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+  DECLARE <span class="d">_hash</span><br />
+  WITH s: <span class="t">val</span>, contents : <span class="t">list</span> <span class="d">byte</span><br />
+  PRE [ <span class="d">tptr</span> <span class="d">tschar</span> ]<br />
+          PROP  ()<br />
+          PARAMS (<span class="v">s</span>)<br />
+          SEP   (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">contents</span> <span class="v">s</span>)<br />
+  POST [ <span class="d">tuint</span> ]<br />
+        PROP ()<br />
+        RETURN (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">hashfun</span> <span class="v">contents</span>)))<br />
+        SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">contents</span> <span class="v">s</span>).<br />
+</div>
+
+<div class="doc"><h3 class="section" id="lab132"><sfseg n="11"></sfseg></h3><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">tcell</span> := <span class="c">Tstruct</span> <span class="d">_cell</span> <span class="d">noattr</span>.<br />
+<span class="k">Definition</span> <span class="d">thashtable</span> := <span class="c">Tstruct</span> <span class="d">_hashtable</span> <span class="d">noattr</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p><ul class="doclist">
+<li><sfseg n="14"></sfseg></li>
+<li><sfseg n="15"></sfseg></li>
+<li><sfseg n="16"></sfseg></li>
+<li><sfseg n="17"></sfseg></li>
+</ul></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">list_cell</span> (key: <span class="t">list</span> <span class="d">byte</span>) (count: <span class="t">Z</span>) (next: <span class="t">val</span>) (p: <span class="t">val</span>): <span class="d">mpred</span> :=<br />
+ EX kp: <span class="t">val</span>, <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">kp</span> <br />
+             × malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">key</span> + 1)) <span class="v">kp</span><br />
+             × <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> (<span class="v">kp</span>,(<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>), <span class="v">next</span>)) <span class="v">p</span> <br />
+             × malloc_token <span class="d">Ews</span> <span class="d">tcell</span> <span class="v">p</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">list_cell_local_facts</span>: <br />
+  <span class="k">∀</span> key count next p, <span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">next</span> <span class="v">p</span> <span class="nowrap">|--</span> !! <span class="d">isptr</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>. intros. unfold <span class="d">list_cell</span>. <span class="v">Intros</span> <span class="v">kp</span>. <span class="v">entailer</span>!. <span class="k">Qed</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">list_cell_local_facts</span>: <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">list_cell_valid_pointer</span>:<br />
+  <span class="k">∀</span> key count next p, <span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">next</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>. intros. unfold <span class="d">list_cell</span>. <span class="v">Intros</span> <span class="v">kp</span>. <span class="v">entailer</span>!. <span class="k">Qed</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">list_cell_valid_pointer</span>: <span class="v">valid_pointer</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab133"><sfseg n="18"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listcell_fold</span>: <span class="k">∀</span> key kp count p' p,<br />
+    <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">kp</span><br />
+    × malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">key</span> + 1)) <span class="v">kp</span><br />
+    × <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> (<span class="v">kp</span>, (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>), <span class="v">p'</span>)) <span class="v">p</span><br />
+    × malloc_token <span class="d">Ews</span> <span class="d">tcell</span> <span class="v">p</span> <br />
+         <span class="nowrap">|--</span> <span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">p'</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">listrep</span> (sigma: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>)) (x: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+ <span class="k">match</span> <span class="v">sigma</span> <span class="k">with</span><br />
+ | (<span class="v">s</span>,<span class="v">c</span>)::<span class="v">hs</span> ⇒ EX y: <span class="t">val</span>, <span class="d">list_cell</span> <span class="v">s</span> <span class="v">c</span> <span class="v">y</span> <span class="v">x</span> × <span class="d">listrep</span> <span class="v">hs</span> <span class="v">y</span><br />
+ | <span class="c">nil</span> ⇒ <br />
+    !! (<span class="v">x</span> = <span class="d">nullval</span>) &amp;&amp; <span class="d">emp</span><br />
+ <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab134"><sfseg n="20"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listrep_local_prop</span>: <span class="k">∀</span> sigma p, <span class="d">listrep</span> <span class="v">sigma</span> <span class="v">p</span> <span class="nowrap">|--</span><br />
+        !! (<span class="d">is_pointer_or_null</span> <span class="v">p</span>  ∧ (<span class="v">p</span>=<span class="d">nullval</span> ↔ <span class="v">sigma</span>=<span class="c">nil</span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_local_prop</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_valid_pointer</span>:<br />
+  <span class="k">∀</span> sigma p,<br />
+   <span class="d">listrep</span> <span class="v">sigma</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">listrep_fold</span>: <span class="k">∀</span> key count p' p al, <br />
+  <span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">p'</span> <span class="v">p</span> × <span class="d">listrep</span> <span class="v">al</span> <span class="v">p'</span> <span class="nowrap">|--</span> <span class="d">listrep</span> ((<span class="v">key</span>,<span class="v">count</span>)::<span class="v">al</span>) <span class="v">p</span>.<br />
+<span class="k">Proof</span>. intros. simpl. <span class="v">Exists</span> <span class="v">p'</span>. <span class="v">cancel</span>. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p></div>
+<div class="code">
+<span class="k">Definition</span> <span class="d">listboxrep</span> al r :=<br />
+ EX p:<span class="t">val</span>, <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">p</span> <span class="v">r</span> × <span class="d">listrep</span> <span class="v">al</span> <span class="v">p</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">uncurry</span> {A B C} (f: <span class="v">A</span> → <span class="v">B</span> → <span class="v">C</span>) (xy: <span class="v">A</span>×<span class="v">B</span>) : <span class="v">C</span> :=<br />
+  <span class="v">f</span> (<span class="d">fst</span> <span class="v">xy</span>) (<span class="d">snd</span> <span class="v">xy</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hashtable_rep</span> (contents: <span class="d">hashtable_contents</span>) (p: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+  EX bl: <span class="t">list</span> (<span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>) × <span class="t">val</span>),<br />
+    !! (<span class="v">contents</span> = <span class="d">map</span> <span class="d">fst</span> <span class="v">bl</span>) &amp;&amp;<br />
+    malloc_token <span class="d">Ews</span> <span class="d">thashtable</span> <span class="v">p</span> × <br />
+    <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">thashtable</span> (<span class="d">map</span> <span class="d">snd</span> <span class="v">bl</span>) <span class="v">p</span> <br />
+    × <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) <span class="v">bl</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab135"><sfseg n="22"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">hashtable_rep_local_facts</span>: <span class="k">∀</span> contents p,<br />
+ <span class="d">hashtable_rep</span> <span class="v">contents</span> <span class="v">p</span> <span class="nowrap">|--</span> !! (<span class="d">isptr</span> <span class="v">p</span> ∧ <span class="d">Zlength</span> <span class="v">contents</span> = <span class="d">N</span>).<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">hashtable_rep_local_facts</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">hashtable_rep_valid_pointer</span>: <span class="k">∀</span> contents p,<br />
+ <span class="d">hashtable_rep</span> <span class="v">contents</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">hashtable_rep_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h3 class="section" id="lab136"><sfseg n="23"></sfseg></h3></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">new_table_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_new_table</span><br />
+ WITH gv: <span class="d">globals</span><br />
+ PRE [ ] <br />
+   PROP()<br />
+   PARAMS() GLOBALS(<span class="v">gv</span>)<br />
+   SEP(mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> <span class="d">thashtable</span> ] <br />
+   EX p:<span class="t">val</span>, PROP() <br />
+      RETURN (<span class="v">p</span>) <br />
+      SEP(<span class="d">hashtable_rep</span> <span class="d">empty_table</span> <span class="v">p</span>; mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">new_cell_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_new_cell</span><br />
+ WITH s: <span class="t">val</span>, key: <span class="t">list</span> <span class="d">byte</span>, count: <span class="t">Z</span>, next: <span class="t">val</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> <span class="d">tschar</span>, <span class="d">tint</span>, <span class="d">tptr</span> <span class="d">tcell</span> ] <br />
+   PROP()<br />
+   PARAMS(<span class="v">s</span>; <span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>); <span class="v">next</span>) GLOBALS(<span class="v">gv</span>)<br />
+   SEP(<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> <span class="d">tcell</span> ] <br />
+   EX p:<span class="t">val</span>, PROP() <br />
+      RETURN(<span class="v">p</span>) <br />
+      SEP(<span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">next</span> <span class="v">p</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">s</span>;<br />
+          mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">get_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_get</span><br />
+ WITH p: <span class="t">val</span>, contents: <span class="d">hashtable_contents</span>, s: <span class="t">val</span>, sigma : <span class="t">list</span> <span class="d">byte</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_hashtable</span> <span class="d">noattr</span>), <span class="d">tptr</span> <span class="d">tschar</span> ] <br />
+    PROP () <br />
+    PARAMS (<span class="v">p</span>; <span class="v">s</span>)<br />
+    SEP (<span class="d">hashtable_rep</span> <span class="v">contents</span> <span class="v">p</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>)<br />
+ POST [ <span class="d">tuint</span> ]<br />
+    PROP ( )<br />
+    RETURN (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">hashtable_get</span> <span class="v">sigma</span> <span class="v">contents</span>)))<br />
+    SEP (<span class="d">hashtable_rep</span> <span class="v">contents</span> <span class="v">p</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">incr_list_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_incr_list</span><br />
+ WITH r<sub>0</sub>: <span class="t">val</span>, al: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>), s: <span class="t">val</span>,<br />
+      sigma : <span class="t">list</span> <span class="d">byte</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="d">tptr</span> <span class="d">tcell</span>), <span class="d">tptr</span> <span class="d">tschar</span> ] <br />
+    PROP (<span class="d">list_get</span> <span class="v">sigma</span> <span class="v">al</span> &lt; <span class="d">Int.max_unsigned</span>) <br />
+    PARAMS (<span class="v">r<sub>0</sub></span>; <span class="v">s</span>) GLOBALS(<span class="v">gv</span>)<br />
+    SEP (<span class="d">listboxrep</span> <span class="v">al</span> <span class="v">r<sub>0</sub></span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tvoid</span> ]<br />
+      PROP ( ) RETURN ()<br />
+      SEP (<span class="d">listboxrep</span> (<span class="d">list_incr</span> <span class="v">sigma</span> <span class="v">al</span>) <span class="v">r<sub>0</sub></span>; <br />
+           <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">incr_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_incr</span><br />
+ WITH p: <span class="t">val</span>, contents: <span class="d">hashtable_contents</span>, s: <span class="t">val</span>,<br />
+      sigma : <span class="t">list</span> <span class="d">byte</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_hashtable</span> <span class="d">noattr</span>), <span class="d">tptr</span> <span class="d">tschar</span> ] <br />
+    PROP (<span class="d">hashtable_get</span> <span class="v">sigma</span> <span class="v">contents</span> &lt; <span class="d">Int.max_unsigned</span>) <br />
+    PARAMS (<span class="v">p</span>; <span class="v">s</span>) GLOBALS(<span class="v">gv</span>)<br />
+    SEP (<span class="d">hashtable_rep</span> <span class="v">contents</span> <span class="v">p</span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tvoid</span> ]<br />
+      PROP ( ) RETURN ()<br />
+      SEP (<span class="d">hashtable_rep</span> (<span class="d">hashtable_incr</span> <span class="v">sigma</span>  <span class="v">contents</span>) <span class="v">p</span>;<br />
+           <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; mem_mgr <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">Gprog</span> : <span class="d">funspecs</span> :=<br />
+        <span class="k">ltac</span>:(<span class="v">with_library</span> <span class="d">prog</span> [<br />
+                   <span class="d">strcmp_spec</span>; <span class="d">strcpy_spec</span>; <span class="d">strlen_spec</span>; <span class="d">hash_spec</span>;<br />
+                   <span class="d">new_cell_spec</span>; <span class="d">copy_string_spec</span>; <span class="d">get_spec</span>; <span class="d">incr_spec</span>; <br />
+                   <span class="d">incr_list_spec</span><br />
+ ]).<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab137"><sfseg n="25"></sfseg></h1><p><sfseg n="26"></sfseg></p><h4 class="section" id="lab138"><sfseg n="27"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_hash</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_hash</span> <span class="d">hash_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+unfold <span class="d">cstring</span> <span class="k">in</span> ×.<br />
+</div>
+
+<div class="doc"><p><sfseg n="28"></sfseg></p><p><sfseg n="29"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab139"><sfseg n="30"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_copy_string</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_copy_string</span> <span class="d">copy_string_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="v">assert_PROP</span> (<span class="d">Zlength</span> <span class="v">sigma</span> + 1 ≤ <span class="d">Ptrofs.max_unsigned</span>) by <span class="v">entailer</span>!.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab140"><sfseg n="31"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_new_cell</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_new_cell</span> <span class="d">new_cell_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab141"><sfseg n="32"></sfseg></h1><h2 class="section" id="lab142"><sfseg n="33"></sfseg></h2><h4 class="section" id="lab143"><sfseg n="34"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">iter_sepcon_listrep_local_facts</span>:<br />
+ <span class="k">∀</span> bl, <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) <span class="v">bl</span><br />
+                    <span class="nowrap">|--</span> !! <span class="t">Forall</span> <span class="d">is_pointer_or_null</span> (<span class="d">map</span> <span class="d">snd</span> <span class="v">bl</span>).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="35"></sfseg></span><br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">iter_sepcon_listrep_local_facts</span> : <span class="v">saturate_local</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab144"><sfseg n="36"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">iter_sepcon_split3</span>: <br />
+  <span class="k">∀</span> {A}{d: <span class="r">Inhabitant</span> <span class="v">A</span>} (i: <span class="t">Z</span>) (al: <span class="t">list</span> <span class="v">A</span>) (f: <span class="v">A</span> → <span class="d">mpred</span>),<br />
+   0 ≤ <span class="v">i</span> &lt; <span class="d">Zlength</span> <span class="v">al</span>   → <br />
+  (<span class="d">iter_sepcon</span> <span class="v">f</span> <span class="v">al</span> = <br />
+   <span class="d">iter_sepcon</span> <span class="v">f</span> (<span class="d">sublist</span> 0 <span class="v">i</span> <span class="v">al</span>) × <span class="v">f</span> (<span class="d">Znth</span> <span class="v">i</span> <span class="v">al</span>)<br />
+    × <span class="d">iter_sepcon</span> <span class="v">f</span> (<span class="d">sublist</span> (<span class="v">i</span>+1) (<span class="d">Zlength</span> <span class="v">al</span>) <span class="v">al</span>))%<span class="v">logic</span>.<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+rewrite &lt;- (<span class="d">sublist_same</span> 0 (<span class="d">Zlength</span> <span class="v">al</span>) <span class="v">al</span>) at 1 by auto.<br />
+<span class="comment"><sfseg n="37"></sfseg></span><br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab145"><sfseg n="38"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_new_table_helper</span>: <br />
+ <span class="comment"><sfseg n="39"></sfseg></span><br />
+ <span class="k">∀</span> n, <br />
+  <span class="d">emp</span><br />
+  <span class="nowrap">|--</span> <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) (<span class="d">repeat</span> ([], <span class="d">nullval</span>) <span class="v">n</span>).<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">body_new_table</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_new_table</span> <span class="d">new_table_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="40"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab146"><sfseg n="41"></sfseg></h1><h4 class="section" id="lab147"><sfseg n="42"></sfseg></h4><p><sfseg n="43"></sfseg></p><pre><sfseg n="44"></sfseg></pre><p><sfseg n="45"></sfseg></p><p><sfseg n="46"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">listrep_traverse_start</span>:<br />
+  <span class="k">∀</span> p al, <br />
+    <span class="d">emp</span> <span class="nowrap">|--</span> <span class="d">listrep</span> <span class="v">al</span> <span class="v">p</span> <span class="nowrap">−∗</span> <span class="d">listrep</span> <span class="v">al</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_traverse_step</span>:<br />
+  <span class="k">∀</span> al key count p' p, <br />
+  <span class="d">list_cell</span> <span class="v">key</span> <span class="v">count</span> <span class="v">p'</span> <span class="v">p</span> <span class="nowrap">|--</span> <br />
+     <span class="d">listrep</span> <span class="v">al</span> <span class="v">p'</span> <span class="nowrap">−∗</span> <span class="d">listrep</span> ((<span class="v">key</span>, <span class="v">count</span>) :: <span class="v">al</span>) <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_traverse_step_example</span>:<br />
+ <span class="k">∀</span> kp key count al q p b<sub>0</sub> p<sub>0</sub>,<br />
+    <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">kp</span> ×<br />
+    (<span class="d">listrep</span> ((<span class="v">key</span>, <span class="v">count</span>) :: <span class="v">al</span>) <span class="v">p</span> <span class="nowrap">−∗</span> <span class="d">listrep</span> <span class="v">b<sub>0</sub></span> <span class="v">p<sub>0</sub></span>) ×<br />
+    malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">key</span> + 1)) <span class="v">kp</span> ×<br />
+    <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> (<span class="v">kp</span>, (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>), <span class="v">q</span>)) <span class="v">p</span> ×<br />
+    malloc_token <span class="d">Ews</span> <span class="d">tcell</span> <span class="v">p</span> × <br />
+    <span class="d">listrep</span> <span class="v">al</span> <span class="v">q</span> <br />
+  <span class="nowrap">|--</span> <span class="d">listrep</span> <span class="v">b<sub>0</sub></span> <span class="v">p<sub>0</sub></span>.<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+</div>
+
+<div class="doc"><p><sfseg n="47"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_traverse_finish</span>:<br />
+ <span class="k">∀</span> al p,<br />
+   <span class="d">listrep</span> <span class="c">nil</span> <span class="d">nullval</span>  ×  (<span class="d">listrep</span> <span class="c">nil</span> <span class="d">nullval</span> <span class="nowrap">−∗</span> <span class="d">listrep</span> <span class="v">al</span> <span class="v">p</span>)<br />
+  <span class="nowrap">|--</span> <span class="d">listrep</span> <span class="v">al</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab148"><sfseg n="48"></sfseg></h4><p><sfseg n="49"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_get</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_get</span> <span class="d">get_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+rename <span class="v">p</span> <span class="v">into</span> <span class="v">table</span>.<br />
+pose <span class="v">proof</span> (hashfun_inrange <span class="v">sigma</span>).<br /><hr class="doublespaceincode" />
+unfold <span class="d">abbreviate</span> <span class="k">in</span> <span class="v">MORE_COMMANDS</span>; subst <span class="v">MORE_COMMANDS</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="50"></sfseg></p></div>
+<div class="code">
+apply <span class="d">seq_assoc1</span>; <span class="v">assert_after</span> 1<br />
+ (EX cts:<span class="t">list</span> (<span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>) × <span class="t">val</span>), <br />
+  PROP (<span class="v">contents</span> = <span class="d">map</span> <span class="d">fst</span> <span class="v">cts</span> ) <br />
+  LOCAL (<span class="c">temp</span> <span class="d">_h</span> (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">hashfun</span> <span class="v">sigma</span>)));<br />
+         <span class="c">temp</span> <span class="d">_table</span> <span class="v">table</span>;  <span class="c">temp</span> <span class="d">_s</span> <span class="v">s</span>) <br />
+  SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; malloc_token <span class="d">Ews</span> <span class="d">thashtable</span> <span class="v">table</span>; <br />
+       <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">thashtable</span> (<span class="d">map</span> <span class="d">snd</span> <span class="v">cts</span>) <span class="v">table</span>; <br />
+       <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) <span class="v">cts</span>))%assert.<br />
+{<br />
+ <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+}<br />
+<span class="v">Intros</span> <span class="v">cts</span>; subst <span class="v">contents</span>.<br />
+<span class="v">forward</span>.<br />
+<span class="v">deadvars</span>!.<br /><hr class="doublespaceincode" />
+autorewrite <span class="k">with</span> <span class="v">norm</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="51"></sfseg></p></div>
+<div class="code">
+
+rewrite &lt;- <span class="d">N_eq</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="52"></sfseg></p></div>
+<div class="code">
+
+assert (0 ≤ <span class="d">hashfun</span> <span class="v">sigma</span> mod <span class="d">N</span> &lt; <span class="d">N</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="53"></sfseg></p></div>
+<div class="code">
+  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+<span class="v">assert_PROP</span> (<span class="d">Zlength</span> <span class="v">cts</span> = <span class="d">N</span>) <span class="k">as</span> <span class="v">H<sub>1</sub></span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="54"></sfseg></p></div>
+<div class="code">
+{<br />
+ <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+}<br />
+<span class="v">forward</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="55"></sfseg></p><p><sfseg n="56"></sfseg></p></div>
+<div class="code">
+ {  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+ }<br />
+set (<span class="v">h</span> := <span class="d">hashfun</span> <span class="v">sigma</span> mod <span class="d">N</span>) <span class="k">in</span> ×.<br />
+</div>
+
+<div class="doc"><p><sfseg n="57"></sfseg></p></div>
+<div class="code">
+eapply <span class="d">semax_pre</span>; [ instantiate (1:=<br />
+  PROP ( )   LOCAL (<span class="c">temp</span> <span class="d">_p</span> (<span class="d">snd</span> (<span class="d">Znth</span> <span class="v">h</span> <span class="v">cts</span>)); <span class="c">temp</span> <span class="d">_s</span> <span class="v">s</span>)  <br />
+  SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; malloc_token <span class="d">Ews</span> <span class="d">thashtable</span> <span class="v">table</span>; <br />
+       <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">thashtable</span> (<span class="d">map</span> <span class="d">snd</span> <span class="v">cts</span>) <span class="v">table</span>; <br />
+       <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) (<span class="d">sublist</span> 0 <span class="v">h</span> <span class="v">cts</span>);<br />
+        <span class="d">listrep</span> (<span class="d">fst</span> (<span class="d">Znth</span> <span class="v">h</span> <span class="v">cts</span>)) (<span class="d">snd</span> (<span class="d">Znth</span> <span class="v">h</span> <span class="v">cts</span>)); <br />
+       <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) (<span class="d">sublist</span> (<span class="v">h</span> + 1) (<span class="d">Zlength</span> <span class="v">cts</span>) <span class="v">cts</span>))) | ].<br />
+{ <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+}<br />
+<br />
+destruct (<span class="d">Znth</span> <span class="v">h</span> <span class="v">cts</span>) <span class="k">as</span> [<span class="v">b<sub>0</sub></span> <span class="v">p<sub>0</sub></span>] <span class="v">eqn</span>:<span class="v">Hbp0</span>.<br />
+simpl.<br />
+</div>
+
+<div class="doc"><p><sfseg n="58"></sfseg></p><p><sfseg n="59"></sfseg></p><p><sfseg n="60"></sfseg></p></div>
+<div class="code">
+<span class="v">freeze</span> <span class="v">FR<sub>1</sub></span> := (malloc_token <span class="v">_</span> <span class="v">_</span> <span class="v">table</span>) (<span class="d">data_at</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">table</span>)<br />
+       (<span class="d">iter_sepcon</span> <span class="v">_</span> <span class="v">_</span>) (<span class="d">iter_sepcon</span> <span class="v">_</span> <span class="v">_</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="61"></sfseg></p></div>
+<div class="code">
+
+<span class="v">forward_while</span> <br />
+ (EX b: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>), EX p: <span class="t">val</span>,<br />
+    PROP( <span class="comment"><sfseg n="62"></sfseg></span><br />
+          <br />
+        ) <br />
+    LOCAL (<span class="c">temp</span> <span class="d">_p</span> <span class="v">p</span>; <span class="c">temp</span> <span class="d">_s</span> <span class="v">s</span>)<br />
+    SEP (<span class="d">FRZL</span> <span class="v">FR<sub>1</sub></span>; <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span><br />
+           <span class="comment"><sfseg n="63"></sfseg></span><br />
+           <br />
+        )).<br />
+× <span class="comment"><sfseg n="64"></sfseg></span><br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+× <span class="comment"><sfseg n="65"></sfseg></span><br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+× <span class="comment"><sfseg n="66"></sfseg></span><br />
+ </div>
+
+<div class="doc"><p><sfseg n="67"></sfseg></p></div>
+<div class="code">
+destruct <span class="v">b</span> <span class="k">as</span> [ | [<span class="v">key</span> <span class="v">count</span>] <span class="v">al</span>].<br />
+</div>
+
+<div class="doc"><p><sfseg n="68"></sfseg></p></div>
+<div class="code">
+ {<br />
+   <span class="v">assert_PROP</span> <span class="t">False</span>. {<br />
+   <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+   }<br />
+   <span class="v">contradiction</span>.<br />
+ }<br />
+idtac.<br />
+</div>
+
+<div class="doc"><p><sfseg n="69"></sfseg></p><ul class="doclist">
+<li><sfseg n="70"></sfseg></li>
+<li><p><sfseg n="71"></sfseg></p><ul class="doclist">
+<li><sfseg n="72"></sfseg></li>
+<li><sfseg n="73"></sfseg></li>
+</ul></li>
+<li><ul class="doclist">
+<li><sfseg n="74"></sfseg></li>
+<li><sfseg n="75"></sfseg></li>
+<li><sfseg n="76"></sfseg></li>
+</ul></li>
+</ul></div>
+<div class="code">
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+× <span class="comment"><sfseg n="77"></sfseg></span><br />
+  </div>
+
+<div class="doc"><p><sfseg n="78"></sfseg></p></div>
+<div class="code">
+  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab149"><sfseg n="79"></sfseg></h1><p><sfseg n="80"></sfseg></p><p><sfseg n="81"></sfseg></p></div>
+<div class="code">
+<span class="k">Print</span> <span class="v">listboxrep</span>. <span class="comment"><sfseg n="82"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="83"></sfseg></p><pre><sfseg n="84"></sfseg></pre><p><sfseg n="85"></sfseg></p><p><sfseg n="86"></sfseg></p><p><sfseg n="87"></sfseg></p><p><sfseg n="88"></sfseg></p><h4 class="section" id="lab150"><sfseg n="89"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listboxrep_traverse</span>:<br />
+  <span class="k">∀</span> p kp key count r, <br />
+     <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">kp</span> × <br />
+     malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">key</span> + 1)) <span class="v">kp</span> ×<br />
+     <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_key</span>] <span class="v">kp</span> <span class="v">p</span> ×<br />
+     <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_count</span>] (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>)) <span class="v">p</span> ×<br />
+     <span class="d">spacer</span> <span class="d">Ews</span> (<span class="d">nested_field_offset</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_count</span>] + <span class="d">sizeof</span> <span class="d">tuint</span>)<br />
+                       (<span class="d">nested_field_offset</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>]) <span class="v">p</span> ×<br />
+     malloc_token <span class="d">Ews</span> <span class="d">tcell</span> <span class="v">p</span> ×<br />
+     <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">p</span> <span class="v">r</span> <br />
+   <span class="nowrap">|--</span> <br />
+     ALL dl: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>), <br />
+       <span class="d">listboxrep</span> <span class="v">dl</span> (<span class="d">field_address</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">p</span>)<br />
+       <span class="nowrap">−∗</span> <span class="d">listboxrep</span> ((<span class="v">key</span>, <span class="v">count</span>) :: <span class="v">dl</span>) <span class="v">r</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+  simpl <span class="d">spacer</span>.<br />
+ apply <span class="d">allp_right</span>; intro <span class="v">dl</span>.<br />
+ apply → <span class="d">wand_sepcon_adjoint</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="90"></sfseg></p><p><sfseg n="91"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> (<span class="d">field_at_data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>]). <span class="comment"><sfseg n="92"></sfseg></span><br />
+<span class="k">Eval</span> simpl <span class="k">in</span> (<span class="d">nested_field_type</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>]).<br />
+  <span class="comment"><sfseg n="93"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="94"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listboxrep_traverse32</span>:<br />
+  <span class="k">∀</span> p kp key count r, <br />
+     <span class="d">Archi.ptr64</span> = <span class="c">false</span> →<br />
+     <span class="d">cstring</span> <span class="d">Ews</span> <span class="v">key</span> <span class="v">kp</span> × <br />
+     malloc_token <span class="d">Ews</span> (<span class="d">tarray</span> <span class="d">tschar</span> (<span class="d">Zlength</span> <span class="v">key</span> + 1)) <span class="v">kp</span> ×<br />
+     <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_key</span>] <span class="v">kp</span> <span class="v">p</span> ×<br />
+     <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_count</span>] (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">count</span>)) <span class="v">p</span> ×<br />
+     malloc_token <span class="d">Ews</span> <span class="d">tcell</span> <span class="v">p</span> ×<br />
+     <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">p</span> <span class="v">r</span> <br />
+   <span class="nowrap">|--</span> <br />
+     ALL dl: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>), <br />
+       <span class="d">listboxrep</span> <span class="v">dl</span> (<span class="d">field_address</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">p</span>)<br />
+       <span class="nowrap">−∗</span> <span class="d">listboxrep</span> ((<span class="v">key</span>, <span class="v">count</span>) :: <span class="v">dl</span>) <span class="v">r</span>.<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+<span class="v">inv</span> <span class="v">H</span>;  <span class="comment"><sfseg n="95"></sfseg></span><br />
+<span class="comment"><sfseg n="96"></sfseg></span><br />
+(eapply <span class="d">derives_trans</span>; [ | apply (listboxrep_traverse <span class="v">p</span> <span class="v">kp</span> <span class="v">key</span> <span class="v">count</span> <span class="v">r</span>)];<br />
+ unfold <span class="d">spacer</span>; simpl; <span class="v">cancel</span>).<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab151"><sfseg n="97"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_incr_list</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_incr_list</span> <span class="d">incr_list_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="98"></sfseg></p><p><sfseg n="99"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h1 class="section" id="lab152"><sfseg n="100"></sfseg></h1><p><sfseg n="101"></sfseg></p><p><sfseg n="102"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">example_split_struct</span>:<br />
+ <span class="k">∀</span> p (x y z: <span class="t">val</span>), <br />
+      <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">tcell</span> (<span class="v">x</span>,(<span class="v">y</span>,<span class="v">z</span>)) <span class="v">p</span><br />
+   =   (<span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_key</span>] <span class="v">x</span> <span class="v">p</span><br />
+     × <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_count</span>] <span class="v">y</span> <span class="v">p</span><br />
+     × <span class="d">spacer</span> <span class="d">Ews</span> (<span class="d">nested_field_offset</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_count</span>] + <span class="d">sizeof</span> <span class="d">tuint</span>)<br />
+                       (<span class="d">nested_field_offset</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>]) <span class="v">p</span><br />
+      × <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">z</span> <span class="v">p</span>)%<span class="v">logic</span>.<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+<span class="v">unfold_data_at</span> (<span class="d">data_at</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">p</span>).<br />
+unfold <span class="d">spacer</span>; simpl; rewrite ?<span class="d">sepcon_emp</span>. <span class="comment"><sfseg n="103"></sfseg></span><br />
+rewrite !<span class="d">sepcon_assoc</span>.<br />
+reflexivity.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="104"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">example_field_at_data_at</span>:<br />
+ <span class="k">∀</span> p (z: <span class="t">val</span>),<br />
+   <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">z</span> <span class="v">p</span> =<br />
+   <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">z</span> <br />
+    (<span class="d">field_address</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">p</span>).<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+ rewrite <span class="d">field_at_data_at</span>.<br />
+ reflexivity.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="105"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">example_field_at_data_at'</span>:<br />
+ <span class="k">∀</span> p (z: <span class="t">val</span>),<br />
+   <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">z</span> <span class="v">p</span> <span class="nowrap">|--</span><br />
+   <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">z</span> <br />
+    (<span class="d">offset_val</span> (2 × <span class="d">sizeof</span> <span class="d">size_t</span>) <span class="v">p</span>).<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+ rewrite <span class="d">field_at_data_at</span>.<br />
+ unfold <span class="d">field_address</span>.<br />
+ <span class="v">if_tac</span>; simpl; auto.<br />
+ <span class="v">cancel</span>.<br />
+ <span class="v">entailer</span>!.<br />
+ destruct <span class="v">H<sub>0</sub></span> <span class="k">as</span> [<span class="v">H<sub>0</sub></span> <span class="v">_</span>].<br />
+ <span class="v">contradiction</span> <span class="v">H<sub>0</sub></span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="106"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">example_field_at_data_at''</span>:<br />
+ <span class="k">∀</span> p (z: <span class="t">val</span>),<br />
+   <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">z</span> <br />
+    (<span class="d">offset_val</span> (2 × <span class="d">sizeof</span> <span class="d">size_t</span>) <span class="v">p</span>)<br />
+ <span class="nowrap">|--</span> <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">z</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>.<br />
+ intros.<br />
+ rewrite <span class="d">field_at_data_at</span>.<br />
+ simpl.<br />
+ unfold <span class="d">field_address</span>.<br />
+ rewrite <span class="d">if_true</span>.<br />
+ simpl.<br />
+ <span class="v">cancel</span>.<br />
+ <span class="comment"><sfseg n="107"></sfseg></span><br />
+<span class="k">Abort</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="108"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">example_field_at_data_at'''</span>:<br />
+ <span class="k">∀</span> p (z: <span class="t">val</span>),<br />
+  <span class="d">field_compatible</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">p</span> →<br />
+   <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="v">z</span> <br />
+    (<span class="d">offset_val</span> (2 × <span class="d">sizeof</span> <span class="d">size_t</span>) <span class="v">p</span>)<br />
+ <span class="nowrap">|--</span> <span class="d">field_at</span> <span class="d">Ews</span> <span class="d">tcell</span> [<span class="c">StructField</span> <span class="d">_next</span>] <span class="v">z</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>.<br />
+ intros.<br />
+ rewrite <span class="d">field_at_data_at</span>.<br />
+ simpl.<br />
+ unfold <span class="d">field_address</span>.<br />
+ rewrite <span class="d">if_true</span> by assumption.<br />
+ simpl.<br />
+ <span class="v">cancel</span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="109"></sfseg></p></div>
+<div class="code">
+<span class="k">Print</span> <span class="v">field_address</span>. <span class="comment"><sfseg n="110"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="111"></sfseg></p><p><sfseg n="112"></sfseg></p><ul class="doclist">
+<li><sfseg n="113"></sfseg></li>
+<li><sfseg n="114"></sfseg></li>
+<li><sfseg n="115"></sfseg></li>
+<li><sfseg n="116"></sfseg></li>
+<li><p><sfseg n="117"></sfseg></p><p><sfseg n="118"></sfseg></p></li>
+</ul></div>
+<div class="code">
+
+<span class="k">Print</span> <span class="v">field_compatible</span>. <span class="comment"><sfseg n="119"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="120"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(</span><span class="d">legal_nested_field</span> <span class="d">tcell</span> <span class="d">[</span><span class="d">StructField</span> <span class="d">_count</span><span class="d">])</span>.<br />
+compute; auto 10.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="121"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(~</span> <span class="d">legal_nested_field</span> <span class="d">tcell</span> <span class="d">[</span><span class="d">StructField</span> <span class="d">_s</span><span class="d">])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="122"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(</span><span class="d">legal_nested_field</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">0])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="123"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(</span><span class="d">legal_nested_field</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">108])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="124"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(~</span> <span class="d">legal_nested_field</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">109])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="125"></sfseg></p><p><sfseg n="126"></sfseg></p></div>
+<div class="code">
+<span class="k">Check</span> <span class="d">legal_nested_field0</span>. <span class="comment"><sfseg n="127"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="128"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(</span><span class="d">legal_nested_field0</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">108])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="129"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(</span><span class="d">legal_nested_field0</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">109])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="130"></sfseg></p></div>
+<div class="code">
+<span class="k">Goal</span> <span class="d">(~</span> <span class="d">legal_nested_field</span> <span class="d">(</span><span class="d">tarray</span> <span class="d">(</span><span class="d">tptr</span> <span class="d">tcell</span><span class="d">)</span> <span class="d">109)</span> <span class="d">[</span><span class="d">ArraySubsc</span> <span class="d">110])</span>.<br />
+compute. intuition congruence.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="131"></sfseg></p><ul class="doclist">
+<li><sfseg n="132"></sfseg></li>
+<li><sfseg n="133"></sfseg></li>
+</ul><p><sfseg n="134"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Print</span> <span class="v">field_compatible0</span>. <span class="comment"><sfseg n="135"></sfseg></span><br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab153"><sfseg n="136"></sfseg></h2><p><sfseg n="137"></sfseg></p></div>
+<div class="code">
+<span class="k">Check</span> <span class="d">example_field_at_data_at'''</span>. <span class="comment"><sfseg n="138"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="139"></sfseg></p><h1 class="section" id="lab154"><sfseg n="140"></sfseg></h1><pre><sfseg n="141"></sfseg></pre><p><sfseg n="142"></sfseg></p><p><sfseg n="143"></sfseg></p><ul class="doclist">
+<li><sfseg n="144"></sfseg></li>
+<li><sfseg n="145"></sfseg></li>
+</ul><p><sfseg n="146"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> <span class="d">wand_slice_array</span>.<br />
+<span class="comment"><sfseg n="147"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="148"></sfseg></p></div>
+<div class="code">
+<span class="k">Print</span> <span class="v">array_with_hole</span>.<br />
+<span class="comment"><sfseg n="149"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="150"></sfseg></p><ul class="doclist">
+<li><sfseg n="151"></sfseg></li>
+<li><sfseg n="152"></sfseg></li>
+</ul><p><sfseg n="153"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">body_incr_field_address_lemma</span>:<br />
+  <span class="k">∀</span> (table: <span class="t">val</span>) (h : <span class="t">Z</span>),<br />
+  0 ≤ <span class="v">h</span> &lt; <span class="d">N</span> →<br />
+  <span class="d">field_compatible</span> (<span class="d">tarray</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="d">N</span>) []<br />
+    (<span class="d">field_address</span> <span class="d">thashtable</span> [<span class="c">StructField</span> <span class="d">_buckets</span>] <span class="v">table</span>) →<br />
+  <span class="d">field_compatible</span> (<span class="d">tptr</span> <span class="d">tcell</span>) []<br />
+    (<span class="d">field_address0</span> (<span class="d">tarray</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="d">N</span>) <br />
+       [<span class="c">ArraySubsc</span> <span class="v">h</span>]<br />
+       (<span class="d">field_address</span> <span class="d">thashtable</span> [<span class="c">StructField</span> <span class="d">_buckets</span>] <span class="v">table</span>)) →<br />
+  <span class="d">offset_val</span> (<span class="d">sizeof</span> (<span class="d">tptr</span> <span class="d">tcell</span>) × <span class="v">h</span>) <span class="v">table</span> =<br />
+  <span class="d">field_address0</span> (<span class="d">tarray</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="d">N</span>) [<span class="c">ArraySubsc</span> <span class="v">h</span>]<br />
+    (<span class="d">field_address</span> <span class="d">thashtable</span> [<span class="c">StructField</span> <span class="d">_buckets</span>] <span class="v">table</span>).<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+</div>
+
+<div class="doc"><p><sfseg n="154"></sfseg></p></div>
+<div class="code">
+  rewrite <span class="d">field_address0_offset</span> by auto <span class="k">with</span> <span class="v">field_compatible</span>.<br />
+  rewrite <span class="d">field_address_offset</span> by auto <span class="k">with</span> <span class="v">field_compatible</span>.<br />
+  autorewrite <span class="k">with</span> <span class="v">norm</span>. auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="155"></sfseg></p></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">data_at_thashtable_tarray</span>:<br />
+ <span class="k">∀</span> al table,<br />
+    <span class="d">data_at</span> <span class="d">Ews</span> <span class="d">thashtable</span> <span class="v">al</span> <span class="v">table</span><br />
+    <span class="nowrap">|--</span> <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tarray</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="d">N</span>) <span class="v">al</span><br />
+           (<span class="d">field_address</span> <span class="d">thashtable</span> [<span class="c">StructField</span> <span class="d">_buckets</span>] <span class="v">table</span>).<br />
+<span class="k">Proof</span>.<br />
+intros.<br />
+<span class="v">unfold_data_at</span> (<span class="d">data_at</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">table</span>).<br />
+rewrite <span class="d">field_at_data_at</span>.<br />
+simpl.<br />
+apply <span class="d">derives_refl</span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab155"><sfseg n="156"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_incr</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_incr</span> <span class="d">incr_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+rename <span class="v">p</span> <span class="v">into</span> <span class="v">table</span>.<br />
+rename <span class="v">H</span> <span class="v">into</span> <span class="v">Hmax</span>.<br />
+<span class="v">assert_PROP</span> (<span class="d">isptr</span> <span class="v">table</span>) <span class="k">as</span> <span class="v">Htable</span> by <span class="v">entailer</span>!.<br />
+</div>
+
+<div class="doc"><p><sfseg n="157"></sfseg></p></div>
+<div class="code">
+subst <span class="v">MORE_COMMANDS</span>; unfold <span class="d">abbreviate</span>; <span class="k">match</span> <span class="k">goal</span> <span class="k">with</span> ⊢ semax <span class="v">_</span> <span class="v">_</span> (<span class="c">Ssequence</span> ?<span class="v">c<sub>1</sub></span> (<span class="c">Ssequence</span> ?<span class="v">c<sub>2</sub></span> ?<span class="v">c<sub>3</sub></span>)) <span class="v">_</span> ⇒ apply (<span class="d">semax_unfold_seq</span> (<span class="c">Ssequence</span> (<span class="c">Ssequence</span> <span class="v">c<sub>1</sub></span> <span class="v">c<sub>2</sub></span>) <span class="v">c<sub>3</sub></span>)); [ reflexivity | ] <span class="k">end</span>.<br />
+pose (<span class="v">j</span> := EX cts: <span class="t">list</span> (<span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>) × <span class="t">val</span>), PROP (<span class="v">contents</span> = <span class="d">map</span> <span class="d">fst</span> <span class="v">cts</span>; 0 ≤ <span class="d">hashfun</span> <span class="v">sigma</span> mod <span class="d">N</span> &lt; <span class="d">N</span>; <span class="d">Zlength</span> <span class="v">cts</span> = <span class="d">N</span>) LOCAL (<span class="c">temp</span> <span class="d">_b</span> (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">hashfun</span> <span class="v">sigma</span> mod <span class="d">N</span>))); <span class="c">temp</span> <span class="d">_h</span> (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">hashfun</span> <span class="v">sigma</span>))); <span class="c">temp</span> <span class="d">_table</span> <span class="v">table</span>; <span class="c">temp</span> <span class="d">_s</span> <span class="v">s</span>; <span class="c">gvars</span> <span class="v">gv</span>) SEP (<span class="d">cstring</span> <span class="d">Ews</span> <span class="v">sigma</span> <span class="v">s</span>; malloc_token <span class="d">Ews</span> <span class="d">thashtable</span> <span class="v">table</span>; <span class="d">data_at</span> <span class="d">Ews</span> (<span class="d">tarray</span> (<span class="d">tptr</span> <span class="d">tcell</span>) <span class="d">N</span>) (<span class="d">map</span> <span class="d">snd</span> <span class="v">cts</span>) (<span class="d">field_address</span> <span class="d">thashtable</span> [<span class="c">StructField</span> <span class="d">_buckets</span>] <span class="v">table</span>); <span class="d">iter_sepcon</span> (<span class="d">uncurry</span> <span class="d">listrep</span>) <span class="v">cts</span>; mem_mgr <span class="v">gv</span>)); apply <span class="d">semax_seq'</span> <span class="k">with</span> <span class="v">j</span>; subst <span class="v">j</span>; <span class="v">abbreviate_semax</span>.<br />
+{<br />
+ <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">admit</span>.<br />
+ }<br />
+<br />
+<span class="v">Intros</span> <span class="v">cts</span>.<br />
+subst <span class="v">contents</span>.<br />
+unfold <span class="d">hashtable_get</span> <span class="k">in</span> <span class="v">Hmax</span>.<br />
+rewrite <span class="d">Zlength_map</span>, <span class="v">H<sub>1</sub></span> <span class="k">in</span> <span class="v">Hmax</span>.<br />
+set (<span class="v">h</span> := <span class="d">hashfun</span> <span class="v">sigma</span> mod <span class="d">N</span>) <span class="k">in</span> ×.<br />
+<span class="v">erewrite</span> (<span class="d">wand_slice_array</span> <span class="v">h</span> (<span class="v">h</span>+1) <span class="d">N</span> <span class="v">_</span> (<span class="d">tptr</span> <span class="d">tcell</span>))<br />
+  by first [<span class="v">rep_lia</span> | <span class="v">list_solve</span> ].<br />
+</div>
+
+<div class="doc"><p><sfseg n="158"></sfseg></p></div>
+<div class="code">
+
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

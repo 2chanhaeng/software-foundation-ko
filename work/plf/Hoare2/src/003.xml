@@ -1,0 +1,437 @@
+<chunk chapter="plf/Hoare2" n="3" of="7">
+<seg id="53" kind="h1">Formal Decorated Programs</seg>
+<seg id="54" kind="p">Our informal conventions for decorated programs amount to a way of "displaying" Hoare triples, in which commands are annotated with enough embedded assertions that checking the validity of a triple is reduced to simple logical and algebraic calculations showing that some assertions imply others.</seg>
+<seg id="55" kind="p">In this section, we show that this presentation style can be made completely formal -- and indeed that checking the validity of decorated programs can be largely automated.</seg>
+<seg id="56" kind="h2">Syntax</seg>
+<seg id="57" kind="p">The first thing we need to do is to formalize a variant of the syntax of Imp commands that includes embedded assertions, which we'll call "decorations." We call the new commands <i>decorated commands</i>, or <c1>dcom</c1>s.</seg>
+<seg id="58" kind="p">The choice of exactly where to put assertions in the definition of <c1>dcom</c1> is a bit subtle. The simplest thing to do would be to annotate every <c2>dcom</c2> with a precondition and postcondition -- something like this...</seg>
+<code-context>
+Module DComFirstTry.
+
+Inductive dcom : Type :=
+
+| DCSkip (P : Assertion)
+
+  (* {{ P }} skip {{ P }} *)
+
+| DCSeq (P : Assertion) (d1 : dcom) (Q : Assertion)
+
+        (d2 : dcom) (R : Assertion)
+
+  (* {{ P }} d1 {{Q}}; d2 {{ R }} *)
+
+| DCAsgn (X : string) (a : aexp) (Q : Assertion)
+
+  (* etc. *)
+
+| DCIf (P : Assertion) (b : bexp) (P1 : Assertion) (d1 : dcom)
+
+       (P2 : Assertion) (d2 : dcom) (Q : Assertion)
+
+| DCWhile (P : Assertion) (b : bexp)
+
+          (P1 : Assertion) (d : dcom) (P2 : Assertion)
+
+          (Q : Assertion)
+
+| DCPre (P : Assertion) (d : dcom)
+
+| DCPost (d : dcom) (Q : Assertion).
+
+End DComFirstTry.
+</code-context>
+<seg id="59" kind="comment">(* {{ P }} skip {{ P }} *)</seg>
+<seg id="60" kind="comment">(* etc. *)</seg>
+<seg id="61" kind="p">But this would result in <i>very</i> verbose decorated programs with a lot of repeated annotations: a simple program like <c1>skip;skip</c1> would be decorated like this, <br/> <c2>{{P}} ({{P}} skip {{P}}) ; ({{P}} skip {{P}}) {{P}}</c2> with pre- and post-conditions around each <c3>skip</c3>, plus identical pre- and post-conditions on the semicolon!</seg>
+<seg id="62" kind="p">In other words, we don't want both preconditions and postconditions on each command, because a sequence of two commands would contain redundant decorations--the postcondition of the first likely being the same as the precondition of the second.</seg>
+<seg id="63" kind="p">Instead, our formal syntax of decorated commands will omit preconditions whenever possible and embed just postconditions.</seg>
+<seg id="64" kind="p">The <c1>skip</c1> command, for example, is decorated only with its postcondition <br/> <c2>skip {{ Q }}</c2> on the assumption that the precondition will be provided by somebody else.</seg>
+<seg id="65" kind="p">We carry the same assumption through the other syntactic forms: each decorated command is assumed to carry its own postcondition within itself but take its precondition from its context in which it is used.</seg>
+<seg id="66" kind="p">Sequences <c1>d1 ; d2</c1> need no additional decorations.</seg>
+<seg id="67" kind="p">Why?</seg>
+<seg id="68" kind="p">Because inside <c1>d2</c1> there will be a postcondition, which also serves as the postcondition of <c2>d1;d2</c2>.</seg>
+<seg id="69" kind="p">Similarly, inside <c1>d1</c1> there will also be a postcondition, which additionally serves as the <i>precondition</i> for <c2>d2</c2>.</seg>
+<seg id="70" kind="p">An assignment <c1>X := a</c1> is decorated only with its postcondition: <br/> <c2>X := a {{ Q }}</c2></seg>
+<seg id="71" kind="p">A conditional <c1>if b then d1 else d2</c1> is decorated with a postcondition for the entire statement, as well as preconditions for each branch: <br/> <c2>if b then {{ P1 }} d1 else {{ P2 }} d2 end {{ Q }}</c2></seg>
+<seg id="72" kind="p">A loop <c1>while b do d end</c1> is decorated with its final postcondition plus a precondition for the body: <br/> <c2>while b do {{ P }} d end {{ Q }}</c2> The postcondition embedded in <c3>d</c3> serves as the loop invariant.</seg>
+<seg id="73" kind="p">Implications <c1>-&gt;&gt;</c1> can be added as decorations either for a precondition... <br/> <c2>-&gt;&gt; {{ P }} d</c2> ...or for a postcondition: <br/> <c3>d -&gt;&gt; {{ Q }}</c3> The former is waiting for another precondition to be supplied by the context; the latter relies on the postcondition already embedded in <c4>d</c4>.</seg>
+<seg id="74" kind="p">Putting this all together gives us the formal syntax of decorated commands:</seg>
+<code-context>
+Inductive dcom : Type :=
+
+| DCSkip (Q : Assertion)
+
+  (* skip {{ Q }} *)
+
+| DCSeq (d1 d2 : dcom)
+
+  (* d1 ; d2 *)
+
+| DCAsgn (X : string) (a : aexp) (Q : Assertion)
+
+  (* X := a {{ Q }} *)
+
+| DCIf (b : bexp) (P1 : Assertion) (d1 : dcom)
+
+       (P2 : Assertion) (d2 : dcom) (Q : Assertion)
+
+  (* if b then {{ P1 }} d1 else {{ P2 }} d2 end {{ Q }} *)
+
+| DCWhile (b : bexp) (P : Assertion) (d : dcom)
+
+          (Q : Assertion)
+
+  (* while b do {{ P }} d end {{ Q }} *)
+
+| DCPre (P : Assertion) (d : dcom)
+
+  (* -&gt;&gt; {{ P }} d *)
+
+| DCPost (d : dcom) (Q : Assertion)
+
+  (* d -&gt;&gt; {{ Q }} *).
+</code-context>
+<seg id="75" kind="comment">(* skip {{ Q }} *)</seg>
+<seg id="76" kind="comment">(* if b then {{ P1 }} d1 else {{ P2 }} d2 end {{ Q }} *)</seg>
+<seg id="77" kind="comment">(* while b do {{ P }} d end {{ Q }} *)</seg>
+<seg id="78" kind="p">To provide the initial precondition that goes at the very top of a decorated program, we introduce a new type <c1>decorated</c1>:</seg>
+<code-context>
+Inductive decorated : Type :=
+
+  | Decorated : Assertion → dcom → decorated.
+</code-context>
+<seg id="79" kind="p">An example <c1>decorated</c1> program that decrements <c2>X</c2> to <c3>0</c3>:</seg>
+<code-context>
+Example dec_while : decorated :=
+
+  &lt;{
+
+  {{ True }}
+
+    while X ≠ 0
+
+    do
+
+                 {{ True ∧ (X ≠ 0) }}
+
+      X := X - 1
+
+                 {{ True }}
+
+    end
+
+  {{ True ∧  X = 0}} -&gt;&gt;
+
+  {{ X = 0 }} }&gt;.
+</code-context>
+<seg id="80" kind="p">It is easy to go from a <c1>dcom</c1> to a <c2>com</c2> by erasing all annotations.</seg>
+<code-context>
+Fixpoint erase (d : dcom) : com :=
+
+  match d with
+
+  | DCSkip _           ⇒ CSkip
+
+  | DCSeq d1 d2        ⇒ CSeq (erase d1) (erase d2)
+
+  | DCAsgn X a _       ⇒ CAsgn X a
+
+  | DCIf b _ d1 _ d2 _ ⇒ CIf b (erase d1) (erase d2)
+
+  | DCWhile b _ d _    ⇒ CWhile b (erase d)
+
+  | DCPre _ d          ⇒ erase d
+
+  | DCPost d _         ⇒ erase d
+
+  end.
+
+Definition erase_d (dec : decorated) : com :=
+
+  match dec with
+
+  | Decorated P d ⇒ erase d
+
+  end.
+
+Example erase_while_ex :
+
+    erase_d dec_while
+
+  = &lt;{while X ≠ 0 do X := X - 1 end}&gt;.
+
+Proof.
+
+  unfold dec_while.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="81" kind="p">It is also straightforward to extract the precondition and postcondition from a decorated program.</seg>
+<code-context>
+Definition precondition_from (dec : decorated) : Assertion :=
+
+  match dec with
+
+  | Decorated P d ⇒ P
+
+  end.
+
+Fixpoint post (d : dcom) : Assertion :=
+
+  match d with
+
+  | DCSkip P                ⇒ P
+
+  | DCSeq _ d2              ⇒ post d2
+
+  | DCAsgn _ _ Q            ⇒ Q
+
+  | DCIf  _ _ _ _ _ Q       ⇒ Q
+
+  | DCWhile _ _ _ Q         ⇒ Q
+
+  | DCPre _ d               ⇒ post d
+
+  | DCPost _ Q              ⇒ Q
+
+  end.
+
+Definition postcondition_from (dec : decorated) : Assertion :=
+
+  match dec with
+
+  | Decorated P d ⇒ post d
+
+  end.
+
+Example precondition_from_while : precondition_from dec_while = True.
+
+Proof. reflexivity. Qed.
+
+Example postcondition_from_while : postcondition_from dec_while = {{ X = 0 }}.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="82" kind="p">We can then express what it means for a decorated program to be correct as follows:</seg>
+<code-context>
+Definition outer_triple_valid (dec : decorated) :=
+
+  {{$(precondition_from dec)}} erase_d dec {{$(postcondition_from dec)}}.
+</code-context>
+<seg id="83" kind="p">For example:</seg>
+<code-context>
+Example dec_while_triple_correct :
+
+     outer_triple_valid dec_while
+
+   =
+
+     {{ True }}
+
+       while X ≠ 0 do X := X - 1 end
+
+     {{ X = 0 }}.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="84" kind="p">The outer Hoare triple of a decorated program is just a <c1>Prop</c1>; thus, to show that it is <i>valid</i>, we need to produce a proof of this proposition.</seg>
+<seg id="85" kind="p">We will do this by extracting "proof obligations" from the decorations sprinkled throughout the program.</seg>
+<seg id="86" kind="p">These obligations are often called <i>verification conditions</i>, because they are the facts that must be verified to see that the decorations are locally consistent and thus constitute a proof of validity of the outer triple.</seg>
+<seg id="87" kind="h2">Extracting Verification Conditions</seg>
+<seg id="88" kind="p">The function <c1>verification_conditions</c1> takes a decorated command <c2>d</c2> together with a precondition <c3>P</c3> and returns a <i>proposition</i> that, if it can be proved, implies that the triple <br/> <c4>{{P}} erase d {{post d}}</c4> is valid.</seg>
+<seg id="89" kind="p">It does this by walking over <c1>d</c1> and generating a big conjunction that includes</seg>
+<seg id="90" kind="p">local consistency checks for each form of command, plus</seg>
+<seg id="91" kind="p">uses of <c1>-&gt;&gt;</c1> to bridge the gap between the assertions found inside a decorated command and the assertions imposed by the external precondition; these uses correspond to applications of the consequence rule.</seg>
+<seg id="92" kind="p"><i>Local consistency</i> is defined as follows...</seg>
+<seg id="93" kind="p">The decorated command <br/> <c1>skip {{Q}}</c1> is locally consistent with respect to a precondition <c2>P</c2> if <c3>P -&gt;&gt; Q</c3>.</seg>
+<seg id="94" kind="p">The sequential composition of <c1>d1</c1> and <c2>d2</c2> is locally consistent with respect to <c3>P</c3> if <c4>d1</c4> is locally consistent with respect to <c5>P</c5> and <c6>d2</c6> is locally consistent with respect to the postcondition of <c7>d1</c7>.</seg>
+<seg id="95" kind="p">An assignment <br/> <c1>X := a {{Q}}</c1> is locally consistent with respect to a precondition <c2>P</c2> if: <br/> <c3>P -&gt;&gt; Q [X ⊢&gt; a]</c3></seg>
+<seg id="96" kind="p">A conditional <br/> <c1>if b then {{P1}} d1 else {{P2}} d2 end {{Q}}</c1> is locally consistent with respect to precondition <c2>P</c2> if</seg>
+<seg id="97" kind="p">(3) <c1>d1</c1> is locally consistent with respect to <c2>P1</c2></seg>
+<seg id="98" kind="p">(4) <c1>d2</c1> is locally consistent with respect to <c2>P2</c2></seg>
+<seg id="99" kind="p">A loop <br/> <c1>while b do {{Q}} d end {{R}}</c1> is locally consistent with respect to precondition <c2>P</c2> if:</seg>
+<seg id="100" kind="p">(4) <c1>d</c1> is locally consistent with respect to <c2>Q</c2></seg>
+<seg id="101" kind="p">A command with an extra assertion at the beginning <br/> <c1>-&gt;&gt; {{Q}} d</c1> is locally consistent with respect to a precondition <c2>P</c2> if:</seg>
+<seg id="102" kind="p">(2) <c1>d</c1> is locally consistent with respect to <c2>Q</c2></seg>
+<seg id="103" kind="p">A command with an extra assertion at the end <br/> <c1>d -&gt;&gt; {{Q}}</c1> is locally consistent with respect to a precondition <c2>P</c2> if:</seg>
+<seg id="104" kind="p">(1) <c1>d</c1> is locally consistent with respect to <c2>P</c2></seg>
+<seg id="105" kind="p">With all this in mind, we can write a <i>verification condition generator</i> that takes a decorated command and reads off a proposition saying that all its decorations are locally consistent.</seg>
+<seg id="106" kind="p">Formally, since a decorated command is "waiting for its precondition" the main VC generator takes a <c1>dcom</c1> plus a given preondition as arguments.</seg>
+<code-context>
+Fixpoint verification_conditions (P : Assertion) (d : dcom) : Prop :=
+
+  match d with
+
+  | DCSkip Q ⇒
+
+         (P -&gt;&gt; Q)
+
+  | DCSeq d1 d2 ⇒
+
+         verification_conditions P d1
+
+      ∧ verification_conditions (post d1) d2
+
+  | DCAsgn X a Q ⇒
+
+          P -&gt;&gt; {{ Q [X ⊢&gt; a] }}
+
+  | DCIf b P1 d1 P2 d2 Q ⇒
+
+         {{ P ∧ b }} -&gt;&gt; P1
+
+      ∧ {{ P ∧ ¬ b }}  -&gt;&gt; P2
+
+      ∧ (post d1 -&gt;&gt; Q) ∧ (post d2 -&gt;&gt; Q)
+
+      ∧ verification_conditions P1 d1
+
+      ∧ verification_conditions P2 d2
+
+  | DCWhile b Q d R ⇒
+
+      (* (post d) is both the loop invariant and the initial
+
+         precondition *)
+
+         (P -&gt;&gt; post d)
+
+      ∧ {{ $(post d) ∧ b }} -&gt;&gt; Q
+
+      ∧ {{ $(post d) ∧ ¬ b }} -&gt;&gt; R
+
+      ∧ verification_conditions Q d
+
+  | DCPre P' d ⇒
+
+         (P -&gt;&gt; P')
+
+      ∧ verification_conditions P' d
+
+  | DCPost d Q ⇒
+
+         verification_conditions P d
+
+      ∧ (post d -&gt;&gt; Q)
+
+  end.
+</code-context>
+<seg id="107" kind="comment">(* (post d) is both the loop invariant and the initial
+
+         precondition *)</seg>
+<seg id="108" kind="p">The following key theorem states that <c1>verification_conditions</c1> does its job correctly. Not surprisingly, each of the Hoare Logic rules plays a critical role at some point in the proof.</seg>
+<code-context>
+Theorem verification_correct : ∀ d P,
+
+  verification_conditions P d → {{P}} erase d {{ $(post d) }}.
+
+
+
+Proof.
+
+  induction d; intros; simpl in ×.
+
+  - (* Skip *)
+
+    eapply hoare_consequence_pre.
+
+      + apply hoare_skip.
+
+      + assumption.
+
+  - (* Seq *)
+
+    destruct H as [H1 H2].
+
+    eapply hoare_seq.
+
+      + apply IHd2. apply H2.
+
+      + apply IHd1. apply H1.
+
+  - (* Asgn *)
+
+    eapply hoare_consequence_pre.
+
+      + apply hoare_asgn.
+
+      + assumption.
+
+  - (* If *)
+
+    destruct H as [HPre1 [HPre2 [Hd1 [Hd2 [HThen HElse] ] ] ] ].
+
+    apply IHd1 in HThen. clear IHd1.
+
+    apply IHd2 in HElse. clear IHd2.
+
+    apply hoare_if.
+
+      + eapply hoare_consequence; eauto.
+
+      + eapply hoare_consequence; eauto.
+
+  - (* While *)
+
+    destruct H as [Hpre [Hbody1 [Hpost1  Hd] ] ].
+
+    eapply hoare_consequence; eauto.
+
+    apply hoare_while.
+
+    eapply hoare_consequence_pre; eauto.
+
+  - (* Pre *)
+
+    destruct H as [HP Hd].
+
+    eapply hoare_consequence_pre; eauto.
+
+  - (* Post *)
+
+    destruct H as [Hd HQ].
+
+    eapply hoare_consequence_post; eauto.
+
+Qed.
+</code-context>
+<seg id="109" kind="comment">(* Skip *)</seg>
+<seg id="110" kind="comment">(* Seq *)</seg>
+<seg id="111" kind="comment">(* Asgn *)</seg>
+<seg id="112" kind="comment">(* If *)</seg>
+<seg id="113" kind="comment">(* While *)</seg>
+<seg id="114" kind="comment">(* Pre *)</seg>
+<seg id="115" kind="comment">(* Post *)</seg>
+<seg id="116" kind="p">Now that all the pieces are in place, we can define what it means to verify an entire program.</seg>
+<code-context>
+Definition verification_conditions_from
+
+              (dec : decorated) : Prop :=
+
+  match dec with
+
+  | Decorated P d ⇒ verification_conditions P d
+
+  end.
+</code-context>
+<seg id="117" kind="p">And this brings us to the main theorem of this section:</seg>
+<code-context>
+Corollary verification_conditions_correct : ∀ dec,
+
+  verification_conditions_from dec →
+
+  outer_triple_valid dec.
+
+
+
+Proof.
+
+  intros [P d]. apply verification_correct.
+
+Qed.
+</code-context>
+</chunk>

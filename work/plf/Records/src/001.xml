@@ -1,0 +1,470 @@
+<chunk chapter="plf/Records" n="1" of="2">
+<seg id="1" kind="subtitle">Adding Records to STLC</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Strings.String.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Smallstep.
+
+From PLF Require Import Stlc.
+</code-context>
+<seg id="2" kind="h1">Adding Records</seg>
+<seg id="3" kind="p">We saw in chapter <c1>MoreStlc</c1> how records can be treated as just syntactic sugar for nested uses of products. This is OK for simple examples, but the encoding is informal (in reality, if we actually treated records this way, the translation would be carried out in the parser, which we are eliding here), and anyway it is not very efficient, nor does it lead to nice error messages for programs that the typechecker rejects. So it is also interesting to see how records can be treated as first-class citizens of the language. This chapter shows how.</seg>
+<seg id="4" kind="p">Recall the informal definitions we gave before:</seg>
+<seg id="5" kind="p">Syntax: <br/> <c1>t ::= Terms: | {i=t, ..., i=t} record | t.i projection | ... v ::= Values: | {i=v, ..., i=v} record value | ... T ::= Types: | {i:T, ..., i:T} record type | ...</c1> Reduction:</seg>
+<seg id="6" kind="p">Typing:</seg>
+<seg id="7" kind="h1">Formalizing Records</seg>
+<code-context>
+Module STLCExtendedRecords.
+</code-context>
+<seg id="8" kind="h3">Syntax and Operational Semantics</seg>
+<seg id="9" kind="p">The most obvious way to formalize the syntax of record types would be this:</seg>
+<code-context>
+Module FirstTry.
+
+Definition alist (X : Type) := list (string × X).
+
+Inductive ty : Type :=
+
+  | Base     : string → ty
+
+  | Arrow    : ty → ty → ty
+
+  | TRcd     : (alist ty) → ty.
+</code-context>
+<seg id="10" kind="p">Unfortunately, we encounter here a limitation in Rocq: this type does not automatically give us the induction principle we expect: the induction hypothesis in the <c1>TRcd</c1> case doesn't give us any information about the <c2>ty</c2> elements of the list, making it useless for the proofs we want to do.</seg>
+<code-context>
+(* Check ty_ind.
+
+   ====&gt;
+
+    ty_ind :
+
+      forall P : ty -&gt; Prop,
+
+        (forall i : id, P (Base i)) -&gt;
+
+        (forall t : ty, P t -&gt; forall t0 : ty, P t0
+
+                            -&gt; P (Arrow t t0)) -&gt;
+
+        (forall a : alist ty, P (TRcd a)) -&gt;    (* ??? *)
+
+        forall t : ty, P t
+
+*)
+
+End FirstTry.
+</code-context>
+<seg id="11" kind="comment">(* Check ty_ind.
+
+   ====&gt;
+
+    ty_ind :
+
+      forall P : ty -&gt; Prop,
+
+        (forall i : id, P (Base i)) -&gt;
+
+        (forall t : ty, P t -&gt; forall t0 : ty, P t0
+
+                            -&gt; P (Arrow t t0)) -&gt;
+
+        (forall a : alist ty, P (TRcd a)) -&gt;    (* ??? *)
+
+        forall t : ty, P t
+
+*)</seg>
+<seg id="12" kind="p">It is possible to get a better induction principle out of Rocq, but the details of how this is done are not very pretty, and the principle we obtain is not as intuitive to use as the ones Rocq generates automatically for simple <c1>Inductive</c1> definitions.</seg>
+<seg id="13" kind="p">Fortunately, there is a different way of formalizing records that is, in some ways, even simpler and more natural: instead of using the standard Rocq <c1>list</c1> type, we can essentially incorporate its constructors ("nil" and "cons") in the syntax of our types.</seg>
+<code-context>
+Inductive ty : Type :=
+
+  | Ty_Base : string → ty
+
+  | Ty_Arrow : ty → ty → ty
+
+  | Ty_RNil : ty
+
+  | Ty_RCons : string → ty → ty → ty.
+</code-context>
+<seg id="14" kind="p">Similarly, at the level of terms, we have constructors <c1>trnil</c1>, for the empty record, and <c2>rcons</c2>, which adds a single field to the front of a list of fields.</seg>
+<code-context>
+Inductive tm : Type :=
+
+  | tm_var : string → tm
+
+  | tm_app : tm → tm → tm
+
+  | tm_abs : string → ty → tm → tm
+
+  (* records *)
+
+  | tm_rproj : tm → string → tm
+
+  | tm_rnil :  tm
+
+  | tm_rcons : string → tm → tm → tm.
+
+Notation "x" := x (in custom stlc_ty at level 0, x global) : stlc_scope.
+
+Notation "&lt;{{ x }}&gt;" := x (x custom stlc_ty).
+
+Notation "( t )" := t (in custom stlc_ty at level 0, t custom stlc_ty) : stlc_scope.
+
+Notation "S -&gt; T" := (Ty_Arrow S T) (in custom stlc_ty at level 99, right associativity) : stlc_scope.
+
+Notation "$( t )" := t (in custom stlc_ty at level 0, t constr) : stlc_scope.
+
+Notation "$( x )" := x (in custom stlc_tm at level 0, x constr, only parsing) : stlc_scope.
+
+Notation "x" := x (in custom stlc_tm at level 0, x constr at level 0) : stlc_scope.
+
+Notation "&lt;{ e }&gt;" := e (e custom stlc_tm at level 200) : stlc_scope.
+
+Notation "( x )" := x (in custom stlc_tm at level 0, x custom stlc_tm) : stlc_scope.
+
+Notation "x y" := (tm_app x y) (in custom stlc_tm at level 10, left associativity) : stlc_scope.
+
+Notation "\ x : t , y" :=
+
+  (tm_abs x t y) (in custom stlc_tm at level 200, x global,
+
+                     t custom stlc_ty,
+
+… (생략: 코드 685자)
+</code-context>
+<seg id="15" kind="comment">(* records *)</seg>
+<seg id="16" kind="p">Some examples...</seg>
+<code-context>
+Open Scope string_scope.
+
+Open Scope stlc_scope.
+
+Notation a := "a".
+
+Notation f := "f".
+
+Notation g := "g".
+
+Notation l := "l".
+
+Notation A := &lt;{{ Base "A" }}&gt;.
+
+Notation B := &lt;{{ Base "B" }}&gt;.
+
+Notation k := "k".
+
+Notation i1 := "i1".
+
+Notation i2 := "i2".
+</code-context>
+<code-context>
+(* Check (RCons i1 A RNil). *)
+</code-context>
+<seg id="17" kind="comment">(* Check (RCons i1 A RNil). *)</seg>
+<code-context>
+(* Check (RCons i1 (Arrow A B)
+
+           (RCons i2 A RNil)). *)
+</code-context>
+<seg id="18" kind="comment">(* Check (RCons i1 (Arrow A B)
+
+           (RCons i2 A RNil)). *)</seg>
+<seg id="19" kind="h3">Well-Formedness</seg>
+<code-context>
+Check &lt;{{ nil → nil }}&gt;.
+</code-context>
+<seg id="20" kind="p">One issue with generalizing the abstract syntax for records from lists to the nil/cons presentation is that it introduces the possibility of writing strange types like this...</seg>
+<code-context>
+Definition weird_type := &lt;{{  a : A  :: B }}&gt;.
+</code-context>
+<seg id="21" kind="p">where the "tail" of a record type is not actually a record type!</seg>
+<seg id="22" kind="p">We'll structure our typing judgement so that no ill-formed types like <c1>weird_type</c1> are ever assigned to terms. To support this, we define predicates <c2>record_ty</c2> and <c3>record_tm</c3>, which identify record types and terms, and <c4>well_formed_ty</c4> which rules out the ill-formed types.</seg>
+<seg id="23" kind="p">First, a type is a record type if it is built with just <c1>RNil</c1> and <c2>RCons</c2> at the outermost level.</seg>
+<code-context>
+Inductive record_ty : ty → Prop :=
+
+  | RTnil :
+
+        record_ty &lt;{{ nil }}&gt;
+
+  | RTcons : ∀ i T1 T2,
+
+        record_ty &lt;{{ i : T1 :: T2 }}&gt;.
+</code-context>
+<seg id="24" kind="p">With this, we can define well-formed types.</seg>
+<code-context>
+Inductive well_formed_ty : ty → Prop :=
+
+  | wfBase : ∀ (i : string),
+
+        well_formed_ty &lt;{{ Base i }}&gt;
+
+  | wfArrow : ∀ T1 T2,
+
+        well_formed_ty T1 →
+
+        well_formed_ty T2 →
+
+        well_formed_ty &lt;{{ T1 → T2 }}&gt;
+
+  | wfRNil :
+
+        well_formed_ty &lt;{{ nil }}&gt;
+
+  | wfRCons : ∀ i T1 T2,
+
+        well_formed_ty T1 →
+
+        well_formed_ty T2 →
+
+        record_ty T2 →
+
+        well_formed_ty &lt;{{ i : T1 :: T2 }}&gt;.
+
+Hint Constructors record_ty well_formed_ty : core.
+</code-context>
+<seg id="25" kind="p">Note that <c1>record_ty</c1> is not recursive -- it just checks the outermost constructor. The <c2>well_formed_ty</c2> property, on the other hand, verifies that the whole type is well formed in the sense that the tail of every record (the second argument to <c3>RCons</c3>) is a record.</seg>
+<seg id="26" kind="p">Of course, we should also be concerned about ill-formed terms, not just types; but typechecking can rule those out without the help of an extra <c1>well_formed_tm</c1> definition because it already examines the structure of terms. All we need is an analog of <c2>record_ty</c2> saying that a term is a record term if it is built with <c3>trnil</c3> and <c4>rcons</c4>.</seg>
+<code-context>
+Lemma wf_ty_example: well_formed_ty &lt;{{  i1 : (A → A) ::  i2 : (B → B) :: nil }}&gt;.
+
+Proof.
+
+  auto.
+
+Qed.
+
+Inductive record_tm : tm → Prop :=
+
+  | rtnil :
+
+        record_tm &lt;{ nil }&gt;
+
+  | rtcons : ∀ i t1 t2,
+
+        record_tm &lt;{ i := t1 :: t2 }&gt;.
+
+Hint Constructors record_tm : core.
+</code-context>
+<seg id="27" kind="h3">Substitution</seg>
+<seg id="28" kind="p">Substitution extends easily.</seg>
+<code-context>
+Reserved Notation "'[' x ':=' s ']' t" (in custom stlc_tm at level 5, x global, s custom stlc_tm,
+
+      t custom stlc_tm at next level, right associativity).
+
+Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
+
+  match t with
+
+  | tm_var y ⇒
+
+      if String.eqb x y then s else t
+
+  | &lt;{\y:T, t1}&gt; ⇒
+
+      if String.eqb x y then t else &lt;{\y:T, [x:=s] t1}&gt;
+
+  | &lt;{t1 t2}&gt; ⇒
+
+      &lt;{([x:=s] t1) ([x:=s] t2)}&gt;
+
+  | &lt;{ t1 --&gt; i }&gt; ⇒
+
+      &lt;{ ( [x := s] t1) --&gt; i }&gt;
+
+  | &lt;{ nil }&gt; ⇒
+
+      &lt;{ nil }&gt;
+
+  | &lt;{ i := t1 :: tr }&gt; ⇒
+
+     &lt;{ i :=  [x := s] t1 :: ( [x := s] tr) }&gt;
+
+  end
+
+
+
+where "'[' x ':=' s ']' t" := (subst x s t) (in custom stlc_tm).
+</code-context>
+<seg id="29" kind="h3">Reduction</seg>
+<seg id="30" kind="p">A record is a value if all of its fields are.</seg>
+<code-context>
+Inductive value : tm → Prop :=
+
+  | v_abs : ∀ x T2 t1,
+
+      value  &lt;{ \ x : T2, t1 }&gt;
+
+  | v_rnil : value &lt;{ nil }&gt;
+
+  | v_rcons : ∀ i v1 vr,
+
+      value v1 →
+
+      value vr →
+
+      value &lt;{ i := v1 :: vr }&gt;.
+
+Hint Constructors value : core.
+</code-context>
+<seg id="31" kind="p">To define reduction, we'll need a utility function for extracting one field from record term:</seg>
+<code-context>
+Fixpoint tlookup (i:string) (tr:tm) : option tm :=
+
+  match tr with
+
+  | &lt;{ i' := t :: tr'}&gt; ⇒ if String.eqb i i' then Some t else tlookup i tr'
+
+  | _ ⇒ None
+
+  end.
+</code-context>
+<seg id="32" kind="p">The <c1>step</c1> function uses this term-level lookup function in the projection rule.</seg>
+<code-context>
+Inductive step : tm → tm → Prop :=
+
+  | ST_AppAbs : ∀ x T2 t1 v2,
+
+         value v2 →
+
+         &lt;{(\x:T2, t1) v2}&gt; --&gt; &lt;{ [x:=v2]t1 }&gt;
+
+  | ST_App1 : ∀ t1 t1' t2,
+
+         t1 --&gt; t1' →
+
+         &lt;{t1 t2}&gt; --&gt; &lt;{t1' t2}&gt;
+
+  | ST_App2 : ∀ v1 t2 t2',
+
+         value v1 →
+
+         t2 --&gt; t2' →
+
+         &lt;{v1 t2}&gt; --&gt; &lt;{v1  t2'}&gt;
+
+  | ST_Proj1 : ∀ t1 t1' i,
+
+        t1 --&gt; t1' →
+
+        &lt;{ t1 --&gt; i }&gt; --&gt; &lt;{ t1' --&gt; i }&gt;
+
+  | ST_ProjRcd : ∀ tr i vi,
+
+        value tr →
+
+        tlookup i tr = Some vi →
+
+        &lt;{ tr --&gt; i }&gt; --&gt; vi
+
+  | ST_Rcd_Head : ∀ i t1 t1' tr2,
+
+        t1 --&gt; t1' →
+
+        &lt;{ i := t1 :: tr2 }&gt; --&gt; &lt;{ i := t1' :: tr2 }&gt;
+
+  | ST_Rcd_Tail : ∀ i v1 tr2 tr2',
+
+        value v1 →
+
+        tr2 --&gt; tr2' →
+
+        &lt;{ i := v1 :: tr2 }&gt; --&gt; &lt;{ i := v1 :: tr2' }&gt;
+
+
+
+where "t '--&gt;' t'" := (step t t').
+
+Notation multistep := (multi step).
+
+Notation "t1 '--&gt;*' t2" := (multistep t1 t2) (at level 40).
+
+Hint Constructors step : core.
+</code-context>
+<seg id="33" kind="h3">Typing</seg>
+<seg id="34" kind="p">Next we define the typing rules. These are nearly direct transcriptions of the inference rules shown above: the only significant difference is the use of <c1>well_formed_ty</c1>. In the informal presentation we used a grammar that only allowed well-formed record types, so we didn't have to add a separate check.</seg>
+<seg id="35" kind="p">One sanity condition that we'd like to maintain is that, whenever <c1>has_type Gamma t T</c1> holds, will also be the case that <c2>well_formed_ty T</c2>, so that <c3>has_type</c3> never assigns ill-formed types to terms. In fact, we prove this theorem below. However, we don't want to clutter the definition of <c4>has_type</c4> with unnecessary uses of <c5>well_formed_ty</c5>. Instead, we place <c6>well_formed_ty</c6> checks only where needed: where an inductive call to <c7>has_type</c7> won't already be checking the well-formedness of a type. For example, we check <c8>well_formed_ty T</c8> in the <c9>T_Var</c9> case, because there is no inductive <c10>has_type</c10> call that would enforce this. Similarly, in the <c11>T_Abs</c11> case, we require a proof of <c12>well_formed_ty T11</c12> because the inductive call to <c13>has_type</c13> only guarantees that <c14>T12</c14> is well-formed.</seg>
+<code-context>
+Fixpoint Tlookup (i:string) (Tr:ty) : option ty :=
+
+  match Tr with
+
+  | &lt;{{ i' : T :: Tr' }}&gt; ⇒
+
+      if String.eqb i i' then Some T else Tlookup i Tr'
+
+  | _ ⇒ None
+
+  end.
+
+Definition context := partial_map ty.
+
+
+
+
+Inductive has_type (Gamma : context) :tm → ty → Prop :=
+
+  | T_Var : ∀ x T,
+
+      Gamma x = Some T →
+
+      well_formed_ty T →
+
+      &lt;{ Gamma |-- x \in T }&gt;
+
+  | T_Abs : ∀ x T11 T12 t12,
+
+      well_formed_ty T11 →
+
+      &lt;{ x ⊢&gt; T11; Gamma |-- t12 \in T12 }&gt; →
+
+      &lt;{ Gamma |-- \x : T11, t12 \in T11 → T12 }&gt;
+
+  | T_App : ∀ T1 T2 t1 t2,
+
+      &lt;{ Gamma |-- t1 \in T1 → T2 }&gt; →
+
+      &lt;{ Gamma |-- t2 \in T1 }&gt; →
+
+      &lt;{ Gamma |-- ( t1 t2) \in T2 }&gt;
+
+  (* records: *)
+
+  | T_Proj : ∀ i t Ti Tr,
+
+      &lt;{ Gamma |-- t \in Tr }&gt; →
+
+      Tlookup i Tr = Some Ti →
+
+      &lt;{ Gamma |-- (t --&gt; i) \in Ti }&gt;
+
+  | T_RNil :
+
+      &lt;{ Gamma |-- nil \in nil }&gt;
+
+  | T_RCons : ∀ i t T tr Tr,
+
+      &lt;{ Gamma |-- t \in T }&gt; →
+
+      &lt;{ Gamma |-- tr \in Tr }&gt; →
+
+      record_ty Tr →
+
+      record_tm tr →
+
+      &lt;{ Gamma |-- ( i := t :: tr) \in i : T :: Tr }&gt;
+
+
+
+where "&lt;{ Gamma '|--' t '∈' T }&gt;" := (has_type Gamma t T).
+
+Hint Constructors has_type : core.
+</code-context>
+<seg id="36" kind="comment">(* records: *)</seg>
+</chunk>

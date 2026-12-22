@@ -1,0 +1,189 @@
+<main>
+
+<h1 class="libtitle">Verif_stack<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><pre><sfseg n="3"></sfseg></pre><p><sfseg n="4"></sfseg></p><ul class="doclist">
+<li><sfseg n="5"></sfseg></li>
+<li><sfseg n="6"></sfseg></li>
+<li><sfseg n="7"></sfseg></li>
+</ul><p><sfseg n="8"></sfseg></p><h2 class="section" id="lab44"><sfseg n="9"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Require</span> VC.Preface. <span class="comment"><sfseg n="10"></sfseg></span><br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.library.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.stack.<br />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">CompSpecs</span> : <span class="r">compspecs</span>. <span class="v">make_compspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+<span class="k">Definition</span> <span class="d">Vprog</span> : <span class="d">varspecs</span>. <span class="v">mk_varspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.hints. <span class="comment"><sfseg n="11"></sfseg></span><br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab45"><sfseg n="12"></sfseg></h2><p><sfseg n="13"></sfseg></p><p><sfseg n="14"></sfseg></p><pre><sfseg n="15"></sfseg></pre><p><sfseg n="16"></sfseg></p><p><sfseg n="17"></sfseg></p><ul class="doclist">
+<li><span class="inlinecode">malloc_token</span> <span class="inlinecode">Ews</span> <span class="inlinecode">p</span> <span class="inlinecode">×</span> <span class="inlinecode">data_at</span> <span class="inlinecode">Ews</span> <span class="inlinecode">(Tstruct</span> <span class="inlinecode">_mystruct</span> <span class="inlinecode">noattr)</span> <span class="inlinecode">(zero,one,two)</span> <span class="inlinecode">p</span></li>
+</ul><p><sfseg n="18"></sfseg></p><pre><sfseg n="19"></sfseg></pre><p><sfseg n="20"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">malloc_spec_example</span>  :=<br />
+ DECLARE <span class="d">_malloc</span><br />
+ WITH t:<span class="t">type</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tuint</span> ]<br />
+    PROP (0 ≤ <span class="d">sizeof</span> <span class="v">t</span> ≤ <span class="d">Int.max_unsigned</span>;<br />
+          <span class="d">complete_legal_cosu_type</span> <span class="v">t</span> = <span class="c">true</span>;<br />
+          <span class="d">natural_aligned</span> <span class="d">natural_alignment</span> <span class="v">t</span> = <span class="c">true</span>)<br />
+    PARAMS (<span class="c">Vint</span> (<span class="d">Int.repr</span> (<span class="d">sizeof</span> <span class="v">t</span>)))<br />
+    SEP (mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> <span class="d">tvoid</span> ] EX p:<span class="v">_</span>,<br />
+    PROP ()<br />
+    RETURN (<span class="v">p</span>)<br />
+    SEP (mem_mgr <span class="v">gv</span>;<br />
+            <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">p</span> <span class="d">nullval</span> <span class="k">then</span> <span class="d">emp</span><br />
+            <span class="k">else</span> (malloc_token <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span> × <span class="d">data_at_</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">free_spec_example</span> :=<br />
+ DECLARE <span class="d">_free</span><br />
+ WITH t: <span class="t">type</span>, p:<span class="t">val</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> <span class="d">tvoid</span> ]<br />
+     PROP ()<br />
+     PARAMS (<span class="v">p</span>)<br />
+     SEP (mem_mgr <span class="v">gv</span>; malloc_token <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span>; <span class="d">data_at_</span> <span class="d">Ews</span> <span class="v">t</span> <span class="v">p</span>)<br />
+ POST [ <span class="c">Tvoid</span> ]<br />
+     PROP () RETURN () SEP (mem_mgr <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="21"></sfseg></p><p><sfseg n="22"></sfseg></p><h2 class="section" id="lab46"><sfseg n="23"></sfseg></h2><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">listrep</span> (il: <span class="t">list</span> <span class="t">Z</span>) (p: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+ <span class="k">match</span> <span class="v">il</span> <span class="k">with</span><br />
+ | <span class="v">i</span>::<span class="v">il'</span> ⇒ EX y: <span class="t">val</span>, <br />
+        malloc_token <span class="d">Ews</span> (<span class="c">Tstruct</span> <span class="d">_cons</span> <span class="d">noattr</span>) <span class="v">p</span> ×<br />
+        <span class="d">data_at</span> <span class="d">Ews</span> (<span class="c">Tstruct</span> <span class="d">_cons</span> <span class="d">noattr</span>) (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>),<span class="v">y</span>) <span class="v">p</span> ×<br />
+        <span class="d">listrep</span> <span class="v">il'</span> <span class="v">y</span><br />
+ | <span class="c">nil</span> ⇒ !! (<span class="v">p</span> = <span class="d">nullval</span>) &amp;&amp; <span class="d">emp</span><br />
+ <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+<span class="k">Arguments</span> <span class="d">listrep</span> <span class="v">il</span> <span class="v">p</span> : simpl <span class="v">never</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="26"></sfseg></p><h4 class="section" id="lab47"><sfseg n="27"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listrep_local_prop</span>: <span class="k">∀</span> il p, <span class="d">listrep</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span><br />
+        !! (<span class="d">is_pointer_or_null</span> <span class="v">p</span>  ∧ (<span class="v">p</span>=<span class="d">nullval</span> ↔ <span class="v">il</span>=<span class="c">nil</span>)).<br />
+</div>
+
+<div class="doc"><p><sfseg n="28"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_local_prop</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_valid_pointer</span>:<br />
+  <span class="k">∀</span> il p,<br />
+   <span class="d">listrep</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="30"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab48"><sfseg n="31"></sfseg></h2><p><sfseg n="32"></sfseg></p><pre><sfseg n="33"></sfseg></pre><p><sfseg n="34"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">stack</span> (il: <span class="t">list</span> <span class="t">Z</span>) (p: <span class="t">val</span>) :=<br />
+ EX q: <span class="t">val</span>,<br />
+  malloc_token <span class="d">Ews</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) <span class="v">p</span> × <br />
+  <span class="d">data_at</span> <span class="d">Ews</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) <span class="v">q</span> <span class="v">p</span> ×<br />
+  <span class="d">listrep</span> <span class="v">il</span> <span class="v">q</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="d">stack</span> <span class="v">il</span> <span class="v">p</span> : simpl <span class="v">never</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab49"><sfseg n="35"></sfseg></h4></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">stack_local_prop</span>: <span class="k">∀</span> il p, <span class="d">stack</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span>  !! (<span class="d">isptr</span> <span class="v">p</span>).<br />
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">stack_local_prop</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">stack_valid_pointer</span>:<br />
+  <span class="k">∀</span> il p,<br />
+   <span class="d">stack</span> <span class="v">il</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">stack_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab50"><sfseg n="36"></sfseg></h2></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">newstack_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_newstack</span><br />
+ WITH gv: <span class="d">globals</span><br />
+ PRE [ ] <br />
+    PROP () PARAMS() GLOBALS(<span class="v">gv</span>) SEP (mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) ] <br />
+    EX p: <span class="t">val</span>, PROP ( ) RETURN (<span class="v">p</span>) SEP (<span class="d">stack</span> <span class="c">nil</span> <span class="v">p</span>; mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">push_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_push</span><br />
+ WITH p: <span class="t">val</span>, i: <span class="t">Z</span>, il: <span class="t">list</span> <span class="t">Z</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>), <span class="d">tint</span> ] <br />
+    PROP (<span class="d">Int.min_signed</span> ≤ <span class="v">i</span> ≤ <span class="d">Int.max_signed</span>) <br />
+    PARAMS (<span class="v">p</span>; <span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>)) GLOBALS(<span class="v">gv</span>) <br />
+    SEP (<span class="d">stack</span> <span class="v">il</span> <span class="v">p</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tvoid</span> ] <br />
+    PROP ( ) RETURN () SEP (<span class="d">stack</span> (<span class="v">i</span>::<span class="v">il</span>) <span class="v">p</span>; mem_mgr <span class="v">gv</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">pop_spec</span> : <span class="d">ident</span> × <span class="t">funspec</span> :=<br />
+ DECLARE <span class="d">_pop</span><br />
+ WITH p: <span class="t">val</span>, i: <span class="t">Z</span>, il: <span class="t">list</span> <span class="t">Z</span>, gv: <span class="d">globals</span><br />
+ PRE [ <span class="d">tptr</span> (<span class="c">Tstruct</span> <span class="d">_stack</span> <span class="d">noattr</span>) ] <br />
+    PROP () <br />
+    PARAMS (<span class="v">p</span>) GLOBALS(<span class="v">gv</span>) <br />
+    SEP (<span class="d">stack</span> (<span class="v">i</span>::<span class="v">il</span>) <span class="v">p</span>; mem_mgr <span class="v">gv</span>)<br />
+ POST [ <span class="d">tint</span> ] <br />
+    PROP ( ) RETURN (<span class="c">Vint</span> (<span class="d">Int.repr</span> <span class="v">i</span>)) SEP (<span class="d">stack</span> <span class="v">il</span> <span class="v">p</span>; mem_mgr <span class="v">gv</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="37"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">Gprog</span> : <span class="d">funspecs</span> :=<br />
+        <span class="k">ltac</span>:(<span class="v">with_library</span> <span class="d">prog</span> [<br />
+                   <span class="d">newstack_spec</span>; <span class="d">push_spec</span>; <span class="d">pop_spec</span><br />
+ ]).<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab51"><sfseg n="38"></sfseg></h2><p><sfseg n="39"></sfseg></p><p><sfseg n="40"></sfseg></p><p><sfseg n="41"></sfseg></p><p><sfseg n="42"></sfseg></p><h4 class="section" id="lab52"><sfseg n="43"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_pop</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_pop</span> <span class="d">pop_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab53"><sfseg n="44"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_push</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_push</span> <span class="d">push_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="v">forward_call</span> (<span class="c">Tstruct</span> <span class="d">_cons</span> <span class="d">noattr</span>, <span class="v">gv</span>).<br />
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab54"><sfseg n="45"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_newstack</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_newstack</span> <span class="d">newstack_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="comment"><sfseg n="29"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

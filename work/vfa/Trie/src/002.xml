@@ -1,0 +1,244 @@
+<chunk chapter="vfa/Trie" n="2" of="3">
+<seg id="47" kind="h2">Coq's Integer Type, <c1>Z</c1></seg>
+<seg id="48" kind="p">Coq's integer type is constructed from positive numbers:</seg>
+<code-context>
+Inductive Z : Set :=
+
+  | Z0 : Z
+
+  | Zpos : positive → Z
+
+  | Zneg : positive → Z.
+</code-context>
+<seg id="49" kind="p">We can construct efficient (logN time) algorithms for operations on <c1>Z</c1>: <c2>add</c2>, <c3>subtract</c3>, <c4>compare</c4>, and so on. These algorithms call upon the efficient algorithms for <c5>positive</c5>s.</seg>
+<seg id="50" kind="p">We won't show these here, because in this chapter we now turn to efficient maps over positive numbers.</seg>
+<code-context>
+End Integers. (* Hide away our experiments with positive *)
+</code-context>
+<seg id="51" kind="comment">(* Hide away our experiments with positive *)</seg>
+<seg id="52" kind="p">These types, <c1>positive</c1> and <c2>Z</c2>, are part of the Coq standard library. We can access them here, because we imported <c3>PArith</c3> and <c4>ZArith</c4> at the top of the file.</seg>
+<code-context>
+Print positive. (* from the Coq standard library:
+
+  Inductive positive : Set :=
+
+  |  xI : positive -&gt; positive
+
+  | xO : positive -&gt; positive
+
+  | xH : positive *)
+
+Check Pos.compare. (*   : positive -&gt; positive -&gt; comparison *)
+
+Check Pos.add. (* : positive -&gt; positive -&gt; positive *)
+
+Check Z.add. (* : Z -&gt; Z -&gt; Z *)
+</code-context>
+<seg id="53" kind="comment">(* from the Coq standard library:
+
+  Inductive positive : Set :=
+
+  |  xI : positive -&gt; positive
+
+  | xO : positive -&gt; positive
+
+  | xH : positive *)</seg>
+<seg id="54" kind="comment">(*   : positive -&gt; positive -&gt; comparison *)</seg>
+<seg id="55" kind="comment">(* : positive -&gt; positive -&gt; positive *)</seg>
+<seg id="56" kind="h2">From <c1>N×N×N</c1> to <c2>N×N×logN</c2></seg>
+<seg id="57" kind="p">This program runs in <c1>(N^2)*(log N)</c1> time. The <c2>loop</c2> does <c3>N</c3> iterations; the table lookup does <c4>O(N)</c4> comparisons, and each comparison takes <c5>O(log N)</c5> time.</seg>
+<code-context>
+Module RatherSlow.
+
+Definition total_mapz (A: Type) := Z → A.
+
+Definition empty {A:Type} (default: A) : total_mapz A := fun _ ⇒ default.
+
+Definition update {A:Type} (m : total_mapz A)
+
+                    (x : Z) (v : A) :=
+
+  fun x' ⇒ if Z.eqb x x' then v else m x'.
+
+Fixpoint loop (input: list Z) (c: Z) (table: total_mapz bool) : Z :=
+
+  match input with
+
+  | nil ⇒ c
+
+  | a::al ⇒ if table a
+
+                  then loop al (c+1) table
+
+                  else loop al c (update table a true)
+
+ end.
+
+Definition collisions (input: list Z) := loop input 0 (empty false).
+
+Example collisions_pi: collisions [3;1;4;1;5;9;2;6]%Z = 1%Z.
+
+Proof. reflexivity. Qed.
+
+End RatherSlow.
+</code-context>
+<seg id="58" kind="h2">From <c1>N×N×logN</c1> to <c2>N×logN×logN</c2></seg>
+<seg id="59" kind="p">We can use balanced binary search trees (red-black trees), with keys of type <c1>Z</c1>. Then the <c2>loop</c2> does <c3>N</c3> iterations; the table lookup does <c4>O(logN)</c4> comparisons, and each comparison takes <c5>O(log N)</c5> time. Overall, the asymptotic run time is <c6>N*(logN)^2</c6>.</seg>
+<seg id="60" kind="h1">Tries: Efficient Lookup Tables on Positive Binary Numbers</seg>
+<seg id="61" kind="p">Binary search trees are very nice, because they can implement lookup tables from <i>any</i> totally ordered type to any other type. But when the type of keys is known specifically to be (small-to-medium size) integers, then we can use a more specialized representation.</seg>
+<seg id="62" kind="p">By analogy, in imperative programming languages (C, Java, ML), when the index of a table is the integers in a certain range, you can use arrays. When the keys are not integers, you have to use something like hash tables or binary search trees.</seg>
+<seg id="63" kind="p">A <i>trie</i> is a tree in which the edges are labeled with letters from an alphabet, and you look up a word by following edges labeled by successive letters of the word. In fact, a trie is a special case of a Deterministic Finite Automaton (DFA) that happens to be a tree rather than a more general graph.</seg>
+<seg id="64" kind="p">A <i>binary trie</i> is a trie in which the alphabet is just {0,1}. The "word" is a sequence of bits, that is, a binary number. To look up the "word" 10001, use 0 as a signal to "go left", and 1 as a signal to "go right."</seg>
+<seg id="65" kind="p">The binary numbers we use will be type <c1>positive</c1>:</seg>
+<code-context>
+Print positive.
+
+(* Inductive positive : Set :=
+
+    xI : positive -&gt; positive
+
+ | xO : positive -&gt; positive
+
+ | xH : positive *)
+
+Goal   10%positive = xO (xI (xO xH)).
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="66" kind="comment">(* Inductive positive : Set :=
+
+    xI : positive -&gt; positive
+
+ | xO : positive -&gt; positive
+
+ | xH : positive *)</seg>
+<seg id="67" kind="p">Given a <c1>positive</c1> number such as ten, we will go left to right in the <c2>xO</c2>/<c3>xI</c3> constructors (which is from the low-order bit to the high-order bit), using <c4>xO</c4> as a signal to go left, <c5>xI</c5> as a signal to go right, and <c6>xH</c6> as a signal to stop.</seg>
+<code-context>
+Inductive trie (A : Type) :=
+
+    | Leaf : trie A
+
+    | Node : trie A → A → trie A → trie A.
+
+Arguments Leaf {A}.
+
+Arguments Node {A} _ _ _.
+
+Definition trie_table (A: Type) : Type := (A × trie A)%type.
+
+Definition empty {A: Type} (default: A) : trie_table A :=
+
+      (default, Leaf).
+
+Fixpoint look {A: Type} (default: A) (i: positive) (m: trie A): A :=
+
+    match m with
+
+    | Leaf ⇒ default
+
+    | Node l x r ⇒
+
+        match i with
+
+        | xH ⇒ x
+
+        | xO i' ⇒ look default i' l
+
+        | xI i' ⇒ look default i' r
+
+        end
+
+    end.
+
+Definition lookup {A: Type} (i: positive) (t: trie_table A) : A :=
+
+   look (fst t) i (snd t).
+
+Fixpoint ins {A: Type} default (i: positive) (a: A) (m: trie A): trie A :=
+
+    match m with
+
+    | Leaf ⇒
+
+        match i with
+
+        | xH ⇒ Node Leaf a Leaf
+
+        | xO i' ⇒ Node (ins default i' a Leaf) default Leaf
+
+        | xI i' ⇒ Node Leaf default (ins default i' a Leaf)
+
+        end
+
+    | Node l o r ⇒
+
+        match i with
+
+        | xH ⇒ Node l a r
+
+        | xO i' ⇒ Node (ins default i' a l) o r
+
+        | xI i' ⇒ Node l o (ins default i' a r)
+
+        end
+
+    end.
+
+… (생략: 코드 574자)
+</code-context>
+<seg id="68" kind="comment">(* = (false,
+
+        Node (Node Leaf false (Node (Node Leaf true Leaf) false Leaf))
+
+                 false
+
+                 (Node Leaf true Leaf))
+
+     : trie_table bool  *)</seg>
+<seg id="69" kind="comment">(*      = true; false; false; false; false  : list bool *)</seg>
+<seg id="70" kind="h2">From <c1>N×logN×logN</c1> to <c2>N×logN</c2></seg>
+<code-context>
+Module FastEnough.
+
+Fixpoint loop (input: list positive) (c: nat) (table: trie_table bool) : nat :=
+
+  match input with
+
+  | nil ⇒ c
+
+  | a::al ⇒ if lookup a table
+
+                  then loop al (1+c) table
+
+                  else loop al c (insert a true table)
+
+ end.
+
+Definition collisions (input: list positive) := loop input 0 (empty false).
+
+Example collisions_pi: collisions [3;1;4;1;5;9;2;6]%positive = 1.
+
+Proof. reflexivity. Qed.
+
+End FastEnough.
+</code-context>
+<seg id="71" kind="p">This program takes <c1>O(N log N)</c1> time: the loop executes <c2>N</c2> iterations, the <c3>lookup</c3> takes <c4>log N</c4> time, the <c5>insert</c5> takes <c6>log N</c6> time. One might worry about <c7>1+c</c7> computed in the natural numbers (unary representation), but this evaluates in one step to <c8>S c</c8>, which takes constant time, no matter how long <c9>c</c9> is. In "real life", one might be advised to use <c10>Z</c10> instead of <c11>nat</c11> for the <c12>c</c12> variables, in which case, <c13>1+c</c13> takes worst-case <c14>log N</c14>, and average-case constant time.</seg>
+<seg id="73" kind="p">Explain why the average-case time for successor of a binary integer, with carry, is constant time. Assume that the input integer is random (uniform distribution from 1 to N), or assume that we are iterating successor starting at 1, so that each number from 1 to N is touched exactly once -- whichever way you like.</seg>
+<code-context>
+(* explain here
+
+*)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_successor_of_Z_constant_time : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="74" kind="comment">(* explain here
+
+*)</seg>
+<seg id="76" kind="h1">Proving the Correctness of Trie Tables</seg>
+<seg id="77" kind="p">Trie tables are just another implementation of the <c1>Maps</c1> abstract data type. What we have to prove is the same as usual for an ADT: define a representation invariant, define an abstraction relation, prove that the operations respect the invariant and the abstraction relation.</seg>
+<seg id="78" kind="p">We will indeed do that. But this time we'll take a different approach. Instead of defining a "natural" abstraction relation based on what we see in the data structure, we'll define an abstraction relation that says, "what you get is what you get." This will work, but it means we've moved the work into directly proving some things about the relation between the <c1>lookup</c1> and the <c2>insert</c2> operators.</seg>
+</chunk>

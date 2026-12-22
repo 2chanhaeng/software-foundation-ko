@@ -1,0 +1,97 @@
+<chunk chapter="lf/Basics" n="1" of="8">
+<seg id="1" kind="subtitle">Functional Programming in Rocq</seg>
+<seg id="2" kind="h1">Introduction</seg>
+<seg id="3" kind="p">The <i>functional style</i> of programming is founded on simple, everyday mathematical intuitions: If a procedure or method has no side effects, then (ignoring efficiency) all we need to understand about it is how it maps inputs to outputs -- that is, we can think of it as just a concrete method for computing a mathematical function. This is one sense of the word "functional" in "functional programming." The direct connection between programs and simple mathematical objects supports both formal correctness proofs and sound informal reasoning about program behavior.</seg>
+<seg id="4" kind="p">The other sense in which functional programming is "functional" is that it emphasizes the use of functions as <i>first-class</i> values -- i.e., values that can be passed as arguments to other functions, returned as results, included in data structures, etc. The recognition that functions can be treated as data gives rise to a host of useful and powerful programming idioms.</seg>
+<seg id="5" kind="p">Other common features of functional languages include <i>algebraic data types</i> and <i>pattern matching</i>, which make it easy to construct and manipulate rich data structures, and <i>polymorphic type systems</i> supporting abstraction and code reuse. Rocq offers all of these features.</seg>
+<seg id="6" kind="p">The first half of this chapter introduces some key elements of Rocq's native functional programming language, <i>Gallina</i>. The second half introduces some basic <i>tactics</i> that can be used to prove properties of Gallina programs.</seg>
+<seg id="7" kind="h1">Homework Submission Guidelines</seg>
+<seg id="8" kind="p">If you are using <i>Software Foundations</i> in a course, your instructor may use automatic scripts to help grade your homework assignments. In order for these scripts to work correctly (and ensure that you get full credit for your work!), please be careful to follow these rules:</seg>
+<seg id="9" kind="p">Do not change the names of exercises. Otherwise the grading scripts will be unable to find your solution.</seg>
+<seg id="10" kind="p">Do not delete exercises. If you skip an exercise (e.g., because it is marked "optional," or because you can't solve it), it is OK to leave a partial proof in your <c1>.v</c1> file; in this case, please make sure it ends with the keyword <c2>Admitted</c2> (not, for example, <c3>Abort</c3>).</seg>
+<seg id="11" kind="p">It is fine to use additional definitions (of helper functions, useful lemmas, etc.) in your solutions. You can put these before the theorem you are asked to prove.</seg>
+<seg id="12" kind="p">If you introduce a helper lemma that you end up being unable to prove, hence end it with <c1>Admitted</c1>, then make sure to also end the main theorem in which you use it with <c2>Admitted</c2>, not <c3>Qed</c3>. This will make sure you get partial credit if you use that main theorem to solve a later exercise.</seg>
+<seg id="13" kind="p">You will also notice that each chapter (e.g., <c1>Basics.v</c1>) is accompanied by a <i>test script</i> (e.g., <c2>BasicsTest.v</c2>) that automatically calculates points for the finished homework problems in the chapter. These scripts are mostly for the auto-grading tools, but you may also want to use them to double-check that your file is well formatted before handing it in. In a terminal window, either type "<c3>make BasicsTest.vo</c3>" or do the following: <br/> <c4>rocq compile -Q . LF Basics.v rocq compile -Q . LF BasicsTest.v</c4> See the end of this chapter for more information about how to interpret the output of test scripts.</seg>
+<seg id="14" kind="p">There is no need to hand in <c1>BasicsTest.v</c1> itself (or <c2>Preface.v</c2>).</seg>
+<seg id="15" kind="p">If your class is using the Canvas system to hand in assignments...</seg>
+<seg id="16" kind="p">If you submit multiple versions of the assignment, you may notice that they are given different names. This is fine: The most recent submission is the one that will be graded.</seg>
+<seg id="17" kind="p">If you are handing in multiple files at the same time (i.e., if more than one chapter is assigned in the same week), you should make a <i>single</i> submission with all the files at once by using the "Add another file" button just above the comment box.</seg>
+<seg id="18" kind="h1">Data and Functions</seg>
+<seg id="19" kind="h2">Enumerated Types</seg>
+<seg id="20" kind="p">One notable thing about Rocq is that its set of built-in features is <i>extremely</i> small. For example, instead of the usual palette of atomic data types (booleans, integers, strings, etc.), Rocq offers a powerful mechanism for defining new data types from scratch, with all these familiar types as instances.</seg>
+<seg id="21" kind="p">Naturally, the Rocq distribution also comes with an extensive standard library providing definitions of booleans, numbers, and many common data structures like lists and hash tables. But there is nothing magic or primitive about these library definitions. To illustrate this, in this course we will explicitly recapitulate almost all the definitions we need, rather than getting them from the standard library.</seg>
+<seg id="22" kind="h2">Days of the Week</seg>
+<seg id="23" kind="p">To see how the datatype definition mechanism works, let's start with a very simple example. The following declaration tells Rocq that we are defining a set of data values -- a <i>type</i>.</seg>
+<code-context>
+Inductive day : Type :=
+
+  | monday
+
+  | tuesday
+
+  | wednesday
+
+  | thursday
+
+  | friday
+
+  | saturday
+
+  | sunday.
+</code-context>
+<seg id="24" kind="p">The new type is called <c1>day</c1>, and its members are <c2>monday</c2>, <c3>tuesday</c3>, etc.</seg>
+<seg id="25" kind="p">Having defined <c1>day</c1>, we can write functions that operate on days.</seg>
+<code-context>
+Definition next_working_day (d:day) : day :=
+
+  match d with
+
+  | monday    ⇒ tuesday
+
+  | tuesday   ⇒ wednesday
+
+  | wednesday ⇒ thursday
+
+  | thursday  ⇒ friday
+
+  | friday    ⇒ monday
+
+  | saturday  ⇒ monday
+
+  | sunday    ⇒ monday
+
+  end.
+</code-context>
+<seg id="26" kind="p">Note that the argument and return types of this function are explicitly declared on the first line. Like most functional programming languages, Rocq can often figure out these types for itself when they are not given explicitly -- i.e., it can do <i>type inference</i> -- but we'll generally include them to make reading easier.</seg>
+<seg id="27" kind="p">Having defined a function, we can check that it works on some examples. There are actually three different ways to do examples in Rocq. First, we can use the command <c1>Compute</c1> to evaluate a compound expression involving <c2>next_working_day</c2>.</seg>
+<code-context>
+Compute (next_working_day friday).
+
+(* ==&gt; monday : day *)
+
+Compute (next_working_day (next_working_day saturday)).
+
+(* ==&gt; tuesday : day *)
+</code-context>
+<seg id="28" kind="comment">(* ==&gt; monday : day *)</seg>
+<seg id="29" kind="comment">(* ==&gt; tuesday : day *)</seg>
+<seg id="30" kind="p">(We show Rocq's responses in comments; if you have a computer handy, this would be an excellent moment to fire up the Rocq interpreter under your favorite IDE (see the <c1>Preface</c1> for installation instructions) and try it for yourself. Load this file, <c2>Basics.v</c2>, from the book's Rocq sources, find the above example, submit it to Rocq, and observe the result.)</seg>
+<seg id="31" kind="p">Second, we can record what we <i>expect</i> the result to be in the form of a Rocq "example":</seg>
+<code-context>
+Example test_next_working_day:
+
+  (next_working_day (next_working_day saturday)) = tuesday.
+</code-context>
+<seg id="32" kind="p">This declaration does two things: it makes an assertion (that the second working day after <c1>saturday</c1> is <c2>tuesday</c2>), and it gives the assertion a name that can be used to refer to it later. Having made the assertion, we can also ask Rocq to <i>verify</i> it, like this:</seg>
+<code-context>
+Proof. simpl. reflexivity. Qed.
+</code-context>
+<seg id="33" kind="p">The details are not important just now, but essentially this little script can be read as "The assertion we've just made can be proved by observing that both sides of the equality evaluate to the same thing."</seg>
+<seg id="34" kind="p">Third, we can ask Rocq to <i>extract</i>, from our <c1>Definition</c1>, a program in a more conventional programming language (OCaml, Scheme, or Haskell) with a high-performance compiler. This facility is very useful, since it gives us a path from proved-correct algorithms written in Gallina to efficient machine code.</seg>
+<seg id="35" kind="p">(Of course, we are trusting the correctness of the OCaml/Haskell/Scheme compiler, and of Rocq's extraction facility itself, but this is still a big step forward from the way most software is developed today!)</seg>
+<seg id="36" kind="p">Indeed, this is one of the main uses for which Rocq was developed. We'll come back to this topic in later chapters.</seg>
+<seg id="37" kind="p">The <c1>Require Export</c1> statement on the next line tells Rocq to use the <c2>String</c2> module from the standard library. We'll use strings for various things in later chapters, but we need to <c3>Require</c3> it here so that the grading scripts can use it for internal purposes.</seg>
+<code-context>
+From Stdlib Require Export String.
+</code-context>
+</chunk>

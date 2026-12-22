@@ -1,0 +1,380 @@
+<chunk chapter="slf/Affine" n="4" of="5">
+<seg id="131" kind="p">Observe, in the proof below, the <c1>\GC</c1> introduced in the postcondition by the call to <c2>xwp</c2>.</seg>
+<code-context>
+Lemma triple_succ_using_incr : ∀ (n:int),
+
+  triple (succ_using_incr n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1]).
+
+Proof using.
+
+  xwp. xapp. intros r. xapp. xapp. xsimpl. { auto. }
+
+  (* It remains to absorb the left-over reference into the \GC predicate *)
+
+  applys himpl_hgc_r. applys haffine_hany.
+
+Qed.
+</code-context>
+<seg id="132" kind="comment">(* It remains to absorb the left-over reference into the \GC predicate *)</seg>
+<seg id="133" kind="p">We will show further on how to automate the work from the last line of the proof above, by setting up <c1>xsimpl</c1> to automatically resolve goals of the form <c2>H ==&gt; \GC</c2>.</seg>
+<code-context>
+End MotivatingExampleWithUpdatedXwp.
+</code-context>
+<seg id="134" kind="h2">Revised Definition of <c1>mkstruct</c1></seg>
+<seg id="135" kind="p">Recall the definition <c1>mkstruct</c1>, which is key to implementing <c2>wpgen</c2> and the x-tactics. <br/> <c3>Definition mkstruct (F:formula) : formula := fun Q ⇒ \∃ Q', (F Q') \* (Q' \−−∗ Q).</c3> This definition can be generalized to handle not just the consequence and frame rules, but also the discard rule. To that end, <c4>mkstruct</c4> is extended with an additional <c5>\GC</c5>, as follows.</seg>
+<code-context>
+Definition mkstruct (F:formula) : formula :=
+
+  fun Q ⇒ \∃ Q', F Q' \* (Q' \−−∗ (Q \*+ \GC)).
+</code-context>
+<seg id="136" kind="p">Let us prove that this revised definition of <c1>mkstruct</c1> does indeed satisfy the <c2>wp</c2>-style statement of the discard rule, which is stated in a way similar to <c3>wp_hgc_post</c3>.</seg>
+<code-context>
+Lemma mkstruct_hgc : ∀ Q F,
+
+  mkstruct F (Q \*+ \GC) ==&gt; mkstruct F Q.
+
+Proof using.
+
+  intros. unfold mkstruct. set (X := hgc) at 3. replace X with (\GC \* \GC).
+
+  { xsimpl. } { subst X. apply hstar_hgc_hgc. }
+
+Qed.
+</code-context>
+<seg id="137" kind="p">Further, let us prove that the revised definition of <c1>mkstruct</c1> still satisfies the four originally required properties: erasure, consequence, frame, and monoticity.</seg>
+<code-context>
+Lemma mkstruct_erase : ∀ F Q,
+
+  F Q ==&gt; mkstruct F Q.
+
+Proof using.
+
+  intros. unfold mkstruct. xsimpl Q. apply himpl_hgc_r. apply haffine_hempty.
+
+Qed.
+
+Lemma mkstruct_conseq : ∀ F Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  mkstruct F Q1 ==&gt; mkstruct F Q2.
+
+Proof using.
+
+  introv WQ. unfold mkstruct. xpull. intros Q'. xsimpl Q'. xchange WQ.
+
+Qed.
+
+Lemma mkstruct_frame : ∀ F H Q,
+
+  (mkstruct F Q) \* H ==&gt; mkstruct F (Q \*+ H).
+
+Proof using.
+
+  intros. unfold mkstruct. xpull. intros Q'. xsimpl Q'.
+
+Qed.
+
+Lemma mkstruct_monotone : ∀ F1 F2 Q,
+
+  (∀ Q, F1 Q ==&gt; F2 Q) →
+
+  mkstruct F1 Q ==&gt; mkstruct F2 Q.
+
+Proof using.
+
+  introv WF. unfolds mkstruct. xpull. intros Q'. xchange WF. xsimpl Q'.
+
+Qed.
+</code-context>
+<seg id="139" kind="p">Prove the reformulation of <c1>triple_haffine_post</c1> adapted to <c2>mkstruct</c2>, for discarding an affine piece of postcondition.</seg>
+<code-context>
+Lemma mkstruct_haffine_post : ∀ H Q F,
+
+  haffine H →
+
+  mkstruct F (Q \*+ H) ==&gt; mkstruct F Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="141" kind="p">Prove the reformulation of <c1>triple_haffine_pre</c1> adapted to <c2>mkstruct</c2>, for discarding an affine piece of postcondition.</seg>
+<code-context>
+Lemma mkstruct_haffine_pre : ∀ H Q F,
+
+  haffine H →
+
+  (mkstruct F Q) \* H ==&gt; mkstruct F Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End NewTriples.
+</code-context>
+<seg id="142" kind="h2">The Tactic <c1>xaffine</c1> and the Behavior of <c2>xsimpl</c2> on <c3>\GC</c3></seg>
+<code-context>
+Module Xaffine.
+</code-context>
+<seg id="143" kind="p">The tactic <c1>xaffine</c1> applies to a goal of the form <c2>haffine H</c2>. It simplifies the goal using all the distributivity rules associated with <c3>haffine</c3>. Ultimately, it invokes <c4>eauto with haffine</c4>, which can leverage knowledge specific to the definition of <c5>haffine</c5> from the Separation Logic setup at hand.</seg>
+<code-context>
+Create HintDb haffine.
+
+Tactic Notation "xaffine" :=
+
+  repeat match goal with ⊢ haffine ?H ⇒
+
+    match H with
+
+    | (hempty) ⇒ apply haffine_hempty
+
+    | (hpure _) ⇒ apply haffine_hpure
+
+    | (hstar _ _) ⇒ apply haffine_hstar
+
+    | (hexists _) ⇒ apply haffine_hexists
+
+    | (hforall _) ⇒ apply haffine_hforall
+
+    | (hgc) ⇒ apply haffine_hgc
+
+    | _ ⇒ eauto with haffine
+
+    end
+
+  end.
+
+Lemma xaffine_demo : ∀ H1 H2 H3,
+
+  haffine H1 →
+
+  haffine H3 →
+
+  haffine (H1 \* H2 \* H3).
+
+Proof using. introv K1 KJ. xaffine. (* remains haffine H2 *) Abort.
+
+End Xaffine.
+
+Module XsimplExtended.
+
+Import LibSepReference.
+</code-context>
+<seg id="144" kind="comment">(* remains haffine H2 *)</seg>
+<seg id="145" kind="p">The tactic <c1>xsimpl</c1> is extended with support for simplifying goals of the form <c2>H ==&gt; \GC</c2> into <c3>haffine H</c3>, using lemma <c4>himpl_hgc_r</c4>. For example, <c5>xsimpl</c5> can simplify the goal <c6>H1 \* H2 ==&gt; H2 \* \GC</c6> into just <c7>haffine H1</c7>.</seg>
+<code-context>
+Lemma xsimpl_xgc_demo : ∀ H1 H2,
+
+  H1 \* H2 ==&gt; H2 \* \GC.
+
+Proof using. intros. xsimpl. (* remains haffine H1 *) Abort.
+</code-context>
+<seg id="146" kind="comment">(* remains haffine H1 *)</seg>
+<seg id="147" kind="p">In addition, <c1>xsimpl</c1> invokes the tactic <c2>xaffine</c2> to simplify side-conditions of the form <c3>haffine H</c3>. For example, <c4>xsimpl</c4> can prove the following lemma.</seg>
+<code-context>
+Lemma xsimpl_xaffine_demo : ∀ H1 H2,
+
+  haffine H1 →
+
+  H1 \* H2 ==&gt; H2 \* \GC.
+
+Proof using. introv K1. xsimpl. Qed.
+
+End XsimplExtended.
+</code-context>
+<seg id="148" kind="h2">Tactics for Applying the Discard Rules</seg>
+<code-context>
+Module XGC.
+
+Import LibSepReference.
+</code-context>
+<seg id="149" kind="p">This section presents the discard tactics <c1>xgc</c1>, <c2>xc_keep</c2>, and <c3>xgc_post</c3>. Their implementation leverages the discard property of <c4>mkstruct</c4>, reproduced below.</seg>
+<code-context>
+Parameter mkstruct_hgc : ∀ Q F,
+
+  mkstruct F (Q \*+ \GC) ==&gt; mkstruct F Q.
+</code-context>
+<seg id="150" kind="p">The tactic <c1>xgc H1</c1> removes <c2>H1</c2> from the precondition (i.e., from the current state), in the course of a proof exploiting a formula produced by <c3>wpgen</c3>. More precisely, the tactic <c4>xgc H1</c4> removes <c5>H1</c5> from the current precondition <c6>H</c6>. It leverages <c7>xsimpl</c7> to simplify the entailment <c8>H ==&gt; H1 \* H2</c8> and infer <c9>H2</c9>, which describes what remains after removing <c10>H1</c10> from <c11>H</c11>.</seg>
+<code-context>
+Lemma xgc_lemma: ∀ H1 H2 H F Q,
+
+  H ==&gt; H1 \* H2 →
+
+  haffine H1 →
+
+  H2 ==&gt; mkstruct F Q →
+
+  H ==&gt; mkstruct F Q.
+
+Proof using.
+
+  introv WH K M. xchange WH. xchange M.
+
+  applys himpl_trans mkstruct_frame.
+
+  applys himpl_trans_r mkstruct_hgc.
+
+  applys mkstruct_conseq. xsimpl.
+
+Qed.
+
+Tactic Notation "xgc" constr(H) :=
+
+  eapply (@xgc_lemma H); [ xsimpl | xaffine | ].
+
+Lemma xgc_demo : ∀ H1 H2 H3 F Q,
+
+  haffine H2 →
+
+  (H1 \* H2 \* H3) ==&gt; mkstruct F Q.
+
+Proof using. introv K2. xgc H2. (* clears H2 *) Abort.
+</code-context>
+<seg id="151" kind="comment">(* clears H2 *)</seg>
+<seg id="152" kind="p">The tactic <c1>xgc_keep H</c1> is a variant of <c2>xgc</c2> that enables discarding everything but <c3>H</c3> from the precondition.</seg>
+<seg id="153" kind="p">The implementation of the tactic leverages the same lemma <c1>xgc_lemma</c1>, but providing <c2>H2</c2> instead of <c3>H1</c3>.</seg>
+<code-context>
+Tactic Notation "xgc_keep" constr(H) :=
+
+  eapply (@xgc_lemma _ H); [ xsimpl | xaffine | ].
+
+Lemma xgc_keep_demo : ∀ H1 H2 H3 F Q,
+
+  haffine H1 →
+
+  haffine H3 →
+
+  (H1 \* H2 \* H3) ==&gt; mkstruct F Q.
+
+Proof using. introv K1 K3. xgc_keep H2. Abort.
+</code-context>
+<seg id="154" kind="p">The tactic <c1>xgc_post</c1> simply extends the postcondition with a <c2>\GC</c2>, to enable subsequent discarding of heap predicates in the final entailment.</seg>
+<code-context>
+Lemma xgc_post_lemma : ∀ H Q F,
+
+  H ==&gt; mkstruct F (Q \*+ \GC) →
+
+  H ==&gt; mkstruct F Q.
+
+Proof using. introv M. xchange M. applys mkstruct_hgc. Qed.
+
+Tactic Notation "xgc_post" :=
+
+  apply xgc_post_lemma.
+</code-context>
+<seg id="155" kind="p">The example below illustrates a usage of the <c1>xgc_post</c1> tactic.</seg>
+<code-context>
+Lemma xgc_keep_demo : ∀ H1 H2 H3 F Q,
+
+  haffine H1 →
+
+  haffine H3 →
+
+  H1 ==&gt; mkstruct F (Q \*+ H2 \*+ H3) →
+
+  H1 ==&gt; mkstruct F Q.
+
+Proof using.
+
+  introv K1 K3 M.
+
+  xgc_post. (* add \GC to the postcondition Q *)
+
+  xchange M. applys mkstruct_conseq.
+
+  xsimpl.
+
+Qed.
+
+End XGC.
+</code-context>
+<seg id="156" kind="comment">(* add \GC to the postcondition Q *)</seg>
+<seg id="157" kind="h1">Optional Material</seg>
+<seg id="158" kind="h2">Alternative Statement for Distribution of <c1>haffine</c1> on Quantifiers</seg>
+<code-context>
+Module HaffineQuantifiers.
+</code-context>
+<seg id="159" kind="p">Recall the lemmas <c1>haffine_hexists</c1> and <c2>haffine_hforall</c2>. <br/> <c3>Lemma haffine_hexists : ∀ A (J:A→hprop), (∀ x, haffine (J x)) → haffine (\∃ x, (J x)). Lemma haffine_hforall : ∀ A `{Inhab A} (J:A→hprop), (∀ x, haffine (J x)) → haffine (\∀ x, (J x)).</c3> They can be reformulated in a more concise way, as explained next.</seg>
+<seg id="160" kind="p">First, to smoothly handle the distribution on the quantifiers, let us extend the notion of "affinity" to postconditions. The predicate <c1>haffine_post J</c1> asserts that <c2>haffine</c2> holds of <c3>J x</c3> for any <c4>x</c4>.</seg>
+<code-context>
+Definition haffine_post (A:Type) (J:A→hprop) : Prop :=
+
+  ∀ x, haffine (J x).
+</code-context>
+<seg id="161" kind="p">The rules then reformulate as follows.</seg>
+<code-context>
+Lemma haffine_hexists : ∀ A (J:A→hprop),
+
+  haffine_post J →
+
+  haffine (hexists J).
+
+Proof using. introv F1 (x&amp;Hx). applys* F1. Qed.
+
+Lemma haffine_hforall : ∀ A `{Inhab A} (J:A→hprop),
+
+  haffine_post J →
+
+  haffine (hforall J).
+
+Proof using.
+
+  introv IA F1 Hx. lets N: hforall_inv Hx. applys* F1 (arbitrary (A:=A)).
+
+Qed.
+
+End HaffineQuantifiers.
+</code-context>
+<seg id="162" kind="h2">Deriving the Rule GC-Post from the Rule GC-Pre</seg>
+<code-context>
+Module FromPreToPostGC.
+
+Import Rules ProofsSameSemantics.
+</code-context>
+<seg id="163" kind="p">Earlier on, we proved that <c1>triple_hgc_pre</c1> is derivable from <c2>triple_hgc_post</c2>, through a simple application of the frame rule. We wrote that, reciprocally, the rule <c3>triple_hgc_post</c3> is derivable from <c4>triple_hgc_pre</c4>, yet with a slightly more involved proof. Let us present this proof. Concretely, assume <c5>triple_hgc_pre</c5> and let us prove the result <c6>triple_hgc_post</c6>.</seg>
+<code-context>
+Parameter triple_hgc_pre : ∀ t H Q,
+
+  triple t H Q →
+
+  triple t (H \* \GC) Q.
+
+Parameter triple_hgc_post : ∀ t H Q,
+
+  triple t H (Q \*+ \GC) →
+
+  triple t H Q.
+</code-context>
+<seg id="164" kind="p">The key idea of the proof is that a term <c1>t</c1> admits the same behavior as <c2>let x = t in x</c2>. Recall from chapter <c3>Rules</c3> the lemma <c4>eta_same_triples</c4> which asserts the equivalence of <c5>t</c5> and <c6>let x = t in x</c6>.</seg>
+<code-context>
+Parameter eta_same_triples : ∀ (t:trm) (x:var) H Q,
+
+   triple t H Q ↔ triple (trm_let x t x) H Q.
+</code-context>
+<seg id="165" kind="p">To discard a predicate from the postcondition of <c1>t</c1> if we only have at hand a rule for discarding predicates from preconditions, we replace <c2>t</c2> with <c3>let x = t in x</c3> and apply the discard rule after evaluating <c4>t</c4> but before returning the variable <c5>x</c5>.</seg>
+<code-context>
+Lemma triple_hgc_post_from_hgc_pre : ∀ t H Q,
+
+  triple t H (Q \*+ \GC) →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M. rewrite (eta_same_triples t "x"). applys triple_let.
+
+  { applys M. }
+
+  { intros v. simpl. applys triple_hgc_pre. applys triple_val. auto. }
+
+Qed.
+
+End FromPreToPostGC.
+</code-context>
+</chunk>

@@ -1,0 +1,55 @@
+<seg id="1">Verifiable C 소개</seg>
+<seg id="2">Verified Software Toolchain</seg>
+<seg id="3">Verified Software Toolchain은 C 프로그램의 기능적 정확성을 증명하기 위한 도구 모음으로, 다음으로 이루어져 있습니다.</seg>
+<seg id="4">분리 논리에 기반한 Verifiable C라는 <i>프로그램 논리</i>.</seg>
+<seg id="5">여러분이 자신의 프로그램에 프로그램 논리를 적용하도록 돕는 VST-Floyd라는 <i>증명 자동화 시스템</i>.</seg>
+<seg id="6">Rocq로 작성된 건전성 증명. 이 증명은 여러분이 프로그램에 대해 증명한 성질이 무엇이든 C 소스 언어의 연산 의미론에 따른 어떤 실행에서도 실제로 성립함을 보장합니다. 게다가 이 증명은 검증된 최적화 C 컴파일러인 CompCert의 정확성 증명과 <i>합성</i>되므로, 어셈블리 언어 프로그램의 동작에 대한 보장도 얻을 수 있습니다.</seg>
+<seg id="7"><i>Software Foundations</i>의 이 권에서는 Verifiable C와 VST-Floyd를 사용해 C 프로그램이 올바름을 증명하는 방법을 가르칩니다. 그 과정에서 호어 논리와 분리 논리의 핵심 개념 몇 가지도 배우게 됩니다. 이 책은 VST의 건전성 증명은 다루지 <i>않습니다</i>(건전성 증명은 <i>Program Logics for Certified Compilers</i> <c1>[Appel 2014]</c1>라는 책에 설명되어 있습니다).</seg>
+<seg id="8">이 교재를 사용하는 방법</seg>
+<seg id="9">처음 두 장(이 장과 <c1>Verif_reverse</c1>)은 Verifiable C의 기능을 하나씩 소개하며, 배열의 원소를 모두 더하는 프로그램과 연결 리스트를 뒤집는 프로그램이라는 두 가지 예제 C 프로그램으로 보여 줍니다. 이 장들은 각 단계의 증명 목표를 볼 수 있도록 Rocq에서 한 단계씩 실행해 가며 읽을 때 가장 잘 이해되며, HTML로 읽는 것은 그다지 유용하지 않습니다. 이 두 장은 VST와 함께 배포되는 <i>Verifiable C Reference Manual</i>, 즉 <c2>VC.pdf</c2>의 처음 48개 미니 장을 충실히 따라갑니다. 그 사본은 <i>Software Foundations</i>의 이 권과 함께 배포되는 것에서도 찾을 수 있습니다. 처음 두 장에는 연습문제가 없습니다.</seg>
+<seg id="10"><i>Software Foundations</i>의 이 <i>Verifiable C</i> 권은 그 자체로 완결되어 있으므로 참조 매뉴얼 <c1>VC.pdf</c1>에서 무언가를 찾아볼 필요는 없을 것입니다. 하지만 이 교재에 필요한 범위를 넘어 Verifiable C의 기능을 사용하려면 <c2>VC.pdf</c2>가 매우 유용할 수 있습니다. SEE ALSO라는 말은 본문에서 다루는 기능을 참조 매뉴얼의 어느 장에서 다루는지 알려 줍니다.</seg>
+<seg id="11">나머지 7개 장은 <i>주로</i> 연습문제입니다. 가장 좋은 학습 방법은 직접 해 보는 것이므로, 각 장에서는 작은 C 프로그램을 하나 제시하고 여러분이 직접 그것을 검증하도록 안내합니다. "종합 연습문제(capstone exercise)"는 외부 체이닝을 사용하는 해시 테이블을 검증하는 것입니다.</seg>
+<seg id="12">배열의 원소를 모두 더하는 C 프로그램</seg>
+<seg id="13">다음은 작은 C 프로그램 <c1>sumarray.c</c1>입니다.</seg>
+<seg id="14">    #include &lt;stddef.h&gt;
+
+    unsigned sumarray(unsigned a[], int n) {
+      int i; unsigned s;
+      i=0;
+      s=0;
+      while (i&lt;n) {
+        s+=a[i];
+        i++;
+      }
+      return s;
+    }
+
+    unsigned four[4] = {1,2,3,4};
+
+    int main(void) {
+      unsigned int s;
+      s = sumarray(four,4);
+      return (int)s;
+    }</seg>
+<seg id="15">작업 흐름</seg>
+<seg id="16">SEE ALSO: VC.pdf 3장(<i>Workflow</i>), 4장(<i>Verifiable C</i>), 5장(<i>clightgen</i>), 6장(<i>ASTs</i>)</seg>
+<seg id="17"><c1>sumarray.c</c1> 같은 C 프로그램을 검증하려면 먼저 CompCert 프런트엔드를 사용해 프로그램을 파싱하여 추상 구문 트리(AST)로 만듭니다. <i>Software Foundations</i>의 이 권에 있는 모든 장에 대해서는 우리가 이 작업을 미리 해 두었으므로 clightgen을 설치할 필요가 없습니다. 하지만 일반적으로는 다음과 같이 합니다.</seg>
+<seg id="18">   clightgen -normalize sumarray.c</seg>
+<seg id="19"><c1>clightgen</c1>은 CompCert 도구의 일부로, CompCert를 빌드할 때 ./configure를 실행하면서 -clightgen 옵션을 지정하면 설치됩니다.</seg>
+<seg id="20"><c1>clightgen</c1>의 출력은 소스 프로그램의 구문 트리를 기술하는 Rocq 귀납적 자료 구조를 담은 <c2>sumarray.v</c2> 파일입니다. 현재 디렉터리에 있는 <c3>sumarray.v</c3>를 열어서 살펴볼 수 있습니다.</seg>
+<seg id="21">검증해 봅시다!</seg>
+<seg id="22">SEE ALSO: VC.pdf 8장(<i>Functional model, API spec</i>)</seg>
+<seg id="23">이 파일 <c1>Verif_sumarray.v</c1>에는 프로그램 <c2>sumarray.c</c2>의 기능적 정확성에 대한 <i>명세</i>가 있고, 그 뒤에 프로그램이 명세를 만족한다는 증명이 이어집니다.</seg>
+<seg id="24">더 큰 프로그램이라면 보통 이것을 세 개 이상의 파일로 나눕니다.</seg>
+<seg id="25">함수형 모델(흔히 Rocq 함수의 형태)</seg>
+<seg id="26">API 명세</seg>
+<seg id="27">함수 본문의 정확성 증명(파일 하나에 하나씩)</seg>
+<seg id="28">올바른 버전의 VST가 설치되어 있는지 확인하기</seg>
+<seg id="29">(* 올바른 버전의 VST인지 확인합니다 *)</seg>
+<seg id="30">표준 상용구</seg>
+<seg id="31">모든 API 명세는 똑같은 표준 상용구로 시작합니다. 달라지는 것은 프로그램 이름뿐인데, 이 경우에는 <c1>sumarray</c1>입니다.</seg>
+<seg id="32">첫 번째 줄은 Verifiable C와 그 증명 자동화 라이브러리인 <i>Floyd</i>를 불러옵니다. 두 번째 줄은 검증할 프로그램의 AST를 불러옵니다. 세 번째 줄은 AST에 있는 모든 struct와 union 정의를 처리하고, 네 번째 줄은 전역 변수 선언을 처리합니다.</seg>
+<seg id="33">함수형 모델</seg>
+<seg id="34"><c1>sumarray.c</c1>의 정확성을 증명하기 위해, 먼저 수열을 더하는 것의 <i>함수형 모델</i>을 작성합니다. 정수 리스트에 있는 모든 원소의 합은 리스트 폴드를 사용해 나타낼 수 있습니다.</seg>
+<seg id="35">그런 다음 함수형 모델의 성질을 증명합니다. 이 경우에는 <c1>sum_Z</c1>가 리스트 이어 붙이기와 어떻게 상호작용하는지를 증명합니다.</seg>
+<seg id="36">함수형 모델에 쓰이는 데이터 타입은 C 프로그램에서 쓰이는 정수, 튜플, 시퀀스와 연관 지을 방법만 있다면 어떤 종류의 수학이든 상관없습니다. 하지만 수학적 정수 <c1>Z</c1>와 32비트 모듈러 정수 <c2>Int.int</c2>가 관련되는 경우가 많습니다. 이 함수형 명세가 <c3>sumarray.v</c3>에도, Verifiable C 라이브러리의 어떤 것에도 의존하지 않는다는 점에 유의하세요. 이는 전형적이며 바람직한 일입니다. 함수형 모델은 C 프로그래밍이 아니라 수학에 관한 것이기 때문입니다.</seg>

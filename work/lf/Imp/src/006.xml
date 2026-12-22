@@ -1,0 +1,322 @@
+<chunk chapter="lf/Imp" n="6" of="8">
+<seg id="203" kind="h2">More Examples</seg>
+<seg id="204" kind="h3">Assignment:</seg>
+<code-context>
+Definition plus2 : com :=
+
+  &lt;{ X := X + 2 }&gt;.
+
+Definition XtimesYinZ : com :=
+
+  &lt;{ Z := X × Y }&gt;.
+</code-context>
+<seg id="205" kind="h3">Loops</seg>
+<code-context>
+Definition subtract_slowly_body : com :=
+
+  &lt;{ Z := Z - 1 ;
+
+     X := X - 1 }&gt;.
+
+Definition subtract_slowly : com :=
+
+  &lt;{ while X ≠ 0 do
+
+       subtract_slowly_body
+
+     end }&gt;.
+
+Definition subtract_3_from_5_slowly : com :=
+
+  &lt;{ X := 3 ;
+
+     Z := 5 ;
+
+     subtract_slowly }&gt;.
+</code-context>
+<seg id="206" kind="h3">An infinite loop:</seg>
+<code-context>
+Definition loop : com :=
+
+  &lt;{ while true do
+
+       skip
+
+     end }&gt;.
+</code-context>
+<seg id="207" kind="h1">Evaluating Commands</seg>
+<seg id="208" kind="p">Next we need to define what it means to evaluate an Imp command. The fact that <c1>while</c1> loops don't necessarily terminate makes defining an evaluation function tricky...</seg>
+<seg id="209" kind="h2">Evaluation as a Function (Failed Attempt)</seg>
+<seg id="210" kind="p">Here's an attempt at defining an evaluation function for commands (with a bogus <c1>while</c1> case).</seg>
+<code-context>
+Fixpoint ceval_fun_no_while (st : state) (c : com) : state :=
+
+  match c with
+
+    | &lt;{ skip }&gt; ⇒
+
+        st
+
+    | &lt;{ x := a }&gt; ⇒
+
+        (x !-&gt; aeval st a ; st)
+
+    | &lt;{ c1 ; c2 }&gt; ⇒
+
+        let st' := ceval_fun_no_while st c1 in
+
+        ceval_fun_no_while st' c2
+
+    | &lt;{ if b then c1 else c2 end}&gt; ⇒
+
+        if (beval st b)
+
+          then ceval_fun_no_while st c1
+
+          else ceval_fun_no_while st c2
+
+    | &lt;{ while b do c end }&gt; ⇒
+
+        st  (* bogus *)
+
+  end.
+</code-context>
+<seg id="211" kind="comment">(* bogus *)</seg>
+<seg id="212" kind="p">In a more conventional functional programming language like OCaml or Haskell we could add the <c1>while</c1> case as follows:</seg>
+<seg id="213" kind="pre">        Fixpoint ceval_fun (st : state) (c : com) : state :=
+          match c with
+            ...
+            | &lt;{ while b do c end}&gt; =&gt;
+                if (beval st b)
+                  then ceval_fun st &lt;{c ; while b do c end}&gt;
+                  else st
+          end.</seg>
+<seg id="214" kind="p">Rocq doesn't accept such a definition ("Error: Cannot guess decreasing argument of fix") because the function we want to define is not guaranteed to terminate. Indeed, it <i>doesn't</i> always terminate: for example, the full version of the <c1>ceval_fun</c1> function applied to the <c2>loop</c2> program above would never terminate. Since Rocq aims to be not just a functional programming language but also a consistent logic, any potentially non-terminating function needs to be rejected.</seg>
+<seg id="215" kind="p">Here is an example showing what would go wrong if Rocq allowed non-terminating recursive functions:</seg>
+<seg id="216" kind="pre">         Fixpoint loop_false (n : nat) : False := loop_false n.</seg>
+<seg id="217" kind="p">That is, propositions like <c1>False</c1> would become provable (<c2>loop_false 0</c2> would be a proof of <c3>False</c3>), which would be a disaster for Rocq's logical consistency.</seg>
+<seg id="218" kind="p">Thus, because it doesn't terminate on all inputs, <c1>ceval_fun</c1> cannot be written in Rocq -- at least not without additional tricks and workarounds (see chapter <c2>ImpCEvalFun</c2> if you're curious about those).</seg>
+<seg id="219" kind="h2">Evaluation as a Relation</seg>
+<seg id="220" kind="p">Here's a better way: define <c1>ceval</c1> as a <i>relation</i> rather than a <i>function</i> -- i.e., make its result a <c2>Prop</c2> rather than a <c3>state</c3>, similar to what we did for <c4>aevalR</c4> above.</seg>
+<seg id="221" kind="p">This is an important change. Besides freeing us from awkward workarounds, it gives us a ton more flexibility in the definition. For example, if we add nondeterministic features like <c1>any</c1> to the language, we want the definition of evaluation to be nondeterministic -- i.e., not only will it not be total, it will not even be a function!</seg>
+<seg id="222" kind="p">We'll use the notation <c1>st =[ c ]=&gt; st'</c1> for the <c2>ceval</c2> relation: <c3>st =[ c ]=&gt; st'</c3> means that executing program <c4>c</c4> in a starting state <c5>st</c5> results in an ending state <c6>st'</c6>. This can be pronounced "<c7>c</c7> takes state <c8>st</c8> to <c9>st'</c9>".</seg>
+<seg id="223" kind="h3">Operational Semantics</seg>
+<seg id="224" kind="p">Here is an informal definition of evaluation, presented as inference rules for readability:</seg>
+<seg id="225" kind="p">Here is the formal definition. Make sure you understand how it corresponds to the inference rules.</seg>
+<code-context>
+Inductive ceval : com → state → state → Prop :=
+
+  | E_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st
+
+  | E_Asgn  : ∀ st a n x,
+
+      aeval st a = n →
+
+      st =[ x := a ]=&gt; (x !-&gt; n ; st)
+
+  | E_Seq : ∀ c1 c2 st st' st'',
+
+      st  =[ c1 ]=&gt; st'  →
+
+      st' =[ c2 ]=&gt; st'' →
+
+      st  =[ c1 ; c2 ]=&gt; st''
+
+  | E_IfTrue : ∀ st st' b c1 c2,
+
+      beval st b = true →
+
+      st =[ c1 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end]=&gt; st'
+
+  | E_IfFalse : ∀ st st' b c1 c2,
+
+      beval st b = false →
+
+      st =[ c2 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end]=&gt; st'
+
+  | E_WhileFalse : ∀ b st c,
+
+      beval st b = false →
+
+      st =[ while b do c end ]=&gt; st
+
+  | E_WhileTrue : ∀ st st' st'' b c,
+
+      beval st b = true →
+
+      st  =[ c ]=&gt; st' →
+
+      st' =[ while b do c end ]=&gt; st'' →
+
+      st  =[ while b do c end ]=&gt; st''
+
+
+
+  where "st0 =[ c ]=&gt; st1" := (ceval c st0 st1).
+</code-context>
+<seg id="226" kind="p">The cost of defining evaluation as a relation instead of a function is that we now need to construct a <i>proof</i> that some program evaluates to some result state, rather than just letting Rocq's computation mechanism do it for us.</seg>
+<code-context>
+Example ceval_example1:
+
+  empty_st =[
+
+     X := 2;
+
+     if (X ≤ 1)
+
+       then Y := 3
+
+       else Z := 4
+
+     end
+
+  ]=&gt; (Z !-&gt; 4 ; X !-&gt; 2).
+
+Proof.
+
+  (* We must supply the intermediate state *)
+
+  apply E_Seq with (X !-&gt; 2).
+
+  - (* assignment command *)
+
+    apply E_Asgn. reflexivity.
+
+  - (* if command *)
+
+    apply E_IfFalse.
+
+    + reflexivity.
+
+    + apply E_Asgn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="227" kind="comment">(* We must supply the intermediate state *)</seg>
+<seg id="228" kind="comment">(* assignment command *)</seg>
+<seg id="229" kind="comment">(* if command *)</seg>
+<code-context>
+Example ceval_example2:
+
+  empty_st =[
+
+    X := 0;
+
+    Y := 1;
+
+    Z := 2
+
+  ]=&gt; (Z !-&gt; 2 ; Y !-&gt; 1 ; X !-&gt; 0).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Set Printing Implicit.
+
+Check @ceval_example2.
+</code-context>
+<seg id="232" kind="p">Write an Imp program that sums the numbers from <c1>1</c1> to <c2>X</c2> (inclusive: <c3>1 + 2 + ... + X</c3>) in the variable <c4>Y</c4>. Your program should update the state as shown in theorem <c5>pup_to_2_ceval</c5>, which you can reverse-engineer to discover the program you should write. The proof of that theorem will be somewhat lengthy.</seg>
+<code-context>
+Definition pup_to_n : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem pup_to_2_ceval :
+
+  (X !-&gt; 2) =[
+
+    pup_to_n
+
+  ]=&gt; (X !-&gt; 0 ; Y !-&gt; 3 ; X !-&gt; 1 ; Y !-&gt; 2 ; Y !-&gt; 0 ; X !-&gt; 2).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="233" kind="h2">Determinism of Evaluation</seg>
+<seg id="234" kind="p">Changing from a computational to a relational definition of evaluation is a good move because it frees us from the artificial requirement that evaluation should be a total function. But it also raises a question: Is the second definition of evaluation really a partial <i>function</i>? Or is it possible that, beginning from the same state <c1>st</c1>, we could evaluate some command <c2>c</c2> in different ways to reach two different output states <c3>st1</c3> and <c4>st2</c4>?</seg>
+<seg id="235" kind="p">In fact, this cannot happen: <c1>ceval</c1> <i>is</i> a partial function:</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+     st =[ c ]=&gt; st1  →
+
+     st =[ c ]=&gt; st2 →
+
+     st1 = st2.
+
+
+
+Proof.
+
+  intros c st st1 st2 E1 E2.
+
+  generalize dependent st2.
+
+  induction E1; intros st2 E2; inversion E2; subst.
+
+  - (* E_Skip *) reflexivity.
+
+  - (* E_Asgn *) reflexivity.
+
+  - (* E_Seq *)
+
+    rewrite (IHE1_1 st'0 H1) in ×.
+
+    apply IHE1_2. assumption.
+
+  - (* E_IfTrue, b evaluates to true *)
+
+      apply IHE1. assumption.
+
+  - (* E_IfTrue,  b evaluates to false (contradiction) *)
+
+      rewrite H in H5. discriminate.
+
+  - (* E_IfFalse, b evaluates to true (contradiction) *)
+
+      rewrite H in H5. discriminate.
+
+  - (* E_IfFalse, b evaluates to false *)
+
+      apply IHE1. assumption.
+
+  - (* E_WhileFalse, b evaluates to false *)
+
+    reflexivity.
+
+  - (* E_WhileFalse, b evaluates to true (contradiction) *)
+
+    rewrite H in H2. discriminate.
+
+  - (* E_WhileTrue, b evaluates to false (contradiction) *)
+
+    rewrite H in H4. discriminate.
+
+  - (* E_WhileTrue, b evaluates to true *)
+
+    rewrite (IHE1_1 st'0 H3) in ×.
+
+    apply IHE1_2. assumption. Qed.
+</code-context>
+<seg id="236" kind="comment">(* E_IfTrue, b evaluates to true *)</seg>
+<seg id="237" kind="comment">(* E_IfTrue,  b evaluates to false (contradiction) *)</seg>
+<seg id="238" kind="comment">(* E_IfFalse, b evaluates to true (contradiction) *)</seg>
+<seg id="239" kind="comment">(* E_IfFalse, b evaluates to false *)</seg>
+<seg id="240" kind="comment">(* E_WhileFalse, b evaluates to false *)</seg>
+<seg id="241" kind="comment">(* E_WhileFalse, b evaluates to true (contradiction) *)</seg>
+<seg id="242" kind="comment">(* E_WhileTrue, b evaluates to false (contradiction) *)</seg>
+<seg id="243" kind="comment">(* E_WhileTrue, b evaluates to true *)</seg>
+</chunk>

@@ -1,0 +1,401 @@
+<chunk chapter="vc/Hashfun" n="1" of="1">
+<seg id="1" kind="subtitle">Functional model of hash tables</seg>
+<seg id="2" kind="p">This C program, <c1>hash.c</c1>, implements a hash table with external chaining. See <a2>https://www.cs.princeton.edu/~appel/HashTables.pdf</a2> for an introduction to hash tables.</seg>
+<seg id="3" kind="pre">    /* First, access a few standard-library functions */
+    #include &lt;stddef.h&gt;
+    extern void * malloc (size_t n);
+    extern void exit(int n);
+    extern size_t strlen(const char *str);
+    extern char *strcpy(char *dest, const char *src);
+    extern int strcmp(const char *str1, const char *str2);
+
+    /* A function to turn a character-string into an integer */
+    unsigned int hash (char *s) {
+      unsigned int n=0;
+      unsigned int i=0;
+      int c=s[i];
+      while (c) {
+        n = n*65599u+(unsigned)c;
+        i++;
+        c=s[i];
+      }
+      return n;
+    }
+
+    /* Each "bucket" is a linked list of these cells: */
+    struct cell {
+      char *key;
+      unsigned int count;
+      struct cell *next;
+    };
+
+    /* How many buckets in the hash table */
+    enum {N = 109};
+
+    /* A hash table is an array of buckets */
+    struct hashtable {
+      struct cell *buckets[N];
+    };
+
+    /* first malloc space for a new copy of a string, then copy it. */
+    char *copy_string (char *s) {
+      int i,n = strlen(s)+1;
+      char *p = malloc(n);
+      if (!p) exit(1);
+      strcpy(p,s);
+      return p;
+    }
+
+    /* create an empty table */
+    struct hashtable *new_table (void) {
+      int i;
+      struct hashtable *p = 
+           (struct hashtable * )malloc(sizeof(struct hashtable));
+      if (!p) exit(1);
+      for (i=0; i&lt;N; i++) p-&gt;buckets[i]=NULL;
+      return p;
+    }  
+
+    /* allocate and initialize a new linked-list cell */
+    struct cell *new_cell (char *key, int count, struct cell *next) {
+      struct cell *p = (struct cell * )malloc(sizeof(struct cell));
+      if (!p) exit(1);
+      p-&gt;key = copy_string(key);
+      p-&gt;count = count;
+      p-&gt;next = next;
+      return p;
+    }
+
+    /* lookup up a string in the hash table, getting its occurrence count */
+    unsigned int get (struct hashtable *table, char *s) {
+      unsigned int h = hash(s);
+      unsigned int b = h % N;
+      struct cell *p = table-&gt;buckets[b];
+      while (p) {
+        if (strcmp(p-&gt;key, s)==0)
+          return p-&gt;count;
+        p=p-&gt;next;
+      }
+      return 0;
+    }
+
+    /* increment to the occurrence count of the string s in bucket *r0 */
+    void incr_list (struct cell **r0, char *s) {
+      struct cell *p, **r;
+      for(r=r0; ; r=&amp;p-&gt;next) {
+        p = *r;
+        if (!p) {
+          *r = new_cell(s,1,NULL);
+          return;
+        }
+        if (strcmp(p-&gt;key, s)==0) {
+          p-&gt;count++;
+          return;
+        }
+      }
+    }  
+
+    /* increment to the occurrence count of the string s the whole hash table */
+    void incr (struct hashtable *table, char *s) {
+      unsigned int h = hash(s);
+      unsigned int b = h % N;
+      incr_list (&amp; table-&gt;buckets[b], s);
+    }</seg>
+<seg id="4" kind="h2">A functional model</seg>
+<seg id="5" kind="p">Before we prove the C program correct, we write a functional program that models its behavior as closely as possible. The functional program won't be (average) constant time per access, like the C program, because it takes linear time to get the nth element of a list, while the C program can subscript an array in constant time. But we are not worried about the execution time of the functional program; only that it serve as a model for specifying the C program.</seg>
+<code-context>
+Require Import VST.floyd.functional_base.
+
+#[export] Instance EqDec_string: EqDec (list byte) := list_eq_dec Byte.eq_dec.
+
+Fixpoint hashfun_aux (h: Z) (s: list byte) : Z :=
+
+ match s with
+
+ | nil ⇒ h
+
+ | c :: s' ⇒
+
+      hashfun_aux ((h × 65599 + Byte.signed c) mod Int.modulus) s'
+
+end.
+
+Definition hashfun (s: list byte) := hashfun_aux 0 s.
+
+Definition hashtable_contents := list (list (list byte × Z)).
+
+Definition N := 109.
+
+Lemma N_eq : N = 109.
+
+Proof. reflexivity. Qed.
+
+#[export] Hint Rewrite N_eq : rep_lia.
+
+Global Opaque N.
+
+Definition empty_table : hashtable_contents :=
+
+  Zrepeat nil N.
+
+Fixpoint list_get (s: list byte) (al: list (list byte × Z)) : Z :=
+
+  match al with
+
+ | (k,i) :: al' ⇒ if eq_dec s k then i else list_get s al'
+
+ | nil ⇒ 0
+
+ end.
+
+Fixpoint list_incr (s: list byte) (al: list (list byte × Z))
+
+              :  list (list byte × Z) :=
+
+  match al with
+
+ | (k,i) :: al' ⇒ if eq_dec s k 
+
+                      then (k, i +1)::al'
+
+                      else (k,i)::list_incr s al'
+
+ | nil ⇒ (s, 1)::nil
+
+ end.
+
+Definition hashtable_get  (s: list byte) (contents: hashtable_contents) : Z :=
+
+  list_get s (Znth (hashfun s mod (Zlength contents)) contents).
+
+… (생략: 코드 240자)
+</code-context>
+<code-context>
+Lemma hashfun_inrange: ∀ s, 0 ≤ hashfun s ≤ Int.max_unsigned.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma hashtable_get_unfold:
+
+ ∀ sigma (cts: list (list (list byte × Z) × val)),
+
+ hashtable_get sigma (map fst cts) =
+
+  list_get sigma (Znth (hashfun sigma mod (Zlength cts)) (map fst cts)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma Zlength_hashtable_incr:
+
+ ∀ sigma cts, 
+
+      0 &lt; Zlength cts → 
+
+      Zlength (hashtable_incr sigma cts) = Zlength cts.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Rewrite Zlength_hashtable_incr using list_solve : sublist.
+
+☐
+</code-context>
+<code-context>
+Lemma Int_repr_eq_mod:
+
+   ∀ a,  Int.repr (a mod Int.modulus) = Int.repr a.
+
+Proof.
+
+Print Int.eqm. (* This is a hint about how to prove the lemma *)
+
+Search Int.eqm. (* This is a hint about how to prove the lemma *)
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="11" kind="comment">(* This is a hint about how to prove the lemma *)</seg>
+<seg id="12" kind="p">Use <c1>Int_repr_eq_mod</c1> in the proof of <c2>hashfun_aux_snoc</c2>.</seg>
+<code-context>
+Lemma hashfun_aux_snoc:
+
+  ∀ sigma h lo i,
+
+    0 ≤ lo →
+
+    lo ≤ i &lt; Zlength sigma →
+
+  Int.repr (hashfun_aux h (sublist lo (i + 1) sigma)) =
+
+  Int.repr (hashfun_aux h (sublist lo i sigma) × 65599
+
+                                  + Byte.signed (Znth i sigma)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma hashfun_snoc:
+
+  ∀ sigma i,
+
+    0 ≤ i &lt; Zlength sigma →
+
+  Int.repr (hashfun (sublist 0 (i + 1) sigma)) =
+
+  Int.repr (hashfun (sublist 0 i sigma) × 65599 + Byte.signed (Znth i sigma)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="13" kind="h2">Functional model satisfies the high-level specification</seg>
+<seg id="14" kind="p">The purpose of a hash table is to implement a finite mapping, (a finite function) from keys to values. We claim that the functional model (<c1>empty_table, hashtable_get, hashtable_incr</c1>) correctly implements the appropriate operations on the abstract data type of finite functions.</seg>
+<seg id="15" kind="p">We formalize that statement by defining a Module Type:</seg>
+<code-context>
+Module Type COUNT_TABLE.
+
+ Parameter table: Type.
+
+ Parameter key : Type.
+
+ Parameter empty: table.
+
+ Parameter get: key → table → Z.
+
+ Parameter incr: key → table → table.
+
+ Axiom gempty: ∀ k,   (* get-empty *)
+
+       get k empty = 0.
+
+ Axiom gss: ∀ k t,      (* get-set-same *)
+
+      get k (incr k t) = 1+(get k t).
+
+ Axiom gso: ∀ j k t,    (* get-set-other *)
+
+      j ≠ k → get j (incr k t) = get j t.
+
+End COUNT_TABLE.
+</code-context>
+<seg id="16" kind="comment">(* get-empty *)</seg>
+<seg id="17" kind="comment">(* get-set-same *)</seg>
+<seg id="18" kind="comment">(* get-set-other *)</seg>
+<seg id="19" kind="p">This means: in any <c1>Module</c1> that satisfies this <c2>Module Type</c2>, there's a type <c3>table</c3> of count-tables, and operators <c4>empty</c4>, <c5>get</c5>, <c6>set</c6> that satisfy the axioms <c7>gempty</c7>, <c8>gss</c8>, and <c9>gso</c9>.</seg>
+<seg id="20" kind="h3">A "reference" implementation of COUNT_TABLE</seg>
+<seg id="22" kind="p">It's easy to make a slow implementation of <c1>COUNT_TABLE</c1>, using functions.</seg>
+<code-context>
+Module FunTable &lt;: COUNT_TABLE.
+
+ Definition table: Type := nat → Z.
+
+ Definition key : Type := nat.
+
+ Definition empty: table := fun k ⇒ 0.
+
+ Definition get (k: key) (t: table) : Z := t k.
+
+ Definition incr (k: key) (t: table) : table :=
+
+    fun k' ⇒ if Nat.eqb k' k then 1 + t k' else t k'.
+
+ Lemma gempty: ∀ k,  get k empty = 0.
+
+(* FILL IN HERE *) Admitted.
+
+ Lemma gss: ∀ k t,  get k (incr k t) = 1+(get k t).
+
+(* FILL IN HERE *) Admitted.
+
+ Lemma gso: ∀ j k t,  j ≠ k → get j (incr k t) = get j t.
+
+(* FILL IN HERE *) Admitted.
+
+End FunTable.
+
+☐
+</code-context>
+<seg id="23" kind="h3">Demonstration that hash tables implement COUNT_TABLE</seg>
+<seg id="25" kind="p">Now we make a "fast" implementation using hash tables. We put "fast" in quotes because, unlike the imperative implementation, the purely functional implementation takes linear time, not constant time, to select the the i'th bucket. That is, <c1>Znth i al</c1> takes time proportional to <c2>i</c2>. But that is no problem, because we are not using <c3>hashtable_get</c3> and <c4>hashtable_incr</c4> as our real implementation; they are serving as the <i>functional model</i> of the fast implementation in C.</seg>
+<code-context>
+Module IntHashTable &lt;: COUNT_TABLE.
+
+ Definition hashtable_invariant (cts: hashtable_contents) : Prop :=
+
+  Zlength cts = N ∧
+
+  ∀ i, 0 ≤ i &lt; N →
+
+             list_norepet (map fst (Znth i cts))
+
+             ∧ Forall (fun s ⇒ hashfun s mod N = i) (map fst (Znth i cts)).
+
+ Definition table := sig hashtable_invariant.
+
+ Definition key := list byte.
+
+ Lemma empty_invariant: hashtable_invariant empty_table.
+
+ Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma incr_invariant: ∀ k cts,
+
+      hashtable_invariant cts → hashtable_invariant (hashtable_incr k cts).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+ Definition empty : table := exist _ _ empty_invariant.
+
+ Definition get : key → table → Z := 
+
+                  fun k tbl ⇒ hashtable_get k (proj1_sig tbl).
+
+ Definition incr : key → table → table := 
+
+       fun k tbl ⇒ exist _ _ (incr_invariant k _ (proj2_sig tbl)).
+
+ Theorem gempty: ∀ k, get k empty = 0.
+
+ Proof.
+
+(* FILL IN HERE *) Admitted.
+
+ Theorem gss: ∀ k t,  get k (incr k t) =  1 + (get k t).
+
+ Proof.
+
+(* FILL IN HERE *) Admitted.
+
+ Theorem gso: ∀ j k t,    (* get-set-other *)
+
+      j ≠ k → get j (incr k t) = get j t.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End IntHashTable.
+
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

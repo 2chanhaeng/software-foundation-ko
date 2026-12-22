@@ -1,0 +1,606 @@
+<chunk chapter="secf/SpecCT" n="7" of="8">
+<seg id="241" kind="p">Finally, we use these things to prove the general statement of noninterference, by induction on the first evaluation derivation and inversion of the second, as in our previous noninterference proofs. Two further points are worth noting. First, since the two executions receive the same directions and branch conditions are public, the two runs stay in lock-step even while misspeculating: the attacker can only force both executions into the <i>same</i> wrong branch. Second, the masking of public loads is exactly what makes the load cases go through under misspeculation: the two runs may speculatively load different secrets, but both mask the loaded value to <c1>0</c1>, so the resulting states stay publicly equivalent.</seg>
+<code-context>
+Lemma ct_well_typed_ideal_noninterferent_general : ∀ L LA c,
+
+  ∀ s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds1 ds2,
+
+    L ;; LA ⊢ct- c →
+
+    pub_equiv L s1 s2 →
+
+    (b = false → pub_equiv LA m1 m2) →
+
+    (prefix ds1 ds2 ∨ prefix ds2 ds1) →
+
+    L ⊢i &lt;(s1, m1, b, ds1)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; →
+
+    L ⊢i &lt;(s2, m2, b, ds2)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; →
+
+    pub_equiv L s1' s2' ∧ b1' = b2' ∧
+
+      (b1' = false → pub_equiv LA m1' m2') ∧
+
+      ds1 = ds2.
+
+
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds1 ds2
+
+    Hwt Heq Haeq Hds Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2. generalize dependent b2'.
+
+  generalize dependent ds2.
+
+  induction Heval1; intros ds2X Hds b2' os2' a2 Haeq a2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - (* Skip *) auto.
+
+  - (* Asgn *) split4; auto.
+
+    destruct (L x) eqn:EqLx.
+
+    + eapply pub_equiv_update_public; eauto.
+
+      eapply noninterferent_exp; eauto.
+
+      destruct l; [auto | simpl in H14; discriminate].
+
+    + eapply pub_equiv_update_secret; eauto.
+
+  - (* Seq *)
+
+… (생략: 코드 3840자)
+</code-context>
+<seg id="242" kind="comment">(* Skip *)</seg>
+<seg id="243" kind="comment">(* Asgn *)</seg>
+<seg id="244" kind="comment">(* Seq *)</seg>
+<seg id="245" kind="comment">(* prefix (ds1 ++ ds2) (ds0 ++ ds3) *)</seg>
+<seg id="246" kind="comment">(* prefix (ds0 ++ ds3) (ds1 ++ ds2) *)</seg>
+<seg id="247" kind="comment">(* If *)</seg>
+<seg id="248" kind="comment">(* IF; contra *)</seg>
+<seg id="249" kind="comment">(* If_F; analog to If *)</seg>
+<seg id="250" kind="comment">(* &lt;- only difference *)</seg>
+<seg id="251" kind="comment">(* While *)</seg>
+<seg id="252" kind="comment">(* ALoad *)</seg>
+<seg id="253" kind="comment">(* AStore *)</seg>
+<seg id="254" kind="comment">(* AStore_U; contra *)</seg>
+<seg id="255" kind="comment">(* AStore; contra *)</seg>
+<seg id="256" kind="p">As a corollary we prove a more standard noninterference statement, where the two executions receive equal directions. The prefix assumption of the general statement then holds trivially, and its direction-equality conclusion becomes uninformative, so we drop it. Note that Generalization 1 is still visible here: the final memories are only guaranteed to be publicly equivalent if no misspeculation happened, and as explained above there's no way around this without also masking stores, which here we don't do.</seg>
+<code-context>
+Corollary ct_well_typed_ideal_noninterferent :
+
+  ∀ L LA c s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds,
+
+    L ;; LA ⊢ct- c →
+
+    pub_equiv L s1 s2 →
+
+    (b = false → pub_equiv LA m1 m2) →
+
+    L ⊢i &lt;(s1, m1, b, ds)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; →
+
+    L ⊢i &lt;(s2, m2, b, ds)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; →
+
+    pub_equiv L s1' s2' ∧ b1' = b2' ∧ (b1' = false → pub_equiv LA m1' m2').
+
+
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds
+
+    Hwt Heq Haeq Heval1 Heval2.
+
+  eapply ct_well_typed_ideal_noninterferent_general in Heval2; eauto; try tauto.
+
+  left. apply prefix_refl.
+
+Qed.
+</code-context>
+<seg id="257" kind="p">Another corollary of the general statement: two executions of the same well-typed command from publicly equivalent configurations consume the same directions -- if their direction lists are prefixes of a common list, they must be equal. This is used below in the sequence case, where the direction list could a priori be split differently in the two executions.</seg>
+<code-context>
+Corollary ct_well_typed_ideal_same_dirs :
+
+  ∀ L LA s1 s2 m1 m2 b ds1 ds2 c s1' s2' m1' m2'
+
+    b1 b2 os1 os2 ds1' ds2',
+
+  ds2 ++ ds2' = ds1 ++ ds1' →
+
+  L ;; LA ⊢ct- c →
+
+  pub_equiv L s1 s2 →
+
+  (b = false → pub_equiv LA m1 m2) →
+
+  L ⊢i &lt;(s1, m1, b, ds1)&gt; =[ c ]=&gt; &lt;(s1', m1', b1, os1)&gt;  →
+
+  L ⊢i &lt;(s2, m2, b, ds2)&gt; =[ c ]=&gt; &lt;(s2', m2', b2, os2)&gt; →
+
+  ds1 = ds2 ∧ ds1' = ds2'.
+
+
+
+Proof.
+
+  intros L LA s1 s2 m1 m2 b ds1 ds2 c s1' s2' m1' m2' b1 b2 os1 os2 ds1' ds2'
+
+    Hds Hwt Heq Haeq Heval1 Heval2.
+
+  pose proof Hds as H.
+
+  symmetry in H.
+
+  apply app_eq_prefix in H.
+
+  eapply ct_well_typed_ideal_noninterferent_general in H;
+
+    [ | | | | apply Heval1 | apply Heval2]; try eassumption.
+
+  - destruct H as [ _ [ _ [ _ H]]]. subst. split; [reflexivity|].
+
+    apply app_inv_head in Hds. congruence.
+
+Qed.
+</code-context>
+<seg id="258" kind="p">With these ingredients, proving that the ideal semantics enforces speculative constant-time is standard: as in our earlier proofs of CF security and CCT security, the sequence case is the interesting one, and it is handled using the noninterference corollaries above.</seg>
+<code-context>
+Theorem ideal_spec_ct_secure :
+
+  ∀ L LA c s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds,
+
+    L ;; LA ⊢ct- c →
+
+    pub_equiv L s1 s2 →
+
+    (b = false → pub_equiv LA m1 m2) →
+
+    L ⊢i &lt;(s1, m1, b, ds)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; →
+
+    L ⊢i &lt;(s2, m2, b, ds)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; →
+
+    os1 = os2.
+
+
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 b s1' s2' m1' m2' b1' b2' os1 os2 ds
+
+    Hwt Heq Haeq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2. generalize dependent b2'.
+
+  induction Heval1; intros b2' os2' m2 Haeq m2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - (* Skip *) reflexivity.
+
+  - (* Skip *) reflexivity.
+
+  - (* Seq *)
+
+    eapply ct_well_typed_ideal_same_dirs in H1;
+
+      [| | | | apply Heval1_1 | apply H5 ]; eauto.
+
+    destruct H1 as [H1 H1']. subst.
+
+    assert(NI1 : pub_equiv L s' s'0 ∧ b' = b'0 ∧
+
+                 (b' = false → pub_equiv LA m' m'0)).
+
+    { eapply ct_well_typed_ideal_noninterferent;
+
+        [ | | | eassumption | eassumption]; eauto. }
+
+    destruct NI1 as [NI1eq [NIb NIaeq]]. subst.
+
+… (생략: 코드 1048자)
+</code-context>
+<seg id="259" kind="h2">Correctness of sel_slh as a compiler from ideal to speculative semantics</seg>
+<seg id="260" kind="p">We now prove that the ideal semantics correctly captures the programs produced by <c1>sel_slh</c1> when executed using the speculative semantics. We phrase this as a backwards compiler correctness proof for <c2>sel_slh</c2>, which intuitively looks as follows:</seg>
+<seg id="261" kind="pre">    &lt;(s,m,b,ds)&gt; =[[ sel_slh L c ]]=&gt; &lt;(s',m',b',os)&gt; -&gt;
+    L ⊢i &lt;(s,m,b,ds)&gt; =[[ c ]]=&gt; &lt;(msf!-&gt;s msf;s',m',b',os)&gt;</seg>
+<seg id="262" kind="p">The <c1>msf !-&gt; s msf; s'</c1> part accounts for the extra variable <c2>msf</c2>: the hardened program uses it for its misspeculation bookkeeping, while the ideal semantics tracks misspeculation directly in its bit <c3>b</c3>, so it needs no variable for this. The two final states thus agree except on <c4>msf</c4>, whose final value we reset to its initial one, since that is the value <c5>msf</c5> keeps throughout the ideal execution of <c6>c</c6>.</seg>
+<seg id="263" kind="p">All results about <c1>sel_slh</c1> below assume that the original <c2>c</c2> doesn't already use the variable <c3>msf</c3> needed by the <c4>sel_slh</c4> translation. We define this using two recursive propositions:</seg>
+<code-context>
+Fixpoint e_unused (x:string) (e:exp) : Prop :=
+
+  match e with
+
+  | ANum n      ⇒ True
+
+  | AId y       ⇒ y ≠ x
+
+  | ABin _ e1 e2 ⇒ e_unused x e1 ∧ e_unused x e2
+
+  | &lt;{b ? e1 : e2}&gt; ⇒ e_unused x b ∧ e_unused x e1 ∧ e_unused x e2
+
+  end.
+
+Fixpoint unused (x:string) (c:com) : Prop :=
+
+  match c with
+
+  | &lt;{{skip}}&gt; ⇒ True
+
+  | &lt;{{y := e}}&gt; ⇒ y ≠ x ∧ e_unused x e
+
+  | &lt;{{c1; c2}}&gt; ⇒ unused x c1 ∧ unused x c2
+
+  | &lt;{{if be then c1 else c2 end}}&gt; ⇒
+
+      e_unused x be ∧ unused x c1 ∧ unused x c2
+
+  | &lt;{{while be do c end}}&gt; ⇒ e_unused x be ∧ unused x c
+
+  | &lt;{{y &lt;- a[i]}}&gt; ⇒ y ≠ x ∧ e_unused x i
+
+  | &lt;{{a[i] &lt;- e}}&gt; ⇒ e_unused x i ∧ e_unused x e
+
+  end.
+</code-context>
+<seg id="264" kind="p">As a warm-up we prove that <c1>sel_slh</c1> properly updates the variable msf.</seg>
+<seg id="265" kind="p">Proving this by induction on <c1>com</c1> or <c2>spec_eval</c2> leads to induction hypotheses that are not strong enough to prove the <c3>Spec_While</c3> case: the premise of <c4>Spec_While</c4> evaluates the loop unrolled to an <c5>if</c5> whose body contains the very same <c6>while</c6> command, so neither the command nor the evaluation derivation gets smaller. What does get smaller is the direction list, since executing the unrolled <c7>if</c7> consumes at least one direction. We therefore prove this lemma by induction on the combined <c8>size</c8> of the command <c9>c</c9> and the direction list <c10>ds</c10>, which does decrease. The same issue will come back below in the backwards compiler correctness proof, which uses the same solution.</seg>
+<seg id="266" kind="p">Setting up this induction requires a few ingredients. The first one is the <c1>size</c1> measure itself:</seg>
+<code-context>
+Fixpoint com_size (c:com) : nat :=
+
+  match c with
+
+  | &lt;{{ c1; c2 }}&gt; ⇒ 1 + (com_size c1) + (com_size c2)
+
+  | &lt;{{ if be then ct else cf end }}&gt; ⇒ 1 + max (com_size ct) (com_size cf)
+
+  | &lt;{{ while be do cw end }}&gt; ⇒ 1 + (com_size cw)
+
+  | &lt;{{ skip }}&gt; ⇒ 1
+
+  | _  ⇒ 1
+
+  end.
+
+Definition size (c:com) (ds:dirs) : nat := com_size c + length ds.
+</code-context>
+<seg id="267" kind="p">We prove a helpful induction principle on <c1>size</c1>:</seg>
+<code-context>
+Check measure_induction : ∀ (X : Type) (f : X → nat) (A : X → Type),
+
+  (∀ x : X, (∀ y : X, f y &lt; f x → A y) → A x) →
+
+  ∀ x : X, A x.
+
+Lemma size_ind : ∀ P : com → dirs → Prop,
+
+  (∀ c ds,
+
+    (∀ c' ds', size c' ds' &lt; size c ds → P c' ds') →
+
+    P c ds) →
+
+  (∀ c ds, P c ds).
+
+
+
+Proof.
+
+  intros.
+
+  remember (fun c_ds ⇒ P (fst c_ds) (snd c_ds)) as P'.
+
+  replace (P c ds) with (P' (c, ds)) by now rewrite HeqP'.
+
+  eapply measure_induction with (f:=fun c_ds ⇒ size (fst c_ds) (snd c_ds)).
+
+  intros. rewrite HeqP'.
+
+  apply H. intros.
+
+  remember (c', ds') as c_ds'.
+
+  replace (P c' ds') with (P' c_ds') by now rewrite Heqc_ds', HeqP'.
+
+  apply H0. now rewrite Heqc_ds'.
+
+Qed.
+</code-context>
+<seg id="268" kind="p">The next ingredient is for discharging the size-decrease side conditions that <c1>size_ind</c1> generates at each use of the induction hypothesis. The following lemma reduces such conditions to separate, simpler conditions on the command size and on the direction list length:</seg>
+<code-context>
+Lemma size_decreasing: ∀ c1 ds1 c2 ds2,
+
+  (com_size c1 &lt; com_size c2 ∧ length ds1 ≤ length ds2 ) ∨
+
+  (com_size c1 ≤ com_size c2 ∧ length ds1 &lt; length ds2) →
+
+  size c1 ds1 &lt; size c2 ds2.
+
+
+
+Proof.
+
+  intros c1 ds1 c2 ds2 [[Hcom Hdir] | [Hcom Hdir]];
+
+  unfold size; lia.
+
+Qed.
+</code-context>
+<seg id="269" kind="p">Based on the <c1>size_decreasing</c1> lemma we then build a tactic that automatically solves subgoals of the form <c2>size c' ds' &lt; size c ds</c2>: it tries both cases of the lemma and discharges the resulting arithmetic conditions using <c3>lia</c3>.</seg>
+<code-context>
+Ltac size_auto :=
+
+  try ( apply size_decreasing; left; split; simpl;
+
+        [| repeat rewrite length_app]; lia );
+
+  try ( apply size_decreasing; right; split; simpl;
+
+        [| repeat rewrite length_app]; lia);
+
+  try ( apply size_decreasing; left; split; simpl;
+
+        [auto | repeat rewrite length_app; lia] ).
+</code-context>
+<seg id="270" kind="p">To properly apply <c1>size_ind</c1>, we need to state <c2>sel_slh_flag</c2> as a proposition of type <c3>com → dirs → Prop</c3>, which we do as follows:</seg>
+<code-context>
+Definition sel_slh_flag_prop (c :com) (ds :dirs) :Prop :=
+
+  ∀ L s m (b:bool) s' m' (b':bool) os,
+
+  unused msf c →
+
+  s msf = (if b then 1 else 0) →
+
+  &lt;(s, m, b, ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s', m', b', os)&gt; →
+
+  s' msf = (if b' then 1 else 0).
+</code-context>
+<seg id="271" kind="p">With all the ingredients in place, we can now state and prove the warm-up lemma about <c1>msf</c1> using our <c2>size</c2> induction:</seg>
+<code-context>
+Lemma sel_slh_flag : ∀ c ds,
+
+  sel_slh_flag_prop c ds.
+
+
+
+Proof.
+
+  eapply size_ind. unfold sel_slh_flag_prop.
+
+  intros c ds IH L s m b s' m' b' os Hunused Hstb Heval.
+
+  destruct c; simpl in *; try (now inversion Heval; subst; eauto).
+
+  - (* Asgn *)
+
+    inversion Heval; subst. rewrite t_update_neq; tauto.
+
+  - (* Seq *)
+
+    invert Heval.
+
+    apply IH in H1; try tauto.
+
+    + apply IH in H10; try tauto. size_auto.
+
+    + size_auto.
+
+  - (* IF *)
+
+    invert Heval.
+
+    + (* Spec_If *)
+
+      destruct (eval s be) eqn:Eqnbe.
+
+      × invert H10.
+
+        invert H1.
+
+        apply IH in H11; try tauto.
+
+        { size_auto. }
+
+        { rewrite t_update_eq. simpl. rewrite Eqnbe. assumption. }
+
+      × (* analog to true case *)
+
+        invert H10.
+
+        invert H1.
+
+        apply IH in H11.
+
+        { auto. }
+
+        { size_auto. }
+
+        { tauto. }
+
+        { rewrite t_update_eq. simpl. rewrite Eqnbe. assumption. }
+
+    + (* Spec_If_F; analog to Spec_If case *)
+
+      destruct (eval s be) eqn:Eqnbe.
+
+      × invert H10.
+
+        invert H1.
+
+        apply IH in H11; try tauto.
+
+        { size_auto. }
+
+… (생략: 코드 2125자)
+</code-context>
+<seg id="272" kind="comment">(* IF *)</seg>
+<seg id="273" kind="comment">(* analog to true case *)</seg>
+<seg id="274" kind="comment">(* Spec_If_F; analog to Spec_If case *)</seg>
+<seg id="275" kind="comment">(* non-speculative *)</seg>
+<seg id="276" kind="comment">(* speculative; analog to non_speculative case *)</seg>
+<seg id="277" kind="p">We need a few more lemmas before we prove backwards compiler correctness. They all express that evaluation and ideal execution do not depend on the value of a variable that the program does not use. We will apply them to the variable <c1>msf</c1>, to account for the <c2>msf</c2> updates that the hardened program performs but the source program does not:</seg>
+<code-context>
+Lemma eval_unused_update : ∀ X s n,
+
+  (∀ ae, e_unused X ae →
+
+    eval (X !-&gt; n; s) ae = eval s ae).
+
+
+
+Proof.
+
+  intros X s n. induction ae; intros; simpl in *; try reflexivity.
+
+  - rewrite t_update_neq; eauto.
+
+  - destruct H.
+
+    rewrite IHae1; [| tauto]. rewrite IHae2; [| tauto].
+
+    reflexivity.
+
+  - destruct H. destruct H0.
+
+    rewrite IHae1, IHae2, IHae3; auto.
+
+Qed.
+
+
+
+
+
+Lemma ideal_unused_overwrite: ∀ L s m b ds c s' m' b' os X n,
+
+  unused X c →
+
+  L ⊢i &lt;(s, m, b, ds)&gt; =[ c ]=&gt; &lt;(s', m', b', os)&gt; →
+
+  L ⊢i &lt;(X !-&gt; n; s, m, b, ds)&gt; =[ c ]=&gt; &lt;(X !-&gt; n; s', m', b', os)&gt;.
+
+
+
+Proof.
+
+  intros L s m b ds c s' m' b' os X n Hu H.
+
+  induction H; simpl in Hu.
+
+  - (* Skip *) econstructor.
+
+  - (* Asgn *)
+
+    rewrite t_update_permute; [| tauto].
+
+    econstructor. rewrite eval_unused_update; tauto.
+
+  - (* Seq *)
+
+    econstructor.
+
+    + apply IHideal_eval1; tauto.
+
+    + apply IHideal_eval2; tauto.
+
+  - (* If *)
+
+    rewrite &lt;- eval_unused_update with (X:=X) (n:=n); [| tauto].
+
+    econstructor.
+
+    rewrite eval_unused_update; [ | tauto].
+
+    destruct (eval s be) eqn:D; apply IHideal_eval; tauto.
+
+  - (* If_F *)
+
+… (생략: 코드 1640자)
+</code-context>
+<seg id="278" kind="p">The backwards compiler correctness proof also uses <c1>size_ind</c1>, for the same reason as before. In each case it computes the code that <c2>sel_slh</c2> emits for the given source construct, and inverts the execution of that code into executions of its pieces, from which it reassembles an ideal execution of the source program. The premise <c3>s msf = (if b then 1 else 0)</c3> is the key invariant that <c4>msf</c4> correctly mirrors the misspeculation bit: it makes the masking performed by the hardened program (<c5>(msf ≠ 0) ? 0 : x</c5>) coincide with the masking built into the ideal semantics. Whenever, because of sequencing, a first part of the hardened program has already executed, the warm-up lemma <c6>sel_slh_flag</c6> re-establishes this invariant in the intermediate state, so that the induction hypothesis can be applied to the rest of the program.</seg>
+<code-context>
+Definition sel_slh_compiler_correctness_prop (c:com) (ds:dirs) : Prop :=
+
+  ∀ L s m (b: bool) s' m' b' os,
+
+  unused msf c →
+
+  s msf = (if b then 1 else 0) →
+
+  &lt;(s, m, b, ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s', m', b', os)&gt; →
+
+  L ⊢i &lt;(s, m, b, ds)&gt; =[ c ]=&gt; &lt;(msf !-&gt; s msf; s', m', b', os)&gt;.
+
+Lemma sel_slh_compiler_correctness : ∀ c ds,
+
+  sel_slh_compiler_correctness_prop c ds.
+
+Proof.
+
+  apply size_ind. unfold sel_slh_compiler_correctness_prop.
+
+
+
+  intros c ds IH L s m b s' m' b' os Hunused Hstb Heval.
+
+  destruct c; simpl in *; invert Heval;
+
+  try (destruct (L x); discriminate).
+
+  - (* Skip *)
+
+    rewrite t_update_same. apply Ideal_Skip.
+
+  - (* Asgn *)
+
+    rewrite t_update_permute; [| tauto].
+
+    rewrite t_update_same.
+
+    constructor. reflexivity.
+
+  - (* Seq *)
+
+    eapply Ideal_Seq.
+
+    + apply IH in H1; try tauto.
+
+      × eassumption.
+
+      × size_auto.
+
+    + apply sel_slh_flag in H1 as Hstb'0; try tauto.
+
+      apply IH in H10; try tauto.
+
+      × eapply ideal_unused_update_rev; try tauto.
+
+      × size_auto.
+
+  (* IF *)
+
+  - (* non-speculative *)
+
+    destruct (eval s be) eqn:Eqnbe; invert H10; invert H1; simpl in ×.
+
+    + apply IH in H11; try tauto.
+
+… (생략: 코드 5789자)
+</code-context>
+<seg id="279" kind="comment">(* analog to false case *)</seg>
+<seg id="280" kind="comment">(* speculative *)</seg>
+</chunk>

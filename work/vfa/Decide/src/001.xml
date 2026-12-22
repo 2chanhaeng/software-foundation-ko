@@ -1,0 +1,202 @@
+<chunk chapter="vfa/Decide" n="1" of="3">
+<seg id="1" kind="subtitle">Programming with Decision Procedures</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From VFA Require Import Perm.
+</code-context>
+<seg id="2" kind="h1">Using <c1>reflect</c1> to characterize decision procedures</seg>
+<seg id="3" kind="p">Thus far in <i>Verified Functional Algorithms</i> we have been using</seg>
+<seg id="4" kind="p">propositions (<c1>Prop</c1>) such as <c2>a&lt;b</c2> (which is Notation for <c3>lt a b</c3>)</seg>
+<seg id="5" kind="p">booleans (<c1>bool</c1>) such as <c2>a&lt;?b</c2> (which is Notation for <c3>ltb a b</c3>).</seg>
+<code-context>
+Check Nat.lt. (* : nat -&gt; nat -&gt; Prop *)
+
+Check Nat.ltb. (* : nat -&gt; nat -&gt; bool *)
+</code-context>
+<seg id="6" kind="comment">(* : nat -&gt; nat -&gt; Prop *)</seg>
+<seg id="7" kind="comment">(* : nat -&gt; nat -&gt; bool *)</seg>
+<seg id="8" kind="p">The <c1>Perm</c1> chapter defined a tactic called <c2>bdestruct</c2> that does case analysis on (x &lt;? y) while giving you hypotheses (above the line) of the form (x&lt;y). This tactic is built using the <c3>reflect</c3> type and the <c4>ltb_reflect</c4> theorem.</seg>
+<code-context>
+Print reflect.
+
+(* Inductive reflect (P : Prop) : bool -&gt; Set :=
+
+    | ReflectT : P -&gt; reflect P true 
+
+    | ReflectF : ~ P -&gt; reflect P false  *)
+
+Check ltb_reflect. (* : forall x y, reflect (x&lt;y) (x &lt;? y) *)
+</code-context>
+<seg id="9" kind="comment">(* Inductive reflect (P : Prop) : bool -&gt; Set :=
+
+    | ReflectT : P -&gt; reflect P true 
+
+    | ReflectF : ~ P -&gt; reflect P false  *)</seg>
+<seg id="10" kind="comment">(* : forall x y, reflect (x&lt;y) (x &lt;? y) *)</seg>
+<seg id="11" kind="p">The name <c1>reflect</c1> for this type is a reference to <i>computational reflection</i>, a technique in logic. One takes a logical formula, or proposition, or predicate, and designs a syntactic embedding of this formula as an "object value" in the logic. That is, <i>reflect</i> the formula back into the logic. Then one can design computations expressible inside the logic that manipulate these syntactic object values. Finally, one proves that the computations make transformations that are equivalent to derivations (or equivalences) in the logic.</seg>
+<seg id="12" kind="p">The first use of computational reflection was by Goedel, in 1931: his syntactic embedding encoded formulas as natural numbers, a "Goedel numbering." The second and third uses of reflection were by Church and Turing, in 1936: they encoded (respectively) lambda-expressions and Turing machines.</seg>
+<seg id="13" kind="p">In Coq it is easy to do reflection, because the Calculus of Inductive Constructions (CiC) has Inductive data types that can easily encode syntax trees. We could, for example, take some of our propositional operators such as <c1>and</c1>, <c2>or</c2>, and make an <c3>Inductive</c3> type that is an encoding of these, and build a computational reasoning system for boolean satisfiability.</seg>
+<seg id="14" kind="p">But in this chapter I will show something much simpler. When reasoning about less-than comparisons on natural numbers, we have the advantage that <c1>nat</c1> is already an inductive type; it is "pre-reflected," in some sense. (The same for <c2>Z</c2>, <c3>list</c3>, <c4>bool</c4>, etc.)</seg>
+<seg id="15" kind="p">Now, let's examine how <c1>reflect</c1> expresses the coherence between <c2>lt</c2> and <c3>ltb</c3>. Suppose we have a value <c4>v</c4> whose type is <c5>reflect (3&lt;7) (3&lt;?7)</c5>. What is <c6>v</c6>? Either it is</seg>
+<seg id="16" kind="p">ReflectT <c1>P</c1> (3&lt;?7), where <c2>P</c2> is a proof of <c3>3&lt;7</c3>, and <c4>3&lt;?7</c4> is <c5>true</c5>, or</seg>
+<seg id="17" kind="p">ReflectF <c1>Q</c1> (3&lt;?7), where <c2>Q</c2> is a proof of <c3>~(3&lt;7)</c3>, and <c4>3&lt;?7</c4> is <c5>false</c5>.</seg>
+<seg id="18" kind="p">In the case of <c1>3,7</c1>, we are well advised to use <c2>ReflectT</c2>, because (3&lt;?7) cannot match the <c3>false</c3> required by <c4>ReflectF</c4>.</seg>
+<code-context>
+Goal (3&lt;?7 = true). Proof. reflexivity. Qed.
+</code-context>
+<seg id="19" kind="p">So <c1>v</c1> cannot be <c2>ReflectF Q (3&lt;?7)</c2> for any <c3>Q</c3>, because that would not type-check. Now, the next question: must there exist a value of type <c4>reflect (3&lt;7) (3&lt;?7)</c4> ? The answer is yes; that is the <c5>ltb_reflect</c5> theorem. The result of <c6>Check ltb_reflect</c6>, above, says that for any <c7>x,y</c7>, there does exist a value (ltb_reflect x y) whose type is exactly <c8>reflect (x&lt;y)(x&lt;?y)</c8>. So let's look at that value! That is, examine what <c9>H</c9>, and <c10>P</c10>, and <c11>Q</c11> are equal to at "Case 1" and "Case 2":</seg>
+<code-context>
+Theorem three_less_seven_1: 3&lt;7.
+
+Proof.
+
+assert (H := ltb_reflect 3 7).
+
+remember (3&lt;?7) as b.
+
+destruct H as [P|Q] eqn:?.
+
+× (* Case 1: H = ReflectT (3&lt;7) P *)
+
+apply P.
+
+× (* Case 2: H = ReflectF (3&lt;7) Q *)
+
+compute in Heqb.
+
+inversion Heqb.
+
+Qed.
+</code-context>
+<seg id="20" kind="comment">(* Case 1: H = ReflectT (3&lt;7) P *)</seg>
+<seg id="21" kind="comment">(* Case 2: H = ReflectF (3&lt;7) Q *)</seg>
+<seg id="22" kind="p">Here is another proof that uses <c1>inversion</c1> instead of <c2>destruct</c2>. The <c3>ReflectF</c3> case is eliminated automatically by <c4>inversion</c4> because <c5>3&lt;?7</c5> does not match <c6>false</c6>.</seg>
+<code-context>
+Theorem three_less_seven_2: 3&lt;7.
+
+Proof.
+
+assert (H := ltb_reflect 3 7).
+
+inversion H as [P|Q].
+
+apply P.
+
+Qed.
+</code-context>
+<seg id="23" kind="p">The <c1>reflect</c1> inductive data type is a way of relating a <i>decision procedure</i> (a function from X to <c2>bool</c2>) with a predicate (a function from X to <c3>Prop</c3>). The convenience of <c4>reflect</c4>, in the verification of functional programs, is that we can do <c5>destruct (ltb_reflect a b)</c5>, which relates <c6>a&lt;?b</c6> (in the program) to the <c7>a&lt;b</c7> (in the proof). That's just how the <c8>bdestruct</c8> tactic works; you can go back to <c9>Perm.v</c9> and examine how it is implemented in the <c10>Ltac</c10> tactic-definition language.</seg>
+<seg id="24" kind="h1">Using <c1>sumbool</c1> to Characterize Decision Procedures</seg>
+<code-context>
+Module ScratchPad.
+</code-context>
+<seg id="25" kind="p">An alternate way to characterize decision procedures, widely used in Coq, is via the inductive type <c1>sumbool</c1>.</seg>
+<seg id="26" kind="p">Suppose <c1>Q</c1> is a proposition, that is, <c2>Q: Prop</c2>. We say <c3>Q</c3> is <i>decidable</i> if there is an algorithm for computing a proof of <c4>Q</c4> or <c5>¬Q</c5>. More generally, when <c6>P</c6> is a predicate (a function from some type <c7>T</c7> to <c8>Prop</c8>), we say <c9>P</c9> is decidable when <c10>∀ x:T, decidable(P)</c10>.</seg>
+<seg id="27" kind="p">We represent this concept in Coq by an inductive datatype:</seg>
+<code-context>
+Inductive sumbool (A B : Prop) : Set :=
+
+ | left : A → sumbool A B
+
+ | right : B → sumbool A B.
+</code-context>
+<seg id="28" kind="p">Let's consider <c1>sumbool</c1> applied to two propositions:</seg>
+<code-context>
+Definition t1 := sumbool (3&lt;7) (3&gt;2).
+
+Lemma less37: 3&lt;7. Proof. lia. Qed.
+
+Lemma greater23: 3&gt;2. Proof. lia. Qed.
+
+Definition v1a: t1 := left (3&lt;7) (3&gt;2) less37.
+
+Definition v1b: t1 := right (3&lt;7) (3&gt;2) greater23.
+</code-context>
+<seg id="29" kind="p">A value of type <c1>sumbool (3&lt;7) (3&gt;2)</c1> is either one of:</seg>
+<seg id="30" kind="p"><c1>left</c1> applied to a proof of (3&lt;7), or</seg>
+<seg id="31" kind="p"><c1>right</c1> applied to a proof of (3&gt;2).</seg>
+<seg id="32" kind="p">Now let's consider:</seg>
+<code-context>
+Definition t2 := sumbool (3&lt;7) (2&gt;3).
+
+Definition v2a: t2 := left (3&lt;7) (2&gt;3) less37.
+</code-context>
+<seg id="33" kind="p">A value of type <c1>sumbool (3&lt;7) (2&gt;3)</c1> is either one of:</seg>
+<seg id="34" kind="p"><c1>left</c1> applied to a proof of (3&lt;7), or</seg>
+<seg id="35" kind="p"><c1>right</c1> applied to a proof of (2&gt;3).</seg>
+<seg id="36" kind="p">But since there are no proofs of 2&gt;3, only <c1>left</c1> values (such as <c2>v2a</c2>) exist. That's OK.</seg>
+<seg id="37" kind="p"><c1>sumbool</c1> is in the Coq standard library, where there is <c2>Notation</c2> for it: the expression <c3>{A}+{B}</c3> means <c4>sumbool A B</c4>.</seg>
+<code-context>
+Notation "{ A } + { B }" := (sumbool A B) : type_scope.
+</code-context>
+<seg id="38" kind="p">A very common use of <c1>sumbool</c1> is on a proposition and its negation. For example,</seg>
+<code-context>
+Definition t4 := ∀ a b, {a&lt;b}+{~(a&lt;b)}.
+</code-context>
+<seg id="39" kind="p">That expression, <c1>∀ a b, {a&lt;b}+{~(a&lt;b)}</c1>, says that for any natural numbers <c2>a</c2> and <c3>b</c3>, either <c4>a&lt;b</c4> or <c5>a≥b</c5>. But it is <i>more</i> than that! Because <c6>sumbool</c6> is an Inductive type with two constructors <c7>left</c7> and <c8>right</c8>, then given the <c9>{3&lt;7}+{~(3&lt;7)}</c9> you can pattern-match on it and learn <i>constructively</i> which thing is true.</seg>
+<code-context>
+Definition v3: {3&lt;7}+{~(3&lt;7)} := left _ _ less37.
+
+Definition is_3_less_7:  bool :=
+
+ match v3 with
+
+ | left _ _ _ ⇒ true
+
+ | right _ _ _ ⇒ false
+
+ end.
+
+Eval compute in is_3_less_7. (* = true : bool *)
+
+Print t4. (* = forall a b : nat, {a &lt; b} + {~ a &lt; b} *)
+</code-context>
+<seg id="40" kind="comment">(* = true : bool *)</seg>
+<seg id="41" kind="comment">(* = forall a b : nat, {a &lt; b} + {~ a &lt; b} *)</seg>
+<seg id="42" kind="p">Suppose there existed a value <c1>lt_dec</c1> of type <c2>t4</c2>. That would be a <i>decision procedure</i> for the less-than function on natural numbers. For any nats <c3>a</c3> and <c4>b</c4>, you could calculate <c5>lt_dec a b</c5>, which would be either <c6>left ...</c6> (if <c7>a&lt;b</c7> was provable) or <c8>right ...</c8> (if <c9>~(a&lt;b)</c9> was provable).</seg>
+<seg id="43" kind="p">Let's go ahead and implement <c1>lt_dec</c1>. We can base it on the function <c2>ltb: nat → nat → bool</c2> which calculates whether <c3>a</c3> is less than <c4>b</c4>, as a boolean. We already have a theorem that this function on booleans is related to the proposition <c5>a&lt;b</c5>; that theorem is called <c6>ltb_reflect</c6>.</seg>
+<code-context>
+Check ltb_reflect. (* : forall x y, reflect (x&lt;y) (x&lt;?y) *)
+</code-context>
+<seg id="44" kind="comment">(* : forall x y, reflect (x&lt;y) (x&lt;?y) *)</seg>
+<seg id="45" kind="p">It's not too hard to use <c1>ltb_reflect</c1> to define <c2>lt_dec</c2></seg>
+<code-context>
+Definition lt_dec (a: nat) (b: nat) : {a&lt;b}+{~(a&lt;b)} :=
+
+match ltb_reflect a b with
+
+| ReflectT _ P ⇒ left (a &lt; b) (¬ a &lt; b) P
+
+| ReflectF _ Q ⇒ right (a &lt; b) (¬ a &lt; b) Q
+
+end.
+</code-context>
+<seg id="46" kind="p">Another, equivalent way to define <c1>lt_dec</c1> is to use definition-by-tactic:</seg>
+<code-context>
+Definition lt_dec' (a: nat) (b: nat) : {a&lt;b}+{~(a&lt;b)}.
+
+  destruct (ltb_reflect a b) as [P|Q]. left. apply P. right. apply Q.
+
+Defined.
+
+Print lt_dec.
+
+Print lt_dec'.
+
+Theorem lt_dec_equivalent: ∀ a b, lt_dec a b = lt_dec' a b.
+
+Proof.
+
+intros.
+
+unfold lt_dec, lt_dec'.
+
+reflexivity.
+
+Qed.
+</code-context>
+<seg id="47" kind="p">Warning: these definitions of <c1>lt_dec</c1> are not as nice as the definition in the Coq standard library, because these are not fully computable. See the discussion below.</seg>
+<code-context>
+End ScratchPad.
+</code-context>
+</chunk>

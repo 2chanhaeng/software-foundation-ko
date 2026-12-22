@@ -1,0 +1,392 @@
+<chunk chapter="vc/Verif_append1" n="1" of="2">
+<seg id="1" kind="subtitle">List segments</seg>
+<seg id="2" kind="p">Here is a little C program, <c1>append.c</c1></seg>
+<seg id="3" kind="pre">    #include &lt;stddef.h&gt;
+
+    struct list {int head; struct list *tail;};
+
+    struct list *append (struct list *x, struct list *y) {
+      struct list *t, *u;
+      if (x==NULL)
+        return y;
+      else {
+        t = x;
+        u = t-&gt;tail;
+        while (u!=NULL) {
+          t = u;
+          u = t-&gt;tail;
+        }
+        t-&gt;tail = y;
+        return x;
+      }
+    }</seg>
+<seg id="4" kind="p">In this chapter, we will learn to verify this in-place linked-list-append operation. That is, two original lists will be destructed and a new list, the concatenation of them, will be constructed in this program. As we did in previous chapters, we import VST and the C program's AST.</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+
+Require Import VST.floyd.proofauto.
+
+Require Import VC.append.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+
+Definition Vprog : varspecs. mk_varspecs prog. Defined.
+</code-context>
+<seg id="5" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="6" kind="h2">Specification of the <c1>append</c1> function.</seg>
+<seg id="7" kind="p">Here we just copy what we have defined in <c1>Verif_reverse</c1></seg>
+<code-context>
+Definition t_list := Tstruct _list noattr.
+
+Fixpoint listrep (sigma: list val) (p: val) : mpred :=
+
+ match sigma with
+
+ | h::hs ⇒ 
+
+    EX y:val, 
+
+      data_at Tsh t_list (h,y) p  ×  listrep hs y
+
+ | nil ⇒ 
+
+    !! (p = nullval) &amp;&amp; emp
+
+ end.
+
+Arguments listrep sigma p : simpl never.
+</code-context>
+<seg id="8" kind="p">Then we can easily describe the functionality of this <c1>append</c1>.</seg>
+<code-context>
+Definition append_spec :=
+
+ DECLARE _append
+
+  WITH x: val, y: val, s1: list val, s2: list val
+
+  PRE [ tptr t_list , tptr t_list]
+
+     PROP()
+
+     PARAMS (x; y)
+
+     SEP (listrep s1 x; listrep s2 y)
+
+  POST [ tptr t_list ]
+
+    EX r: val,
+
+     PROP()
+
+     RETURN(r)
+
+     SEP (listrep (s1++s2) r).
+
+Definition Gprog : funspecs := [ append_spec ].
+</code-context>
+<seg id="9" kind="h2">List segments.</seg>
+<seg id="10" kind="p">When verifying this program, a critical step is to figure out a correct loop invariant. If we try to simulate this program, especially the loop in it, we may want a loop invariant which can be illustrated by the following diagram.</seg>
+<seg id="11" kind="p">To describe this loop invariant, we need a separation logic predicate to describe the partial linked list from address <c1>x</c1> to address <c2>t</c2> with contents <c3>s1a</c3>. This must be a new predicate different from <c4>listrep</c4> because <c5>listrep</c5> describes linked lists ending with <c6>NULL</c6> which is not the case here. We call this new predicate <c7>lseg</c7>, pronounced "list-segment".</seg>
+<code-context>
+Fixpoint lseg (contents: list val) (x z: val) : mpred :=
+
+  match contents with
+
+  | nil ⇒ !! (x = z) &amp;&amp; emp
+
+  | h::hs ⇒ EX y:val, data_at Tsh t_list (h, y) x × lseg hs y z
+
+  end.
+
+Arguments lseg contents x z : simpl never.
+</code-context>
+<seg id="12" kind="p">Now, we can prove some useful properties about <c1>lseg</c1>.</seg>
+<code-context>
+Lemma singleton_lseg: ∀ (a: val) (x y: val),
+
+  data_at Tsh t_list (a, y) x |-- lseg [a] x y.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="15" kind="p">It is critical to observe that a partial linked list defined by <c1>lseg s x y</c1> may have a loop. For example, the following diagram does satisfy <c2>lseg [a; b] x y</c2>.</seg>
+<seg id="16" kind="p">We can prove this formally.</seg>
+<code-context>
+Lemma lseg_maybe_loop: ∀ (a b x y: val),
+
+  data_at Tsh t_list (a, y) x × data_at Tsh t_list (b, y) y 
+
+  |-- lseg [a; b] x y.
+
+Proof.
+
+  intros.
+
+  unfold lseg.
+
+  Exists y.
+
+  Exists y.
+
+  entailer!.
+
+Qed.
+</code-context>
+<seg id="17" kind="p">Is our definition of <c1>lseg</c1> wrong? The answer is no because a loopy <c2>lseg</c2> cannot connect to a nonempty linked list. For instance, we can prove that <br/> <c3>data_at Tsh t_list (a, y) x × data_at Tsh t_list (b, y) y × listrep [c] y</c3>will lead to a contradication. Here, the first two separating conjuncts build a loopy <c4>lseg</c4> and the third separating conjunct is a nonempty <c5>listrep</c5>.</seg>
+<code-context>
+Lemma loopy_lseg_not_bad: ∀ (a b c x y: val),
+
+  data_at Tsh t_list (a, y) x × data_at Tsh t_list (b, y) y × listrep [c] y 
+
+    |-- FF.
+
+Proof.
+
+  intros.
+
+  unfold listrep.
+
+  Intros u.
+
+  subst.
+
+Check (data_at_conflict Tsh t_list (c, nullval)).
+
+  sep_apply (data_at_conflict Tsh t_list (c, nullval)).
+
+  + auto.
+
+  + entailer!.
+
+Qed.
+</code-context>
+<seg id="18" kind="p">Important note! The proof above demonstrates the use of the <c1>sep_apply</c1> tactic. Step through that part of the proof to see what <c2>sep_apply</c2> does.</seg>
+<seg id="19" kind="p">Now we can prove the following theorems about partial linked lists and complete linked lists.</seg>
+<code-context>
+Lemma lseg_lseg: ∀ (s1 s2: list val) (x y z: val),
+
+  lseg s1 x y × lseg s2 y z |-- lseg (s1 ++ s2) x z.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma lseg_list: ∀ (s1 s2: list val) (x y: val),
+
+  lseg s1 x y × listrep s2 y |-- listrep (s1 ++ s2) x.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="22" kind="p">Is it possible to define <c1>lseg</c1> in a different way so that loopy situations can be banned? Yes. We discuss this near the end of the chapter.</seg>
+<seg id="23" kind="h2">Proof of the <c1>append</c1> function</seg>
+<seg id="24" kind="p">Before verifying the functional correctness of <c1>append</c1>, we still need to add lemmas to hint databases for separation logic predicates. Readers may copy proofs from <c2>Verif_reverse</c2> or just skip down to "End of the material".</seg>
+<code-context>
+Lemma listrep_local_facts:
+
+  ∀ sigma p,
+
+   listrep sigma p |--
+
+   !! (is_pointer_or_null p ∧ (p=nullval ↔ sigma=nil)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve listrep_local_facts : saturate_local.
+
+Lemma listrep_valid_pointer:
+
+  ∀ sigma p,
+
+   listrep sigma p |-- valid_pointer p.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+#[export] Hint Resolve listrep_valid_pointer : valid_pointer.
+</code-context>
+<seg id="25" kind="p">(End of the material repeated from Verif_reverse.v)</seg>
+<seg id="26" kind="p">In C programs, we test whether the head pointer of a linked list is null to determine whether that list is empty or not. Thus, from a separating conjunct <c1>listrep contents x</c1>, it is useful to prove <c2>contents = nil</c2> (or <c3>contents ≠ nil</c3>) when knowing that <c4>x = nullval</c4> (or <c5>x ≠ nullval</c5>). The following two lemmas state such correlation. They will be used several times in the C function <c6>append</c6>'s correctness proof.</seg>
+<code-context>
+Lemma listrep_null: ∀ contents x,
+
+  x = nullval →
+
+  listrep contents x = !! (contents=nil) &amp;&amp; emp.
+
+Proof.
+</code-context>
+<seg id="28" kind="p">Hint: One way to prove <c1>P=Q</c1>, where P and Q are <c2>mpred</c2>s, is to apply <c3>pred_ext</c3> and then prove <c4>P|--Q</c4> and <c5>Q|--P</c5>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma listrep_nonnull: ∀ contents x,
+
+  x ≠ nullval →
+
+  listrep contents x =
+
+    EX h: val, EX hs: list val, EX y:val,
+
+      !! (contents = h :: hs) &amp;&amp; data_at Tsh t_list (h, y) x × listrep hs y.
+
+Proof.
+</code-context>
+<seg id="30" kind="p">Again, <c1>pred_ext</c1> will be useful here.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="31" kind="p">Now, let's prove this <c1>append</c1> function correct.</seg>
+<code-context>
+Lemma body_append: semax_body Vprog Gprog f_append append_spec.
+
+Proof.
+
+start_function.
+
+forward_if. (* if (x == NULL) *)
+
+- (* If-then *)
+
+  
+</code-context>
+<seg id="33" kind="comment">(* if (x == NULL) *)</seg>
+<seg id="34" kind="comment">(* If-then *)</seg>
+<seg id="35" kind="p">This if-then branch handles the cases in which <c1>x</c1> is null. In other words, <c2>s1</c2> should be <c3>nil</c3>. We can easily derive this by <c4>listrep_null</c4>. The rest of the proof in this branch is left as an exercise.</seg>
+<code-context>
+  rewrite (listrep_null _ x) by auto.
+
+  (* FILL IN HERE *) admit.
+
+- (* If-else *)
+
+  
+</code-context>
+<seg id="36" kind="comment">(* If-else *)</seg>
+<seg id="37" kind="p">This time, we know that <c1>x</c1> is not null; thus <c2>s1</c2> should be nonempty.</seg>
+<code-context>
+  rewrite (listrep_nonnull _ x) by auto.
+
+  Intros h r u.
+
+  forward. (* t = x; *)
+
+  forward. (* u = t -&gt; tail; *)
+</code-context>
+<seg id="38" kind="comment">(* u = t -&gt; tail; *)</seg>
+<seg id="39" kind="p">After symbolically executing two assignment commands, we arrive at the while loop. As mentioned above, we can verify it using the following loop invariant.</seg>
+<code-context>
+  forward_while
+
+      ( EX s1a: list val, EX b: val, EX s1c: list val, EX t: val, EX u: val,
+
+        PROP (s1 = s1a ++ b :: s1c)
+
+        LOCAL (temp _x x; temp _t t; temp _u u; temp _y y)
+
+        SEP (lseg s1a x t;
+
+             data_at Tsh t_list (b, u) t;
+
+             listrep s1c u;
+
+             listrep s2 y))%assert.
+
+ + (* current assertion implies loop invariant *)
+
+      Exists (@nil val) h r x u.
+
+      subst s1. entailer!. unfold lseg; entailer!.
+
+ + (* loop test is safe to execute *)
+
+      entailer!.
+
+ +  (* loop body preserves invariant *)
+
+    
+</code-context>
+<seg id="40" kind="comment">(* current assertion implies loop invariant *)</seg>
+<seg id="41" kind="comment">(* loop test is safe to execute *)</seg>
+<seg id="42" kind="comment">(* loop body preserves invariant *)</seg>
+<seg id="43" kind="p">We know <c1>u</c1> is not null from the fact that the loop condition is true. Thus we can represent <c2>s1c</c2> in the form of <c3>(c :: s1d)</c3>.</seg>
+<code-context>
+    clear h r u H0; rename u0 into u.
+
+    rewrite (listrep_nonnull _ u) by auto.
+
+    Intros c s1d z.
+
+    forward. (* t = u; *)
+
+    forward. (* u = t -&gt; tail; *)
+</code-context>
+<seg id="44" kind="p">In the end of the loop body, we need to re-establish the loop invariant. At this point, the memory layout can be illustrated by the following diagram.</seg>
+<seg id="45" kind="pre">                                 new t       new u
+                                   |           |
+                                   |           |
+                 +---+---+   +---+---+   +---+---+   +---+---+   
+  x ==&gt; ... ===&gt; |   | t ==&gt; | b | u ==&gt; | c | z ==&gt; |   |  ===&gt; ... 
+                 +---+---+   +---+---+   +---+---+   +---+---+
+
+      | &lt;===== s1a =====&gt; |   (b)         (c)      | &lt;==== s1d ====&gt; |
+      | &lt;========== new s1a ========&gt; |  (new b)   | &lt;== new s1c ==&gt; |
+
+
+        +---+---+   +---+---+   +---+---+   
+  y ==&gt; |   |  ===&gt; |   |   ==&gt; |   |  ===&gt; ... 
+        +---+---+   +---+---+   +---+---+
+      | &lt;================ s2 =================&gt; |</seg>
+<seg id="46" kind="p">Clearly, <c1>s1a ++ b :: nil</c1> should be the new value of <c2>s1a</c2>; <c3>c</c3> should be the new value of <c4>b</c4>; <c5>s1d</c5> should be the new value of <c6>s1c</c6>; <c7>u</c7> should be the new value of <c8>t</c8>; and <c9>z</c9> should be the new value of <c10>u</c10>. The next command instantiates the existentially quantified variables in our loop invariant accordingly.</seg>
+<code-context>
+   Exists ((s1a ++ b :: nil),c,s1d,u,z). unfold fst, snd.
+</code-context>
+<seg id="47" kind="p">As usual, we try <c1>entailer!</c1> to solve this proof goal. This time, <c2>entailer!</c2> does not solve it directly. Instead, two simplified proof goals are left. Their proofs are left for the reader, using <c3>app_assoc</c3>, <c4>singleton_lseg</c4> and <c5>lseg_lseg</c5>.</seg>
+<code-context>
+    entailer!.
+
+    × (* FILL IN HERE *) admit.
+
+    × (* FILL IN HERE *) admit.
+
+ + (* after the loop *)
+
+   
+</code-context>
+<seg id="48" kind="comment">(* after the loop *)</seg>
+<seg id="49" kind="p">After exiting the loop, the loop condition must be false, i.e. <c1>u</c1> is the null pointer. Thus <c2>s1c = nil</c2> and <c3>s1 = s1a ++ [b]</c3>.</seg>
+<code-context>
+  clear h r u H0; rename u0 into u.
+
+  rewrite (listrep_null s1c) by auto.
+
+  Intros.
+
+  subst s1c.
+</code-context>
+<seg id="50" kind="p">The rest of the proof is standard. Hint, <c1>singleton_lseg</c1>, <c2>lseg_lseg</c2> and/or <c3>lseg_list</c3> may be useful.</seg>
+<code-context>
+  (* FILL IN HERE *) admit.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

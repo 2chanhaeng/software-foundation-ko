@@ -1,0 +1,229 @@
+<chunk chapter="slf/Basic" n="5" of="7">
+<seg id="113" kind="h2">Combined Reading and Freeing of a Reference</seg>
+<seg id="114" kind="p">The function <c1>get_and_free</c1> takes as argument the address <c2>p</c2> of a reference cell. It reads the contents of that cell, frees the cell, and returns its contents.</seg>
+<code-context>
+Definition get_and_free : val :=
+
+  &lt;{ fun 'p ⇒
+
+      let 'v = ! 'p in
+
+      free 'p;
+
+      'v }&gt;.
+</code-context>
+<seg id="116" kind="p">Prove the correctness of the function <c1>get_and_free</c1>.</seg>
+<code-context>
+Lemma triple_get_and_free : ∀ p v,
+
+  triple (get_and_free p)
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = v]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+#[global] Hint Resolve triple_get_and_free : triple.
+</code-context>
+<seg id="117" kind="h2">Nondeterminism: Specifying Random Output Values</seg>
+<seg id="118" kind="p">Given a positive integer <c1>n</c1>, the primitive operation <c2>val_rand n</c2> returns an integer in the range <c3>0</c3> inclusive to <c4>n</c4> exclusive. This operation may be specified by the following triple, which asserts that the output value <c5>r</c5> is an integer <c6>m</c6> satisfying <c7>0 ≤ m &lt; n</c7>.</seg>
+<code-context>
+Parameter triple_rand : ∀ n,
+
+  n &gt; 0 →
+
+  triple (val_rand n)
+
+    \[]
+
+    (fun r ⇒ \∃ m, \[r = val_int m] \* \[0 ≤ m &lt; n]).
+</code-context>
+<seg id="119" kind="p">Consider the function <c1>two_dice</c1>, which simulates the throw of two dice and returns their sum.</seg>
+<code-context>
+Definition two_dice : val :=
+
+  &lt;{ fun 'u ⇒
+
+      let 'n1 = val_rand 6 in
+
+      let 'n2 = val_rand 6 in
+
+      let 's = 'n1 + 'n2 in
+
+      's + 2 }&gt;.
+</code-context>
+<seg id="121" kind="p">Prove the correctness of the function <c1>two_dice</c1>. Hint: you'll need to use <c2>xapp triple_rand</c2>, because <c3>xapp</c3> is not able to discharge the side-condition <c4>n &gt; 0</c4> automatically. Use <c5>math</c5> for handling arithmetic proof obligations.</seg>
+<code-context>
+Lemma triple_two_dice :
+
+  triple &lt;{ two_dice () }&gt;
+
+    \[]
+
+    (fun r ⇒ \∃ n, \[r = val_int n] \* \[2 ≤ n ≤ 12]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="122" kind="h1">Recursive Functions</seg>
+<code-context>
+(* #####################LeadingDash######## *)
+</code-context>
+<seg id="123" kind="comment">(* #####################LeadingDash######## *)</seg>
+<seg id="124" kind="h2">Axiomatization of the Mathematical Factorial Function</seg>
+<seg id="125" kind="p">Our next example consists of a program that evaluates the factorial function. To specify this function, we consider a Rocq axiomatization of the mathematical factorial function, named <c1>facto</c1>. We wrap the axiomatization inside a module, so that we can later refer to it from other files.</seg>
+<code-context>
+Module Facto.
+
+Parameter facto : int → int.
+</code-context>
+<seg id="126" kind="p">The factorial of <c1>0</c1> and <c2>1</c2> is equal to <c3>1</c3>, and the factorial of <c4>n</c4> for <c5>n &gt; 1</c5> is equal to <c6>n * facto (n-1)</c6>. Note that we purposely leave unspecified the value of <c7>facto</c7> on negative arguments.</seg>
+<code-context>
+Parameter facto_init : ∀ n,
+
+  0 ≤ n ≤ 1 →
+
+  facto n = 1.
+
+Parameter facto_step : ∀ n,
+
+  n ≥ 1 →
+
+  facto n = n * (facto (n-1)).
+</code-context>
+<seg id="127" kind="p">Sometimes it is more convenient to simplify the value of an expression of the form <c1>facto (n+1)</c1>, as captured by the following lemma.</seg>
+<code-context>
+Lemma facto_succ : ∀ i,
+
+  i ≥ 0 →
+
+  facto (i + 1) = (i + 1) * facto i.
+
+Proof using.
+
+  introv Hi. rewrite (@facto_step (i+1)). f_equal. f_equal. math. math.
+
+Qed.
+
+End Facto.
+
+Import Facto.
+</code-context>
+<seg id="128" kind="h2">A Partial Recursive Function, Without State</seg>
+<seg id="129" kind="p">As a warm-up, we first consider consider a recursive function that does not involve any mutable state. The program function <c1>factorec</c1> computes the factorial of its argument: it implements the logical function <c2>facto</c2>.</seg>
+<seg id="130" kind="p">The corresponding code in A-normal form is slightly more verbose.</seg>
+<code-context>
+Definition factorec : val :=
+
+  &lt;{ fix 'f 'n ⇒
+
+       let 'b = 'n ≤ 1 in
+
+       if 'b
+
+         then 1
+
+         else let 'x = 'n - 1 in
+
+              let 'y = 'f 'x in
+
+              'n * 'y }&gt;.
+</code-context>
+<seg id="131" kind="p">A call to <c1>factorec n</c1> can be specified as follows:</seg>
+<seg id="132" kind="p">the initial state is empty,</seg>
+<seg id="133" kind="p">the final state is empty,</seg>
+<seg id="134" kind="p">the result value <c1>r</c1> is such that <c2>r = facto n</c2>, when <c3>n ≥ 0</c3>.</seg>
+<seg id="135" kind="p">In case <c1>n &lt; 0</c1>, we have two choices:</seg>
+<seg id="136" kind="p">either we explicitly specify that the result is <c1>1</c1> in this case,</seg>
+<seg id="137" kind="p">or we rule out this possibility by requiring <c1>n ≥ 0</c1>.</seg>
+<seg id="138" kind="p">Let us follow the second approach, in order to illustrate the specification of partial functions.</seg>
+<seg id="139" kind="p">There are two possibilities for expressing the constraint <c1>n ≥ 0</c1>:</seg>
+<seg id="140" kind="p">either we use as precondition <c1>\[n ≥ 0]</c1>,</seg>
+<seg id="141" kind="p">or we we use the empty precondition, that is, <c1>\[]</c1>, and we place an assumption <c2>(n ≥ 0) → _</c2> at the front of the triple.</seg>
+<seg id="142" kind="p">The two presentations are formally equivalent, but we prefer the second, which tends to improve both the readability of specifications and the conciseness of proof scripts. In that style, the specification of <c1>factorec</c1> is stated as follows.</seg>
+<code-context>
+Lemma triple_factorec : ∀ n,
+
+  n ≥ 0 →
+
+  triple (factorec n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+</code-context>
+<seg id="143" kind="p">In general, we prove specifications for recursive functions by exploiting a strong induction principle statement ("well-founded induction") that allows us to assume, while we try to prove the specification, that the specification already holds for any "smaller input". The (well-founded) order relation that defines whether an input is smaller than another one is specified by the user. In the present example of <c1>factorec</c1>, we use the well-founded relation <c2>downto 0</c2>, where <c3>downto 0 m n</c3> asserts that <c4>0 ≤ m &lt; n</c4>.</seg>
+<seg id="144" kind="p">Let's walk through the proof script in detail, to see how to set up the induction, how we exploit it for reasoning about the recursive call, and how we justify that the recursive call is made on a smaller input.</seg>
+<code-context>
+Proof using.
+</code-context>
+<seg id="145" kind="p">We set up a proof by induction on <c1>n</c1> to obtain an induction hypothesis for the recursive calls. The tactic <c2>induction_wf</c2>, provided by the TLC library, helps setting up well-founded inductions. Its usage is <c3>induction_wf IH: R x</c3>, where <c4>R</c4> denotes a well-founded relation, <c5>x</c5> is the name of a variable, and <c6>IH</c6> is the name assigned to the induction hypothesis.</seg>
+<code-context>
+  intros n. induction_wf IH: (downto 0) n.
+</code-context>
+<seg id="146" kind="p">Observe the induction hypothesis <c1>IH</c1>. By unfolding <c2>downto</c2> as in the next step, we can see that this hypothesis asserts that, given the current argument <c3>n</c3>, the specification of <c4>factorec</c4> can be exploited for any <c5>m</c5> such that <c6>0 ≤ m &lt; n</c6>.</seg>
+<code-context>
+  unfold downto in IH. (* optional *)
+</code-context>
+<seg id="147" kind="comment">(* optional *)</seg>
+<seg id="148" kind="p">We may then begin the interactive verification proof.</seg>
+<code-context>
+  intros Hn. xwp.
+</code-context>
+<seg id="149" kind="p">We reason about the evaluation of the boolean condition <c1>n ≤ 1</c1>.</seg>
+<code-context>
+  xapp.
+</code-context>
+<seg id="150" kind="p">The result of the evaluation of <c1>n ≤ 1</c1> in the source program is described by the boolean value <c2>isTrue (n ≤ 1)</c2>, which appears in the <c3>CODE</c3> section after <c4>Ifval</c4>. The operation <c5>isTrue</c5> is provided by the TLC library as a conversion function from <c6>Prop</c6> to <c7>bool</c7>. The use of such a conversion function (which leverages classical logic) greatly simplifies the process of automatically performing substitutions after calls to <c8>xapp</c8>. We next perform the case analysis on the test <c9>n ≤ 1</c9>.</seg>
+<code-context>
+  xif.
+</code-context>
+<seg id="151" kind="p">Doing so gives two cases. In the "then" branch, we can assume <c1>n ≤ 1</c1>.</seg>
+<code-context>
+  { intros C.
+</code-context>
+<seg id="152" kind="p">Here, the return value is <c1>1</c1>.</seg>
+<code-context>
+    xval. xsimpl.
+</code-context>
+<seg id="153" kind="p">We check that <c1>1 = facto n</c1> when <c2>n ≤ 1</c2>.</seg>
+<code-context>
+    rewrite facto_init. math. math. }
+</code-context>
+<seg id="154" kind="p">In the "else" branch, we can assume <c1>n &gt; 1</c1>.</seg>
+<code-context>
+  { intros C.
+</code-context>
+<seg id="155" kind="p">We reason about the evaluation of <c1>n-1</c1></seg>
+<code-context>
+    xapp.
+</code-context>
+<seg id="156" kind="p">We reason about the recursive call, implicitly exploiting the induction hypothesis <c1>IH</c1> with <c2>n-1</c2>.</seg>
+<code-context>
+    xapp.
+</code-context>
+<seg id="157" kind="p">We justify that the recursive call is indeed made on a smaller argument than the current one, that is, a nonnegative integer smaller than <c1>n</c1>.</seg>
+<code-context>
+    { math. }
+</code-context>
+<seg id="158" kind="p">We justify that the recursive call is also made on a nonnegative argument, as required by the specification.</seg>
+<code-context>
+    { math. }
+</code-context>
+<seg id="159" kind="p">We reason about the multiplication <c1>n * facto(n-1)</c1>.</seg>
+<code-context>
+    xapp.
+</code-context>
+<seg id="160" kind="p">We check that <c1>n * facto (n-1)</c1> matches <c2>facto n</c2>.</seg>
+<code-context>
+    xsimpl. rewrite (@facto_step n). math. math. }
+
+Qed.
+</code-context>
+<seg id="161" kind="p">This completes our first proof of a recursive function. Further on, we will investigate a proof of an imperative implementation of a factorial function.</seg>
+</chunk>

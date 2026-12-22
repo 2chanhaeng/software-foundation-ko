@@ -1,0 +1,293 @@
+<chunk chapter="lf/Imp" n="7" of="8">
+<seg id="244" kind="h1">Reasoning About Imp Programs</seg>
+<seg id="245" kind="p">We'll get into more systematic and powerful techniques for reasoning about Imp programs in <i>Programming Language Foundations</i>, but we can already do a few things (albeit in a somewhat low-level way) just by working with the bare definitions. This section explores some examples.</seg>
+<code-context>
+Theorem plus2_spec : ∀ st n st',
+
+  st X = n →
+
+  st =[ plus2 ]=&gt; st' →
+
+  st' X = n + 2.
+
+Proof.
+
+  intros st n st' HX Heval.
+</code-context>
+<seg id="246" kind="p">Inverting <c1>Heval</c1> essentially forces Rocq to expand one step of the <c2>ceval</c2> computation -- in this case revealing that <c3>st'</c3> must be <c4>st</c4> extended with the new value of <c5>X</c5>, since <c6>plus2</c6> is an assignment.</seg>
+<code-context>
+  inversion Heval. subst. clear Heval. simpl.
+
+  apply t_update_eq. Qed.
+</code-context>
+<seg id="248" kind="p">State and prove a specification of <c1>XtimesYinZ</c1>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_XtimesYinZ_spec : option (nat×string) := None.
+
+☐
+</code-context>
+<code-context>
+Theorem loop_never_stops : ∀ st st',
+
+  ~(st =[ loop ]=&gt; st').
+
+Proof.
+
+  intros st st' contra. unfold loop in contra.
+
+  remember &lt;{ while true do skip end }&gt; as loopdef
+
+           eqn:Heqloopdef.
+</code-context>
+<seg id="250" kind="p">Proceed by induction on the assumed derivation showing that <c1>loopdef</c1> terminates. Most of the cases are immediately contradictory and so can be solved in one step with <c2>discriminate</c2>.</seg>
+<code-context>
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="252" kind="p">Consider the following function:</seg>
+<code-context>
+Fixpoint no_whiles (c : com) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒
+
+      true
+
+  | &lt;{ _ := _ }&gt; ⇒
+
+      true
+
+  | &lt;{ c1 ; c2 }&gt; ⇒
+
+      andb (no_whiles c1) (no_whiles c2)
+
+  | &lt;{ if _ then ct else cf end }&gt; ⇒
+
+      andb (no_whiles ct) (no_whiles cf)
+
+  | &lt;{ while _ do _ end }&gt;  ⇒
+
+      false
+
+  end.
+</code-context>
+<seg id="253" kind="p">This predicate yields <c1>true</c1> just on programs that have no while loops. Using <c2>Inductive</c2>, write a property <c3>no_whilesR</c3> such that <c4>no_whilesR c</c4> is provable exactly when <c5>c</c5> is a program with no while loops. Then prove its equivalence with <c6>no_whiles</c6>.</seg>
+<code-context>
+Inductive no_whilesR: com → Prop :=
+
+ (* FILL IN HERE *)
+
+.
+
+Theorem no_whiles_eqv:
+
+  ∀ c, no_whiles c = true ↔ no_whilesR c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="255" kind="p">Imp programs that don't involve while loops always terminate. State and prove a theorem <c1>no_whiles_terminating</c1> that says this. Use either <c2>no_whiles</c2> or <c3>no_whilesR</c3>, as you prefer.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_no_whiles_terminating : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="256" kind="h1">Additional Exercises</seg>
+<seg id="258" kind="p">Old HP Calculators, programming languages like Forth and Postscript, and abstract machines like the Java Virtual Machine all evaluate arithmetic expressions using a <i>stack</i>. For instance, the expression</seg>
+<seg id="259" kind="p">would be written as</seg>
+<seg id="260" kind="p">and evaluated like this (where we show the program being evaluated on the right and the contents of the stack on the left):</seg>
+<seg id="261" kind="p">The goal of this exercise is to write a small compiler that translates <c1>aexp</c1>s into stack machine instructions.</seg>
+<seg id="262" kind="p">The instruction set for our stack language will consist of the following instructions:</seg>
+<seg id="263" kind="p"><c1>SPush n</c1>: Push the number <c2>n</c2> on the stack.</seg>
+<seg id="264" kind="p"><c1>SLoad x</c1>: Load the identifier <c2>x</c2> from the store and push it on the stack</seg>
+<seg id="265" kind="p"><c1>SPlus</c1>: Pop the two top numbers from the stack, add them, and push the result onto the stack.</seg>
+<seg id="266" kind="p"><c1>SMinus</c1>: Similar, but subtract the first number from the second.</seg>
+<seg id="267" kind="p"><c1>SMult</c1>: Similar, but multiply.</seg>
+<code-context>
+Inductive sinstr : Type :=
+
+| SPush (n : nat)
+
+| SLoad (x : string)
+
+| SPlus
+
+| SMinus
+
+| SMult.
+</code-context>
+<seg id="268" kind="p">Write a function to evaluate programs in the stack language. It should take as input a state, a stack represented as a list of numbers (top stack item is the head of the list), and a program represented as a list of instructions, and it should return the stack after executing the program. Test your function on the examples below.</seg>
+<seg id="269" kind="p">Note that it is unspecified what to do when encountering an <c1>SPlus</c1>, <c2>SMinus</c2>, or <c3>SMult</c3> instruction if the stack contains fewer than two elements. In a sense, it is immaterial what we do, since a correct compiler will never emit such a malformed program. But for sake of later exercises, it would be best to skip the offending instruction and continue with the next one.</seg>
+<code-context>
+Fixpoint s_execute (st : state) (stack : list nat)
+
+                   (prog : list sinstr)
+
+                 : list nat
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Check s_execute.
+
+Example s_execute1 :
+
+     s_execute empty_st []
+
+       [SPush 5; SPush 3; SPush 1; SMinus]
+
+   = [2; 5].
+
+(* FILL IN HERE *) Admitted.
+
+Example s_execute2 :
+
+     s_execute (X !-&gt; 3) [3;4]
+
+       [SPush 4; SLoad X; SMult; SPlus]
+
+   = [15; 4].
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="270" kind="p">Next, write a function that compiles an <c1>aexp</c1> into a stack machine program. The effect of running the program should be the same as pushing the value of the expression on the stack.</seg>
+<code-context>
+Fixpoint s_compile (e : aexp) : list sinstr
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="271" kind="p">After you've defined <c1>s_compile</c1>, prove the following to test that it works.</seg>
+<code-context>
+Example s_compile1 :
+
+  s_compile &lt;{ X - (2 × Y) }&gt;
+
+  = [SLoad X; SPush 2; SLoad Y; SMult; SMinus].
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="273" kind="p">Execution can be decomposed in the following sense: executing stack program <c1>p1 ++ p2</c1> is the same as executing <c2>p1</c2>, taking the resulting stack, and executing <c3>p2</c3> from that stack. Prove that fact.</seg>
+<code-context>
+Theorem execute_app : ∀ st p1 p2 stack,
+
+  s_execute st stack (p1 ++ p2) = s_execute st (s_execute st stack p1) p2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="275" kind="p">Now we'll prove the correctness of the compiler implemented in the previous exercise. Begin by proving the following lemma. If it becomes difficult, consider whether your implementation of <c1>s_execute</c1> or <c2>s_compile</c2> could be simplified.</seg>
+<code-context>
+Lemma s_compile_correct_aux : ∀ st e stack,
+
+  s_execute st stack (s_compile e) = aeval st e :: stack.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="276" kind="p">The main theorem should be a very easy corollary of that lemma.</seg>
+<code-context>
+Theorem s_compile_correct : ∀ (st : state) (e : aexp),
+
+  s_execute st [] (s_compile e) = [ aeval st e ].
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="278" kind="p">Most modern programming languages use a "short-circuit" evaluation rule for boolean <c1>and</c1>: to evaluate <c2>BAnd b1 b2</c2>, first evaluate <c3>b1</c3>. If it evaluates to <c4>false</c4>, then the entire <c5>BAnd</c5> expression evaluates to <c6>false</c6> immediately, without evaluating <c7>b2</c7>. Otherwise, <c8>b2</c8> is evaluated to determine the result of the <c9>BAnd</c9> expression.</seg>
+<seg id="279" kind="p">Write an alternate version of <c1>beval</c1> that performs short-circuit evaluation of <c2>BAnd</c2> in this manner, and prove that it is equivalent to <c3>beval</c3>. (N.b. This is only true because expression evaluation in Imp is rather simple. In a bigger language where evaluating an expression might diverge, the short-circuiting <c4>BAnd</c4> would <i>not</i> be equivalent to the original, since it would make more programs terminate.)</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<code-context>
+Module BreakImp.
+</code-context>
+<seg id="281" kind="p">Imperative languages like C and Java often include a <c1>break</c1> or similar statement for interrupting the execution of loops. In this exercise we consider how to add <c2>break</c2> to Imp. First, we need to enrich the language of commands with an additional case.</seg>
+<code-context>
+Inductive com : Type :=
+
+  | CSkip
+
+  | CBreak                        (* &lt;--- NEW *)
+
+  | CAsgn (x : string) (a : aexp)
+
+  | CSeq (c1 c2 : com)
+
+  | CIf (b : bexp) (c1 c2 : com)
+
+  | CWhile (b : bexp) (c : com).
+
+Notation "'break'" := CBreak (in custom com at level 0) : com_scope.
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+</code-context>
+<seg id="282" kind="p">Next, we need to define the behavior of <c1>break</c1>. Informally, whenever <c2>break</c2> is executed in a sequence of commands, it stops the execution of that sequence and signals that the innermost enclosing loop should terminate. (If there aren't any enclosing loops, then the whole program simply terminates.) The final state should be the same as the one in which the <c3>break</c3> statement was executed.</seg>
+<seg id="283" kind="p">One important point is what to do when there are multiple loops enclosing a given <c1>break</c1>. In those cases, <c2>break</c2> should only terminate the <i>innermost</i> loop. Thus, after executing the following... <br/> <c3>X := 0; Y := 1; while 0 ≠ Y do while true do break end; X := 1; Y := Y - 1 end</c3> ... the value of <c4>X</c4> should be <c5>1</c5>, and not <c6>0</c6>.</seg>
+<seg id="284" kind="p">One way of expressing this behavior is to add another parameter to the evaluation relation that specifies whether evaluation of a command executes a <c1>break</c1> statement:</seg>
+<code-context>
+Inductive result : Type :=
+
+  | SContinue
+
+  | SBreak.
+</code-context>
+<seg id="285" kind="p">Intuitively, <c1>st =[ c ]=&gt; st' / s</c1> means that, if <c2>c</c2> is started in state <c3>st</c3>, then it terminates in state <c4>st'</c4> and either signals that the innermost surrounding loop (or the whole program) should exit immediately (<c5>s = SBreak</c5>) or that execution should continue normally (<c6>s = SContinue</c6>).</seg>
+<seg id="286" kind="p">The definition of the "<c1>st =[ c ]=&gt; st' / s</c1>" relation is very similar to the one we gave above for the regular evaluation relation (<c2>st =[ c ]=&gt; st'</c2>) -- we just need to handle the termination signals appropriately:</seg>
+<seg id="287" kind="p">If the command is <c1>skip</c1>, then the state doesn't change and execution of any enclosing loop can continue normally.</seg>
+<seg id="288" kind="p">If the command is <c1>break</c1>, the state stays unchanged but we signal a <c2>SBreak</c2>.</seg>
+<seg id="289" kind="p">If the command is an assignment, then we update the binding for that variable in the state accordingly and signal that execution can continue normally.</seg>
+<seg id="290" kind="p">If the command is of the form <c1>if b then c1 else c2 end</c1>, then the state is updated as in the original semantics of Imp, except that we also propagate the signal from the execution of whichever branch was taken.</seg>
+<seg id="291" kind="p">If the command is a sequence <c1>c1 ; c2</c1>, we first execute <c2>c1</c2>. If this yields a <c3>SBreak</c3>, we skip the execution of <c4>c2</c4> and propagate the <c5>SBreak</c5> signal to the surrounding context; the resulting state is the same as the one obtained by executing <c6>c1</c6> alone. Otherwise, we execute <c7>c2</c7> on the state obtained after executing <c8>c1</c8>, and propagate the signal generated there.</seg>
+<seg id="292" kind="p">Finally, for a loop of the form <c1>while b do c end</c1>, the semantics is almost the same as before. The only difference is that, when <c2>b</c2> evaluates to true, we execute <c3>c</c3> and check the signal that it raises. If that signal is <c4>SContinue</c4>, then the execution proceeds as in the original semantics. Otherwise, we stop the execution of the loop, and the resulting state is the same as the one resulting from the execution of the current iteration. In either case, since <c5>break</c5> only terminates the innermost loop, <c6>while</c6> signals <c7>SContinue</c7>.</seg>
+</chunk>

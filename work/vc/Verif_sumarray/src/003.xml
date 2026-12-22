@@ -1,0 +1,189 @@
+<chunk chapter="vc/Verif_sumarray" n="3" of="5">
+<seg id="62" kind="h2">Packaging the Gprog and Vprog</seg>
+<seg id="63" kind="p">SEE ALSO: VC.pdf Chapter 9 (<i>Proof of the sumarray program</i>)</seg>
+<seg id="64" kind="p">To prove the correctness of a whole program,</seg>
+<seg id="65" kind="p">1. Collect the function-API specs together into <c1>Gprog</c1>.</seg>
+<seg id="66" kind="p">2. Prove that each function satisfies its own API spec (with a <c1>semax_body</c1> proof).</seg>
+<seg id="67" kind="p">3. Tie everything together with a <c1>semax_func</c1> proof.</seg>
+<seg id="68" kind="p">The first step is easy:</seg>
+<code-context>
+(* Packaging the API specs all together. *)
+
+Definition Gprog := [sumarray_spec; main_spec].
+</code-context>
+<seg id="69" kind="comment">(* Packaging the API specs all together. *)</seg>
+<seg id="70" kind="p">What's in <c1>Gprog</c1> are the funspecs that we built using <c2>DECLARE</c2>. (In multi-module programs we would also include imported funspecs.)</seg>
+<seg id="71" kind="p">In addition to <c1>Gprog</c1>, the API spec contains <c2>Vprog</c2>, the list of global-variable type-specs. This was computed automatically by the <c3>mk_varspecs</c3> tactic, in the "boilerplate" code above.</seg>
+<code-context>
+Print Vprog.
+
+(*   = (_four, tarray tuint 4)  : varspecs *)
+
+Print varspecs.
+
+(*   = list (ident * type) *)
+</code-context>
+<seg id="72" kind="comment">(*   = (_four, tarray tuint 4)  : varspecs *)</seg>
+<seg id="73" kind="comment">(*   = list (ident * type) *)</seg>
+<seg id="74" kind="p">That is, for each C language global variable, <c1>Vprog</c1> gives its name and its C-language type.</seg>
+<seg id="75" kind="h2">Proof of the sumarray program</seg>
+<seg id="76" kind="p">Now comes the proof that <c1>f_sumarray</c1>, the body of the <c2>sumarray()</c2> function, satisfies <c3>sumarray_spec</c3>, in global context <c4>(Vprog,Gprog)</c4>.</seg>
+<code-context>
+Lemma body_sumarray: semax_body Vprog Gprog f_sumarray sumarray_spec.
+</code-context>
+<seg id="77" kind="p">Here, <c1>f_sumarray</c1> is the actual function body (AST of the C code) as parsed by <c2>clightgen</c2>; you can read it in <c3>sumarray.v</c3>. You can read <c4>body_sumarray</c4> as claiming: In the context of <c5>Vprog</c5> and <c6>Gprog</c6>, the function body <c7>f_sumarray</c7> satisfies its specification <c8>sumarray_spec</c8>. We need the context in case the sumarray function refers to a global variable (<c9>Vprog</c9> provides the variable's type) or calls a global function (<c10>Gprog</c10> provides the function's API spec).</seg>
+<seg id="78" kind="p">Now, the proof of <c1>body_sumarray</c1>.</seg>
+<code-context>
+Proof.
+</code-context>
+<seg id="79" kind="p">If you are reading this as a static document, you should consider switching to your favorite Rocq development environment, in which you can step through the rest of this chapter, tactic by tactic, and examine the proof state at each point.</seg>
+<seg id="80" kind="h3">start_function</seg>
+<seg id="81" kind="p">SEE ALSO: VC.pdf Chapter 10 (<i>start_function</i>)</seg>
+<seg id="82" kind="p">The predicate <c1>semax_body</c1> states the Hoare triple of the function body, <c2>Delta ⊢ {Pre} c {Post}</c2>, where <c3>Pre</c3> and <c4>Post</c4> are taken from the <c5>funspec</c5>, <c6>c</c6> is the body of the function, and the type-context <c7>Delta</c7> is calculated from the global type-context overlaid with the parameter- and local-types of the function.</seg>
+<seg id="83" kind="p">To prove this, we begin with the tactic <c1>start_function</c1>, which takes care of some simple bookkeeping and expresses the Hoare triple to be proved.</seg>
+<code-context>
+start_function. (* Always do this at the beginning of a semax_body proof *)
+</code-context>
+<seg id="84" kind="comment">(* Always do this at the beginning of a semax_body proof *)</seg>
+<seg id="85" kind="p">Some of the assumptions you now see above the line are,</seg>
+<seg id="86" kind="p"><c1>a, sh, contents, size</c1>, taken directly from the WITH clause of <c2>sumarray_spec</c2>;</seg>
+<seg id="87" kind="p"><c1>Delta_specs</c1>, the context in which Floyd's proof tactics will look up the specifications of global functions;</seg>
+<seg id="88" kind="p"><c1>Delta</c1>, the context in which Floyd will look up the types of local and global variables;</seg>
+<seg id="89" kind="p"><c1>SH,H,H0</c1>, taken exactly from the <c2>PROP</c2> clauses of <c3>sumarray_spec</c3>'s precondition.</seg>
+<seg id="90" kind="p">There are also two <i>abbreviations</i> above the line, <c1>POSTCONDITION</c1> and <c2>MORE_COMMANDS</c2>, discussed below.</seg>
+<seg id="91" kind="h3">Forward symbolic execution</seg>
+<seg id="92" kind="p">SEE ALSO: VC.pdf Chapter 11 (<i>forward</i>).</seg>
+<seg id="93" kind="p">We do Hoare logic proof by forward symbolic execution. At the beginning of this function body, our proof goal is a Hoare triple about the statement <c1>(i=0; ...more commands...)</c1>. In a forward Hoare logic proof of <c2>{P}(i=0;...more...){R}</c2> we might first apply the sequence rule,</seg>
+<seg id="94" kind="pre">    {P}(i=0;){Q}  {Q}(...more...){R}
+    ---------------------------------
+    {P}(i=0;...more...){R}</seg>
+<seg id="95" kind="p">assuming we could derive some appropriate assertion <c1>Q</c1>. For many kinds of statements (assignments, return, break, continue) <c2>Q</c2> is derived automatically by the <c3>forward</c3> tactic, which applies a strongest-postcondition style of proof rule. Let us now apply the <c4>forward</c4> tactic:</seg>
+<code-context>
+forward. (* i = 0; *)
+</code-context>
+<seg id="96" kind="p">Look at the precondition of the current proof goal, that is, the second argument of <c1>semax</c1>; it has the form <c2>PROP(...) LOCAL(...) SEP(...)</c2>. That precondition is also the <i>postcondition</i> of <c3>i=0;</c3>. It's much like the <i>precondition</i> of <c4>i=0;</c4> except for one change: we now know that <c5>i</c5> is equal to <c6>0</c6>, which is expressed in the <c7>LOCAL</c7> part as <c8>temp _i (Vint (Int.repr 0))</c8>.</seg>
+<code-context>
+Check 0. (* : Z,   the mathematical integer zero. *)
+
+Check (Int.repr 0). (* : int,   the 32-bit integer representing 0. *)
+
+Check (Vint (Int.repr 0)). (* : val,   the type of CompCert values *)
+
+Check (temp _i (Vint (Int.repr 0))). (* : localdef,  the type of LOCAL assertions *)
+</code-context>
+<seg id="97" kind="comment">(* : Z,   the mathematical integer zero. *)</seg>
+<seg id="98" kind="comment">(* : int,   the 32-bit integer representing 0. *)</seg>
+<seg id="99" kind="comment">(* : val,   the type of CompCert values *)</seg>
+<seg id="100" kind="comment">(* : localdef,  the type of LOCAL assertions *)</seg>
+<seg id="101" kind="h3">abbreviate, MORE_COMMANDS, POSTCONDITION</seg>
+<seg id="102" kind="p">When doing forward symbolic execution (forward Floyd/Hoare proof) through a large function, you don't usually want to see the entire function-body in your proof subgoal. Therefore the system abbreviates some things for you, using the magic of Rocq's implicit arguments.</seg>
+<code-context>
+Check @abbreviate.
+
+(*   : forall A : Type, A -&gt; A *)
+
+About abbreviate.
+
+(*   Arguments A, x are implicit and maximally inserted  . . . *)
+</code-context>
+<seg id="103" kind="comment">(*   : forall A : Type, A -&gt; A *)</seg>
+<seg id="104" kind="comment">(*   Arguments A, x are implicit and maximally inserted  . . . *)</seg>
+<seg id="105" kind="p">We see here that <c1>abbreviate</c1> is just the identity function, with <i>both</i> of its arguments implicit!</seg>
+<seg id="106" kind="p">To examine the actual contents of MORE_COMMANDS, just do this:</seg>
+<code-context>
+unfold abbreviate in MORE_COMMANDS.
+</code-context>
+<seg id="107" kind="p">or alternately,</seg>
+<code-context>
+subst MORE_COMMANDS; unfold abbreviate.
+</code-context>
+<seg id="108" kind="p">Similarly, to see the POSTCONDITION, just do,</seg>
+<code-context>
+unfold abbreviate in POSTCONDITION.
+</code-context>
+<seg id="109" kind="h3">Hint</seg>
+<seg id="110" kind="p">In any VST proof state, the <c1>hint</c1> tactic will print a suggestion (if it can) that will help you make progress in the proof. In stepping through the case study in this chapter, insert <c2>hint</c2> at any point to see what it says.</seg>
+<code-context>
+hint.
+</code-context>
+<seg id="111" kind="p">Then delete the hints! (They slow down replay of your proof.)</seg>
+<seg id="112" kind="p">The hint here suggests using <c1>abbreviate_semax</c1>, which will undo the <c2>unfold abbreviate</c2> that we did above. Really this is optional; if we don't do <c3>abbreviate_semax</c3>, the next <c4>forward</c4> tactic will do it for us.</seg>
+<code-context>
+abbreviate_semax.
+
+hint.
+</code-context>
+<seg id="113" kind="p">This time, the hint suggests that we try 'forward'.</seg>
+<seg id="114" kind="h3">Forward through another assignment statement.</seg>
+<code-context>
+forward. (* s = 0; *)
+</code-context>
+<seg id="115" kind="p">The <c1>forward</c1> tactic works on assignment statements, break, continue, and return.</seg>
+<seg id="116" kind="h3">While loops, forward_while</seg>
+<seg id="117" kind="p">SEE ALSO: VC.pdf Chapter 13 (<i>if, while, for</i>) and Chapter 14 (<i>while loops</i>).</seg>
+<seg id="118" kind="p">To do symbolic execution through a <c1>while</c1> loop, use the <c2>forward_while</c2> tactic; you must supply a loop invariant.</seg>
+<code-context>
+forward_while
+
+ (EX i: Z,
+
+   PROP  (0 ≤ i ≤ size)
+
+   LOCAL (temp _a a;
+
+          temp _i (Vint (Int.repr i));
+
+          temp _n (Vint (Int.repr size));
+
+          temp _s (Vint (Int.repr (sum_Z (sublist 0 i contents)))))
+
+   SEP   (data_at sh (tarray tuint size) (map Vint (map Int.repr contents)) a)).
+</code-context>
+<seg id="119" kind="p">A loop invariant is an assertion, almost always in the form of an existential quantifier, <c1>EX...PROP(...)LOCAL(...)SEP(...)</c1>. Each iteration of the loop has a state characterized by a different value of some iteration variable(s), the <c2>EX</c2> binds that value.</seg>
+<seg id="120" kind="p"><c1>forward_while</c1> leaves four subgoals; here we label them with the - bullet.</seg>
+<code-context>
+- hint.
+</code-context>
+<seg id="121" kind="p">The first subgoal is to prove that the current assertion (precondition) entails the loop invariant.</seg>
+<seg id="122" kind="h3">Proving separation-logic entailments</seg>
+<seg id="123" kind="p">SEE ALSO: VC.pdf Chapter 15 (<i>PROP LOCAL SEP</i>) and Chapter 16 (<i>Entailments</i>)</seg>
+<seg id="124" kind="p">This proof goal is an <i>entailment</i>, <c1>ENTAIL Delta, P |-- Q</c1>, meaning "in context <c2>Delta</c2>, any state that satisfies <c3>P</c3> will also satisfy <c4>Q</c4>."</seg>
+<seg id="125" kind="p">In this case, the right-hand-side of this entailment is existentially quantified; it says: there exists a value <c1>i</c1> such that (among other things) <c2>temp _i (Vint (Int.repr i))</c2>, that is, the C variable <c3>_i</c3> contains the value <c4>i</c4>. But the left-hand-side of the entailment says <c5>temp _i (Vint (Int.repr 0))</c5>, that is, the C variable <c6>_i</c6> contains 0.</seg>
+<seg id="126" kind="p">This is analogous to the following situation:</seg>
+<code-context>
+Set Nested Proofs Allowed.
+
+Goal ∀ (f: Z→Z) (x: Z), f(x)=0 → ∃ i:Z, f(x)=i.
+
+  intros.
+</code-context>
+<seg id="127" kind="p">To prove such a goal, one uses Rocq's "exists" tactic to demonstrate a value for <c1>i</c1>:</seg>
+<code-context>
+  ∃ 0.
+
+  auto.
+
+Qed.
+</code-context>
+<seg id="128" kind="p">In a separation logic entailment, one can prove an <c1>EX</c1> on the right-hand side by using the <c2>Exists</c2> tactic to demonstrate a value for the quantified variable:</seg>
+<code-context>
+  Exists 0. (* Instantiate the existential on the right-side of |--   *)
+</code-context>
+<seg id="129" kind="comment">(* Instantiate the existential on the right-side of |--   *)</seg>
+<seg id="130" kind="p">Notice that <c1>i</c1> has now been replaced with <c2>0</c2> on the right side.</seg>
+<seg id="131" kind="p">To prove entailments, we usually use the <c1>entailer!</c1> tactic to simplify the entailment as much as possible--or in many cases, to prove it entirely.</seg>
+<code-context>
+  entailer!.
+</code-context>
+<seg id="132" kind="p">In this case, it solves entirely; in other cases, entailer! leaves subgoals for you to prove.</seg>
+<seg id="133" kind="h3">Type-checking the loop test</seg>
+<code-context>
+- hint.
+</code-context>
+<seg id="134" kind="p">The second subgoal of <c1>forward_while</c1> is always to prove that the loop-test expression can evaluate without crashing--that is, all the variables it references exist and are initialized, it doesn't divide by zero, et cetera.</seg>
+<seg id="135" kind="p">We call this a "type-checking condition", the predicate <c1>tc_expr</c1>. In this case, it's the while-loop test <c2>i&lt;n</c2> that must execute, so we see <c3>tc_expr Delta (! (_i &lt; _n))</c3> on the right-hand side of the entailment.</seg>
+<seg id="136" kind="p">Very often, these <c1>tc_expr</c1> goals solve automatically by <c2>entailer!</c2>.</seg>
+<code-context>
+  entailer!.
+</code-context>
+</chunk>

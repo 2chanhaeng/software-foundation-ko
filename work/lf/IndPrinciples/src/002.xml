@@ -1,0 +1,161 @@
+<chunk chapter="lf/IndPrinciples" n="2" of="4">
+<seg id="37" kind="h1">Polymorphism</seg>
+<seg id="38" kind="p">What about polymorphic datatypes?</seg>
+<seg id="39" kind="p">The inductive definition of polymorphic lists <br/> <c1>Inductive list (X:Type) : Type := | nil : list X | cons : X → list X → list X.</c1> is very similar to that of <c2>natlist</c2>. The main difference is that, here, the whole definition is <i>parameterized</i> on a set <c3>X</c3>: that is, we are defining a <i>family</i> of inductive types <c4>list X</c4>, one for each <c5>X</c5>. (Note that, wherever <c6>list</c6> appears in the body of the declaration, it is always applied to the parameter <c7>X</c7>.)</seg>
+<seg id="40" kind="p">The induction principle is likewise parameterized on <c1>X</c1>: <br/> <c2>list_ind : ∀ (X : Type) (P : list X → Prop), P [] → (∀ (x : X) (l : list X), P l → P (x :: l)) → ∀ l : list X, P l</c2> Note that the <i>whole</i> induction principle is parameterized on <c3>X</c3>. That is, <c4>list_ind</c4> can be thought of as a polymorphic function that, when applied to a type <c5>X</c5>, gives us back an induction principle specialized to the type <c6>list X</c6>.</seg>
+<seg id="42" kind="p">Write out the induction principle that Rocq will generate for the following datatype. Compare your answer with what Rocq prints.</seg>
+<code-context>
+Inductive tree (X:Type) : Type :=
+
+  | leaf (x : X)
+
+  | node (t1 t2 : tree X).
+
+Check tree_ind.
+
+☐
+</code-context>
+<seg id="44" kind="p">Find an inductive definition that gives rise to the following induction principle: <br/> <c1>mytype_ind : ∀ (X : Type) (P : mytype X → Prop), (∀ x : X, P (constr1 X x)) → (∀ n : nat, P (constr2 X n)) → (∀ m : mytype X, P m → ∀ n : nat, P (constr3 X m n)) → ∀ m : mytype X, P m ☐</c1></seg>
+<seg id="46" kind="p">Find an inductive definition that gives rise to the following induction principle: <br/> <c1>foo_ind : ∀ (X Y : Type) (P : foo X Y → Prop), (∀ x : X, P (bar X Y x)) → (∀ y : Y, P (baz X Y y)) → (∀ f1 : nat → foo X Y, (∀ n : nat, P (f1 n)) → P (quux X Y f1)) → ∀ f2 : foo X Y, P f2 ☐</c1></seg>
+<seg id="48" kind="p">Consider the following inductive definition:</seg>
+<code-context>
+Inductive foo' (X:Type) : Type :=
+
+  | C1 (l : list X) (f : foo' X)
+
+  | C2.
+</code-context>
+<seg id="49" kind="p">What induction principle will Rocq generate for <c1>foo'</c1>? (Fill in the blanks, then check your answer with Rocq.) <br/> <c2>foo'_ind : ∀ (X : Type) (P : foo' X → Prop), (∀ (l : list X) (f : foo' X), _______________________ → _______________________ ) → ___________________________________________ → ∀ f : foo' X, ________________________</c2></seg>
+<seg id="50" kind="h1">Induction Hypotheses</seg>
+<seg id="51" kind="p">Where does the phrase "induction hypothesis" fit into this story?</seg>
+<seg id="52" kind="p">The induction principle for numbers <br/> <c1>∀ P : nat → Prop, P 0 → (∀ n : nat, P n → P (S n)) → ∀ n : nat, P n</c1> is a generic statement that holds for all propositions <c2>P</c2> (or rather, strictly speaking, for all families of propositions <c3>P</c3> indexed by a number <c4>n</c4>). Each time we use this principle, we are choosing <c5>P</c5> to be a particular expression of type <c6>nat → Prop</c6>.</seg>
+<seg id="53" kind="p">We can make proofs by induction more explicit by giving this expression a name. For example, instead of stating the theorem <c1>mul_0_r</c1> as "<c2>∀ n, n × 0 = 0</c2>," we can write it as "<c3>∀ n, P_m0r n</c3>", where <c4>P_m0r</c4> is defined as...</seg>
+<code-context>
+Definition P_m0r (n:nat) : Prop :=
+
+  n × 0 = 0.
+</code-context>
+<seg id="54" kind="p">... or equivalently:</seg>
+<code-context>
+Definition P_m0r' : nat → Prop :=
+
+  fun n ⇒ n × 0 = 0.
+</code-context>
+<seg id="55" kind="p">Now it is easier to see where <c1>P_m0r</c1> appears in the proof.</seg>
+<code-context>
+Theorem mul_0_r'' : ∀ n:nat,
+
+  P_m0r n.
+
+Proof.
+
+  apply nat_ind.
+
+  - (* n = O *) reflexivity.
+
+  - (* n = S n' *)
+
+    (* Note the proof state at this point! *)
+
+    intros n IHn.
+
+    unfold P_m0r in IHn. unfold P_m0r. simpl. apply IHn. Qed.
+</code-context>
+<seg id="56" kind="comment">(* Note the proof state at this point! *)</seg>
+<seg id="57" kind="p">This extra naming step isn't something that we do in normal proofs, but it is useful to do it explicitly for an example or two, because it allows us to see exactly what the induction hypothesis is. If we prove <c1>∀ n, P_m0r n</c1> by induction on <c2>n</c2> (using either <c3>induction</c3> or <c4>apply nat_ind</c4>), we see that the first subgoal requires us to prove <c5>P_m0r 0</c5> ("<c6>P</c6> holds for zero"), while the second subgoal requires us to prove <c7>∀ n', P_m0r n' → P_m0r (S n')</c7> (that is "<c8>P</c8> holds of <c9>S n'</c9> if it holds of <c10>n'</c10>" or, more elegantly, "<c11>P</c11> is preserved by <c12>S</c12>"). The <i>induction hypothesis</i> is the premise of this latter implication -- the assumption that <c13>P</c13> holds of <c14>n'</c14>, which we are allowed to use in proving that <c15>P</c15> holds for <c16>S n'</c16>.</seg>
+<seg id="58" kind="h1">More on the <c1>induction</c1> Tactic</seg>
+<seg id="59" kind="p">The <c1>induction</c1> tactic actually does even more low-level bookkeeping for us than we discussed above.</seg>
+<seg id="60" kind="p">Recall the informal statement of the induction principle for natural numbers:</seg>
+<seg id="61" kind="p">If <c1>P n</c1> is some proposition involving a natural number n, and we want to show that P holds for <i>all</i> numbers n, we can reason like this:</seg>
+<seg id="62" kind="p">show that <c1>P O</c1> holds</seg>
+<seg id="63" kind="p">show that, if <c1>P n'</c1> holds, then so does <c2>P (S n')</c2></seg>
+<seg id="64" kind="p">conclude that <c1>P n</c1> holds for all n.</seg>
+<seg id="65" kind="p">So, when we begin a proof with <c1>intros n</c1> and then <c2>induction n</c2>, we are first telling Rocq to consider a <i>particular</i> <c3>n</c3> (by introducing it into the context) and then telling it to prove something about <i>all</i> numbers (by using induction).</seg>
+<seg id="66" kind="p">What Rocq actually does in this situation, internally, is it "re-generalizes" the variable we perform induction on. For example, in our original proof that <c1>plus</c1> is associative...</seg>
+<code-context>
+Theorem add_assoc' : ∀ n m p : nat,
+
+  n + (m + p) = (n + m) + p.
+
+Proof.
+
+  (* ...we first introduce all 3 variables into the context,
+
+     which amounts to saying "Consider an arbitrary n, m, and
+
+     p..." *)
+
+  intros n m p.
+
+  (* ...We now use the induction tactic to prove P n (that
+
+     is, n + (m + p) = (n + m) + p) for _all_ n,
+
+     and hence also for the particular n that is in the context
+
+     at the moment. *)
+
+  induction n as [| n'].
+
+  - (* n = O *) reflexivity.
+
+  - (* n = S n' *)
+
+    simpl. rewrite → IHn'. reflexivity. Qed.
+</code-context>
+<seg id="67" kind="comment">(* ...we first introduce all 3 variables into the context,
+
+     which amounts to saying "Consider an arbitrary n, m, and
+
+     p..." *)</seg>
+<seg id="68" kind="comment">(* ...We now use the induction tactic to prove P n (that
+
+     is, n + (m + p) = (n + m) + p) for _all_ n,
+
+     and hence also for the particular n that is in the context
+
+     at the moment. *)</seg>
+<seg id="69" kind="p">It also works to apply <c1>induction</c1> to a variable that is quantified in the goal.</seg>
+<code-context>
+Theorem add_comm' : ∀ n m : nat,
+
+  n + m = m + n.
+
+Proof.
+
+  induction n as [| n'].
+
+  - (* n = O *) intros m. rewrite → add_0_r. reflexivity.
+
+  - (* n = S n' *) intros m. simpl. rewrite → IHn'.
+
+    rewrite &lt;- plus_n_Sm. reflexivity. Qed.
+</code-context>
+<seg id="70" kind="p">Note that <c1>induction n</c1> leaves <c2>m</c2> still bound in the goal -- i.e., what we are proving inductively is a statement beginning with <c3>∀ m</c3>.</seg>
+<seg id="71" kind="p">If we do <c1>induction</c1> on a variable that is quantified in the goal <i>after</i> some other quantifiers, the <c2>induction</c2> tactic will automatically introduce the variables bound by these quantifiers into the context.</seg>
+<code-context>
+Theorem add_comm'' : ∀ n m : nat,
+
+  n + m = m + n.
+
+Proof.
+
+  (* Let's do induction on m this time, instead of n... *)
+
+  induction m as [| m']. (* n is already introduced into the context *)
+
+  - (* m = O *) simpl. rewrite → add_0_r. reflexivity.
+
+  - (* m = S m' *) simpl. rewrite &lt;- IHm'.
+
+    rewrite &lt;- plus_n_Sm. reflexivity. Qed.
+</code-context>
+<seg id="72" kind="comment">(* Let's do induction on m this time, instead of n... *)</seg>
+<seg id="73" kind="comment">(* n is already introduced into the context *)</seg>
+<seg id="75" kind="p">Rewrite both <c1>add_assoc'</c1> and <c2>add_comm'</c2> and their proofs in the same style as <c3>mul_0_r''</c3> above -- that is, for each theorem, give an explicit <c4>Definition</c4> of the proposition being proved by induction, and state the theorem and proof in terms of this defined proposition.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

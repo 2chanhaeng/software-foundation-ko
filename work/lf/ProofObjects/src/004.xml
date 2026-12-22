@@ -1,0 +1,154 @@
+<chunk chapter="lf/ProofObjects" n="4" of="4">
+<seg id="120" kind="h2">Inversion, Again</seg>
+<seg id="121" kind="p">We've seen <c1>inversion</c1> used with both equality hypotheses and hypotheses about inductively defined propositions. Now that we've seen that these are actually the same thing, we're in a position to take a closer look at how <c2>inversion</c2> behaves.</seg>
+<seg id="122" kind="p">In general, the <c1>inversion</c1> tactic...</seg>
+<seg id="123" kind="p">takes a hypothesis <c1>H</c1> whose type <c2>P</c2> is inductively defined, and</seg>
+<seg id="124" kind="p">for each constructor <c1>C</c1> in <c2>P</c2>'s definition,</seg>
+<seg id="125" kind="p">generates a new subgoal in which we assume <c1>H</c1> was built with <c2>C</c2>,</seg>
+<seg id="126" kind="p">adds the arguments (premises) of <c1>C</c1> to the context of the subgoal as extra hypotheses,</seg>
+<seg id="127" kind="p">matches the conclusion (result type) of <c1>C</c1> against the current goal and calculates a set of equalities that must hold in order for <c2>C</c2> to be applicable,</seg>
+<seg id="128" kind="p">adds these equalities to the context (and, for convenience, rewrites them in the goal), and</seg>
+<seg id="129" kind="p">if the equalities are not satisfiable (e.g., they involve things like <c1>S n = O</c1>), immediately solves the subgoal.</seg>
+<seg id="130" kind="p"><i>Example</i>: If we invert a hypothesis built with <c1>or</c1>, there are two constructors, so two subgoals get generated. The conclusion (result type) of the constructor (<c2>P ∨ Q</c2>) doesn't place any restrictions on the form of <c3>P</c3> or <c4>Q</c4>, so we don't get any extra equalities in the context of the subgoal.</seg>
+<seg id="131" kind="p"><i>Example</i>: If we invert a hypothesis built with <c1>and</c1>, there is only one constructor, so only one subgoal gets generated. Again, the conclusion (result type) of the constructor (<c2>P ∧ Q</c2>) doesn't place any restrictions on the form of <c3>P</c3> or <c4>Q</c4>, so we don't get any extra equalities in the context of the subgoal. The constructor does have two arguments, though, and these can be seen in the context in the subgoal.</seg>
+<seg id="132" kind="p"><i>Example</i>: If we invert a hypothesis built with <c1>eq</c1>, there is again only one constructor, so only one subgoal gets generated. Now, though, the form of the <c2>eq_refl</c2> constructor does give us some extra information: it tells us that the two arguments to <c3>eq</c3> must be the same! The <c4>inversion</c4> tactic adds this fact to the context.</seg>
+<seg id="133" kind="h1">Rocq's Trusted Computing Base</seg>
+<seg id="134" kind="p">One question that arises with any automated proof assistant is "why should we trust it?" -- i.e., what if there is a bug in the implementation that renders all its reasoning suspect?</seg>
+<seg id="135" kind="p">While it is impossible to allay such concerns completely, the fact that Rocq is based on the Curry-Howard correspondence gives it a strong foundation. Because propositions are just types and proofs are just terms, checking that an alleged proof of a proposition is valid just amounts to <i>type-checking</i> the term. Type checkers are relatively small and straightforward programs, so the "trusted computing base" for Rocq -- the part of the code that we have to believe is operating correctly -- is small too.</seg>
+<seg id="136" kind="p">What must a typechecker do? Its primary job is to make sure that in each function application the expected and actual argument types match, that the arms of a <c1>match</c1> expression are constructor patterns belonging to the inductive type being matched over and all arms of the <c2>match</c2> return the same type, and so on.</seg>
+<seg id="137" kind="p">There are a few additional wrinkles:</seg>
+<seg id="138" kind="p">First, since Rocq types can themselves be expressions, the checker must normalize these (by using the computation rules) before comparing them.</seg>
+<seg id="139" kind="p">Second, the checker must make sure that <c1>match</c1> expressions are <i>exhaustive</i>. That is, there must be an arm for every possible constructor. To see why, consider the following alleged proof object:</seg>
+<code-context>
+Fail Definition or_bogus : ∀ P Q, P ∨ Q → P :=
+
+  fun (P Q : Prop) (A : P ∨ Q) ⇒
+
+    match A with
+
+    | or_introl H ⇒ H
+
+    end.
+</code-context>
+<seg id="140" kind="p">All the types here match correctly, but the <c1>match</c1> only considers one of the possible constructors for <c2>or</c2>. Rocq's exhaustiveness check will reject this definition.</seg>
+<seg id="141" kind="p">Third, the checker must make sure that each recursive function terminates. It does this using a syntactic check to make sure that each recursive call is on a subexpression of the original argument. To see why this is essential, consider this alleged proof:</seg>
+<code-context>
+Fail Fixpoint infinite_loop {X : Type} (n : nat) {struct n} : X :=
+
+  infinite_loop n.
+
+Fail Definition falso : False := infinite_loop 0.
+</code-context>
+<seg id="142" kind="p">Recursive function <c1>infinite_loop</c1> purports to return a value of any type <c2>X</c2> that you would like. (The <c3>struct</c3> annotation on the function tells Rocq that it recurses on argument <c4>n</c4>, not <c5>X</c5>.) Were Rocq to allow <c6>infinite_loop</c6>, then <c7>falso</c7> would be definable, thus giving evidence for <c8>False</c8>. So Rocq rejects <c9>infinite_loop</c9>.</seg>
+<seg id="143" kind="p">Note that the soundness of Rocq depends only on the correctness of this typechecking engine, not on the tactic machinery. If there is a bug in a tactic implementation (which does happen occasionally), that tactic might construct an invalid proof term. But when you type <c1>Qed</c1>, Rocq checks the term for validity from scratch. Only theorems whose proofs pass the type-checker can be used in further proof developments.</seg>
+<seg id="144" kind="h1">More Exercises</seg>
+<seg id="145" kind="p">Most of the following theorems were already proved with tactics in <c1>Logic</c1>. Now construct the proof objects for them directly.</seg>
+<code-context>
+Definition and_assoc : ∀ P Q R : Prop,
+
+    P ∧ (Q ∧ R) → (P ∧ Q) ∧ R
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition or_distributes_over_and : ∀ P Q R : Prop,
+
+    P ∨ (Q ∧ R) ↔ (P ∨ Q) ∧ (P ∨ R)
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition double_neg : ∀ P : Prop,
+
+    P → ~~P
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition contradiction_implies_anything : ∀ P Q : Prop,
+
+    (P ∧ ¬P) → Q
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition de_morgan_not_or : ∀ P Q : Prop,
+
+    ¬ (P ∨ Q) → ¬P ∧ ¬Q
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition curry : ∀ P Q R : Prop,
+
+    ((P ∧ Q) → R) → (P → (Q → R))
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Definition uncurry : ∀ P Q R : Prop,
+
+    (P → (Q → R)) → ((P ∧ Q) → R)
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="150" kind="h1">Proof Irrelevance (Advanced)</seg>
+<seg id="151" kind="p">In <c1>Logic</c1> we saw that functional extensionality could be added to Rocq. A similar notion about propositions can also be defined (and added as an axiom, if desired):</seg>
+<code-context>
+Definition propositional_extensionality : Prop :=
+
+  ∀ (P Q : Prop), (P ↔ Q) → P = Q.
+</code-context>
+<seg id="152" kind="p">Propositional extensionality asserts that if two propositions are equivalent -- i.e., each implies the other -- then they are in fact equal. The <i>proof objects</i> for the propositions might be syntactically different terms. But propositional extensionality overlooks that, just as functional extensionality overlooks the syntactic differences between functions.</seg>
+<seg id="154" kind="p">Prove the following consequence of propositional extensionality.</seg>
+<code-context>
+Theorem pe_implies_or_eq :
+
+  propositional_extensionality →
+
+  ∀ (P Q : Prop), (P ∨ Q) = (Q ∨ P).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="156" kind="p">Prove that if a proposition <c1>P</c1> is provable, then it is equal to <c2>True</c2> -- as a consequence of propositional extensionality.</seg>
+<code-context>
+Lemma pe_implies_true_eq :
+
+  propositional_extensionality →
+
+  ∀ (P : Prop), P → True = P.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="158" kind="p">(Acknowledgment: this theorem and its proof technique are inspired by Gert Smolka's manuscript Modeling and Proving in Computational Type Theory Using the Coq Proof Assistant, 2021.</seg>
+<seg id="159" kind="p">Another, perhaps surprising, consequence of propositional extensionality is that it implies <i>proof irrelevance</i>, which asserts that all proof objects for a proposition are equal.</seg>
+<code-context>
+Definition proof_irrelevance : Prop :=
+
+  ∀ (P : Prop) (pf1 pf2 : P), pf1 = pf2.
+</code-context>
+<seg id="160" kind="p">Prove that fact. Use <c1>pe_implies_true_eq</c1> to establish that the proposition <c2>P</c2> in <c3>proof_irrelevance</c3> is equal to <c4>True</c4>. Leverage that equality to establish that both proof objects <c5>pf1</c5> and <c6>pf2</c6> must be just <c7>I</c7>.</seg>
+<code-context>
+Theorem pe_implies_pi :
+
+  propositional_extensionality → proof_irrelevance.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+(* 2026-08-24 09:55 *)
+</code-context>
+</chunk>

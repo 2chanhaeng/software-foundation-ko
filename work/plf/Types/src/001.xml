@@ -1,0 +1,370 @@
+<chunk chapter="plf/Types" n="1" of="2">
+<seg id="1" kind="subtitle">Type Systems</seg>
+<seg id="2" kind="p">Our next major topic is <i>type systems</i> -- static program analyses that classify expressions according to the "shapes" of their results. We'll begin with a typed version of the simplest imaginable language, to introduce the basic ideas of types and typing rules and the fundamental theorems about type systems: <i>type preservation</i> and <i>progress</i>. In chapter <c1>Stlc</c1> we'll move on to the <i>simply typed lambda-calculus</i>, which lives at the core of every modern functional programming language (including Rocq!).</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Arith.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Smallstep.
+
+Set Default Goal Selector "!".
+
+Hint Constructors multi : core.
+</code-context>
+<seg id="3" kind="h1">Typed Arithmetic Expressions</seg>
+<seg id="4" kind="p">To motivate the discussion of type systems, let's begin as usual with a tiny toy language. We want it to have the potential for programs to go wrong because of runtime type errors, so we need something a tiny bit more complex than the language of constants and addition that we used in chapter <c1>Smallstep</c1>: a single kind of data (e.g., numbers) is too simple, but just two kinds (numbers and booleans) gives us enough material to tell an interesting story.</seg>
+<seg id="5" kind="p">The language definition is completely routine.</seg>
+<seg id="6" kind="h2">Syntax</seg>
+<seg id="7" kind="p">Here is the syntax, informally: <br/> <c1>t ::= true | false | if t then t else t | 0 | succ t | pred t | iszero t</c1> And here it is formally:</seg>
+<code-context>
+Module TM.
+
+Inductive tm : Type :=
+
+  | tru : tm
+
+  | fls : tm
+
+  | ite : tm → tm → tm → tm
+
+  | zro : tm
+
+  | scc : tm → tm
+
+  | prd : tm → tm
+
+  | iszro : tm → tm.
+
+Declare Custom Entry tm.
+
+Declare Scope tm_scope.
+
+Notation "'true'"  := true (at level 1): tm_scope.
+
+Notation "'true'" := (tru) (in custom tm at level 0): tm_scope.
+
+Notation "'false'"  := false (at level 1): tm_scope.
+
+Notation "'false'" := (fls) (in custom tm at level 0): tm_scope.
+
+Notation "&lt;{ e }&gt;" := e (e custom tm at level 99): tm_scope.
+
+Notation "( x )" := x (in custom tm, x at level 99): tm_scope.
+
+Notation "x" := x (in custom tm at level 0, x constr at level 0): tm_scope.
+
+Notation "'0'" := (zro) (in custom tm at level 0): tm_scope.
+
+Notation "'0'"  := 0 (at level 1): tm_scope.
+
+Notation "'succ' x" := (scc x) (in custom tm at level 90, x custom tm at level 80): tm_scope.
+
+Notation "'pred' x" := (prd x) (in custom tm at level 90, x custom tm at level 80): tm_scope.
+
+Notation "'iszero' x" := (iszro x) (in custom tm at level 80, x custom tm at level 70): tm_scope.
+
+Notation "'if' c 'then' t 'else' e" := (ite c t e)
+
+                 (in custom tm at level 90, c custom tm at level 80,
+
+… (생략: 코드 107자)
+</code-context>
+<seg id="8" kind="p"><i>Values</i> are <c1>true</c1>, <c2>false</c2>, and numeric values...</seg>
+<code-context>
+Inductive bvalue : tm → Prop :=
+
+  | bv_true : bvalue &lt;{ true }&gt;
+
+  | bv_false : bvalue &lt;{ false }&gt;.
+
+Inductive nvalue : tm → Prop :=
+
+  | nv_0 : nvalue &lt;{ 0 }&gt;
+
+  | nv_succ : ∀ t, nvalue t → nvalue &lt;{ succ t }&gt;.
+
+Definition value (t : tm) := bvalue t ∨ nvalue t.
+
+Hint Constructors bvalue nvalue : core.
+
+Hint Unfold value : core.
+</code-context>
+<seg id="9" kind="h2">Operational Semantics</seg>
+<seg id="10" kind="p">Here is the single-step relation, first informally...</seg>
+<seg id="11" kind="p">... and then formally:</seg>
+<code-context>
+Reserved Notation "t '--&gt;' t'" (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_IfTrue : ∀ t1 t2,
+
+      &lt;{ if true then t1 else t2 }&gt; --&gt; t1
+
+  | ST_IfFalse : ∀ t1 t2,
+
+      &lt;{ if false then t1 else t2 }&gt; --&gt; t2
+
+  | ST_If : ∀ c c' t2 t3,
+
+      c --&gt; c' →
+
+      &lt;{ if c then t2 else t3 }&gt; --&gt; &lt;{ if c' then t2 else t3 }&gt;
+
+  | ST_Succ : ∀ t1 t1',
+
+      t1 --&gt; t1' →
+
+      &lt;{ succ t1 }&gt; --&gt; &lt;{ succ t1' }&gt;
+
+  | ST_Pred0 :
+
+      &lt;{ pred 0 }&gt; --&gt; &lt;{ 0 }&gt;
+
+  | ST_PredSucc : ∀ v,
+
+      nvalue v →
+
+      &lt;{ pred (succ v) }&gt; --&gt; v
+
+  | ST_Pred : ∀ t1 t1',
+
+      t1 --&gt; t1' →
+
+      &lt;{ pred t1 }&gt; --&gt; &lt;{ pred t1' }&gt;
+
+  | ST_IsZero0 :
+
+      &lt;{ iszero 0 }&gt; --&gt; &lt;{ true }&gt;
+
+  | ST_IsZeroSucc : ∀ v,
+
+       nvalue v →
+
+      &lt;{ iszero (succ v) }&gt; --&gt; &lt;{ false }&gt;
+
+  | ST_IsZero : ∀ t1 t1',
+
+      t1 --&gt; t1' →
+
+      &lt;{ iszero t1 }&gt; --&gt; &lt;{ iszero t1' }&gt;
+
+
+
+where "t '--&gt;' t'" := (step t t').
+
+Hint Constructors step : core.
+</code-context>
+<seg id="12" kind="p">The <c1>nvalue</c1> conditions in <c2>ST_PredSucc</c2> and <c3>ST_IszeroSucc</c3> are needed for determinism (will be proved in an optional exercise below).</seg>
+<seg id="13" kind="p">Notice that the <c1>step</c1> relation doesn't care about whether the expression being stepped makes global sense -- it just checks that the operation in the <i>next</i> reduction step is being applied to the right kinds of operands. For example, the term <c2>succ true</c2> cannot take a step, but the almost as obviously nonsensical term <br/> <c3>succ (if true then true else true)</c3> can take a step (once, before becoming stuck).</seg>
+<seg id="14" kind="h2">Normal Forms and Values</seg>
+<seg id="15" kind="p">The first interesting thing to notice about this <c1>step</c1> relation is that the strong progress theorem from the <c2>Smallstep</c2> chapter fails here. That is, there are terms that are normal forms (they can't take a step) but not values (they are not included in our definition of possible "results of reduction").</seg>
+<seg id="16" kind="p">Such terms are <i>stuck</i>.</seg>
+<code-context>
+Notation step_normal_form := (normal_form step).
+
+Definition stuck (t : tm) : Prop :=
+
+  step_normal_form t ∧ ¬ value t.
+
+Hint Unfold stuck : core.
+</code-context>
+<code-context>
+Example some_term_is_stuck :
+
+  ∃ t, stuck t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="19" kind="p">However, although values and normal forms are <i>not</i> the same in this language, the set of values is a subset of the set of normal forms.</seg>
+<seg id="20" kind="p">This is important because it shows we did not accidentally define things so that some value could still take a step.</seg>
+<code-context>
+Lemma value_is_nf : ∀ t,
+
+  value t → step_normal_form t.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="22" kind="p">(Hint: You will reach a point in this proof where you need to use an induction to reason about a term that is known to be a numeric value. This induction can be performed either over the term itself or over the evidence that it is a numeric value. The proof goes through in either case, but you will find that one way is quite a bit shorter than the other. For the sake of the exercise, try to complete the proof both ways.) <c1>☐</c1></seg>
+<seg id="24" kind="p">Use <c1>value_is_nf</c1> to show that the <c2>step</c2> relation is also deterministic.</seg>
+<code-context>
+Theorem step_deterministic:
+
+  deterministic step.
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="25" kind="h2">Typing</seg>
+<seg id="26" kind="p">The next critical observation is that, although this language has stuck terms, they are always nonsensical, mixing booleans and numbers in a way that we don't even <i>want</i> to have a meaning. We can easily exclude such ill-typed terms by defining a <i>typing relation</i> that relates terms to the types (either numeric or boolean) of their final results.</seg>
+<code-context>
+Inductive ty : Type :=
+
+  | Bool : ty
+
+  | Nat : ty.
+</code-context>
+<seg id="27" kind="p">In informal notation, the typing relation is often written <c1>|-- t</c1> ∈ <c2>T</c2> and pronounced "<c3>t</c3> has type <c4>T</c4>." The <c5>|--</c5> symbol is called a "turnstile." Below, we're going to see richer typing relations where one or more additional "context" arguments are written to the left of the turnstile. For the moment, the context is always empty.</seg>
+<code-context>
+Inductive has_type : tm → ty → Prop :=
+
+  | T_True :
+
+       &lt;{ |-- true \in Bool }&gt;
+
+  | T_False :
+
+       &lt;{ |-- false \in Bool }&gt;
+
+  | T_If : ∀ t1 t2 t3 T,
+
+       &lt;{ |-- t1 \in Bool }&gt; →
+
+       &lt;{ |-- t2 \in T }&gt; →
+
+       &lt;{ |-- t3 \in T }&gt; →
+
+       &lt;{ |-- if t1 then t2 else t3 \in T }&gt;
+
+  | T_0 :
+
+       &lt;{ |-- 0 \in Nat }&gt;
+
+  | T_Succ : ∀ t1,
+
+       &lt;{ |-- t1 \in Nat }&gt; →
+
+       &lt;{ |-- succ t1 \in Nat }&gt;
+
+  | T_Pred : ∀ t1,
+
+       &lt;{ |-- t1 \in Nat }&gt; →
+
+       &lt;{ |-- pred t1 \in Nat }&gt;
+
+  | T_Iszero : ∀ t1,
+
+       &lt;{ |-- t1 \in Nat }&gt; →
+
+       &lt;{ |-- iszero t1 \in Bool }&gt;
+
+
+
+where "&lt;{ '|--' t '∈' T }&gt;" := (has_type t T).
+
+Hint Constructors has_type : core.
+
+Example has_type_1 :
+
+  &lt;{ |-- if false then 0 else (succ 0) \in Nat }&gt;.
+
+Proof.
+
+  apply T_If.
+
+  - apply T_False.
+
+  - apply T_0.
+
+  - apply T_Succ. apply T_0.
+
+Qed.
+</code-context>
+<seg id="28" kind="p">(Since we've included all the constructors of the typing relation in the hint database, the <c1>auto</c1> tactic can actually find this proof automatically.)</seg>
+<seg id="29" kind="p">It's important to realize that the typing relation is a <i>conservative</i> (or <i>static</i>) approximation: it does not consider what happens when the term is reduced -- in particular, it does not calculate the type of its normal form.</seg>
+<code-context>
+Example not_has_type :
+
+  ¬ &lt;{ |-- if false then 0 else true \in Bool }&gt;.
+
+
+
+Proof.
+
+  intros Contra. solve_by_inverts 2. Qed.
+
+
+
+
+
+Example not_has_type' :
+
+  ¬ &lt;{ |-- if iszero (succ 0) then succ false else true \in Bool }&gt;.
+
+
+
+Proof.
+
+  intros Contra. solve_by_inverts 2. Qed.
+</code-context>
+<code-context>
+Example succ_hastype_nat__hastype_nat : ∀ t,
+
+  &lt;{ |--  succ t \in Nat }&gt; →
+
+  &lt;{ |-- t \in Nat }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="31" kind="h3">Canonical forms</seg>
+<seg id="32" kind="p">The following two lemmas capture the fundamental fact that the definitions of boolean and numeric values agree with the typing relation.</seg>
+<code-context>
+Lemma bool_canonical : ∀ t,
+
+  &lt;{ |-- t \in Bool }&gt; → value t → bvalue t.
+
+
+
+Proof.
+
+  intros t HT [Hb | Hn].
+
+  - assumption.
+
+  - destruct Hn as [ | Hs].
+
+    + inversion HT.
+
+    + inversion HT.
+
+Qed.
+
+
+
+
+
+Lemma nat_canonical : ∀ t,
+
+  &lt;{ |-- t \in Nat }&gt; → value t → nvalue t.
+
+
+
+Proof.
+
+  intros t HT [Hb | Hn].
+
+  - inversion Hb; subst; inversion HT.
+
+  - assumption.
+
+Qed.
+</code-context>
+</chunk>

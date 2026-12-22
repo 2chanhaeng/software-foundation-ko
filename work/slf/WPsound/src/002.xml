@@ -1,0 +1,403 @@
+<chunk chapter="slf/WPsound" n="2" of="2">
+<seg id="37" kind="h2">Lemmas Capturing Properties of Iterated Substitutions</seg>
+<seg id="38" kind="p">In the soundness proof for <c1>wpgen</c1>, we need to exploit two basic properties of the iterated substitution function <c2>isubst</c2>. The first property asserts that the substitution for the empty context is the identity. This result is useful to beautify the final statement of the soundness theorem.</seg>
+<code-context>
+Parameter isubst_nil : ∀ t,
+
+  isubst nil t = t.
+</code-context>
+<seg id="39" kind="p">The second property asserts that the substitution for a context <c1>(x,v)::E</c1> is the same as the substitution for the context <c2>rem x E</c2> followed with the substitution of <c3>subst x v</c3>. This second property is needed to handle the case of let-bindings.</seg>
+<code-context>
+Parameter isubst_rem : ∀ x v E t,
+
+  isubst ((x,v)::E) t = subst x v (isubst (rem x E) t).
+</code-context>
+<seg id="40" kind="p">The proofs for these two lemmas is fairly technical and of limited interest for the course. They can be found in the "optional material" near the end of this chapter.</seg>
+<seg id="41" kind="h2">Main Induction for the Soundness Proof of <c1>wpgen</c1></seg>
+<seg id="42" kind="p">At last, we are ready to establish the soundness of <c1>wpgen E t</c1>. As previously announced, the proof is by structural induction on <c2>t</c2>. For each term construct, the proof has two steps:</seg>
+<seg id="43" kind="p">first, invoke the lemma <c1>mkstruct_sound</c1> to justify soundness of the leading <c2>mkstruct</c2> produced by <c3>wpgen</c3>,</seg>
+<seg id="44" kind="p">second, invoke the the soundness lemma specific to that term construct, e.g. <c1>wpgen_seq_sound</c1> for sequences.</seg>
+<code-context>
+Lemma wpgen_sound_induct : ∀ E t,
+
+  formula_sound (isubst E t) (wpgen E t).
+
+Proof using.
+
+  intros. gen E. induction t; intros; simpl;
+
+   applys mkstruct_sound. (* common to all cases *)
+
+  { applys wpgen_val_sound. }
+
+  { rename v into x. unfold wpgen_var. case_eq (lookup x E).
+
+    { intros v EQ. applys wpgen_val_sound. }
+
+    { intros N. applys wpgen_fail_sound. } }
+
+  { applys wpgen_fun_sound.
+
+     { intros vx. rewrite &lt;- isubst_rem. applys IHt. } }
+
+  { introv IH. applys wpgen_fix_sound IH.
+
+    { intros vf vx. rewrite &lt;- isubst_rem_2. applys IHt. } }
+
+  { applys wpgen_app_sound. }
+
+  { applys wpgen_seq_sound. { applys IHt1. } { applys IHt2. } }
+
+  { rename v into x. applys wpgen_let_sound.
+
+    { applys IHt1. }
+
+    { intros v. rewrite &lt;- isubst_rem. applys IHt2. } }
+
+  { applys wpgen_if_sound. { applys IHt2. } { applys IHt3. } }
+
+Qed.
+</code-context>
+<seg id="45" kind="comment">(* common to all cases *)</seg>
+<seg id="46" kind="h2">Statement of Soundness of <c1>wpgen</c1> for Closed Terms</seg>
+<seg id="47" kind="p">For a closed term <c1>t</c1>, the context <c2>E</c2> is instantiated as <c3>nil</c3>, and <c4>isubst nil t</c4> simplifies to <c5>t</c5>. We derive the main soundness statement for <c6>wpgen</c6>.</seg>
+<code-context>
+Lemma wpgen_sound : ∀ t Q,
+
+  wpgen nil t Q ==&gt; wp t Q.
+
+Proof using.
+
+  introv M. lets N: (wpgen_sound nil t). rewrite isubst_nil in N. applys* N.
+
+Qed.
+</code-context>
+<seg id="48" kind="p">The lemma <c1>triple_of_wpgen</c1> triggers the initial evaluation of <c2>wpgen</c2> for a given program <c3>t</c3> that appears in a triple.</seg>
+<code-context>
+Lemma triple_of_wpgen : ∀ t H Q,
+
+  H ==&gt; wpgen nil t Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M. rewrite &lt;- wp_equiv. xchange M. applys wpgen_sound.
+
+Qed.
+</code-context>
+<seg id="49" kind="p">The lemma <c1>triple_app_fun_from_wpgen</c1> is at the core of the implementation of the tactic <c2>xwp</c2>. It is a specialized version of triple_of_wpgen] specialized for establishing a triple for a function application. In essence, this lemma is a reformulation of the rule <c3>triple_app_fun</c3>, but triggering an evaluation of <c4>wpgen</c4> for the body of the function.</seg>
+<code-context>
+Lemma triple_app_fun_from_wpgen : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using.
+
+  introv M1 M2. applys triple_app_fun M1.
+
+  asserts_rewrite (subst x v2 t1 = isubst ((x,v2)::nil) t1).
+
+  { rewrite isubst_rem. rewrite* isubst_nil. }
+
+  rewrite &lt;- wp_equiv. xchange M2. applys wpgen_sound_induct.
+
+Qed.
+</code-context>
+<seg id="50" kind="p">The lemma <c1>triple_app_fix_from_wpgen</c1> is similar but handles recursive functions.</seg>
+<code-context>
+Lemma triple_app_fix_from_wpgen : ∀ v1 v2 f x t1 H Q,
+
+  v1 = val_fix f x t1 →
+
+  H ==&gt; wpgen ((f,v1)::(x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using.
+
+  introv M1 M2. applys triple_app_fix M1.
+
+  asserts_rewrite (subst x v2 (subst f v1 t1)
+
+                 = isubst ((f,v1)::(x,v2)::nil) t1).
+
+  { rewrite isubst_rem_2. rewrite* isubst_nil. }
+
+  rewrite &lt;- wp_equiv. xchange M2. applys wpgen_sound_induct.
+
+Qed.
+</code-context>
+<seg id="51" kind="h1">Optional Material</seg>
+<seg id="52" kind="h2">Proofs of Properties of Iterated Substitution</seg>
+<code-context>
+Module IsubstProp.
+
+Open Scope liblist_scope.
+
+Implicit Types E : ctx.
+</code-context>
+<seg id="53" kind="p">Recall that <c1>isubst E t</c1> denotes the multi-substitution in the term <c2>t</c2> of all bindings form the association list <c3>E</c3>. The soundness proof for <c4>wpgen</c4> and the proof of its corollary <c5>triple_app_fun_from_wpgen</c5> rely on two key properties of iterated substitutions, captured by the lemmas called <c6>isubst_nil</c6> and <c7>isubst_rem</c7>, which we state and prove next. <br/> <c8>isubst nil t = t subst x v (isubst (rem x E) t) = isubst ((x,v)::E) t</c8></seg>
+<seg id="54" kind="p">The first lemma is straightforward by induction. The TLC tactic <c1>fequals</c1> is an enhanced variant of Rocq's tactic <c2>f_equal</c2>.</seg>
+<code-context>
+Lemma isubst_nil : ∀ t,
+
+  isubst nil t = t.
+
+Proof using.
+
+  intros t. induction t; simpl; fequals.
+
+Qed.
+</code-context>
+<seg id="55" kind="p">The second lemma is much more involved to prove. We introduce the notion of "two equivalent contexts" <c1>E1</c1> and <c2>E2</c2>, and argue that substitution for two equivalent contexts yields the same result. We then introduce the notion of "contexts with disjoint domains", and argue that if <c3>E1</c3> and <c4>E2</c4> are disjoint then <c5>isubst (E1 ++ E2) t = isubst E1 (isubst E2 t)</c5>.</seg>
+<seg id="56" kind="p">Before we start, we describe the tactic <c1>case_var</c1>, which helps with the case_analyses on variable equalities, and we prove an auxiliary lemma that describes the result of a lookup on a context from which a binding has been removed. It is defined in the file <c2>LibSepVar.v</c2> as: <br/> <c3>Tactic Notation "case_var" := repeat rewrite var_eq_spec in *; repeat case_if.</c3> The tactic <c4>case_var*</c4> is a shorthand for <c5>case_var</c5> followed with automation (essentially, <c6>eauto</c6>).</seg>
+<seg id="57" kind="p">A key auxiliary lemma relates <c1>subst</c1> and <c2>isubst</c2>.</seg>
+<code-context>
+Lemma subst_eq_isubst_one : ∀ x v t,
+
+  subst x v t = isubst ((x,v)::nil) t.
+
+Proof using.
+
+  intros. induction t; simpl.
+
+  { fequals. }
+
+  { case_var*. }
+
+  { fequals. case_var*. { rewrite* isubst_nil. } }
+
+  { fequals. case_var; try case_var; simpl; try case_var;
+
+              try rewrite isubst_nil; auto. }
+
+  { fequals*. }
+
+  { fequals*. }
+
+  { fequals*. case_var*. { rewrite* isubst_nil. } }
+
+  { fequals*. }
+
+Qed.
+</code-context>
+<seg id="58" kind="p">A lemma about the lookup in a removal.</seg>
+<code-context>
+Lemma lookup_rem : ∀ x y E,
+
+  lookup x (rem y E) = if var_eq x y then None else lookup x E.
+
+Proof using.
+
+  intros. induction E as [|(z,v) E'].
+
+  { simpl. case_var*. }
+
+  { simpl. case_var*; simpl; case_var*. }
+
+Qed.
+</code-context>
+<seg id="59" kind="p">A lemma about the removal over an append.</seg>
+<code-context>
+Lemma rem_app : ∀ x E1 E2,
+
+  rem x (E1 ++ E2) = rem x E1 ++ rem x E2.
+
+Proof using.
+
+  intros. induction E1 as [|(y,w) E1']; rew_list; simpl. { auto. }
+
+  { case_var*. { rew_list. fequals. } }
+
+Qed.
+</code-context>
+<seg id="60" kind="p">The definition of equivalent contexts.</seg>
+<code-context>
+Definition ctx_equiv E1 E2 :=
+
+  ∀ x, lookup x E1 = lookup x E2.
+</code-context>
+<seg id="61" kind="p">The fact that removal preserves equivalence.</seg>
+<code-context>
+Lemma ctx_equiv_rem : ∀ x E1 E2,
+
+  ctx_equiv E1 E2 →
+
+  ctx_equiv (rem x E1) (rem x E2).
+
+Proof using.
+
+  introv M. unfolds ctx_equiv. intros y.
+
+  do 2 rewrite lookup_rem. case_var*.
+
+Qed.
+</code-context>
+<seg id="62" kind="p">The fact that substitution for equivalent contexts yields equal results.</seg>
+<code-context>
+Lemma isubst_ctx_equiv : ∀ t E1 E2,
+
+  ctx_equiv E1 E2 →
+
+  isubst E1 t = isubst E2 t.
+
+Proof using.
+
+  hint ctx_equiv_rem.
+
+  intros t. induction t; introv EQ; simpl; fequals*.
+
+  { rewrite EQ. auto. }
+
+Qed.
+</code-context>
+<seg id="63" kind="p">The definition of disjoint contexts.</seg>
+<code-context>
+Definition ctx_disjoint E1 E2 :=
+
+  ∀ x v1 v2, lookup x E1 = Some v1 → lookup x E2 = Some v2 → False.
+</code-context>
+<seg id="64" kind="p">Removal preserves disjointness.</seg>
+<code-context>
+Lemma ctx_disjoint_rem : ∀ x E1 E2,
+
+  ctx_disjoint E1 E2 →
+
+  ctx_disjoint (rem x E1) (rem x E2).
+
+Proof using.
+
+  introv D. intros y v1 v2 K1 K2. rewrite lookup_rem in *.
+
+  case_var. applys* D K1 K2.
+
+Qed.
+</code-context>
+<seg id="65" kind="p">Lookup in the concatenation of two disjoint contexts <c1>E1</c1> and <c2>E2</c2> is equivalent to a lookup in <c3>E1</c3> if it succeeds, or a lookup in <c4>E2</c4> otherwise.</seg>
+<code-context>
+Lemma lookup_app : ∀ x E1 E2,
+
+  lookup x (E1 ++ E2) = match lookup x E1 with
+
+                        | None ⇒ lookup x E2
+
+                        | Some v ⇒ Some v
+
+                        end.
+
+Proof using.
+
+  introv. induction E1 as [|(y,w) E1']; rew_list; simpl; intros.
+
+  { auto. }
+
+  { case_var*. }
+
+Qed.
+</code-context>
+<seg id="66" kind="p">The key induction shows that <c1>isubst</c1> distributes over context concatenation.</seg>
+<code-context>
+Lemma isubst_app : ∀ t E1 E2,
+
+  isubst (E1 ++ E2) t = isubst E2 (isubst E1 t).
+
+Proof using.
+
+  hint ctx_disjoint_rem.
+
+  intros t. induction t; simpl; intros.
+
+  { fequals. }
+
+  { rename v into x. rewrite* lookup_app.
+
+    case_eq (lookup x E1); introv K1; case_eq (lookup x E2); introv K2; auto.
+
+    { simpl. rewrite* K2. }
+
+    { simpl. rewrite* K2. } }
+
+  { fequals. rewrite* rem_app. }
+
+  { fequals. do 2 rewrite* rem_app. }
+
+  { fequals*. }
+
+  { fequals*. }
+
+  { fequals*. { rewrite* rem_app. } }
+
+  { fequals*. }
+
+Qed.
+</code-context>
+<seg id="67" kind="p">The next lemma asserts that the concatenation order is irrelevant in a substitution if the contexts have disjoint domains.</seg>
+<code-context>
+Lemma isubst_app_swap : ∀ t E1 E2,
+
+  ctx_disjoint E1 E2 →
+
+  isubst (E1 ++ E2) t = isubst (E2 ++ E1) t.
+
+Proof using.
+
+  introv D. applys isubst_ctx_equiv. applys* ctx_disjoint_equiv_app.
+
+Qed.
+</code-context>
+<seg id="68" kind="p">At last, we derive the desired property of <c1>isubst</c1>.</seg>
+<code-context>
+Lemma isubst_rem : ∀ x v E t,
+
+  isubst ((x, v)::E) t = subst x v (isubst (rem x E) t).
+
+Proof using.
+
+  intros. rewrite subst_eq_isubst_one. rewrite &lt;- isubst_app.
+
+  rewrite isubst_app_swap.
+
+  { applys isubst_ctx_equiv. intros y. rew_list. simpl. case_var*.
+
+    { rewrite lookup_rem. case_var*. } }
+
+  { intros y v1 v2 K1 K2. simpls. case_var.
+
+    { subst. rewrite lookup_rem in K1. case_var*. } }
+
+Qed.
+</code-context>
+<seg id="69" kind="p">We also prove the variant lemma which is useful for handling recursive functions in the soundness proof for <c1>wpgen</c1>.</seg>
+<code-context>
+Lemma isubst_rem_2 : ∀ f x vf vx E t,
+
+    isubst ((f,vf)::(x,vx)::E) t
+
+  = subst x vx (subst f vf (isubst (rem x (rem f E)) t)).
+
+Proof using.
+
+  intros. do 2 rewrite subst_eq_isubst_one. do 2 rewrite &lt;- isubst_app.
+
+  rewrite isubst_app_swap.
+
+  { applys isubst_ctx_equiv. intros y. rew_list. simpl.
+
+    do 2 rewrite lookup_rem. case_var*. }
+
+  { intros y v1 v2 K1 K2. rew_listx in *. simpls.
+
+    do 2 rewrite lookup_rem in K1. case_var. }
+
+Qed.
+
+End IsubstProp.
+
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

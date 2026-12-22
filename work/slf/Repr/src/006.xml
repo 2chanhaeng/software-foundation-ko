@@ -1,0 +1,220 @@
+<chunk chapter="slf/Repr" n="6" of="7">
+<seg id="158" kind="h1">Optional Material</seg>
+<seg id="159" kind="p">The verification of higher-order functions, and of their interaction with mutable state, was a formidable challenge prior to the introduction of Separation Logic. The rest of this chapter illustrates how to reason about imperative, higher-order programs.</seg>
+<seg id="160" kind="h2">Specification of a Higher-Order Repeat Operator</seg>
+<seg id="161" kind="p">Consider the higher-order iterator <c1>repeat</c1>: a call to <c2>repeat f n</c2> executes <c3>n</c3> times the call <c4>f()</c4>.</seg>
+<code-context>
+Definition repeat : val :=
+
+  &lt;{ fix 'g 'f 'n ⇒
+
+       let 'b = ('n &gt; 0) in
+
+       if 'b then
+
+         'f ();
+
+         let 'n2 = 'n - 1 in
+
+         'g 'f 'n2
+
+       end }&gt;.
+</code-context>
+<seg id="162" kind="p">For simplicity, let us assume for now <c1>n ≥ 0</c1>. The specification of <c2>repeat n f</c2> can be expressed in terms of an invariant, named <c3>I</c3>, describing the state in between every two calls to <c4>f</c4>. We assume that the initial state satisfies <c5>I 0</c5>. Moreover, we assume that, for every index <c6>i</c6> in the range from <c7>0</c7> (inclusive) to <c8>n</c8> (exclusive), a call <c9>f()</c9> can execute in a state that satisfies <c10>I i</c10> and produce a state that satisfies <c11>I (i+1)</c11>. The specification below asserts that, under these two assumptions, after the <c12>n</c12> calls to <c13>f()</c13>, the final state satisfies <c14>I n</c14>. The specification takes the form: <br/> <c15>n ≥ 0 → Hypothesis_on_f → triple (repeat f n) (I 0) (fun u ⇒ I n)</c15> where <c16>Hypothesis_on_f</c16> is a proposition that captures the following specification: <br/> <c17>∀ i, 0 ≤ i &lt; n → triple (f ()) (I i) (fun u ⇒ I (i+1))</c17> The complete specification of <c18>repeat n f</c18> is thus as shown below.</seg>
+<code-context>
+Lemma triple_repeat : ∀ (I:int→hprop) (f:val) (n:int),
+
+  n ≥ 0 →
+
+  (∀ i, 0 ≤ i &lt; n →
+
+    triple (f ())
+
+      (I i)
+
+      (fun u ⇒ I (i+1))) →
+
+  triple (repeat f n)
+
+    (I 0)
+
+    (fun u ⇒ I n).
+
+Proof using.
+
+  introv Hn Hf.
+</code-context>
+<seg id="163" kind="p">To establish this specification, we carry out a proof by induction over a generalized specification, covering the case where there remains <c1>m</c1> iterations to perform, for any value of <c2>m</c2> between <c3>0</c3> and <c4>n</c4> inclusive. <br/> <c5>∀ m, 0 ≤ m ≤ n → triple (repeat f m) (I (n-m)) (fun u ⇒ I n))</c5> We use the TLC tactics <c6>cuts</c6>, a variant of <c7>cut</c7>, to state show that the generalized specification entails the statement of <c8>triple_repeat</c8>.</seg>
+<code-context>
+  cuts G: (∀ m, 0 ≤ m ≤ n →
+
+    triple (repeat f m)
+
+      (I (n-m))
+
+      (fun u ⇒ I n)).
+
+  { replace 0 with (n - n). { eapply G. math. } { math. } }
+</code-context>
+<seg id="164" kind="p">We then carry a proof by induction: during the execution, the value of <c1>m</c1> decreases step by step down to <c2>0</c2>.</seg>
+<code-context>
+  intros m. induction_wf IH: (downto 0) m. intros Hm.
+
+  xwp. xapp. xif; intros C.
+</code-context>
+<seg id="165" kind="p">We reason about the call to <c1>f</c1></seg>
+<code-context>
+  { xapp. { math. } xapp.
+</code-context>
+<seg id="166" kind="p">We next reason about the recursive call.</seg>
+<code-context>
+    xapp. { math. } { math. }
+</code-context>
+<seg id="167" kind="p">We need to exploit an arithmetic equality. We do so using <c1>math_rewrite</c1>, which is a convenient TLC tactic to assert an equality proved by the <c2>math</c2> tactic, then immediately invoke <c3>rewrite</c3> with this equality.</seg>
+<code-context>
+    math_rewrite ((n - m) + 1 = n - (m - 1)). xsimpl. }
+</code-context>
+<seg id="168" kind="p">Finally, when <c1>m</c1> reaches zero, we check that we obtain <c2>I n</c2>.</seg>
+<code-context>
+  { xval. math_rewrite (n - m = n). xsimpl. }
+
+Qed.
+</code-context>
+<seg id="169" kind="h2">Specification of an Iterator on Mutable Lists</seg>
+<seg id="170" kind="p">The operation <c1>miter</c1> takes as argument a function <c2>f</c2> and a pointer <c3>p</c3> on a mutable list and invokes <c4>f</c4> on each of the items stored in that list.</seg>
+<code-context>
+Definition miter : val :=
+
+  &lt;{ fix 'g 'f 'p ⇒
+
+       let 'b = ('p ≠ null) in
+
+       if 'b then
+
+         let 'x = 'p`.head in
+
+         'f 'x;
+
+         let 'q = 'p`.tail in
+
+         'g 'f 'q
+
+       end }&gt;.
+</code-context>
+<seg id="171" kind="p">The specification of <c1>miter</c1> follows the same structure as that of the function <c2>repeat</c2> from the previous section, with two main differences. The first difference is that the invariant is expressed not in terms of an index <c3>i</c3> ranging from <c4>0</c4> to <c5>n</c5>, but in terms of a prefix of the list <c6>L</c6> being traversed. This prefix ranges from <c7>nil</c7> to the full list <c8>L</c8>. The second difference is that the operation <c9>miter f p</c9> requires in its precondition, in addition to <c10>I nil</c10>, the description of the mutable list <c11>MList L p</c11>. This predicate is returned in the postcondition, unchanged, reflecting the fact that the iteration process does not alter the contents of the list.</seg>
+<seg id="173" kind="p">Prove the correctness of <c1>triple_miter</c1>.</seg>
+<code-context>
+Lemma triple_miter : ∀ (I:list val→hprop) L (f:val) p,
+
+  (∀ x L1 L2, L = L1++x::L2 →
+
+    triple (f x)
+
+      (I L1)
+
+      (fun u ⇒ I (L1++(x::nil)))) →
+
+  triple (miter f p)
+
+    (MList L p \* I nil)
+
+    (fun u ⇒ MList L p \* I L).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="174" kind="p">For exploiting the specification <c1>triple_miter</c1> to reason about a call to <c2>miter</c2>, it is necessary to provide an invariant <c3>I</c3> of type <c4>list val → hprop</c4>, that is, of the form <c5>fun (K:list val) ⇒ ...</c5>. This invariant, which generally cannot be inferred automatically, should describe the state at the point where the iteration has traversed a prefix <c6>K</c6> of the list <c7>L</c7>. Concretely, for reasoning about a call to <c8>miter</c8>, one should exploit the tactic <c9>xapp (triple_miter (fun K ⇒ ...))</c9>. An example appears next.</seg>
+<seg id="175" kind="h2">Computing the Length of a Mutable List using an Iterator</seg>
+<seg id="176" kind="p">The function <c1>mlength_using_miter</c1> computes the length of a mutable list by iterating over that list a function that increments a reference cell once for every item.</seg>
+<seg id="178" kind="p">Prove the correctness of <c1>mlength_using_iter</c1>. Hint: as explained earlier, use <c2>xfun; intros f Hf</c2> for reasoning about the function definition, then use <c3>xapp</c3> for reasoning about a call to <c4>f</c4>. Use of <c5>xlet</c5> is optional.</seg>
+<code-context>
+Definition mlength_using_miter : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'c = ref 0 in
+
+       let 'f = (fun_ 'x ⇒ incr 'c) in
+
+       miter 'f 'p;
+
+       get_and_free 'c }&gt;.
+
+Lemma triple_mlength_using_miter : ∀ p L,
+
+  triple (mlength_using_miter p)
+
+    (MList L p)
+
+    (fun r ⇒ \[r = length L] \* MList L p).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="179" kind="h2">Factorial Function in Continuation-Passing Style</seg>
+<seg id="180" kind="p">This section and the next one present examples of functions involving "continuations". As a warm-up, we first consider consider a function that does not involve any mutable state.</seg>
+<seg id="181" kind="p">The function <c1>cps_facto_aux n k</c1> performs a call to the function <c2>k</c2> on the value <c3>facto n</c3>. The function <c4>cps_facto n</c4> computes the value of <c5>facto n</c5> by applying <c6>cps_facto_aux</c6> to the identity function.</seg>
+<code-context>
+Definition cps_facto_aux : val :=
+
+  &lt;{ fix 'f 'n 'k ⇒
+
+       let 'b = 'n ≤ 1 in
+
+       if 'b
+
+         then 'k 1
+
+         else let 'k2 = (fun_ 'r ⇒ let 'r2 = 'n * 'r in 'k 'r2) in
+
+              let 'n2 = 'n - 1 in
+
+              'f 'n2 'k2 }&gt;.
+
+Definition cps_facto : val :=
+
+  &lt;{ fun 'n  ⇒
+
+       let 'k = (fun_ 'r ⇒ 'r) in
+
+       cps_facto_aux 'n 'k }&gt;.
+
+Import Facto.
+</code-context>
+<seg id="183" kind="p">Verify <c1>cps_facto_aux</c1>. Hints: To set up the induction, use the usual pattern <c2>induction_wf IH: (downto 0) n</c2>. To reason about the function definition, use <c3>xfun</c3>. To reason about the recursive call, you'll need to exploit the induction hypothesis, called <c4>IH</c4>, which universally quantifies over a function <c5>F</c5> of type <c6>int→int</c6>. To do so, use the syntax <c7>xapp (&gt;&gt; IH (fun a ⇒ ..))</c7>. The function provided should describe the behavior of the continuation <c8>k2</c8> that appears in the code. For the mathematical reasoning, use the same pattern as in the proof of <c9>factorec</c9>, applying the tactics <c10>rewrite facto_init</c10> and <c11>rewrite (@facto_step n)</c11>.</seg>
+<code-context>
+Lemma triple_cps_facto_aux : ∀ (n:int) (k:val) (F:int→int),
+
+  n ≥ 0 →
+
+  (∀ (a:int), triple (k a) \[] (fun r ⇒ \[r = F a])) →
+
+  triple (cps_facto_aux n k)
+
+    \[]
+
+    (fun r ⇒ \[r = F (facto n)]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="185" kind="p">Verify <c1>cps_facto</c1>. Hint: use the syntax <c2>xapp (&gt;&gt; triple_cps_append_aux F)</c2> to provide the function <c3>F</c3> that describes the behavior of the identity continuation.</seg>
+<code-context>
+Lemma triple_cps_facto : ∀ n,
+
+  n ≥ 0 →
+
+  triple (cps_facto n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

@@ -1,0 +1,401 @@
+<chunk chapter="plf/PE" n="2" of="4">
+<code-context>
+Theorem pe_aexp_correct: ∀ (pe_st:pe_state) (a:aexp) (st:state),
+
+  aeval (pe_update st pe_st) a = aeval st (pe_aexp pe_st a).
+
+Proof.
+
+  intros pe_st a st.
+
+  induction a; simpl;
+
+    try reflexivity;
+
+    try (destruct (pe_aexp pe_st a1);
+
+         destruct (pe_aexp pe_st a2);
+
+         rewrite IHa1; rewrite IHa2; reflexivity).
+
+  (* Compared to fold_constants_aexp_sound, the only
+
+     interesting case is AId. *)
+
+  rewrite pe_update_correct. destruct (pe_lookup pe_st x); reflexivity.
+
+Qed.
+</code-context>
+<seg id="34" kind="comment">(* Compared to fold_constants_aexp_sound, the only
+
+     interesting case is AId. *)</seg>
+<seg id="35" kind="h2">Boolean Expressions</seg>
+<seg id="36" kind="p">The partial evaluation of boolean expressions is similar. (In fact, it is entirely analogous to the constant folding of boolean expressions, because our language has no boolean variables.)</seg>
+<code-context>
+Fixpoint pe_bexp (pe_st : pe_state) (b : bexp) : bexp :=
+
+  match b with
+
+  | &lt;{ true }&gt;        ⇒ &lt;{ true }&gt;
+
+  | &lt;{ false }&gt;      ⇒ &lt;{ false }&gt;
+
+  | &lt;{ a1 = a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ if n1 =? n2 then &lt;{ true }&gt; else &lt;{ false }&gt;
+
+      | (a1', a2') ⇒ &lt;{ a1' = a2' }&gt;
+
+      end
+
+  | &lt;{ a1 ≠ a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ if negb (n1 =? n2) then &lt;{ true }&gt; else &lt;{ false }&gt;
+
+      | (a1', a2') ⇒ &lt;{ a1' ≠ a2' }&gt;
+
+      end
+
+  | &lt;{ a1 ≤ a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ if n1 &lt;=? n2 then &lt;{ true }&gt; else &lt;{ false }&gt;
+
+      | (a1', a2') ⇒ &lt;{ a1' ≤ a2' }&gt;
+
+      end
+
+  | &lt;{ a1 &gt; a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ if n1 &lt;=? n2 then &lt;{ false }&gt; else &lt;{ true }&gt;
+
+      | (a1', a2') ⇒ &lt;{ a1' &gt; a2' }&gt;
+
+      end
+
+  | &lt;{ ¬ b1 }&gt; ⇒
+
+      match (pe_bexp pe_st b1) with
+
+      | &lt;{ true }&gt; ⇒ &lt;{ false }&gt;
+
+      | &lt;{ false }&gt; ⇒ &lt;{ true }&gt;
+
+      | b1' ⇒ &lt;{ ¬ b1' }&gt;
+
+      end
+
+  | &lt;{ b1 &amp;&amp; b2 }&gt; ⇒
+
+      match (pe_bexp pe_st b1, pe_bexp pe_st b2) with
+
+… (생략: 코드 494자)
+</code-context>
+<seg id="37" kind="p">The correctness of <c1>pe_bexp</c1> is analogous to the correctness of <c2>pe_aexp</c2> above.</seg>
+<code-context>
+Theorem pe_bexp_correct: ∀ (pe_st:pe_state) (b:bexp) (st:state),
+
+  beval (pe_update st pe_st) b = beval st (pe_bexp pe_st b).
+
+Proof.
+
+  intros pe_st b st.
+
+  induction b; simpl;
+
+    try reflexivity;
+
+    try (remember (pe_aexp pe_st a1) as a1';
+
+         remember (pe_aexp pe_st a2) as a2';
+
+         assert (H1: aeval (pe_update st pe_st) a1 = aeval st a1');
+
+         assert (H2: aeval (pe_update st pe_st) a2 = aeval st a2');
+
+           try (subst; apply pe_aexp_correct);
+
+         destruct a1'; destruct a2'; rewrite H1; rewrite H2;
+
+         simpl; try destruct (n =? n0);
+
+         try destruct (n &lt;=? n0); reflexivity);
+
+    try (destruct (pe_bexp pe_st b); rewrite IHb; reflexivity);
+
+    try (destruct (pe_bexp pe_st b1);
+
+         destruct (pe_bexp pe_st b2);
+
+         rewrite IHb1; rewrite IHb2; reflexivity).
+
+Qed.
+</code-context>
+<seg id="38" kind="h1">Partial Evaluation of Commands, Without Loops</seg>
+<seg id="39" kind="p">What about the partial evaluation of commands? The analogy between partial evaluation and full evaluation continues: Just as full evaluation of a command turns an initial state into a final state, partial evaluation of a command turns an initial partial state into a final partial state. The difference is that, because the state is partial, some parts of the command may not be executable at the static stage. Therefore, just as <c1>pe_aexp</c1> returns a residual <c2>aexp</c2> and <c3>pe_bexp</c3> returns a residual <c4>bexp</c4> above, partially evaluating a command yields a residual command.</seg>
+<seg id="40" kind="p">Another way in which our partial evaluator is similar to a full evaluator is that it does not terminate on all commands. It is not hard to build a partial evaluator that terminates on all commands; what is hard is building a partial evaluator that terminates on all commands yet automatically performs desired optimizations such as unrolling loops. Often a partial evaluator can be coaxed into terminating more often and performing more optimizations by writing the source program differently so that the separation between static and dynamic information becomes more apparent. Such coaxing is the art of <i>binding-time improvement</i>. The binding time of a variable tells when its value is known -- either "static", or "dynamic."</seg>
+<seg id="41" kind="p">Anyway, for now we will just live with the fact that our partial evaluator is not a total function from the source command and the initial partial state to the residual command and the final partial state. To model this non-termination, just as with the full evaluation of commands, we use an inductively defined relation. We write <br/> <c1>c1 / st ==&gt; c1' / st'</c1> to mean that partially evaluating the source command <c2>c1</c2> in the initial partial state <c3>st</c3> yields the residual command <c4>c1'</c4> and the final partial state <c5>st'</c5>. For example, we want something like <br/> <c6>[] / (X := 3 ; Y := Z × (X + X)) ==&gt; (Y := Z × 6) / [(X,3)]</c6> to hold. The assignment to <c7>X</c7> appears in the final partial state, not the residual command.</seg>
+<seg id="42" kind="p">(Writing something like <c1>st =[ c1 ]=&gt; c1' / st'</c1> would be closer to the notation used in <c2>Imp</c2>; perhaps this should be changed!)</seg>
+<seg id="43" kind="h2">Assignment</seg>
+<seg id="44" kind="p">Let's start by considering how to partially evaluate an assignment. The two assignments in the source program above needs to be treated differently. The first assignment <c1>X := 3</c1>, is <i>static</i>: its right-hand-side is a constant (more generally, simplifies to a constant), so we should update our partial state at <c2>X</c2> to <c3>3</c3> and produce no residual code. (Actually, we produce a residual <c4>skip</c4>.) The second assignment <c5>Y := Z × (X + X)</c5> is <i>dynamic</i>: its right-hand-side does not simplify to a constant, so we should leave it in the residual code and remove <c6>Y</c6>, if present, from our partial state. To implement these two cases, we define the functions <c7>pe_add</c7> and <c8>pe_remove</c8>. Like <c9>pe_update</c9> above, these functions operate on a concrete <c10>list</c10> representing a <c11>pe_state</c11>, but the theorems <c12>pe_add_correct</c12> and <c13>pe_remove_correct</c13> specify their behavior by the <c14>pe_lookup</c14> interpretation of the <c15>pe_state</c15>.</seg>
+<code-context>
+Fixpoint pe_remove (pe_st:pe_state) (V:string) : pe_state :=
+
+  match pe_st with
+
+  | [] ⇒ []
+
+  | (V',n')::pe_st ⇒ if String.eqb V V' then pe_remove pe_st V
+
+                      else (V',n') :: pe_remove pe_st V
+
+  end.
+
+Theorem pe_remove_correct: ∀ pe_st V V0,
+
+  pe_lookup (pe_remove pe_st V) V0
+
+  = if String.eqb V V0 then None else pe_lookup pe_st V0.
+
+Proof. intros pe_st V V0. induction pe_st as [| [V' n'] pe_st].
+
+  - (*  *) destruct (String.eqb V V0); reflexivity.
+
+  - (* :: *) simpl. compare V V'.
+
+    + (* equal *) rewrite IHpe_st.
+
+      destruct (String.eqb_spec V V0). reflexivity.
+
+      rewrite false_eqb_string; auto.
+
+    + (* not equal *) simpl. compare V0 V'.
+
+      × (* equal *) rewrite false_eqb_string; auto.
+
+      × (* not equal *) rewrite IHpe_st. reflexivity.
+
+Qed.
+
+Definition pe_add (pe_st:pe_state) (V:string) (n:nat) : pe_state :=
+
+  (V,n) :: pe_remove pe_st V.
+
+Theorem pe_add_correct: ∀ pe_st V n V0,
+
+  pe_lookup (pe_add pe_st V n) V0
+
+  = if String.eqb V V0 then Some n else pe_lookup pe_st V0.
+
+Proof. intros pe_st V n V0. unfold pe_add. simpl.
+
+  compare V V0.
+
+  - (* equal *) rewrite String.eqb_refl; auto.
+
+… (생략: 코드 97자)
+</code-context>
+<seg id="45" kind="comment">(* equal *)</seg>
+<seg id="46" kind="comment">(* not equal *)</seg>
+<seg id="47" kind="p">We will use the two theorems below to show that our partial evaluator correctly deals with dynamic assignments and static assignments, respectively.</seg>
+<code-context>
+Theorem pe_update_update_remove: ∀ st pe_st V n,
+
+  t_update (pe_update st pe_st) V n =
+
+  pe_update (t_update st V n) (pe_remove pe_st V).
+
+Proof. intros st pe_st V n. apply functional_extensionality.
+
+  intros V0. unfold t_update. rewrite !pe_update_correct.
+
+  rewrite pe_remove_correct. destruct (String.eqb V V0); reflexivity.
+
+  Qed.
+
+Theorem pe_update_update_add: ∀ st pe_st V n,
+
+  t_update (pe_update st pe_st) V n =
+
+  pe_update st (pe_add pe_st V n).
+
+Proof. intros st pe_st V n. apply functional_extensionality. intros V0.
+
+  unfold t_update. rewrite !pe_update_correct. rewrite pe_add_correct.
+
+  destruct (String.eqb V V0); reflexivity. Qed.
+</code-context>
+<seg id="48" kind="h2">Conditional</seg>
+<seg id="49" kind="p">Trickier than assignments to partially evaluate is the conditional, <c1>if b1 then c1 else c2 end</c1>. If <c2>b1</c2> simplifies to <c3>BTrue</c3> or <c4>BFalse</c4> then it's easy: we know which branch will be taken, so just take that branch. If <c5>b1</c5> does not simplify to a constant, then we need to take both branches, and the final partial state may differ between the two branches!</seg>
+<seg id="50" kind="p">The following program illustrates the difficulty: <br/> <c1>X := 3; if Y ≤ 4 then Y := 4; if X ≤ Y then Y := 999 else skip end else skip end</c1> Suppose the initial partial state is empty. We don't know statically how <c2>Y</c2> compares to <c3>4</c3>, so we must partially evaluate both branches of the (outer) conditional. On the <c4>then</c4> branch, we know that <c5>Y</c5> is set to <c6>4</c6> and can even use that knowledge to simplify the code somewhat. On the <c7>else</c7> branch, we still don't know the exact value of <c8>Y</c8> at the end. What should the final partial state and residual program be?</seg>
+<seg id="51" kind="p">One way to handle such a dynamic conditional is to take the intersection of the final partial states of the two branches. In this example, we take the intersection of <c1>(Y,4),(X,3)</c1> and <c2>(X,3)</c2>, so the overall final partial state is <c3>(X,3)</c3>. To compensate for forgetting that <c4>Y</c4> is <c5>4</c5>, we need to add an assignment <c6>Y := 4</c6> to the end of the <c7>then</c7> branch. So, the residual program will be something like <br/> <c8>skip; if Y ≤ 4 then skip; skip; Y := 4 else skip end</c8> Programming this case in Rocq calls for several auxiliary functions: we need to compute the intersection of two <c9>pe_state</c9>s and turn their difference into sequences of assignments.</seg>
+<seg id="52" kind="p">First, we show how to compute whether two <c1>pe_state</c1>s to disagree at a given variable. In the theorem <c2>pe_disagree_domain</c2>, we prove that two <c3>pe_state</c3>s can only disagree at variables that appear in at least one of them.</seg>
+<code-context>
+Definition pe_disagree_at (pe_st1 pe_st2 : pe_state) (V:string) : bool :=
+
+  match pe_lookup pe_st1 V, pe_lookup pe_st2 V with
+
+  | Some x, Some y ⇒ negb (x =? y)
+
+  | None, None ⇒ false
+
+  | _, _ ⇒ true
+
+  end.
+
+Theorem pe_disagree_domain: ∀ (pe_st1 pe_st2 : pe_state) (V:string),
+
+  true = pe_disagree_at pe_st1 pe_st2 V →
+
+  In V (map (@fst _ _) pe_st1 ++ map (@fst _ _) pe_st2).
+
+Proof. unfold pe_disagree_at. intros pe_st1 pe_st2 V H.
+
+  apply in_app_iff.
+
+  remember (pe_lookup pe_st1 V) as lookup1.
+
+  destruct lookup1 as [n1|]. left. apply pe_domain with n1. auto.
+
+  remember (pe_lookup pe_st2 V) as lookup2.
+
+  destruct lookup2 as [n2|]. right. apply pe_domain with n2. auto.
+
+  inversion H. Qed.
+</code-context>
+<seg id="53" kind="p">We define the <c1>pe_compare</c1> function to list the variables where two given <c2>pe_state</c2>s disagree. This list is exact, according to the theorem <c3>pe_compare_correct</c3>: a variable appears on the list if and only if the two given <c4>pe_state</c4>s disagree at that variable. Furthermore, we use the <c5>pe_unique</c5> function to eliminate duplicates from the list.</seg>
+<code-context>
+Fixpoint pe_unique (l : list string) : list string :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | x::l ⇒
+
+      x :: filter (fun y ⇒ if String.eqb x y then false else true) (pe_unique l)
+
+  end.
+
+Theorem pe_unique_correct: ∀ l x,
+
+  In x l ↔ In x (pe_unique l).
+
+Proof. intros l x. induction l as [| h t]. reflexivity.
+
+  simpl in ×. split.
+
+  - (* -&gt; *)
+
+    intros. inversion H; clear H.
+
+      left. assumption.
+
+      destruct (String.eqb_spec h x).
+
+         left. assumption.
+
+         right. apply filter_In. split.
+
+           apply IHt. assumption.
+
+           rewrite false_eqb_string; auto.
+
+  - (* &lt;- *)
+
+    intros. inversion H; clear H.
+
+       left. assumption.
+
+       apply filter_In in H0. inversion H0. right. apply IHt. assumption.
+
+Qed.
+
+Definition pe_compare (pe_st1 pe_st2 : pe_state) : list string :=
+
+  pe_unique (filter (pe_disagree_at pe_st1 pe_st2)
+
+    (map (@fst _ _) pe_st1 ++ map (@fst _ _) pe_st2)).
+
+Theorem pe_compare_correct: ∀ pe_st1 pe_st2 V,
+
+  pe_lookup pe_st1 V = pe_lookup pe_st2 V ↔
+
+  ¬ In V (pe_compare pe_st1 pe_st2).
+
+Proof. intros pe_st1 pe_st2 V.
+
+  unfold pe_compare. rewrite &lt;- pe_unique_correct. rewrite filter_In.
+
+  split; intros Heq.
+
+  - (* -&gt; *)
+
+… (생략: 코드 760자)
+</code-context>
+<seg id="54" kind="comment">(* Proof of assertion *)</seg>
+<seg id="55" kind="p">The intersection of two partial states is the result of removing from one of them all the variables where the two disagree. We define the function <c1>pe_removes</c1>, in terms of <c2>pe_remove</c2> above, to perform such a removal of a whole list of variables at once.</seg>
+<seg id="56" kind="p">The theorem <c1>pe_compare_removes</c1> testifies that the <c2>pe_lookup</c2> interpretation of the result of this intersection operation is the same no matter which of the two partial states we remove the variables from. Because <c3>pe_update</c3> only depends on the <c4>pe_lookup</c4> interpretation of partial states, <c5>pe_update</c5> also does not care which of the two partial states we remove the variables from; that theorem <c6>pe_compare_update</c6> is used in the correctness proof shortly.</seg>
+<code-context>
+Fixpoint pe_removes (pe_st:pe_state) (ids : list string) : pe_state :=
+
+  match ids with
+
+  | [] ⇒ pe_st
+
+  | V::ids ⇒ pe_remove (pe_removes pe_st ids) V
+
+  end.
+
+Theorem pe_removes_correct: ∀ pe_st ids V,
+
+  pe_lookup (pe_removes pe_st ids) V =
+
+  if inb String.eqb V ids then None else pe_lookup pe_st V.
+
+Proof. intros pe_st ids V. induction ids as [| V' ids]. reflexivity.
+
+  simpl. rewrite pe_remove_correct. rewrite IHids.
+
+  compare V' V.
+
+  - rewrite String.eqb_refl. reflexivity.
+
+  - rewrite false_eqb_string; try congruence. reflexivity.
+
+Qed.
+
+Theorem pe_compare_removes: ∀ pe_st1 pe_st2 V,
+
+  pe_lookup (pe_removes pe_st1 (pe_compare pe_st1 pe_st2)) V =
+
+  pe_lookup (pe_removes pe_st2 (pe_compare pe_st1 pe_st2)) V.
+
+Proof.
+
+  intros pe_st1 pe_st2 V. rewrite !pe_removes_correct.
+
+  destruct (inbP _ _ String.eqb_spec V (pe_compare pe_st1 pe_st2)).
+
+  - reflexivity.
+
+  - apply pe_compare_correct. auto. Qed.
+
+Theorem pe_compare_update: ∀ pe_st1 pe_st2 st,
+
+  pe_update st (pe_removes pe_st1 (pe_compare pe_st1 pe_st2)) =
+
+  pe_update st (pe_removes pe_st2 (pe_compare pe_st1 pe_st2)).
+
+Proof. intros. apply functional_extensionality. intros V.
+
+… (생략: 코드 77자)
+</code-context>
+</chunk>

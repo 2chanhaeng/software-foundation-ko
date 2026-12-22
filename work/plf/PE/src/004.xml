@@ -1,0 +1,199 @@
+<chunk chapter="plf/PE" n="4" of="4">
+<seg id="80" kind="h1">Partial Evaluation of Flowchart Programs</seg>
+<seg id="81" kind="p">Instead of partially evaluating <c1>while</c1> loops directly, the standard approach to partially evaluating imperative programs is to convert them into <i>flowcharts</i>. In other words, it turns out that adding labels and jumps to our language makes it much easier to partially evaluate. The result of partially evaluating a flowchart is a residual flowchart. If we are lucky, the jumps in the residual flowchart can be converted back to <c2>while</c2> loops, but that is not possible in general; we do not pursue it here.</seg>
+<seg id="82" kind="h2">Basic blocks</seg>
+<seg id="83" kind="p">A flowchart is made of <i>basic blocks</i>, which we represent with the inductive type <c1>block</c1>. A basic block is a sequence of assignments (the constructor <c2>Assign</c2>), concluding with a conditional jump (the constructor <c3>If</c3>) or an unconditional jump (the constructor <c4>Goto</c4>). The destinations of the jumps are specified by <i>labels</i>, which can be of any type. Therefore, we parameterize the <c5>block</c5> type by the type of labels.</seg>
+<code-context>
+Inductive block (Label:Type) : Type :=
+
+  | Goto : Label → block Label
+
+  | If : bexp → Label → Label → block Label
+
+  | Assign : string → aexp → block Label → block Label.
+
+Arguments Goto {Label} _.
+
+Arguments If   {Label} _ _ _.
+
+Arguments Assign {Label} _ _ _.
+</code-context>
+<seg id="84" kind="p">We use the "even or odd" program, expressed above in Imp, as our running example. Converting this program into a flowchart turns out to require 4 labels, so we define the following type.</seg>
+<code-context>
+Inductive parity_label : Type :=
+
+  | entry : parity_label
+
+  | loop  : parity_label
+
+  | body  : parity_label
+
+  | done  : parity_label.
+</code-context>
+<seg id="85" kind="p">The following <c1>block</c1> is the basic block found at the <c2>body</c2> label of the example program.</seg>
+<code-context>
+Definition parity_body : block parity_label :=
+
+  Assign Y &lt;{Y - 1}&gt;
+
+   (Assign X &lt;{1 - X}&gt;
+
+     (Goto loop)).
+</code-context>
+<seg id="86" kind="p">To evaluate a basic block, given an initial state, is to compute the final state and the label to jump to next. Because basic blocks do not <i>contain</i> loops or other control structures, evaluation of basic blocks is a total function -- we don't need to worry about non-termination.</seg>
+<code-context>
+Fixpoint keval {L:Type} (st:state) (k : block L) : state × L :=
+
+  match k with
+
+  | Goto l ⇒ (st, l)
+
+  | If b l1 l2 ⇒ (st, if beval st b then l1 else l2)
+
+  | Assign i a k ⇒ keval (t_update st i (aeval st a)) k
+
+  end.
+
+Example keval_example:
+
+  keval empty_st parity_body
+
+  = ((X !-&gt; 1 ; Y !-&gt; 0), loop).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="87" kind="h2">Flowchart programs</seg>
+<seg id="88" kind="p">A flowchart program is simply a lookup function that maps labels to basic blocks. Actually, some labels are <i>halting states</i> and do not map to any basic block. So, more precisely, a flowchart <c1>program</c1> whose labels are of type <c2>L</c2> is a function from <c3>L</c3> to <c4>option (block L)</c4>.</seg>
+<code-context>
+Definition program (L:Type) : Type := L → option (block L).
+
+Definition parity : program parity_label := fun l ⇒
+
+  match l with
+
+  | entry ⇒ Some (Assign X 0 (Goto loop))
+
+  | loop ⇒ Some (If &lt;{1 ≤ Y}&gt; body done)
+
+  | body ⇒ Some parity_body
+
+  | done ⇒ None (* halt *)
+
+  end.
+</code-context>
+<seg id="89" kind="comment">(* halt *)</seg>
+<seg id="90" kind="p">Unlike a basic block, a program may not terminate, so we model the evaluation of programs by an inductive relation <c1>peval</c1> rather than a recursive function.</seg>
+<code-context>
+Inductive peval {L:Type} (p : program L)
+
+  : state → L → state → L → Prop :=
+
+  | E_None: ∀ st l,
+
+    p l = None →
+
+    peval p st l st l
+
+  | E_Some: ∀ st l k st' l' st'' l'',
+
+    p l = Some k →
+
+    keval st k = (st', l') →
+
+    peval p st' l' st'' l'' →
+
+    peval p st l st'' l''.
+
+Example parity_eval: peval parity empty_st entry  empty_st done.
+
+Proof. erewrite f_equal with (f := fun st ⇒ peval _ _ _ st _).
+
+  eapply E_Some. reflexivity. reflexivity.
+
+  eapply E_Some. reflexivity. reflexivity.
+
+  apply E_None. reflexivity.
+
+  apply functional_extensionality. intros i. rewrite t_update_same; auto.
+
+Qed.
+</code-context>
+<seg id="91" kind="h2">Partial Evaluation of Basic Blocks and Flowchart Programs</seg>
+<seg id="92" kind="p">Partial evaluation changes the label type in a systematic way: if the label type used to be <c1>L</c1>, it becomes <c2>pe_state × L</c2>. So the same label in the original program may be unfolded, or blown up, into multiple labels by being paired with different partial states. For example, the label <c3>loop</c3> in the <c4>parity</c4> program will become two labels: <c5>([(X,0)], loop)</c5> and <c6>([(X,1)], loop)</c6>. This change of label type is reflected in the types of <c7>pe_block</c7> and <c8>pe_program</c8> defined presently.</seg>
+<code-context>
+Fixpoint pe_block {L:Type} (pe_st:pe_state) (k : block L)
+
+  : block (pe_state × L) :=
+
+  match k with
+
+  | Goto l ⇒ Goto (pe_st, l)
+
+  | If b l1 l2 ⇒
+
+    match pe_bexp pe_st b with
+
+    | BTrue  ⇒ Goto (pe_st, l1)
+
+    | BFalse ⇒ Goto (pe_st, l2)
+
+    | b'     ⇒ If b' (pe_st, l1) (pe_st, l2)
+
+    end
+
+  | Assign i a k ⇒
+
+    match pe_aexp pe_st a with
+
+    | ANum n ⇒ pe_block (pe_add pe_st i n) k
+
+    | a' ⇒ Assign i a' (pe_block (pe_remove pe_st i) k)
+
+    end
+
+  end.
+
+Example pe_block_example:
+
+  pe_block [(X,0)] parity_body
+
+  = Assign Y &lt;{Y - 1}&gt; (Goto ([(X,1)], loop)).
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Theorem pe_block_correct: ∀ (L:Type) st pe_st k st' pe_st' (l':L),
+
+  keval st (pe_block pe_st k) = (st', (pe_st', l')) →
+
+  keval (pe_update st pe_st) k = (pe_update st' pe_st', l').
+
+Proof. intros. generalize dependent pe_st. generalize dependent st.
+
+  induction k as [l | b l1 l2 | i a k];
+
+    intros st pe_st H.
+
+  - (* Goto *) inversion H; reflexivity.
+
+  - (* If *)
+
+    replace (keval st (pe_block pe_st (If b l1 l2)))
+
+       with (keval st (If (pe_bexp pe_st b) (pe_st, l1) (pe_st, l2)))
+
+       in H by (simpl; destruct (pe_bexp pe_st b); reflexivity).
+
+… (생략: 코드 2598자)
+</code-context>
+<seg id="93" kind="comment">(* Goto *)</seg>
+<seg id="94" kind="comment">(* If *)</seg>
+<seg id="95" kind="comment">(* Assign *)</seg>
+</chunk>

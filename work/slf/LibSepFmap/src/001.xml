@@ -1,0 +1,870 @@
+<chunk chapter="slf/LibSepFmap" n="1" of="2">
+<seg id="1" kind="subtitle">Appendix - Finite Maps</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibCore.
+</code-context>
+<seg id="2" kind="h1">Representation of Finite Maps</seg>
+<seg id="3" kind="p">This file provides a representation of finite maps, which may be used to represent the memory state of a program.</seg>
+<seg id="4" kind="p">It implements basic operations such as creation of a singleton map, union of maps, read and update operations.</seg>
+<seg id="5" kind="p">It includes predicates to assert disjointness of two maps (predicate <c1>disjoint</c1>), and coherence of two maps on the intersection of their domain (predicate <c2>agree</c2>).</seg>
+<seg id="6" kind="p">It comes with a tactic for <c1>fmap_eq</c1> proving equalities modulo commutativity and associativity of map union.</seg>
+<seg id="7" kind="p">The definition of the type <c1>fmap</c1> is slightly technical in that it involves a dependent pair to pack the partial function of type <c2>A → option B</c2> that represents the map, together with a proof of finiteness of the domain of this map. One useful lemma established in this file is the existence of fresh keys: for any finite map whose keys are natural numbers, there exists a natural number that does not already belong to the domain of that map.</seg>
+<seg id="8" kind="h2">Representation of Potentially-Infinite Maps as Partial Functions</seg>
+<seg id="9" kind="h3">Representation</seg>
+<seg id="10" kind="p">Type of partial functions from A to B</seg>
+<code-context>
+Definition map (A B : Type) : Type :=
+
+  A → option B.
+</code-context>
+<seg id="11" kind="h3">Operations</seg>
+<seg id="12" kind="p">Disjoint union of two partial functions</seg>
+<code-context>
+Definition map_union (A B : Type) (f1 f2 : map A B) : map A B :=
+
+  fun (x:A) ⇒ match f1 x with
+
+           | Some y ⇒ Some y
+
+           | None ⇒ f2 x
+
+           end.
+</code-context>
+<seg id="13" kind="p">Removal from a partial functions</seg>
+<code-context>
+Definition map_remove (A B : Type) (f : map A B) (k:A) : map A B :=
+
+  fun (x:A) ⇒ If x = k then None else f x.
+</code-context>
+<seg id="14" kind="p">Finite domain of a partial function</seg>
+<code-context>
+Definition map_finite (A B : Type) (f : map A B) :=
+
+  ∃ (L : list A), ∀ (x:A), f x ≠ None → mem x L.
+</code-context>
+<seg id="15" kind="p">Disjointness of domain of two partial functions</seg>
+<code-context>
+Definition map_disjoint (A B : Type) (f1 f2 : map A B) :=
+
+  ∀ (x:A), f1 x = None ∨ f2 x = None.
+</code-context>
+<seg id="16" kind="p">Compatibility of two partial functions on the intersection of their domains (only for Separation Logic with RO-permissions)</seg>
+<code-context>
+Definition map_agree (A B : Type) (f1 f2 : map A B) :=
+
+  ∀ x v1 v2,
+
+  f1 x = Some v1 →
+
+  f2 x = Some v2 →
+
+  v1 = v2.
+</code-context>
+<seg id="17" kind="p">Domain of a map (as a predicate)</seg>
+<code-context>
+Definition map_indom (A B : Type) (f1 : map A B) : (A→Prop) :=
+
+  fun (x:A) ⇒ f1 x ≠ None.
+</code-context>
+<seg id="18" kind="p">Filter the bindings of a map</seg>
+<code-context>
+Definition map_filter A B (F:A→B→Prop) (f:map A B) : map A B :=
+
+  fun (x:A) ⇒ match f x with
+
+    | None ⇒ None
+
+    | Some y ⇒ If F x y then Some y else None
+
+    end.
+</code-context>
+<seg id="19" kind="p">Map a function on the values of a map</seg>
+<code-context>
+Definition map_map A B1 B2 (F:A→B1→B2) (f:map A B1) : map A B2 :=
+
+  fun (x:A) ⇒ match f x with
+
+    | None ⇒ None
+
+    | Some y ⇒ Some (F x y)
+
+    end.
+</code-context>
+<seg id="20" kind="h3">Properties</seg>
+<code-context>
+Section MapOps.
+
+Variables (A B : Type).
+
+Implicit Types f : map A B.
+</code-context>
+<seg id="21" kind="p">Disjointness and domains</seg>
+<code-context>
+Lemma map_disjoint_eq : ∀ f1 f2,
+
+  map_disjoint f1 f2 = (∀ x, map_indom f1 x → map_indom f2 x → False).
+
+Proof using.
+
+  intros. unfold map_disjoint, map_indom. extens. iff M.
+
+  { intros x. specializes M x. gen M. case_eq (f1 x); case_eq (f2 x); auto_false*. }
+
+  { intros x. specializes M x. gen M. case_eq (f1 x); case_eq (f2 x); auto_false*.
+
+    { intros. false. applys M; auto_false. } }
+
+Qed.
+</code-context>
+<seg id="22" kind="p">Symmetry of disjointness</seg>
+<code-context>
+Lemma map_disjoint_sym :
+
+  sym (@map_disjoint A B).
+
+Proof using.
+
+  introv H. unfolds map_disjoint. intros z. specializes H z. intuition.
+
+Qed.
+</code-context>
+<seg id="23" kind="p">Commutativity of disjoint union</seg>
+<code-context>
+Lemma map_union_comm : ∀ f1 f2,
+
+  map_disjoint f1 f2 →
+
+  map_union f1 f2 = map_union f2 f1.
+
+Proof using.
+
+  introv H. unfold map.
+
+  extens. intros x. unfolds map_disjoint, map_union.
+
+  specializes H x. cases (f1 x); cases (f2 x); auto. destruct H; false.
+
+Qed.
+</code-context>
+<seg id="24" kind="p">Finiteness of union</seg>
+<code-context>
+Lemma map_union_finite : ∀ f1 f2,
+
+  map_finite f1 →
+
+  map_finite f2 →
+
+  map_finite (map_union f1 f2).
+
+Proof using.
+
+  introv [L1 F1] [L2 F2]. ∃ (L1 ++ L2). intros x M.
+
+  specializes F1 x. specializes F2 x. unfold map_union in M.
+
+  apply mem_app. destruct¬(f1 x).
+
+Qed.
+</code-context>
+<seg id="25" kind="p">Finiteness of removal</seg>
+<code-context>
+Definition map_remove_finite : ∀ x f,
+
+  map_finite f →
+
+  map_finite (map_remove f x).
+
+Proof using.
+
+  introv [L F]. ∃ L. intros x' M.
+
+  specializes F x'. unfold map_remove in M. case_if¬.
+
+Qed.
+</code-context>
+<seg id="26" kind="p">Finiteness of filter</seg>
+<code-context>
+Definition map_filter_finite : ∀ (F:A→B→Prop) f,
+
+  map_finite f →
+
+  map_finite (map_filter F f).
+
+Proof using.
+
+  introv [L N]. ∃ L. intros x' M.
+
+  specializes N x'. unfold map_filter in M.
+
+  destruct (f x'); tryfalse. case_if. applys N; auto_false.
+
+Qed.
+</code-context>
+<seg id="27" kind="p">Finiteness of map</seg>
+<code-context>
+Definition map_map_finite : ∀ C (F:A→B→C) f,
+
+  map_finite f →
+
+  map_finite (map_map F f).
+
+Proof using.
+
+  introv [L N]. ∃ L. intros x' M.
+
+  specializes N x'. unfold map_map in M.
+
+  destruct (f x'); tryfalse. applys N; auto_false.
+
+Qed.
+
+End MapOps.
+</code-context>
+<seg id="28" kind="h2">Representation of Finite Maps as Dependent Pairs</seg>
+<seg id="29" kind="h3">Representation</seg>
+<code-context>
+Inductive fmap (A B : Type) : Type := make {
+
+  fmap_data :&gt; map A B;
+
+  fmap_finite : map_finite fmap_data }.
+
+Arguments make [A] [B].
+</code-context>
+<seg id="30" kind="h3">Operations</seg>
+<code-context>
+Declare Scope fmap_scope.
+</code-context>
+<seg id="31" kind="p">Domain of a fmap (as a predicate)</seg>
+<code-context>
+Definition indom (A B: Type) (h:fmap A B) : (A→Prop) :=
+
+  map_indom h.
+</code-context>
+<seg id="32" kind="p">Empty fmap</seg>
+<code-context>
+Program Definition empty (A B : Type) : fmap A B :=
+
+  make (fun l ⇒ None) _.
+
+Next Obligation. ∃ (@nil A). auto_false. Qed.
+
+Arguments empty {A} {B}.
+</code-context>
+<seg id="33" kind="p">Singleton fmap</seg>
+<code-context>
+Program Definition single A B (x:A) (v:B) : fmap A B :=
+
+  make (fun x' ⇒ If x = x' then Some v else None) _.
+
+Next Obligation.
+
+  ∃ (x::nil). intros. case_if. subst¬.
+
+Qed.
+</code-context>
+<seg id="34" kind="p">Union of fmaps</seg>
+<code-context>
+Program Definition union A B (h1 h2:fmap A B) : fmap A B :=
+
+  make (map_union h1 h2) _.
+
+Next Obligation. destruct h1. destruct h2. apply¬map_union_finite. Qed.
+
+Notation "h1 \+ h2" := (union h1 h2)
+
+   (at level 51, right associativity) : fmap_scope.
+
+Open Scope fmap_scope.
+</code-context>
+<seg id="35" kind="p">Update of a fmap</seg>
+<code-context>
+Definition update A B (h:fmap A B) (x:A) (v:B) : fmap A B :=
+
+  union (single x v) h.
+
+  (* Note: the union operation first reads in the first argument. *)
+</code-context>
+<seg id="36" kind="comment">(* Note: the union operation first reads in the first argument. *)</seg>
+<seg id="37" kind="p">Read in a fmap</seg>
+<code-context>
+Definition read (A B : Type) {IB:Inhab B} (h:fmap A B) (x:A) : B :=
+
+  match fmap_data h x with
+
+  | Some y ⇒ y
+
+  | None ⇒ arbitrary
+
+  end.
+</code-context>
+<seg id="38" kind="p">Removal from a fmap</seg>
+<code-context>
+Program Definition remove A B (h:fmap A B) (x:A) : fmap A B :=
+
+  make (map_remove h x) _.
+
+Next Obligation. destruct h. apply¬map_remove_finite. Qed.
+</code-context>
+<seg id="39" kind="p">Filter from a fmap</seg>
+<code-context>
+Program Definition filter A B (F:A→B→Prop) (h:fmap A B) : fmap A B :=
+
+  make (map_filter F h) _.
+
+Next Obligation. destruct h. apply¬map_filter_finite. Qed.
+</code-context>
+<seg id="40" kind="p">Map a function onto the keys of a fmap</seg>
+<code-context>
+Program Definition map_ A B1 B2 (F:A→B1→B2) (h:fmap A B1) : fmap A B2 :=
+
+  make (map_map F h) _.
+
+Next Obligation. destruct h. apply¬map_map_finite. Qed.
+</code-context>
+<seg id="41" kind="p">Inhabited type <c1>fmap</c1></seg>
+<code-context>
+Global Instance Inhab_fmap A B : Inhab (fmap A B).
+
+Proof using. intros. applys Inhab_of_val (@empty A B). Qed.
+</code-context>
+<seg id="42" kind="h2">Predicates on Finite Maps</seg>
+<seg id="43" kind="p">Compatible fmaps (only for Separation Logic with RO-permissions)</seg>
+<code-context>
+Definition agree A B (h1 h2:fmap A B) :=
+
+  map_agree h1 h2.
+</code-context>
+<seg id="44" kind="p">Disjoint fmaps</seg>
+<code-context>
+Definition disjoint A B (h1 h2 : fmap A B) : Prop :=
+
+  map_disjoint h1 h2.
+</code-context>
+<seg id="45" kind="p">Three disjoint fmaps (not needed for basic separation logic)</seg>
+<code-context>
+Definition disjoint_3 A B (h1 h2 h3 : fmap A B) :=
+
+     disjoint h1 h2
+
+  ∧ disjoint h2 h3
+
+  ∧ disjoint h1 h3.
+</code-context>
+<seg id="46" kind="p">Notation for disjointness</seg>
+<code-context>
+Module NotationForFmapDisjoint.
+
+Notation "\# h1 h2" := (disjoint h1 h2)
+
+  (at level 40, h1 at level 0, h2 at level 0, no associativity) : fmap_scope.
+
+Notation "\# h1 h2 h3" := (disjoint_3 h1 h2 h3)
+
+  (at level 40, h1 at level 0, h2 at level 0, h3 at level 0, no associativity)
+
+  : fmap_scope.
+
+End NotationForFmapDisjoint.
+
+Import NotationForFmapDisjoint.
+</code-context>
+<seg id="47" kind="h1">Poperties of Operations on Finite Maps</seg>
+<code-context>
+Section FmapProp.
+
+Variables (A B : Type).
+
+Implicit Types f g h : fmap A B.
+
+Implicit Types x : A.
+
+Implicit Types v : B.
+</code-context>
+<seg id="48" kind="h2">Equality</seg>
+<code-context>
+Lemma make_eq : ∀ (f1 f2:map A B) F1 F2,
+
+  (∀ x, f1 x = f2 x) →
+
+  make f1 F1 = make f2 F2.
+
+Proof using.
+
+  introv H. asserts: (f1 = f2). { unfold map. extens¬. }
+
+  subst. fequals. (* note: involves proof irrelevance *)
+
+Qed.
+
+Lemma eq_inv_fmap_data_eq : ∀ h1 h2,
+
+  h1 = h2 →
+
+  ∀ x, fmap_data h1 x = fmap_data h2 x.
+
+Proof using. intros. fequals. Qed.
+
+Lemma fmap_extens : ∀ h1 h2,
+
+  (∀ x, fmap_data h1 x = fmap_data h2 x) →
+
+  h1 = h2.
+
+Proof using. intros [f1 F1] [f2 F2] M. simpls. applys¬make_eq. Qed.
+</code-context>
+<seg id="49" kind="comment">(* note: involves proof irrelevance *)</seg>
+<seg id="50" kind="h2">Domain</seg>
+<code-context>
+Lemma indom_single_eq : ∀ x y v,
+
+  indom (single x v) y = (x = y).
+
+Proof using.
+
+  intros. unfold single, indom, map_indom. simpl. extens. case_if; auto_false.
+
+Qed.
+
+Lemma indom_single : ∀ x v,
+
+  indom (single x v) x.
+
+Proof using. intros. rewrite* indom_single_eq. Qed.
+
+Lemma indom_union_eq : ∀ h1 h2 x,
+
+  indom (union h1 h2) x = (indom h1 x ∨ indom h2 x).
+
+Proof using.
+
+  intros. extens. unfolds indom, union, map_indom, map_union. simpls.
+
+  case_eq (fmap_data h1 x); case_eq (fmap_data h2 x); auto_false*.
+
+Qed.
+
+Lemma indom_union_l : ∀ h1 h2 x,
+
+  indom h1 x →
+
+  indom (union h1 h2) x.
+
+Proof using. intros. rewrite* indom_union_eq. Qed.
+
+Lemma indom_union_r : ∀ h1 h2 x,
+
+  indom h2 x →
+
+  indom (union h1 h2) x.
+
+Proof using. intros. rewrite* indom_union_eq. Qed.
+
+Lemma indom_update_eq : ∀ h x v y,
+
+  indom (update h x v) y = (x = y ∨ indom h y).
+
+Proof using.
+
+  intros. unfold update. rewrite indom_union_eq, indom_single_eq. auto.
+
+Qed.
+
+Lemma indom_remove_eq : ∀ h x y,
+
+  indom (remove h x) y = (x ≠ y ∧ indom h y).
+
+Proof using.
+
+  intros. extens. unfolds indom, remove, map_indom, map_remove. simpls.
+
+  case_if; auto_false*.
+
+Qed.
+</code-context>
+<seg id="51" kind="h2">Disjoint and Domain</seg>
+<code-context>
+Lemma disjoint_eq : ∀ h1 h2,
+
+  disjoint h1 h2 = (∀ x, indom h1 x → indom h2 x → False).
+
+Proof using. intros [f1 F1] [f2 F2]. apply map_disjoint_eq. Qed.
+
+Lemma disjoint_eq' : ∀ h1 h2,
+
+  disjoint h1 h2 = (∀ x, indom h1 x → indom h2 x → False).
+
+Proof using.
+
+  extens. iff D E.
+
+  { introv M1 M2. destruct (D x); false*. }
+
+  { intros x. specializes E x. unfolds indom, map_indom.
+
+    applys not_not_inv. intros N. rew_logic in N. false*. }
+
+Qed.
+
+Lemma disjoint_of_not_indom_both : ∀ h1 h2,
+
+  (∀ x, indom h1 x → indom h2 x → False) →
+
+  disjoint h1 h2.
+
+Proof using. introv M. rewrite¬disjoint_eq. Qed.
+
+Lemma disjoint_inv_not_indom_both : ∀ h1 h2 x,
+
+  disjoint h1 h2 →
+
+  indom h1 x →
+
+  indom h2 x →
+
+  False.
+
+Proof using. introv. rewrite* disjoint_eq. Qed.
+
+Lemma disjoint_single_of_not_indom : ∀ h x v,
+
+  ¬ indom h x →
+
+  disjoint (single x v) h.
+
+Proof using.
+
+  introv N. unfolds disjoint, map_disjoint. unfolds single, indom, map_indom.
+
+  simpl. rew_logic in N. intros l'. case_if; subst; autos*.
+
+Qed.
+</code-context>
+<seg id="52" kind="p">Note that the reciprocal of the above lemma is a special instance of <c1>disjoint_inv_not_indom_both</c1></seg>
+<seg id="53" kind="h2">Disjointness</seg>
+<code-context>
+Lemma disjoint_sym : ∀ h1 h2,
+
+  \# h1 h2 →
+
+  \# h2 h1.
+
+Proof using. intros [f1 F1] [f2 F2]. apply map_disjoint_sym. Qed.
+
+Lemma disjoint_comm : ∀ h1 h2,
+
+  \# h1 h2 = \# h2 h1.
+
+Proof using. lets: disjoint_sym. extens*. Qed.
+
+Lemma disjoint_empty_l : ∀ h,
+
+  \# empty h.
+
+Proof using. intros [f F] x. simple¬. Qed.
+
+Lemma disjoint_empty_r : ∀ h,
+
+  \# h empty.
+
+Proof using. intros [f F] x. simple¬. Qed.
+
+Hint Immediate disjoint_sym.
+
+Hint Resolve disjoint_empty_l disjoint_empty_r.
+
+Lemma disjoint_union_eq_r : ∀ h1 h2 h3,
+
+  \# h1 (h2 \+ h3) =
+
+  (\# h1 h2 ∧ \# h1 h3).
+
+Proof using.
+
+  intros [f1 F1] [f2 F2] [f3 F3].
+
+  unfolds disjoint, union. simpls.
+
+  unfolds map_disjoint, map_union. extens. iff M [M1 M2].
+
+  split; intros x; specializes M x;
+
+   destruct (f2 x); intuition; tryfalse.
+
+  intros x. specializes M1 x. specializes M2 x.
+
+   destruct (f2 x); intuition.
+
+Qed.
+
+Lemma disjoint_union_eq_l : ∀ h1 h2 h3,
+
+  \# (h2 \+ h3) h1 =
+
+  (\# h1 h2 ∧ \# h1 h3).
+
+Proof using.
+
+  intros. rewrite disjoint_comm.
+
+  apply disjoint_union_eq_r.
+
+Qed.
+
+Lemma disjoint_single_single : ∀ (x1 x2:A) (v1 v2:B),
+
+  x1 ≠ x2 →
+
+  \# (single x1 v1) (single x2 v2).
+
+Proof using.
+
+… (생략: 코드 1371자)
+</code-context>
+<seg id="54" kind="h2">Union</seg>
+<code-context>
+Lemma union_self : ∀ h,
+
+  h \+ h = h.
+
+Proof using.
+
+  intros [f F]. apply¬make_eq. simpl. intros x.
+
+  unfold map_union. cases¬(f x).
+
+Qed.
+
+Lemma union_empty_l : ∀ h,
+
+  empty \+ h = h.
+
+Proof using.
+
+  intros [f F]. unfold union, map_union, empty. simpl.
+
+  apply¬make_eq.
+
+Qed.
+
+Lemma union_empty_r : ∀ h,
+
+  h \+ empty = h.
+
+Proof using.
+
+  intros [f F]. unfold union, map_union, empty. simpl.
+
+  apply make_eq. intros x. destruct¬(f x).
+
+Qed.
+
+Lemma union_eq_empty_inv_l : ∀ h1 h2,
+
+  h1 \+ h2 = empty →
+
+  h1 = empty.
+
+Proof using.
+
+  intros (f1&amp;F1) (f2&amp;F2) M. inverts M as M.
+
+  applys make_eq. intros l.
+
+  unfolds map_union.
+
+  lets: fun_eq_1 l M.
+
+  cases (f1 l); auto_false.
+
+Qed.
+
+Lemma union_eq_empty_inv_r : ∀ h1 h2,
+
+  h1 \+ h2 = empty →
+
+  h2 = empty.
+
+Proof using.
+
+  intros (f1&amp;F1) (f2&amp;F2) M. inverts M as M.
+
+  applys make_eq. intros l.
+
+  unfolds map_union.
+
+  lets: fun_eq_1 l M.
+
+  cases (f1 l); auto_false.
+
+Qed.
+
+Lemma union_comm_of_disjoint : ∀ h1 h2,
+
+  \# h1 h2 →
+
+  h1 \+ h2 = h2 \+ h1.
+
+Proof using.
+
+  intros [f1 F1] [f2 F2] H. simpls. apply make_eq. simpl.
+
+  intros. rewrite¬map_union_comm.
+
+Qed.
+
+Lemma union_comm_of_agree : ∀ h1 h2,
+
+  agree h1 h2 →
+
+… (생략: 코드 844자)
+</code-context>
+<seg id="55" kind="h2">Compatibility</seg>
+<code-context>
+Lemma agree_refl : ∀ h,
+
+  agree h h.
+
+Proof using.
+
+  intros h. introv M1 M2. congruence.
+
+Qed.
+
+Lemma agree_sym : ∀ f1 f2,
+
+  agree f1 f2 →
+
+  agree f2 f1.
+
+Proof using.
+
+  introv M. intros l v1 v2 E1 E2.
+
+  specializes M l E1.
+
+Qed.
+
+Lemma agree_of_disjoint : ∀ h1 h2,
+
+  disjoint h1 h2 →
+
+  agree h1 h2.
+
+Proof using.
+
+  introv HD. intros l v1 v2 M1 M2. destruct (HD l); false.
+
+Qed.
+
+Lemma agree_empty_l : ∀ h,
+
+  agree empty h.
+
+Proof using. intros h l v1 v2 E1 E2. simpls. false. Qed.
+
+Lemma agree_empty_r : ∀ h,
+
+  agree h empty.
+
+Proof using.
+
+  hint agree_sym, agree_empty_l. eauto.
+
+Qed.
+
+Lemma agree_union_l : ∀ f1 f2 f3,
+
+  agree f1 f3 →
+
+  agree f2 f3 →
+
+  agree (f1 \+ f2) f3.
+
+Proof using.
+
+  introv M1 M2. intros l v1 v2 E1 E2.
+
+  specializes M1 l. specializes M2 l.
+
+  simpls. unfolds map_union. cases (fmap_data f1 l).
+
+  { inverts E1. applys* M1. }
+
+  { applys* M2. }
+
+Qed.
+
+Lemma agree_union_r : ∀ f1 f2 f3,
+
+  agree f1 f2 →
+
+  agree f1 f3 →
+
+  agree f1 (f2 \+ f3).
+
+Proof using.
+
+  hint agree_sym, agree_union_l. eauto.
+
+Qed.
+
+Lemma agree_union_lr : ∀ f1 g1 f2 g2,
+
+  agree g1 g2 →
+
+  \# f1 f2 (g1 \+ g2) →
+
+  agree (f1 \+ g1) (f2 \+ g2).
+
+Proof using.
+
+… (생략: 코드 1390자)
+</code-context>
+<seg id="56" kind="h2">Read</seg>
+<code-context>
+Lemma read_single : ∀ {IB:Inhab B} x v,
+
+  read (single x v) x = v.
+
+Proof using.
+
+  intros. unfold read, single. simpl. case_if¬.
+
+Qed.
+
+Lemma read_union_l : ∀ {IB:Inhab B} h1 h2 x,
+
+  indom h1 x →
+
+  read (union h1 h2) x = read h1 x.
+
+Proof using.
+
+  intros. unfold read, union, map_union. simpl.
+
+  case_eq (fmap_data h1 x); auto_false.
+
+Qed.
+
+Lemma read_union_r : ∀ {IB:Inhab B} h1 h2 x,
+
+  ¬ indom h1 x →
+
+  read (union h1 h2) x = read h2 x.
+
+Proof using.
+
+  intros. unfold read, union, map_union. simpl.
+
+  case_eq (fmap_data h1 x).
+
+  { intros v Hv. false H. auto_false. }
+
+  { auto_false. }
+
+Qed.
+</code-context>
+</chunk>

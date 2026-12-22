@@ -1,0 +1,477 @@
+<chunk chapter="plf/UseAuto" n="5" of="8">
+<seg id="125" kind="h2">Preservation for STLC</seg>
+<seg id="126" kind="p">To investigate how to automate the proof of the lemma <c1>preservation</c1>, let us first import the definitions required to state that lemma.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From PLF Require StlcProp.
+
+Module PreservationProgressStlc.
+
+Import Stlc.
+
+Import StlcProp.
+
+Import STLC.
+
+Import STLCProp.
+</code-context>
+<seg id="127" kind="p">Consider the proof of perservation of STLC, shown below. This proof already uses <c1>eauto</c1> through the triple-dot mechanism.</seg>
+<code-context>
+Theorem preservation : ∀ t t' T,
+
+  &lt;{ empty |-- t \in T }&gt; →
+
+  t --&gt; t'  →
+
+  &lt;{ empty |-- t' \in T }&gt;.
+
+Proof with eauto.
+
+  intros t t' T HT. generalize dependent t'.
+
+  remember empty as Gamma.
+
+  induction HT;
+
+       intros t' HE; subst;
+
+       try solve [inversion HE; subst; auto].
+
+  - (* T_App *)
+
+    inversion HE; subst...
+
+    (* Most of the cases are immediate by induction,
+
+       and eauto takes care of them *)
+
+    + (* ST_AppAbs *)
+
+      apply substitution_preserves_typing with T2...
+
+      inversion HT1...
+
+Qed.
+</code-context>
+<seg id="128" kind="comment">(* Most of the cases are immediate by induction,
+
+       and eauto takes care of them *)</seg>
+<seg id="129" kind="p">Exercise: rewrite this proof using tactics from <c1>LibTactics</c1> and calling automation using the star symbol rather than the triple-dot notation. More precisely, make use of the tactics <c2>inverts×</c2> and <c3>applys×</c3> to call <c4>auto×</c4> after a call to <c5>inverts</c5> or to <c6>applys</c6>.</seg>
+<code-context>
+Theorem preservation' : ∀ t t' T,
+
+  &lt;{ empty |-- t \in T }&gt;  →
+
+  t --&gt; t'  →
+
+  &lt;{ empty |-- t' \in T }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+</code-context>
+<seg id="130" kind="h2">Progress for STLC</seg>
+<seg id="131" kind="p">Consider the proof of the progress theorem.</seg>
+<code-context>
+Theorem progress : ∀ t T,
+
+  &lt;{ empty |-- t \in T }&gt; →
+
+  value t ∨ ∃ t', t --&gt; t'.
+
+Proof with eauto.
+
+  intros t T Ht.
+
+  remember empty as Gamma.
+
+  induction Ht; subst Gamma; auto.
+
+  (* auto solves all three cases in which t is a value *)
+
+  - (* T_Var *)
+
+    (* contradictory: variables cannot be typed in an
+
+       empty context *)
+
+    discriminate H.
+
+  - (* T_App *)
+
+    (* t = t1 t2.  Proceed by cases on whether t1 is a
+
+       value or steps... *)
+
+    right. destruct IHHt1...
+
+    + (* t1 is a value *)
+
+      destruct IHHt2...
+
+      × (* t2 is also a value *)
+
+        eapply canonical_forms_fun in Ht1; [|assumption].
+
+        destruct Ht1 as [x [t0 H1]]. subst.
+
+        ∃ (&lt;{ [x:=t2]t0 }&gt;)...
+
+      × (* t2 steps *)
+
+        destruct H0 as [t2' Hstp]. ∃ (&lt;{t1 t2'}&gt;)...
+
+    + (* t1 steps *)
+
+      destruct H as [t1' Hstp]. ∃ (&lt;{t1' t2}&gt;)...
+
+  - (* T_If *)
+
+    right. destruct IHHt1...
+
+    + (* t1 is a value *)
+
+      destruct (canonical_forms_bool t1); subst; eauto.
+
+    + (* t1 also steps *)
+
+      destruct H as [t1' Hstp]. ∃ &lt;{if t1' then t2 else t3}&gt;...
+
+Qed.
+</code-context>
+<seg id="132" kind="comment">(* auto solves all three cases in which t is a value *)</seg>
+<seg id="133" kind="comment">(* contradictory: variables cannot be typed in an
+
+       empty context *)</seg>
+<seg id="134" kind="comment">(* t = t1 t2.  Proceed by cases on whether t1 is a
+
+       value or steps... *)</seg>
+<seg id="135" kind="comment">(* t1 is a value *)</seg>
+<seg id="136" kind="comment">(* t2 is also a value *)</seg>
+<seg id="137" kind="comment">(* t2 steps *)</seg>
+<seg id="138" kind="comment">(* t1 steps *)</seg>
+<seg id="139" kind="comment">(* t1 also steps *)</seg>
+<seg id="140" kind="p">Exercise: optimize the above proof. Hint: make use of <c1>destruct×</c1> and <c2>inverts×</c2>. The solution fits on 10 short lines.</seg>
+<code-context>
+Theorem progress' : ∀ t T,
+
+  &lt;{ empty |-- t \in T }&gt; →
+
+  value t ∨ ∃ t', t --&gt; t'.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+
+End PreservationProgressStlc.
+</code-context>
+<seg id="141" kind="h2">BigStep and SmallStep</seg>
+<code-context>
+From PLF Require Import Smallstep.
+
+From Stdlib Require Import Program.
+
+Module Semantics.
+</code-context>
+<seg id="142" kind="p">Consider the proof relating a small-step reduction judgment to a big-step reduction judgment.</seg>
+<code-context>
+Theorem multistep__eval : ∀ t v,
+
+  normal_form_of step t v → ∃ n, v = C n ∧ t ==&gt; n.
+
+Proof.
+
+  intros t v Hnorm.
+
+  unfold normal_form_of in Hnorm.
+
+  inversion Hnorm as [Hs Hnf]; clear Hnorm.
+
+  rewrite nf_same_as_value in Hnf. inversion Hnf. clear Hnf.
+
+  ∃ n. split. reflexivity.
+
+  induction Hs; subst.
+
+  - (* multi_refl *)
+
+    apply E_C.
+
+  - (* multi_step *)
+
+    eapply step__eval. eassumption. apply IHHs. reflexivity.
+
+Qed.
+</code-context>
+<seg id="143" kind="p">Our goal is to optimize the above proof. It is generally easier to isolate inductions into separate lemmas. So, we are going to first prove an intermediate result that consists of the judgment over which the induction is being performed.</seg>
+<seg id="144" kind="p">Exercise: prove the following result, using tactics <c1>introv</c1>, <c2>induction</c2> and <c3>subst</c3>, and <c4>apply×</c4>. The solution fits on 3 short lines.</seg>
+<code-context>
+Theorem multistep_eval_ind : ∀ t v,
+
+  t --&gt;* v → ∀ n, C n = v → t ==&gt; n.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+</code-context>
+<seg id="145" kind="p">Exercise: using the lemma above, simplify the proof of the result <c1>multistep__eval</c1>. You should use the tactics <c2>introv</c2>, <c3>inverts</c3>, <c4>split×</c4> and <c5>apply×</c5>. The solution fits on 2 lines.</seg>
+<code-context>
+Theorem multistep__eval' : ∀ t v,
+
+  normal_form_of step t v → ∃ n, v = C n ∧ t ==&gt; n.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+</code-context>
+<seg id="146" kind="p">If we try to combine the two proofs into a single one, we will likely fail, because of a limitation of the <c1>induction</c1> tactic. Indeed, this tactic loses information when applied to a property whose arguments are not reduced to variables, such as <c2>t --&gt;* (C n)</c2>. You will thus need to use the more powerful tactic called <c3>dependent induction</c3>. (This tactic is available only after importing the <c4>Program</c4> library, as we did above.)</seg>
+<seg id="147" kind="p">Exercise: prove the lemma <c1>multistep__eval</c1> without invoking the lemma <c2>multistep_eval_ind</c2>, that is, by inlining the proof by induction involved in <c3>multistep_eval_ind</c3>, using the tactic <c4>dependent induction</c4> instead of <c5>induction</c5>. The solution fits on 6 lines.</seg>
+<code-context>
+Theorem multistep__eval'' : ∀ t v,
+
+  normal_form_of step t v → ∃ n, v = C n ∧ t ==&gt; n.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+
+End Semantics.
+</code-context>
+<seg id="148" kind="h2">Preservation for STLCRef</seg>
+<code-context>
+From Stdlib Require Import Lia.
+
+From PLF Require Import References.
+
+From Stdlib Require Import Program.
+
+Module PreservationProgressReferences.
+
+Import STLCRef.
+
+Hint Resolve store_weakening extends_refl : core.
+</code-context>
+<seg id="149" kind="p">The proof of preservation for <c1>STLCRef</c1> can be found in chapter <c2>References</c2>. The optimized proof script is more than twice shorter. The following material explains how to build the optimized proof script. The resulting optimized proof script for the preservation theorem appears afterwards.</seg>
+<code-context>
+Theorem preservation : ∀ ST t t' T st st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  t / st --&gt; t' / st' →
+
+  ∃ ST',
+
+     extends ST' ST ∧
+
+     &lt;{ empty / ST' |-- t' \in T }&gt; ∧
+
+     store_well_typed ST' st'.
+
+Proof.
+
+  (* old: Proof with eauto using store_weakening, extends_refl.
+
+     new: Proof., and the two lemmas are registered as hints
+
+     before the proof of the lemma, possibly inside a section in
+
+     order to restrict the scope of the hints. *)
+
+  remember empty as Gamma.
+
+  introv Ht. gen t'.
+
+  induction Ht; introv HST Hstep;
+
+
+
+  (* old: subst; try solve_by_invert; inversion Hstep; subst;
+           try (eauto using store_weakening, extends_refl)
+
+     new: subst Gamma; inverts Hstep; eauto.
+
+     We want to be more precise on what exactly we substitute,
+
+     and we do not want to call try solve_by_invert which
+
+     is way too slow. *)
+
+   subst Gamma; inverts Hstep; eauto.
+
+  (* T_App *)
+
+  - (* ST_AppAbs *)
+
+  (* old:
+
+      exists ST.
+
+      inversion Ht1; subst.
+
+      split; try split... eapply substitution_preserves_typing... *)
+
+  (* new: we use inverts in place of inversion and splits to
+
+… (생략: 코드 4257자)
+</code-context>
+<seg id="150" kind="comment">(* old: Proof with eauto using store_weakening, extends_refl.
+
+     new: Proof., and the two lemmas are registered as hints
+
+     before the proof of the lemma, possibly inside a section in
+
+     order to restrict the scope of the hints. *)</seg>
+<seg id="151" kind="comment">(* old: subst; try solve_by_invert; inversion Hstep; subst;
+           try (eauto using store_weakening, extends_refl)
+
+     new: subst Gamma; inverts Hstep; eauto.
+
+     We want to be more precise on what exactly we substitute,
+
+     and we do not want to call try solve_by_invert which
+
+     is way too slow. *)</seg>
+<seg id="152" kind="comment">(* old:
+
+      exists ST.
+
+      inversion Ht1; subst.
+
+      split; try split... eapply substitution_preserves_typing... *)</seg>
+<seg id="153" kind="comment">(* new: we use inverts in place of inversion and splits to
+
+     split the conjunction, and applys× in place of eapply... *)</seg>
+<seg id="154" kind="comment">(* old:
+
+      eapply IHHt1 in H0...
+
+      destruct H0 as ST' [Hext [Hty Hsty]].
+
+      exists ST'... *)</seg>
+<seg id="155" kind="comment">(* new: The tactic eapply IHHt1 in H0... applies IHHt1 to H0.
+
+     But H0 is only thing that IHHt1 could be applied to, so
+
+     there eauto can figure this out on its own. The tactic
+
+     forwards is used to instantiate all the arguments of IHHt1,
+
+     producing existential variables and subgoals when needed. *)</seg>
+<seg id="156" kind="comment">(* At this point, we need to decompose the hypothesis H that has
+
+     just been created by forwards. This is done by the first part
+
+     of the preprocessing phase of jauto. *)</seg>
+<seg id="157" kind="comment">(* It remains to decompose the goal, which is done by the second
+
+     part of the preprocessing phase of jauto. *)</seg>
+<seg id="158" kind="comment">(* All the subgoals produced can then be solved by eauto. *)</seg>
+<seg id="159" kind="comment">(* old:
+
+      eapply IHHt2 in H5...
+
+      destruct H5 as ST' [Hext [Hty Hsty]].
+
+      exists ST'... *)</seg>
+<seg id="160" kind="comment">(* new: this time, we need to call forwards on IHHt2,
+
+     and we call jauto right away, by writing forwards×,
+
+     proving the goal in a single tactic! *)</seg>
+<seg id="161" kind="comment">(* The same trick works for many of the other subgoals. *)</seg>
+<seg id="162" kind="comment">(* old:
+
+        exists (ST ++ T1::nil).
+
+        inversion HST; subst.
+
+        split.
+
+        { apply extends_app. }
+
+        split.
+
+        { replace &lt;{ Ref T1 }&gt;
+
+            with &lt;{ Ref {store_Tlookup (length st) (ST ++ T1::nil)} }&gt;.
+
+          { apply T_Loc.
+
+            rewrite &lt;- H. rewrite length_app, add_comm. simpl. lia. }
+
+          unfold store_Tlookup. rewrite &lt;- H. rewrite nth_eq_last.
+
+          reflexivity. }
+
+        apply store_well_typed_app; assumption. *)</seg>
+<seg id="163" kind="comment">(* new: In this proof case, we need to perform an inversion
+
+       without removing the hypothesis. The tactic inverts keep
+
+       serves exactly this purpose. *)</seg>
+<seg id="164" kind="comment">(* The proof of the first subgoal needs no change *)</seg>
+<seg id="165" kind="comment">(* For the second subgoal, we use the tactic applys_eq to avoid
+
+       a manual replace before T_loc can be applied. *)</seg>
+<seg id="166" kind="comment">(* The next proof case is hard to polish because it relies on the
+
+       lemma app_nth2 whose statement is not automation-friendly.
+
+       We'll come back to this proof case further on. *)</seg>
+<seg id="167" kind="comment">(* Last, we replace apply ..; assumption with apply× .. *)</seg>
+<seg id="168" kind="comment">(* To justify the inequality, there is no need to call rewrite &lt;- H,
+
+       because the tactic lia is able to exploit H on its own.
+
+       So, only the rewriting of length_app and the call to the
+
+       tactic lia remain, with a call to simpl to unfold the
+
+       definition of app. *)</seg>
+<seg id="169" kind="comment">(* old:
+
+      exists ST. split; try split...
+
+      destruct HST as _ Hsty.
+
+      replace T1 with (store_Tlookup l ST).
+
+      apply Hsty...
+
+      inversion Ht; subst... *)</seg>
+<seg id="170" kind="comment">(* new: we start by calling ∃ ST and splits×. *)</seg>
+<seg id="171" kind="comment">(* new: we replace destruct HST as [_ Hsty] by the following *)</seg>
+<seg id="172" kind="comment">(* new: then we use the tactic applys_eq to avoid the need to
+
+     perform a manual replace before applying Hsty. *)</seg>
+<seg id="173" kind="comment">(* new: we then can call inverts in place of inversion;subst *)</seg>
+<seg id="174" kind="comment">(* old:
+
+      exists ST. split; try split...
+
+      eapply assign_pres_store_typing...
+
+      inversion Ht1; subst... *)</seg>
+<seg id="175" kind="comment">(* new: simply using nicer tactics *)</seg>
+<seg id="176" kind="p">Let's come back to the proof case that was hard to optimize. The difficulty comes from the statement of <c1>nth_eq_last</c1>, which takes the form <c2>nth (length l) (l ++ x::nil) d = x</c2>. This lemma is hard to exploit because its first argument, <c3>length l</c3>, mentions a list <c4>l</c4> that has to be exactly the same as the <c5>l</c5> occurring in <c6>l ++ x::nil</c6>. In practice, the first argument is often a natural number <c7>n</c7> that is provably equal to <c8>length l</c8> yet that is not syntactically equal to <c9>length l</c9>. There is a simple fix for making <c10>nth_eq_last</c10> easy to apply: introduce the intermediate variable <c11>n</c11> explicitly, so that the goal becomes <c12>nth n (l ++ x::nil) d = x</c12>, with a premise asserting <c13>n = length l</c13>.</seg>
+<code-context>
+Lemma nth_eq_last' : ∀ (A : Type) (l : list A) (x d : A) (n : nat),
+
+  n = length l → nth n (l ++ x::nil) d = x.
+
+Proof. intros. subst. apply nth_eq_last. Qed.
+</code-context>
+</chunk>

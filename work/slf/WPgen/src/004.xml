@@ -1,0 +1,199 @@
+<chunk chapter="slf/WPgen" n="4" of="10">
+<seg id="71" kind="p">However, the reasoning rule <c1>wp_if</c1> stated above features a right-hand side of the form <c2>wp (trm_if (val_bool b) t1 t2) Q</c2>. It only applies when the first argument of <c3>trm_if</c3> is syntactically a boolean value <c4>b</c4>. To resolve this mismatch, the definition of <c5>wpgen</c5> for a term <c6>trm_if t0 t1 t2</c6> quantifies existentially over a boolean value <c7>b</c7> such that <c8>t0 = trm_val (val_bool b)</c8>. This way, if <c9>t0</c9> is not a boolean value, then <c10>wpgen (trm_if t0 t1 t2) Q</c10> is equivalent to <c11>\[False]</c11>. Otherwise, if <c12>t0</c12> is of the form <c13>val_bool b</c13>, and we are able to perform a case analysis on <c14>b</c14>, to switch between <c15>wpgen t1 Q</c15> and <c16>wpgen t2 Q</c16> depending on the value of <c17>b</c17>.</seg>
+<seg id="72" kind="p">The formal definition is: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_if t0 t1 t2 ⇒ \∃ (b:bool), \[t0 = trm_val (val_bool b)] \* (if b then (wpgen t1) Q else (wpgen t2) Q) ...</c1></seg>
+<seg id="73" kind="h3">Summary of the Definition So Far</seg>
+<seg id="74" kind="p">In summary, we have defined: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x t) | trm_fix f x t1 ⇒ Q (val_fix f x t) | trm_seq t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen t2 Q) | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) | trm_var x ⇒ \[False] | trm_app t1 t2 ⇒ ∃ H, H \* \[triple t H Q] | trm_if t0 t1 t2 ⇒ \∃ (b:bool), \[t0 = trm_val (val_bool b)] \* (if b then (wpgen t1) Q else (wpgen t2) Q) end.</c1> As pointed out earlier, this definition is not structurally recursive and is thus not accepted by Rocq, due to the recursive call <c2>wpgen (subst x v t2) Q</c2>. Our next step is to fix this issue.</seg>
+<seg id="75" kind="h2">Computing with <c1>wpgen</c1></seg>
+<seg id="76" kind="p">To make <c1>wpgen</c1> structurally recursive, the idea is to postpone the substitutions until the leaves of the recursion. To that end, we introduce a substitution context, written <c2>E</c2>, to record the substitutions that must be performed. Concretely, we modify the function to take the form <c3>wpgen E t</c3>, where <c4>E</c4> denotes a list of bindings from variables to values. The intention is that <c5>wpgen E t</c5> should compute the weakest precondition for the term <c6>isubst E t</c6>, which denotes the result of substituting all bindings from E inside the term <c7>t</c7>.</seg>
+<seg id="77" kind="h3">Contexts</seg>
+<seg id="78" kind="p">A context <c1>E</c1> is represented as an association list relating variables to values. Recall that all values are closed, i.e., without free variables.</seg>
+<code-context>
+Definition ctx : Type := list (var * val).
+</code-context>
+<seg id="79" kind="p">The "iterated substitution" operation, written <c1>isubst E t</c1>, describes the substitution of <i>all</i> the bindings from a context <c2>E</c2> into a term <c3>t</c3>.</seg>
+<seg id="80" kind="p">Its implementation is standard: the function traverses the term recursively and, when reaching a variable, performs a lookup in the context <c1>E</c1>. The operation needs to take care to respect variable shadowing. To that end, when traversing a binder for a variable <c2>x</c2>, all occurrences of <c3>x</c3> that might previously exist in <c4>E</c4> are removed.</seg>
+<seg id="81" kind="p">The formal definition of <c1>isubst</c1> involves two auxiliary functions -- lookup and removal -- on association lists. The definition of the operation <c2>lookup x E</c2> on association lists is standard. It returns an option on a value.</seg>
+<code-context>
+Fixpoint lookup (x:var) (E:ctx) : option val :=
+
+  match E with
+
+  | nil ⇒ None
+
+  | (y,v)::E1 ⇒ if var_eq x y
+
+                   then Some v
+
+                   else lookup x E1
+
+  end.
+</code-context>
+<seg id="82" kind="p">The definition of the removal operation, written <c1>rem x E</c1>, is also standard. It returns a filtered context.</seg>
+<code-context>
+Fixpoint rem (x:var) (E:ctx) : ctx :=
+
+  match E with
+
+  | nil ⇒ nil
+
+  | (y,v)::E1 ⇒
+
+      let E1' := rem x E1 in
+
+      if var_eq x y then E1' else (y,v)::E1'
+
+  end.
+</code-context>
+<seg id="83" kind="p">The definition of the operation <c1>isubst E t</c1> can then be expressed as a recursive function over the term <c2>t</c2>. It invokes <c3>lookup x E</c3> when it reaches a variable <c4>x</c4>. It invokes <c5>rem x E</c5> when traversing a binding on the name <c6>x</c6>.</seg>
+<code-context>
+Fixpoint isubst (E:ctx) (t:trm) : trm :=
+
+  match t with
+
+  | trm_val v ⇒
+
+       v
+
+  | trm_var x ⇒
+
+       match lookup x E with
+
+       | None ⇒ t
+
+       | Some v ⇒ v
+
+       end
+
+  | trm_fun x t1 ⇒
+
+       trm_fun x (isubst (rem x E) t1)
+
+  | trm_fix f x t1 ⇒
+
+       trm_fix f x (isubst (rem x (rem f E)) t1)
+
+  | trm_app t1 t2 ⇒
+
+       trm_app (isubst E t1) (isubst E t2)
+
+  | trm_seq t1 t2 ⇒
+
+       trm_seq (isubst E t1) (isubst E t2)
+
+  | trm_let x t1 t2 ⇒
+
+       trm_let x (isubst E t1) (isubst (rem x E) t2)
+
+  | trm_if t0 t1 t2 ⇒
+
+       trm_if (isubst E t0) (isubst E t1) (isubst E t2)
+
+  end.
+</code-context>
+<seg id="84" kind="p">Remark: it is also possible to define the substitution by iterating the unary substitution <c1>subst</c1> over the list of bindings from <c2>E</c2>. However, this alternative approach yields a less efficient function and leads to more complicated proofs.</seg>
+<seg id="85" kind="p">We now present the reformulated definition of <c1>wpgen E t</c1>, case by case. Throughout these definitions, recall that <c2>wpgen E t</c2> is interpreted as the weakest precondition of <c3>isubst E t</c3>.</seg>
+<seg id="86" kind="h3">The Let-Binding Case</seg>
+<seg id="87" kind="p">When the function <c1>wpgen</c1> traverses a let-binding, rather than eagerly performing a substitution, it simply extends the current context. Concretely, a call to <c2>wpgen E (trm_let x t1 t2)</c2> triggers a recursive call to <c3>wpgen ((x,v)::E) t2</c3>. The corresponding definition is: <br/> <c4>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_let x t1 t2 ⇒ fun Q ⇒ (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2) ... ) end.</c4></seg>
+<seg id="88" kind="h3">The Variable Case</seg>
+<seg id="89" kind="p">When <c1>wpgen</c1> reaches a variable, it looks for a binding on the variable <c2>x</c2> inside the context <c3>E</c3>. Concretely, the evaluation of <c4>wpgen E (trm_var x)</c4> triggers a call to <c5>lookup x E</c5>. If the context <c6>E</c6> binds the variable <c7>x</c7> to some value <c8>v</c8>, then the operation <c9>lookup x E</c9> returns <c10>Some v</c10>. In that case, <c11>wpgen</c11> returns the weakest precondition for the value <c12>v</c12>, that is, <c13>Q v</c13>. Otherwise, if <c14>E</c14> does not bind <c15>x</c15>, the lookup operation returns <c16>None</c16>. In that case, <c17>wpgen</c17> returns <c18>\[False]</c18>, the weakest precondition for a stuck program. <br/> <c19>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_var x ⇒ fun Q ⇒ match lookup x E with | Some v ⇒ Q v | None ⇒ \[False] end ... ) end.</c19></seg>
+<seg id="90" kind="h3">The Application Case</seg>
+<seg id="91" kind="p">Recall the definition of <c1>wpgen</c1> without substitution contexts: <br/> <c2>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with .. | trm_app t1 t2 ⇒ fun Q ⇒ ∃ H, H \* \[triple t H Q]</c2></seg>
+<seg id="92" kind="p">In the definition with contexts, the term <c1>t</c1> appearing in <c2>triple t H Q</c2> needs to be replaced with <c3>isubst E t</c3>. <br/> <c4>Fixpoint wpgen (t:trm) : formula := mkstruct (match t with ... | trm_app v1 v2 ⇒ fun Q ⇒ ∃ H, H \* \[triple (isubst E t) H Q] ..</c4></seg>
+<seg id="93" kind="h3">The Function Definition Case</seg>
+<seg id="94" kind="p">Suppose <c1>t</c1> is a function definition, for example <c2>trm_fun x t1</c2>. Here again, the formula <c3>wpgen E t</c3> is interpreted as the weakest precondition of <c4>isubst E t</c4>.</seg>
+<seg id="95" kind="p">By unfolding the definition of <c1>isubst</c1> in the case where <c2>t</c2> is <c3>trm_fun x t1</c3>, we obtain <c4>trm_fun x (isubst (rem x E) t1)</c4>.</seg>
+<seg id="96" kind="p">The corresponding value is <c1>trm_val x (isubst (rem x E) t1)</c1>. The weakest precondition for that value is <c2>fun Q ⇒ Q (val_fun x (isubst (rem x E) t1))</c2>.</seg>
+<seg id="97" kind="p">Thus, <c1>wpgen E t</c1> handles functions (and recursive functions) as follows:</seg>
+<seg id="98" kind="h3"><c1>wpgen</c1>: At Last, an Executable Function</seg>
+<code-context>
+Module WpgenExec1.
+</code-context>
+<seg id="99" kind="p">At last, we arrive at a definition of <c1>wpgen</c1> that type-checks in Rocq and that can be used to effectively compute weakest preconditions in Separation Logic.</seg>
+<code-context>
+Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop :=
+
+  match t with
+
+  | trm_val v ⇒ Q v
+
+  | trm_fun x t1 ⇒ Q (val_fun x (isubst (rem x E) t1))
+
+  | trm_fix f x t1 ⇒ Q (val_fix f x (isubst (rem x (rem f E)) t1))
+
+  | trm_seq t1 t2 ⇒ wpgen E t1 (fun v ⇒ wpgen E t2 Q)
+
+  | trm_let x t1 t2 ⇒ wpgen E t1 (fun v ⇒ wpgen ((x,v)::E) t2 Q)
+
+  | trm_var x ⇒
+
+       match lookup x E with
+
+       | Some v ⇒ Q v
+
+       | None ⇒ \[False]
+
+       end
+
+  | trm_app v1 v2 ⇒ \∃ H, H \* \[triple (isubst E t) H Q]
+
+  | trm_if t0 t1 t2 ⇒
+
+      \∃ (b:bool), \[t0 = trm_val (val_bool b)]
+
+        \* (if b then (wpgen E t1) Q else (wpgen E t2) Q)
+
+  end.
+</code-context>
+<seg id="100" kind="p">In the next chapter, we will establish the soundness of the <c1>wpgen</c1>. For the moment, we simply state the soundness theorem, then explain how it can be exploited for verifying concrete programs.</seg>
+<code-context>
+Parameter wpgen_sound : ∀ E t Q,
+
+   wpgen E t Q ==&gt; wp (isubst E t) Q.
+</code-context>
+<seg id="101" kind="p">The entailment above asserts in particular that we can derive <c1>triple t H Q</c1> by proving <c2>H ==&gt; wpgen t Q</c2>. A useful corollary combines this soundness theorem with the rule <c3>triple_app_fun</c3>, which allows establishing triples for functions.</seg>
+<seg id="102" kind="p">Recall <c1>triple_app_fun</c1> from chapter <c2>Rules</c2>.</seg>
+<code-context>
+Parameter triple_app_fun : ∀ x v1 v2 t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  triple (subst x v2 t1) H Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="103" kind="p">Reformulating the rule above into a rule for <c1>wpgen</c1> takes 3 steps.</seg>
+<seg id="104" kind="p">First, we rewrite the premise <c1>triple (subst x v2 t1) H Q</c1> using <c2>wp</c2>. It becomes <c3>H ==&gt; wp (subst x v2 t1) Q</c3>.</seg>
+<seg id="105" kind="p">Second, we observe that the term <c1>subst x v2 t1</c1> is equal to <c2>isubst ((x,v2)::nil) t1</c2>. (This equality is captured by the lemma <c3>subst_eq_isubst_one</c3> proved in the next chapter.) Thus, the heap predicate <c4>wp (subst x v2 t1) Q</c4> is equivalent to <c5>wp (isubst ((x,v2)::nil) t1)</c5>.</seg>
+<seg id="106" kind="p">Third, according to <c1>wpgen_sound</c1>, <c2>wp (isubst ((x,v2)::nil) t1)</c2> is entailed by <c3>wpgen ((x,v2)::nil) t1</c3>. Thus, we can use the latter as premise in place of the former. We thereby obtain the following lemma, which is at the heart of the implementation of the tactic <c4>xwp</c4>.</seg>
+<code-context>
+Parameter triple_app_fun_from_wpgen : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="107" kind="h3">Executing <c1>wpgen</c1> on a Concrete Program</seg>
+<code-context>
+Import ExamplePrograms.
+</code-context>
+<seg id="108" kind="p">Let us exploit <c1>triple_app_fun_from_wpgen</c1> to demonstrate the computation of <c2>wpgen</c2> on a practical program. Recall the function <c3>incr</c3> (defined in Rules), and its specification below.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+
+Proof using.
+
+  intros. applys triple_app_fun_from_wpgen. { reflexivity. }
+
+  simpl. (* Read the goal here... *)
+
+Abort.
+</code-context>
+</chunk>

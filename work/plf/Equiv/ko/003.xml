@@ -1,0 +1,55 @@
+<seg id="113">프로그램 변환</seg>
+<seg id="114"><i>프로그램 변환</i>(program transformation)이란 프로그램을 입력으로 받아 수정된 프로그램을 출력으로 내놓는 함수입니다. 상수 접기 같은 컴파일러 최적화가 대표적인 예이지만, 그 밖에도 많은 예가 있습니다.</seg>
+<seg id="115">프로그램 변환이 원래 프로그램의 행동을 보존하면 그 변환은 <i>건전하다</i>고 합니다.</seg>
+<seg id="116">상수 접기 변환</seg>
+<seg id="117">식에 변수 참조가 하나도 없으면 그 식은 <i>상수</i>라고 합니다.</seg>
+<seg id="118">상수 접기(constant folding)는 상수 식을 찾아 그 값으로 바꾸는 최적화입니다.</seg>
+<seg id="119">이 버전의 상수 접기는 자명한 덧셈을 없애는 것(예를 들어 <c1>0 + X</c1>를 그냥 <c2>X</c2>로 재작성하는 것) 같은 다른 "뻔한" 일은 하지 않는다는 점에 유의하세요. 단순하게 하려고 최적화 하나에만 집중하는 것입니다.</seg>
+<seg id="120">식을 단순화하는 다른 방법들을 포함시키는 것도 어렵지 않습니다. 정의와 증명이 길어질 뿐입니다. 그중 몇 가지는 연습문제에서 다룹니다.</seg>
+<seg id="121"><c1>fold_constants_aexp</c1>를 (<c3>BEq</c3>, <c4>BNeq</c4>, <c5>BLe</c5> 경우에서) <c2>bexp</c2>로 끌어올릴 수 있을 뿐 아니라, 상수인 <i>불리언</i> 식도 찾아내 그 자리에서 평가할 수 있습니다.</seg>
+<seg id="122">명령에서 상수를 접으려면, 그 안에 들어 있는 모든 식에 알맞은 접기 함수를 적용하기만 하면 됩니다.</seg>
+<seg id="123">(* 원래 프로그램: *)</seg>
+<seg id="124">(* 상수 접기 후: *)</seg>
+<seg id="125">상수 접기의 건전성</seg>
+<seg id="126">이제 우리가 한 일이 올바르다는 것을 보여야 합니다.</seg>
+<seg id="127">산술식에 대한 증명은 다음과 같습니다.</seg>
+<seg id="128">(* ANum과 AId는 바로 나옵니다 *)</seg>
+<seg id="129">(* APlus, AMinus, AMult는 귀납 가설과
+
+       다음 관찰로부터 나옵니다.
+
+              aeval st (&lt;{ a1 + a2 }&gt;)
+
+            = ANum ((aeval st a1) + (aeval st a2))
+
+            = aeval st (ANum ((aeval st a1) + (aeval st a2)))
+
+       (AMinus/minus와 AMult/mult도 마찬가지) *)</seg>
+<seg id="131">다음은 불리언 식 상수 접기의 건전성 논증 가운데 <c1>BEq</c1> 경우에 대한 비형식적 증명입니다. 주의 깊게 읽고 뒤따르는 형식적 증명과 비교해 보세요. 그런 다음 형식적 증명의 <c2>BLe</c2> 경우를 (가능하면 <c3>BEq</c3> 경우를 보지 말고) 채우세요.</seg>
+<seg id="132"><i>정리</i>: 불리언 식에 대한 상수 접기 함수 <c1>fold_constants_bexp</c1>는 건전합니다.</seg>
+<seg id="133"><i>증명</i>: 모든 불리언 식 <c3>b</c3>에 대해 <c1>b</c1>가 <c2>fold_constants_bexp b</c2>와 동치임을 보여야 합니다. <c4>b</c4>에 대한 귀납법으로 진행합니다. 여기서는 <c5>b</c5>가 <c6>a1 = a2</c6> 꼴인 경우만 보이겠습니다.</seg>
+<seg id="134">이 경우 다음을 보여야 합니다. <br/> <c1>beval st &lt;{ a1 = a2 }&gt; = beval st (fold_constants_bexp &lt;{ a1 = a2 }&gt;).</c1> 고려할 경우는 두 가지입니다.</seg>
+<seg id="135">먼저, 어떤 <c3>n1</c3>과 <c4>n2</c4>에 대해 <c1>fold_constants_aexp a1 = ANum n1</c1>이고 <c2>fold_constants_aexp a2 = ANum n2</c2>라고 합시다.</seg>
+<seg id="136">이 경우 다음을 얻습니다. <br/> <c1>fold_constants_bexp &lt;{ a1 = a2 }&gt; = if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;</c1> 그리고 <br/> <c2>beval st &lt;{a1 = a2}&gt; = (aeval st a1) =? (aeval st a2).</c2> 산술식에 대한 상수 접기의 건전성(보조정리 <c3>fold_constants_aexp_sound</c3>)에 의해 다음을 압니다. <br/> <c4>aeval st a1 = aeval st (fold_constants_aexp a1) = aeval st (ANum n1) = n1</c4> 그리고 <br/> <c5>aeval st a2 = aeval st (fold_constants_aexp a2) = aeval st (ANum n2) = n2,</c5> 따라서 <br/> <c6>beval st &lt;{a1 = a2}&gt; = (aeval a1) =? (aeval a2) = n1 =? n2.</c6> 또한 (<c7>n1 = n2</c7>인 경우와 <c8>n1 ≠ n2</c8>인 경우를 따로 생각해 보면) 다음도 쉽게 알 수 있습니다. <br/> <c9>beval st (if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;) = if n1 =? n2 then beval st &lt;{true}&gt; else beval st &lt;{false}&gt; = if n1 =? n2 then true else false = n1 =? n2.</c9> 그러므로 원하던 대로 다음이 성립합니다. <br/> <c10>beval st (&lt;{ a1 = a2 }&gt;) = n1 =? n2. = beval st (if n1 =? n2 then &lt;{true}&gt; else &lt;{false}&gt;),</c10></seg>
+<seg id="137">그렇지 않다면 <c1>fold_constants_aexp a1</c1>과 <c2>fold_constants_aexp a2</c2> 중 하나는 상수가 아닙니다. 이 경우 다음을 보여야 합니다. <br/> <c3>beval st &lt;{a1 = a2}&gt; = beval st (&lt;{ (fold_constants_aexp a1) = (fold_constants_aexp a2) }&gt;),</c3> 이는 <c4>beval</c4>의 정의에 의해 다음을 보이는 것과 같습니다. <br/> <c5>(aeval st a1) =? (aeval st a2) = (aeval st (fold_constants_aexp a1)) =? (aeval st (fold_constants_aexp a2)).</c5> 그런데 산술식에 대한 상수 접기의 건전성(<c6>fold_constants_aexp_sound</c6>)으로부터 다음을 얻으므로 <br/> <c7>aeval st a1 = aeval st (fold_constants_aexp a1) aeval st a2 = aeval st (fold_constants_aexp a2),</c7> 이 경우가 완성됩니다. <c8>☐</c8></seg>
+<seg id="138">(* true와 false는 바로 나옵니다 *)</seg>
+<seg id="139">(* BEq *)</seg>
+<seg id="140">(* 흥미로운 경우는 a1과 a2가 접기 후에
+
+       둘 다 상수가 되는 경우뿐입니다 *)</seg>
+<seg id="141">(* BNeq *)</seg>
+<seg id="142">(* BLe *)</seg>
+<seg id="143">(* BGt *)</seg>
+<seg id="144">(* BNot *)</seg>
+<seg id="145">(* BAnd *)</seg>
+<seg id="147">다음 증명에서 <c1>while</c1> 경우를 완성하세요.</seg>
+<seg id="148">(* skip *)</seg>
+<seg id="149">(* if *)</seg>
+<seg id="150">(* (최적화가 if를 없애지 않는다면, 결과는 귀납 가설과
+
+          fold_constants_bexp_sound로부터 쉽게
+
+          증명할 수 있습니다.) *)</seg>
+<seg id="151">(* b가 항상 true인 경우 *)</seg>
+<seg id="152">(* b가 항상 false인 경우 *)</seg>
+<seg id="153">(* while *)</seg>

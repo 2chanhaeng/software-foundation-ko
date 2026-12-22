@@ -1,0 +1,602 @@
+<chunk chapter="slf/LibSepReference" n="5" of="8">
+<seg id="157" kind="h2">Definition of <c1>wpgen</c1></seg>
+<seg id="158" kind="p">The definition of <c1>wpgen E t</c1> comes next. It depends on a predicate called <c2>mkstruct</c2> for handling structural rules, and on one auxiliary definition for each term rule.</seg>
+<seg id="159" kind="h3">Definition of <c1>mkstruct</c1></seg>
+<seg id="160" kind="p">Let <c1>formula</c1> denote the type of <c2>wp t</c2> and <c3>wpgen t</c3>.</seg>
+<code-context>
+Definition formula := (val → hprop) → hprop.
+
+Implicit Type F : formula.
+</code-context>
+<seg id="161" kind="p"><c1>mkstruct F</c1> transforms a formula <c2>F</c2> into one that satisfies structural rules of Separation Logic. This predicate transformer enables integrating support for the frame rule (and other structural rules), in characteristic formulae.</seg>
+<code-context>
+Definition mkstruct (F:formula) : formula :=
+
+  fun Q ⇒ \∃ Q', F Q' \* (Q' \−−∗ Q).
+
+Lemma mkstruct_ramified : ∀ Q1 Q2 F,
+
+  (mkstruct F Q1) \* (Q1 \−−∗ Q2) ==&gt; (mkstruct F Q2).
+
+Proof using. unfold mkstruct. xsimpl. Qed.
+
+Arguments mkstruct_ramified : clear implicits.
+
+Lemma mkstruct_erase : ∀ Q F,
+
+  F Q ==&gt; mkstruct F Q.
+
+Proof using. unfolds mkstruct. xsimpl. Qed.
+
+Arguments mkstruct_erase : clear implicits.
+
+Lemma mkstruct_conseq : ∀ F Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  mkstruct F Q1 ==&gt; mkstruct F Q2.
+
+Proof using.
+
+  introv WQ. unfolds mkstruct. xpull. intros Q. xsimpl Q. xchanges WQ.
+
+Qed.
+
+Lemma mkstruct_frame : ∀ F H Q,
+
+  (mkstruct F Q) \* H ==&gt; mkstruct F (Q \*+ H).
+
+Proof using.
+
+  intros. unfold mkstruct. xpull. intros Q'. xsimpl Q'.
+
+Qed.
+
+Lemma mkstruct_monotone : ∀ F1 F2 Q,
+
+  (∀ Q, F1 Q ==&gt; F2 Q) →
+
+  mkstruct F1 Q ==&gt; mkstruct F2 Q.
+
+Proof using.
+
+  introv WF. unfolds mkstruct. xpull. intros Q'. xchange WF. xsimpl Q'.
+
+Qed.
+</code-context>
+<seg id="162" kind="h3">Definition of Auxiliary Definition for <c1>wpgen</c1></seg>
+<seg id="163" kind="p">we state auxiliary definitions for <c1>wpgen</c1>, one per term construct. For simplicity, we here assume the term <c2>t</c2> to be in A-normal form. If it is not, the formula generated will be incomplete, that is, useless to prove triples about the term <c3>t</c3>. Note that the actual generator in CFML2 does support terms that are not in A-normal form.</seg>
+<code-context>
+Definition wpgen_fail : formula := fun Q ⇒
+
+  \[False].
+
+Definition wpgen_val (v:val) : formula := fun Q ⇒
+
+  Q v.
+
+Definition wpgen_fun (Fof:val→formula) : formula := fun Q ⇒
+
+  \∀ vf, \[∀ vx Q', Fof vx Q' ==&gt; wp (trm_app vf vx) Q'] \−∗ Q vf.
+
+Definition wpgen_fix (Fof:val→val→formula) : formula := fun Q ⇒
+
+  \∀ vf, \[∀ vx Q', Fof vf vx Q' ==&gt; wp (trm_app vf vx) Q'] \−∗ Q vf.
+
+Definition wpgen_var (E:ctx) (x:var) : formula :=
+
+  match lookup x E with
+
+  | None ⇒ wpgen_fail
+
+  | Some v ⇒ wpgen_val v
+
+  end.
+
+Definition wpgen_seq (F1 F2:formula) : formula := fun Q ⇒
+
+  F1 (fun v ⇒ F2 Q).
+
+Definition wpgen_let (F1:formula) (F2of:val→formula) : formula := fun Q ⇒
+
+  F1 (fun v ⇒ F2of v Q).
+
+Definition wpgen_if (t:trm) (F1 F2:formula) : formula := fun Q ⇒
+
+  \∃ (b:bool), \[t = trm_val (val_bool b)] \* (if b then F1 Q else F2 Q).
+
+Definition wpgen_if_trm (F0 F1 F2:formula) : formula :=
+
+  wpgen_let F0 (fun v ⇒ mkstruct (wpgen_if v F1 F2)).
+
+Definition wpgen_app (t:trm) : formula := fun Q ⇒
+
+  \∃ H, H \* \[triple t H Q].
+</code-context>
+<seg id="164" kind="h3">Recursive Definition of <c1>wpgen</c1></seg>
+<seg id="165" kind="p"><c1>wpgen E t</c1> is structurally recursive on <c2>t</c2>. Note that this function does not recurse through values. Note also that the context <c3>E</c3> gets extended when traversing bindings, in the let-binding and the function cases.</seg>
+<code-context>
+Fixpoint wpgen (E:ctx) (t:trm) : formula :=
+
+  mkstruct match t with
+
+  | trm_val v ⇒ wpgen_val v
+
+  | trm_var x ⇒ wpgen_var E x
+
+  | trm_fun x t1 ⇒ wpgen_fun (fun v ⇒ wpgen ((x,v)::E) t1)
+
+  | trm_fix f x t1 ⇒ wpgen_fix (fun vf v ⇒ wpgen ((f,vf)::(x,v)::E) t1)
+
+  | trm_if t0 t1 t2 ⇒ wpgen_if (isubst E t0) (wpgen E t1) (wpgen E t2)
+
+  | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2)
+
+  | trm_let x t1 t2 ⇒ wpgen_let (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2)
+
+  | trm_app t1 t2 ⇒ wpgen_app (isubst E t)
+
+  end.
+</code-context>
+<seg id="166" kind="h3">Soundness of <c1>wpgen</c1></seg>
+<seg id="167" kind="p"><c1>formula_sound t F</c1> asserts that, for any <c2>Q</c2>, the Separation Logic judgment <c3>triple (F Q) t Q</c3> is valid. In other words, it states that <c4>F</c4> is a stronger formula than <c5>wp t</c5>.</seg>
+<seg id="168" kind="p">The soundness theorem that we are ultimately interested in asserts that <c1>formula_sound (isubst E t) (wpgen E t)</c1> holds for any <c2>E</c2> and <c3>t</c3>.</seg>
+<code-context>
+Definition formula_sound (t:trm) (F:formula) : Prop :=
+
+  ∀ Q, F Q ==&gt; wp t Q.
+
+Lemma wp_sound : ∀ t,
+
+  formula_sound t (wp t).
+
+Proof using. intros. intros Q. applys himpl_refl. Qed.
+</code-context>
+<seg id="169" kind="p">One soundness lemma for <c1>mkstruct</c1>.</seg>
+<code-context>
+Lemma mkstruct_wp : ∀ t,
+
+  mkstruct (wp t) = (wp t).
+
+Proof using.
+
+  intros. applys fun_ext_1. intros Q. applys himpl_antisym.
+
+  { unfold mkstruct. xpull. intros Q'. applys wp_ramified. }
+
+  { applys mkstruct_erase. }
+
+Qed.
+
+Lemma mkstruct_sound : ∀ t F,
+
+  formula_sound t F →
+
+  formula_sound t (mkstruct F).
+
+Proof using.
+
+  introv M. unfolds formula_sound. intros Q'.
+
+  rewrite &lt;- mkstruct_wp. applys* mkstruct_monotone M.
+
+Qed.
+</code-context>
+<seg id="170" kind="p">One soundness lemma for each term construct.</seg>
+<code-context>
+Lemma wpgen_fail_sound : ∀ t,
+
+  formula_sound t wpgen_fail.
+
+Proof using. intros. intros Q. unfold wpgen_fail. xpull. Qed.
+
+Lemma wpgen_val_sound : ∀ v,
+
+  formula_sound (trm_val v) (wpgen_val v).
+
+Proof using. intros. intros Q. unfolds wpgen_val. applys wp_val. Qed.
+
+Lemma wpgen_fun_sound : ∀ x t1 Fof,
+
+  (∀ vx, formula_sound (subst x vx t1) (Fof vx)) →
+
+  formula_sound (trm_fun x t1) (wpgen_fun Fof).
+
+Proof using.
+
+  introv M. intros Q. unfolds wpgen_fun. applys himpl_hforall_l (val_fun x t1).
+
+  xchange hwand_hpure_l.
+
+  { intros. applys himpl_trans_r. { applys* wp_app_fun. } { applys* M. } }
+
+  { applys wp_fun. }
+
+Qed.
+
+Lemma wpgen_fix_sound : ∀ f x t1 Fof,
+
+  (∀ vf vx, formula_sound (subst x vx (subst f vf t1)) (Fof vf vx)) →
+
+  formula_sound (trm_fix f x t1) (wpgen_fix Fof).
+
+Proof using.
+
+  introv M. intros Q. unfolds wpgen_fix.
+
+  applys himpl_hforall_l (val_fix f x t1). xchange hwand_hpure_l.
+
+  { intros. applys himpl_trans_r. { applys* wp_app_fix. } { applys* M. } }
+
+  { applys wp_fix. }
+
+Qed.
+
+Lemma wpgen_seq_sound : ∀ F1 F2 t1 t2,
+
+  formula_sound t1 F1 →
+
+  formula_sound t2 F2 →
+
+  formula_sound (trm_seq t1 t2) (wpgen_seq F1 F2).
+
+Proof using.
+
+… (생략: 코드 944자)
+</code-context>
+<seg id="171" kind="p">The main inductive proof for the soundness theorem.</seg>
+<code-context>
+Lemma wpgen_sound : ∀ E t,
+
+  formula_sound (isubst E t) (wpgen E t).
+
+Proof using.
+
+  intros. gen E. induction t; intros; simpl;
+
+   try applys mkstruct_sound.
+
+  { applys wpgen_val_sound. }
+
+  { rename v into x. unfold wpgen_var. case_eq (lookup x E).
+
+    { intros v EQ. applys wpgen_val_sound. }
+
+    { intros N. applys wpgen_fail_sound. } }
+
+  { applys wpgen_fun_sound.
+
+    { intros vx. rewrite* &lt;- isubst_rem. } }
+
+  { applys* wpgen_fix_sound.
+
+    { fold isubst. intros vf vx. rewrite* &lt;- isubst_rem_2. } }
+
+  { applys wpgen_app_sound. }
+
+  { applys* wpgen_seq_sound. }
+
+  { rename v into x. applys* wpgen_let_sound.
+
+    { intros v. rewrite* &lt;- isubst_rem. } }
+
+  { applys* wpgen_if_sound. }
+
+Qed.
+
+Lemma himpl_wpgen_wp : ∀ t Q,
+
+  wpgen nil t Q ==&gt; wp t Q.
+
+Proof using.
+
+  introv M. lets N: (wpgen_sound nil t). rewrite isubst_nil in N. applys* N.
+
+Qed.
+</code-context>
+<seg id="172" kind="p">The final theorem for closed terms.</seg>
+<code-context>
+Lemma triple_of_wpgen : ∀ t H Q,
+
+  H ==&gt; wpgen nil t Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M. rewrite &lt;- wp_equiv. xchange M. applys himpl_wpgen_wp.
+
+Qed.
+</code-context>
+<seg id="173" kind="h1">Practical Proofs</seg>
+<seg id="174" kind="p">This last section shows the techniques involved in setting up the lemmas and tactics required to carry out verification in practice, through concise proof scripts.</seg>
+<seg id="175" kind="h2">Lemmas for Tactics to Manipulate <c1>wpgen</c1> Formulae</seg>
+<code-context>
+Lemma xstruct_lemma : ∀ F H Q,
+
+  H ==&gt; F Q →
+
+  H ==&gt; mkstruct F Q.
+
+Proof using. introv M. xchange M. applys mkstruct_erase. Qed.
+
+Lemma xval_lemma : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  H ==&gt; wpgen_val v Q.
+
+Proof using. introv M. applys M. Qed.
+
+Lemma xlet_lemma : ∀ H F1 F2of Q,
+
+  H ==&gt; F1 (fun v ⇒ F2of v Q) →
+
+  H ==&gt; wpgen_let F1 F2of Q.
+
+Proof using. introv M. xchange M. Qed.
+
+Lemma xseq_lemma : ∀ H F1 F2 Q,
+
+  H ==&gt; F1 (fun v ⇒ F2 Q) →
+
+  H ==&gt; wpgen_seq F1 F2 Q.
+
+Proof using. introv M. xchange M. Qed.
+
+Lemma xif_lemma : ∀ b H F1 F2 Q,
+
+  (b = true → H ==&gt; F1 Q) →
+
+  (b = false → H ==&gt; F2 Q) →
+
+  H ==&gt; wpgen_if b F1 F2 Q.
+
+Proof using. introv M1 M2. unfold wpgen_if. xsimpl* b. case_if*. Qed.
+
+Lemma xapp_lemma : ∀ t Q1 H1 H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* (Q1 \−−∗ protect Q) →
+
+  H ==&gt; wpgen_app t Q.
+
+Proof using.
+
+  introv M W. unfold wpgen_app. xsimpl.
+
+  applys triple_ramified_frame M. applys W.
+
+Qed.
+
+Lemma xfun_spec_lemma : ∀ (S:val→Prop) H Q Fof,
+
+  (∀ vf,
+
+    (∀ vx H' Q', (H' ==&gt; Fof vx Q') → triple (trm_app vf vx) H' Q') →
+
+    S vf) →
+
+  (∀ vf, S vf → (H ==&gt; Q vf)) →
+
+  H ==&gt; wpgen_fun Fof Q.
+
+Proof using.
+
+  introv M1 M2. unfold wpgen_fun. xsimpl. intros vf N.
+
+… (생략: 코드 1999자)
+</code-context>
+<seg id="176" kind="h2">Tactics to Manipulate <c1>wpgen</c1> Formulae</seg>
+<seg id="177" kind="p">The tactic are presented in chapter <c1>WPgen</c1>.</seg>
+<seg id="178" kind="p">Database of hints for <c1>xapp</c1>.</seg>
+<code-context>
+#[global] Hint Resolve triple_get triple_set triple_ref triple_free : triple.
+
+#[global] Hint Resolve triple_add triple_div triple_neg triple_opp triple_eq
+
+   triple_neq triple_sub triple_mul triple_mod triple_le triple_lt
+
+   triple_ge triple_gt triple_ptr_add triple_ptr_add_nat : triple.
+</code-context>
+<seg id="179" kind="p"><c1>xstruct</c1> removes the leading <c2>mkstruct</c2>.</seg>
+<code-context>
+Tactic Notation "xstruct" :=
+
+  applys xstruct_lemma.
+</code-context>
+<seg id="180" kind="p"><c1>xstruct_if_needed</c1> removes the leading <c2>mkstruct</c2> if there is one.</seg>
+<code-context>
+Tactic Notation "xstruct_if_needed" :=
+
+  try match goal with ⊢ ?H ==&gt; mkstruct ?F ?Q ⇒ xstruct end.
+
+Tactic Notation "xval" :=
+
+  xstruct_if_needed; applys xval_lemma.
+
+Tactic Notation "xlet" :=
+
+  xstruct_if_needed; applys xlet_lemma.
+
+Tactic Notation "xseq" :=
+
+  xstruct_if_needed; applys xseq_lemma.
+
+Tactic Notation "xseq_xlet_if_needed" :=
+
+  try match goal with ⊢ ?H ==&gt; mkstruct ?F ?Q ⇒
+
+  match F with
+
+  | wpgen_seq ?F1 ?F2 ⇒ xseq
+
+  | wpgen_let ?F1 ?F2of ⇒ xlet
+
+  end end.
+
+Tactic Notation "xif" :=
+
+  xseq_xlet_if_needed; xstruct_if_needed;
+
+  applys xif_lemma; rew_bool_eq.
+</code-context>
+<seg id="181" kind="p"><c1>xapp_try_clear_unit_result</c1> implements some post-processing for cleaning up unused variables.</seg>
+<code-context>
+Tactic Notation "xapp_try_clear_unit_result" :=
+
+  try match goal with ⊢ val → _ ⇒ intros _ end.
+
+Tactic Notation "xtriple" :=
+
+  intros; applys xtriple_lemma.
+
+Tactic Notation "xtriple_if_needed" :=
+
+  try match goal with ⊢ triple ?t ?H ?Q ⇒ applys xtriple_lemma end.
+</code-context>
+<seg id="182" kind="p"><c1>xapp_simpl</c1> performs the final step of the tactic <c2>xapp</c2>. It leverages <c3>xsimpl_no_cancel_wand tt</c3> which is a restricted version of <c4>xsimpl</c4> that does not attempt to cancel out magic wands.</seg>
+<code-context>
+Lemma xapp_simpl_lemma : ∀ F H Q,
+
+  H ==&gt; F Q →
+
+  H ==&gt; F Q \* (Q \−−∗ protect Q).
+
+Proof using. introv M. xchange M. unfold protect. xsimpl. Qed.
+
+Tactic Notation "xapp_simpl" :=
+
+  first [ eapply xapp_simpl_lemma (* handles specification coming from xfun *)
+
+        | xsimpl_no_cancel_wand tt; unfold protect; xapp_try_clear_unit_result ].
+
+Tactic Notation "xapp_pre" :=
+
+  xtriple_if_needed; xseq_xlet_if_needed; xstruct_if_needed.
+</code-context>
+<seg id="183" kind="comment">(* handles specification coming from xfun *)</seg>
+<seg id="184" kind="p"><c1>xapp_nosubst E</c1> implements the heart of <c2>xapp E</c2>. If the argument <c3>E</c3> was always a triple, it would suffice to run <c4>applys xapp_lemma E; xapp_simpl</c4>. Yet, <c5>E</c5> might be an specification involving quantifiers. These quantifiers need to be first instantiated. This instantiation is achieved by means of the tactic <c6>forwards_nounfold_then</c6> offered by the TLC library.</seg>
+<code-context>
+Tactic Notation "xapp_nosubst" constr(E) :=
+
+  xapp_pre;
+
+  forwards_nounfold_then E ltac:(fun K ⇒ applys xapp_lemma K; xapp_simpl).
+</code-context>
+<seg id="185" kind="p"><c1>xapp_apply_spec</c1> implements the heart of <c2>xapp</c2>, when called without argument. If finds out the specification triple, either in the hint data base named <c3>triple</c3>, or in the context by looking for an induction hypothesis. Disclaimer: as explained in chapter <c4>WPgen</c4>, the simple implementation of <c5>xapp_apply_spec</c5> which we use here does not apply when the specification includes premises that cannot be solved by <c6>eauto</c6>; it such cases, the tactic <c7>xapp E</c7> must be called, providing the specification <c8>E</c8> explicitly. This limitation is overcome using more involved <c9>Hint Extern</c9> tricks in CFML 2.0.</seg>
+<code-context>
+Tactic Notation "xapp_apply_spec" :=
+
+  first [ solve [ eauto with triple ]
+
+        | match goal with H: _ ⊢ _ ⇒ eapply H end ].
+</code-context>
+<seg id="186" kind="p"><c1>xapp_nosubst_for_records</c1> is place holder for implementing <c2>xapp</c2> on records. It is implemented further on.</seg>
+<code-context>
+Ltac xapp_nosubst_for_records tt :=
+
+ fail.
+</code-context>
+<seg id="187" kind="p"><c1>xapp</c1> first calls <c2>xtriple</c2> if the goal is <c3>triple t H Q</c3> instead of <c4>H ==&gt; wp t Q</c4>.</seg>
+<code-context>
+Tactic Notation "xapp_nosubst" :=
+
+  xapp_pre;
+
+  first [ applys xapp_lemma; [ xapp_apply_spec | xapp_simpl ]
+
+        | xapp_nosubst_for_records tt ].
+</code-context>
+<seg id="188" kind="p"><c1>xapp_try_subst</c1> checks if the goal is of the form:</seg>
+<seg id="189" kind="p">either <c1>∀ (r:val), (r = ...) → ...</c1></seg>
+<seg id="190" kind="p">or <c1>∀ (r:val), ∀ x, (r = ...) → ...</c1></seg>
+<seg id="191" kind="p">in which case it substitutes <c1>r</c1> away.</seg>
+<code-context>
+Tactic Notation "xapp_try_subst" :=
+
+  try match goal with
+
+  | ⊢ ∀ (r:val), (r = _) → _ ⇒ intros ? →
+
+  | ⊢ ∀ (r:val), ∀ x, (r = _) → _ ⇒
+
+      let y := fresh x in intros ? y -&gt;; revert y
+
+  end.
+
+Tactic Notation "xapp" constr(E) :=
+
+  xapp_nosubst E; xapp_try_subst.
+
+Tactic Notation "xapp" :=
+
+  xapp_nosubst; xapp_try_subst.
+
+Tactic Notation "xapp_view" :=
+
+  xseq_xlet_if_needed; xstruct_if_needed; applys xapp_lemma.
+</code-context>
+<seg id="192" kind="p"><c1>xapp</c1> is essentially equivalent to <c2>xapp_view; [ xapp_apply_spec | xapp_simpl ]</c2>.</seg>
+<seg id="193" kind="p"><c1>xfun</c1> handles local functions, only for functions of one argument.</seg>
+<code-context>
+Tactic Notation "xfun" constr(S) :=
+
+  xseq_xlet_if_needed; xstruct_if_needed;
+
+  first [ applys xfun_spec_lemma S
+
+        | applys xfix_spec_lemma S ].
+
+Tactic Notation "xfun" :=
+
+  xseq_xlet_if_needed; xstruct_if_needed;
+
+  first [ applys xfun_nospec_lemma
+
+        | applys xfix_nospec_lemma ].
+</code-context>
+<seg id="194" kind="p"><c1>xvars</c1> may be called for unfolding "program variables as definitions", which take the form <c2>Vars.x</c2>, and revealing the underlying string.</seg>
+<code-context>
+Tactic Notation "xvars" :=
+
+  DefinitionsForVariables.libsepvar_unfold.
+</code-context>
+<seg id="195" kind="p"><c1>xwp_simpl</c1> is a specialized version of <c2>simpl</c2> to be used for getting the function <c3>wp</c3> to compute properly.</seg>
+<code-context>
+From Stdlib Require Bool.
+
+Ltac xwp_simpl :=
+
+  xvars;
+
+  cbn beta delta [
+
+     LibListExec.combine List.combine
+
+     wpgen wpgen_var isubst lookup var_eq
+
+     string_dec string_rec string_rect
+
+     sumbool_rec sumbool_rect
+
+     Ascii.ascii_dec Ascii.ascii_rec Ascii.ascii_rect
+
+     Bool.bool_dec bool_rec bool_rect ] iota zeta;
+
+  simpl.
+</code-context>
+<seg id="196" kind="p"><c1>xwp</c1> evaluates <c2>wpgen</c2> for the term appearing in the goal. This implementation of <c3>xwp</c3> is for functions of arity one only, refined further on for arbitrary arities.</seg>
+<code-context>
+Tactic Notation "xwp_arity_one_only" :=
+
+  intros;
+
+  first [ applys xwp_lemma_fun; [ reflexivity | ]
+
+        | applys xwp_lemma_fix; [ reflexivity | ] ];
+
+  xwp_simpl.
+</code-context>
+</chunk>

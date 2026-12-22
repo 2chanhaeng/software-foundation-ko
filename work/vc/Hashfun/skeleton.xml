@@ -1,0 +1,191 @@
+<main>
+
+<h1 class="libtitle">Hashfun<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><pre><sfseg n="3"></sfseg></pre><h2 class="section" id="lab118"><sfseg n="4"></sfseg></h2><p><sfseg n="5"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.functional_base.<br /><hr class="doublespaceincode" />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">EqDec_string</span>: <span class="r">EqDec</span> (<span class="t">list</span> <span class="d">byte</span>) := <span class="d">list_eq_dec</span> <span class="d">Byte.eq_dec</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">hashfun_aux</span> (h: <span class="t">Z</span>) (s: <span class="t">list</span> <span class="d">byte</span>) : <span class="t">Z</span> :=<br />
+ <span class="k">match</span> <span class="v">s</span> <span class="k">with</span><br />
+ | <span class="c">nil</span> ⇒ <span class="v">h</span><br />
+ | <span class="v">c</span> :: <span class="v">s'</span> ⇒<br />
+      <span class="d">hashfun_aux</span> ((<span class="v">h</span> × 65599 + <span class="d">Byte.signed</span> <span class="v">c</span>) mod <span class="d">Int.modulus</span>) <span class="v">s'</span><br />
+<span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hashfun</span> (s: <span class="t">list</span> <span class="d">byte</span>) := <span class="d">hashfun_aux</span> 0 <span class="v">s</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hashtable_contents</span> := <span class="t">list</span> (<span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>)).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">N</span> := 109.<br />
+<span class="k">Lemma</span> <span class="d">N_eq</span> : <span class="d">N</span> = 109.<br />
+<span class="k">Proof</span>. reflexivity. <span class="k">Qed</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Rewrite</span> <span class="d">N_eq</span> : <span class="v">rep_lia</span>.<br />
+<span class="k">Global Opaque</span> <span class="d">N</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">empty_table</span> : <span class="d">hashtable_contents</span> :=<br />
+  <span class="d">Zrepeat</span> <span class="c">nil</span> <span class="d">N</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">list_get</span> (s: <span class="t">list</span> <span class="d">byte</span>) (al: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>)) : <span class="t">Z</span> :=<br />
+  <span class="k">match</span> <span class="v">al</span> <span class="k">with</span><br />
+ | (<span class="v">k</span>,<span class="v">i</span>) :: <span class="v">al'</span> ⇒ <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">s</span> <span class="v">k</span> <span class="k">then</span> <span class="v">i</span> <span class="k">else</span> <span class="d">list_get</span> <span class="v">s</span> <span class="v">al'</span><br />
+ | <span class="c">nil</span> ⇒ 0<br />
+ <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">list_incr</span> (s: <span class="t">list</span> <span class="d">byte</span>) (al: <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>))<br />
+              :  <span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>) :=<br />
+  <span class="k">match</span> <span class="v">al</span> <span class="k">with</span><br />
+ | (<span class="v">k</span>,<span class="v">i</span>) :: <span class="v">al'</span> ⇒ <span class="k">if</span> <span class="d">eq_dec</span> <span class="v">s</span> <span class="v">k</span> <br />
+                      <span class="k">then</span> (<span class="v">k</span>, <span class="v">i</span> +1)::<span class="v">al'</span><br />
+                      <span class="k">else</span> (<span class="v">k</span>,<span class="v">i</span>)::<span class="d">list_incr</span> <span class="v">s</span> <span class="v">al'</span><br />
+ | <span class="c">nil</span> ⇒ (<span class="v">s</span>, 1)::<span class="c">nil</span><br />
+ <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hashtable_get</span>  (s: <span class="t">list</span> <span class="d">byte</span>) (contents: <span class="d">hashtable_contents</span>) : <span class="t">Z</span> :=<br />
+  <span class="d">list_get</span> <span class="v">s</span> (<span class="d">Znth</span> (<span class="d">hashfun</span> <span class="v">s</span> mod (<span class="d">Zlength</span> <span class="v">contents</span>)) <span class="v">contents</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">hashtable_incr</span> (s: <span class="t">list</span> <span class="d">byte</span>) (contents: <span class="d">hashtable_contents</span>)<br />
+                      : <span class="d">hashtable_contents</span> :=<br />
+  <span class="k">let</span> h := <span class="d">hashfun</span> <span class="v">s</span> mod (<span class="d">Zlength</span> <span class="v">contents</span>)<br />
+  <span class="k">in</span> <span class="k">let</span> al := <span class="d">Znth</span> <span class="v">h</span> <span class="v">contents</span><br />
+  <span class="k">in</span> <span class="d">upd_Znth</span> <span class="v">h</span> <span class="v">contents</span> (<span class="d">list_incr</span> <span class="v">s</span> <span class="v">al</span>).<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab119"><sfseg n="6"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">hashfun_inrange</span>: <span class="k">∀</span> s, 0 ≤ <span class="d">hashfun</span> <span class="v">s</span> ≤ <span class="d">Int.max_unsigned</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab120"><sfseg n="8"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">hashtable_get_unfold</span>:<br />
+ <span class="k">∀</span> sigma (cts: <span class="t">list</span> (<span class="t">list</span> (<span class="t">list</span> <span class="d">byte</span> × <span class="t">Z</span>) × <span class="t">val</span>)),<br />
+ <span class="d">hashtable_get</span> <span class="v">sigma</span> (<span class="d">map</span> <span class="d">fst</span> <span class="v">cts</span>) =<br />
+  <span class="d">list_get</span> <span class="v">sigma</span> (<span class="d">Znth</span> (<span class="d">hashfun</span> <span class="v">sigma</span> mod (<span class="d">Zlength</span> <span class="v">cts</span>)) (<span class="d">map</span> <span class="d">fst</span> <span class="v">cts</span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab121"><sfseg n="9"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">Zlength_hashtable_incr</span>:<br />
+ <span class="k">∀</span> sigma cts, <br />
+      0 &lt; <span class="d">Zlength</span> <span class="v">cts</span> → <br />
+      <span class="d">Zlength</span> (<span class="d">hashtable_incr</span> <span class="v">sigma</span> <span class="v">cts</span>) = <span class="d">Zlength</span> <span class="v">cts</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Rewrite</span> Zlength_hashtable_incr <span class="k">using</span> <span class="v">list_solve</span> : <span class="v">sublist</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab122"><sfseg n="10"></sfseg></h4></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">Int_repr_eq_mod</span>:<br />
+   <span class="k">∀</span> a,  <span class="d">Int.repr</span> (<span class="v">a</span> mod <span class="d">Int.modulus</span>) = <span class="d">Int.repr</span> <span class="v">a</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="k">Print</span> <span class="v">Int.eqm</span>. <span class="comment"><sfseg n="11"></sfseg></span><br />
+<span class="k">Search</span> <span class="d">Int.eqm</span>. <span class="comment"><sfseg n="11"></sfseg></span><br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">hashfun_aux_snoc</span>:<br />
+  <span class="k">∀</span> sigma h lo i,<br />
+    0 ≤ <span class="v">lo</span> →<br />
+    <span class="v">lo</span> ≤ <span class="v">i</span> &lt; <span class="d">Zlength</span> <span class="v">sigma</span> →<br />
+  <span class="d">Int.repr</span> (<span class="d">hashfun_aux</span> <span class="v">h</span> (<span class="d">sublist</span> <span class="v">lo</span> (<span class="v">i</span> + 1) <span class="v">sigma</span>)) =<br />
+  <span class="d">Int.repr</span> (<span class="d">hashfun_aux</span> <span class="v">h</span> (<span class="d">sublist</span> <span class="v">lo</span> <span class="v">i</span> <span class="v">sigma</span>) × 65599<br />
+                                  + <span class="d">Byte.signed</span> (<span class="d">Znth</span> <span class="v">i</span> <span class="v">sigma</span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">hashfun_snoc</span>:<br />
+  <span class="k">∀</span> sigma i,<br />
+    0 ≤ <span class="v">i</span> &lt; <span class="d">Zlength</span> <span class="v">sigma</span> →<br />
+  <span class="d">Int.repr</span> (<span class="d">hashfun</span> (<span class="d">sublist</span> 0 (<span class="v">i</span> + 1) <span class="v">sigma</span>)) =<br />
+  <span class="d">Int.repr</span> (<span class="d">hashfun</span> (<span class="d">sublist</span> 0 <span class="v">i</span> <span class="v">sigma</span>) × 65599 + <span class="d">Byte.signed</span> (<span class="d">Znth</span> <span class="v">i</span> <span class="v">sigma</span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab123"><sfseg n="13"></sfseg></h2><p><sfseg n="14"></sfseg></p><p><sfseg n="15"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> <span class="k">Type</span> COUNT_TABLE.<br />
+ <span class="k">Parameter</span> table: <span class="k">Type</span>.<br />
+ <span class="k">Parameter</span> key : <span class="k">Type</span>.<br />
+ <span class="k">Parameter</span> empty: table.<br />
+ <span class="k">Parameter</span> get: key → table → <span class="t">Z</span>.<br />
+ <span class="k">Parameter</span> incr: key → table → table.<br />
+ <span class="k">Axiom</span> gempty: <span class="k">∀</span> k,   <span class="comment"><sfseg n="16"></sfseg></span><br />
+       get <span class="v">k</span> empty = 0.<br />
+ <span class="k">Axiom</span> gss: <span class="k">∀</span> k t,      <span class="comment"><sfseg n="17"></sfseg></span><br />
+      get <span class="v">k</span> (incr <span class="v">k</span> <span class="v">t</span>) = 1+(get <span class="v">k</span> <span class="v">t</span>).<br />
+ <span class="k">Axiom</span> gso: <span class="k">∀</span> j k t,    <span class="comment"><sfseg n="18"></sfseg></span><br />
+      <span class="v">j</span> ≠ <span class="v">k</span> → get <span class="v">j</span> (incr <span class="v">k</span> <span class="v">t</span>) = get <span class="v">j</span> <span class="v">t</span>.<br />
+<span class="k">End</span> COUNT_TABLE.<br />
+</div>
+
+<div class="doc"><p><sfseg n="19"></sfseg></p><h3 class="section" id="lab124"><sfseg n="20"></sfseg></h3><h4 class="section" id="lab125"><sfseg n="21"></sfseg></h4><p><sfseg n="22"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> FunTable &lt;: COUNT_TABLE.<br />
+ <span class="k">Definition</span> <span class="d">table</span>: <span class="k">Type</span> := <span class="t">nat</span> → <span class="t">Z</span>.<br />
+ <span class="k">Definition</span> <span class="d">key</span> : <span class="k">Type</span> := <span class="t">nat</span>.<br />
+ <span class="k">Definition</span> <span class="d">empty</span>: <span class="d">table</span> := <span class="k">fun</span> k ⇒ 0.<br />
+ <span class="k">Definition</span> <span class="d">get</span> (k: <span class="d">key</span>) (t: <span class="d">table</span>) : <span class="t">Z</span> := <span class="v">t</span> <span class="v">k</span>.<br />
+ <span class="k">Definition</span> <span class="d">incr</span> (k: <span class="d">key</span>) (t: <span class="d">table</span>) : <span class="d">table</span> :=<br />
+    <span class="k">fun</span> k' ⇒ <span class="k">if</span> <span class="d">Nat.eqb</span> <span class="v">k'</span> <span class="v">k</span> <span class="k">then</span> 1 + <span class="v">t</span> <span class="v">k'</span> <span class="k">else</span> <span class="v">t</span> <span class="v">k'</span>.<br />
+ <span class="k">Lemma</span> <span class="d">gempty</span>: <span class="k">∀</span> k,  <span class="d">get</span> <span class="v">k</span> <span class="d">empty</span> = 0.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+ <span class="k">Lemma</span> <span class="d">gss</span>: <span class="k">∀</span> k t,  <span class="d">get</span> <span class="v">k</span> (<span class="d">incr</span> <span class="v">k</span> <span class="v">t</span>) = 1+(<span class="d">get</span> <span class="v">k</span> <span class="v">t</span>).<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+ <span class="k">Lemma</span> <span class="d">gso</span>: <span class="k">∀</span> j k t,  <span class="v">j</span> ≠ <span class="v">k</span> → <span class="d">get</span> <span class="v">j</span> (<span class="d">incr</span> <span class="v">k</span> <span class="v">t</span>) = <span class="d">get</span> <span class="v">j</span> <span class="v">t</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="k">End</span> FunTable.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h3 class="section" id="lab126"><sfseg n="23"></sfseg></h3><h4 class="section" id="lab127"><sfseg n="24"></sfseg></h4><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> IntHashTable &lt;: COUNT_TABLE.<br />
+ <span class="k">Definition</span> <span class="d">hashtable_invariant</span> (cts: <span class="d">hashtable_contents</span>) : <span class="k">Prop</span> :=<br />
+  <span class="d">Zlength</span> <span class="v">cts</span> = <span class="d">N</span> ∧<br />
+  <span class="k">∀</span> i, 0 ≤ <span class="v">i</span> &lt; <span class="d">N</span> →<br />
+             <span class="t">list_norepet</span> (<span class="d">map</span> <span class="d">fst</span> (<span class="d">Znth</span> <span class="v">i</span> <span class="v">cts</span>))<br />
+             ∧ <span class="t">Forall</span> (<span class="k">fun</span> s ⇒ <span class="d">hashfun</span> <span class="v">s</span> mod <span class="d">N</span> = <span class="v">i</span>) (<span class="d">map</span> <span class="d">fst</span> (<span class="d">Znth</span> <span class="v">i</span> <span class="v">cts</span>)).<br />
+ <span class="k">Definition</span> <span class="d">table</span> := <span class="t">sig</span> <span class="d">hashtable_invariant</span>.<br />
+ <span class="k">Definition</span> <span class="d">key</span> := <span class="t">list</span> <span class="d">byte</span>.<br /><hr class="doublespaceincode" />
+ <span class="k">Lemma</span> <span class="d">empty_invariant</span>: <span class="d">hashtable_invariant</span> <span class="d">empty_table</span>.<br />
+ <span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">incr_invariant</span>: <span class="k">∀</span> k cts,<br />
+      <span class="d">hashtable_invariant</span> <span class="v">cts</span> → <span class="d">hashtable_invariant</span> (<span class="d">hashtable_incr</span> <span class="v">k</span> <span class="v">cts</span>).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+ <span class="k">Definition</span> <span class="d">empty</span> : <span class="d">table</span> := <span class="c">exist</span> <span class="v">_</span> <span class="v">_</span> empty_invariant.<br />
+ <span class="k">Definition</span> <span class="d">get</span> : <span class="d">key</span> → <span class="d">table</span> → <span class="t">Z</span> := <br />
+                  <span class="k">fun</span> k tbl ⇒ <span class="d">hashtable_get</span> <span class="v">k</span> (<span class="d">proj1_sig</span> <span class="v">tbl</span>).<br />
+ <span class="k">Definition</span> <span class="d">incr</span> : <span class="d">key</span> → <span class="d">table</span> → <span class="d">table</span> := <br />
+       <span class="k">fun</span> k tbl ⇒ <span class="c">exist</span> <span class="v">_</span> <span class="v">_</span> (incr_invariant <span class="v">k</span> <span class="v">_</span> (<span class="d">proj2_sig</span> <span class="v">tbl</span>)).<br /><hr class="doublespaceincode" />
+ <span class="k">Theorem</span> <span class="d">gempty</span>: <span class="k">∀</span> k, <span class="d">get</span> <span class="v">k</span> <span class="d">empty</span> = 0.<br />
+ <span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+ <span class="k">Theorem</span> <span class="d">gss</span>: <span class="k">∀</span> k t,  <span class="d">get</span> <span class="v">k</span> (<span class="d">incr</span> <span class="v">k</span> <span class="v">t</span>) =  1 + (<span class="d">get</span> <span class="v">k</span> <span class="v">t</span>).<br />
+ <span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br /><hr class="doublespaceincode" />
+ <span class="k">Theorem</span> <span class="d">gso</span>: <span class="k">∀</span> j k t,    <span class="comment"><sfseg n="18"></sfseg></span><br />
+      <span class="v">j</span> ≠ <span class="v">k</span> → <span class="d">get</span> <span class="v">j</span> (<span class="d">incr</span> <span class="v">k</span> <span class="v">t</span>) = <span class="d">get</span> <span class="v">j</span> <span class="v">t</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="7"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">End</span> IntHashTable.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

@@ -1,0 +1,742 @@
+{
+ "volume": "plf",
+ "chapter": "Records",
+ "title_name": "Records",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Adding Records to STLC",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h1",
+   "src": "Adding Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "We saw in chapter <c1>MoreStlc</c1> how records can be treated as just syntactic sugar for nested uses of products. This is OK for simple examples, but the encoding is informal (in reality, if we actually treated records this way, the translation would be carried out in the parser, which we are eliding here), and anyway it is not very efficient, nor does it lead to nice error messages for programs that the typechecker rejects. So it is also interesting to see how records can be treated as first-class citizens of the language. This chapter shows how.",
+   "table": {
+    "c1": "<a href=\"MoreStlc.html\"><span class=\"inlineref\">MoreStlc</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "Recall the informal definitions we gave before:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "Syntax: <br/> <c1>t ::= Terms: | {i=t, ..., i=t} record | t.i projection | ... v ::= Values: | {i=v, ..., i=v} record value | ... T ::= Types: | {i:T, ..., i:T} record type | ...</c1> Reduction:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       t <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span>                          Terms:<br />\n           | {i=t, ..., i=t}             record<br />\n           | t.i                         projection<br />\n           | ...<br />\n<br />\n       v <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span>                          Values:<br />\n           | {i=v, ..., i=v}             record value<br />\n           | ...<br />\n<br />\n       T <span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">:</span>:</span>=</span>                          Types:<br />\n           | {i:T, ..., i:T}             record type<br />\n           | ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Typing:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h1",
+   "src": "Formalizing Records",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h3",
+   "src": "Syntax and Operational Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "The most obvious way to formalize the syntax of record types would be this:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "Unfortunately, we encounter here a limitation in Rocq: this type does not automatically give us the induction principle we expect: the induction hypothesis in the <c1>TRcd</c1> case doesn't give us any information about the <c2>ty</c2> elements of the list, making it useless for the proofs we want to do.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">TRcd</span>",
+    "c2": "<span class=\"inlinecode\">ty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "comment",
+   "src": "(* Check ty_ind.\n\n   ====&gt;\n\n    ty_ind :\n\n      forall P : ty -&gt; Prop,\n\n        (forall i : id, P (Base i)) -&gt;\n\n        (forall t : ty, P t -&gt; forall t0 : ty, P t0\n\n                            -&gt; P (Arrow t t0)) -&gt;\n\n        (forall a : alist ty, P (TRcd a)) -&gt;    (* ??? *)\n\n        forall t : ty, P t\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "It is possible to get a better induction principle out of Rocq, but the details of how this is done are not very pretty, and the principle we obtain is not as intuitive to use as the ones Rocq generates automatically for simple <c1>Inductive</c1> definitions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "Fortunately, there is a different way of formalizing records that is, in some ways, even simpler and more natural: instead of using the standard Rocq <c1>list</c1> type, we can essentially incorporate its constructors (\"nil\" and \"cons\") in the syntax of our types.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">list</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "Similarly, at the level of terms, we have constructors <c1>trnil</c1>, for the empty record, and <c2>rcons</c2>, which adds a single field to the front of a list of fields.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trnil</span>",
+    "c2": "<span class=\"inlinecode\">rcons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "comment",
+   "src": "(* records *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "Some examples...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "comment",
+   "src": "(* Check (RCons i1 A RNil). *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "comment",
+   "src": "(* Check (RCons i1 (Arrow A B)\n\n           (RCons i2 A RNil)). *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "h3",
+   "src": "Well-Formedness",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "One issue with generalizing the abstract syntax for records from lists to the nil/cons presentation is that it introduces the possibility of writing strange types like this...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "where the \"tail\" of a record type is not actually a record type!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "We'll structure our typing judgement so that no ill-formed types like <c1>weird_type</c1> are ever assigned to terms. To support this, we define predicates <c2>record_ty</c2> and <c3>record_tm</c3>, which identify record types and terms, and <c4>well_formed_ty</c4> which rules out the ill-formed types.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">weird_type</span>",
+    "c2": "<span class=\"inlinecode\">record_ty</span>",
+    "c3": "<span class=\"inlinecode\">record_tm</span>",
+    "c4": "<span class=\"inlinecode\">well_formed_ty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "First, a type is a record type if it is built with just <c1>RNil</c1> and <c2>RCons</c2> at the outermost level.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">RNil</span>",
+    "c2": "<span class=\"inlinecode\">RCons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "With this, we can define well-formed types.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "Note that <c1>record_ty</c1> is not recursive -- it just checks the outermost constructor. The <c2>well_formed_ty</c2> property, on the other hand, verifies that the whole type is well formed in the sense that the tail of every record (the second argument to <c3>RCons</c3>) is a record.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">record_ty</span>",
+    "c2": "<span class=\"inlinecode\">well_formed_ty</span>",
+    "c3": "<span class=\"inlinecode\">RCons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "Of course, we should also be concerned about ill-formed terms, not just types; but typechecking can rule those out without the help of an extra <c1>well_formed_tm</c1> definition because it already examines the structure of terms. All we need is an analog of <c2>record_ty</c2> saying that a term is a record term if it is built with <c3>trnil</c3> and <c4>rcons</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">well_formed_tm</span>",
+    "c2": "<span class=\"inlinecode\">record_ty</span>",
+    "c3": "<span class=\"inlinecode\">trnil</span>",
+    "c4": "<span class=\"inlinecode\">rcons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h3",
+   "src": "Substitution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Substitution extends easily.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "h3",
+   "src": "Reduction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "A record is a value if all of its fields are.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "To define reduction, we'll need a utility function for extracting one field from record term:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The <c1>step</c1> function uses this term-level lookup function in the projection rule.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">step</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "h3",
+   "src": "Typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "Next we define the typing rules. These are nearly direct transcriptions of the inference rules shown above: the only significant difference is the use of <c1>well_formed_ty</c1>. In the informal presentation we used a grammar that only allowed well-formed record types, so we didn't have to add a separate check.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">well_formed_ty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "One sanity condition that we'd like to maintain is that, whenever <c1>has_type Gamma t T</c1> holds, will also be the case that <c2>well_formed_ty T</c2>, so that <c3>has_type</c3> never assigns ill-formed types to terms. In fact, we prove this theorem below. However, we don't want to clutter the definition of <c4>has_type</c4> with unnecessary uses of <c5>well_formed_ty</c5>. Instead, we place <c6>well_formed_ty</c6> checks only where needed: where an inductive call to <c7>has_type</c7> won't already be checking the well-formedness of a type. For example, we check <c8>well_formed_ty T</c8> in the <c9>T_Var</c9> case, because there is no inductive <c10>has_type</c10> call that would enforce this. Similarly, in the <c11>T_Abs</c11> case, we require a proof of <c12>well_formed_ty T11</c12> because the inductive call to <c13>has_type</c13> only guarantees that <c14>T12</c14> is well-formed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">well_formed_ty</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">has_type</span>",
+    "c4": "<span class=\"inlinecode\">has_type</span>",
+    "c5": "<span class=\"inlinecode\">well_formed_ty</span>",
+    "c6": "<span class=\"inlinecode\">well_formed_ty</span>",
+    "c7": "<span class=\"inlinecode\">has_type</span>",
+    "c8": "<span class=\"inlinecode\">well_formed_ty</span> <span class=\"inlinecode\">T</span>",
+    "c9": "<span class=\"inlinecode\">T_Var</span>",
+    "c10": "<span class=\"inlinecode\">has_type</span>",
+    "c11": "<span class=\"inlinecode\">T_Abs</span>",
+    "c12": "<span class=\"inlinecode\">well_formed_ty</span> <span class=\"inlinecode\">T<sub>11</sub></span>",
+    "c13": "<span class=\"inlinecode\">has_type</span>",
+    "c14": "<span class=\"inlinecode\">T<sub>12</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "comment",
+   "src": "(* records: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "h2",
+   "src": "Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (examples)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (examples)"
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Finish the proofs below. Feel free to use Rocq's automation features in this proof. However, if you are not confident about how the type system works, you may want to carry out the proofs first using the basic features (<c1>apply</c1> instead of <c2>eapply</c2>, in particular) and then perhaps compress it using automation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">apply</span>",
+    "c2": "<span class=\"inlinecode\">eapply</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "Before starting to prove <i>anything</i>, make sure you understand what it is saying. :-)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 42,
+   "kind": "h2",
+   "src": "Properties of Typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "The proofs of progress and preservation for this system are essentially the same as for the pure simply typed lambda-calculus, but we need to add some technical lemmas involving records.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "h3",
+   "src": "Well-Formedness",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "comment",
+   "src": "(* RCons *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "h3",
+   "src": "Field Lookup",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "Lemma: If <c1>empty |-- v : T</c1> and <c2>Tlookup i T</c2> returns <c3>Some Ti</c3>, then <c4>tlookup i v</c4> returns <c5>Some ti</c5> for some term <c6>ti</c6> such that <c7>empty |-- ti</c7> ∈ <c8>Ti</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">Tlookup</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">Ti</span>",
+    "c4": "<span class=\"inlinecode\">tlookup</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">ti</span>",
+    "c6": "<span class=\"inlinecode\">ti</span>",
+    "c7": "<span class=\"inlinecode\">empty</span> <span class=\"inlinecode\"><span class=\"nowrap\">|--</span></span> <span class=\"inlinecode\">ti</span>",
+    "c8": "<span class=\"inlinecode\">Ti</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Proof: By induction on the typing derivation <c1>Htyp</c1>. Since <c2>Tlookup i T = Some Ti</c2>, <c3>T</c3> must be a record type, this and the fact that <c4>v</c4> is a value eliminate most cases by inspection, leaving only the <c5>T_RCons</c5> case.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Htyp</span>",
+    "c2": "<span class=\"inlinecode\">Tlookup</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">T</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">Ti</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">T_RCons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "If the last step in the typing derivation is by <c1>T_RCons</c1>, then <c2>t = rcons i0 t tr</c2> and <c3>T = RCons i0 T Tr</c3> for some <c4>i0</c4>, <c5>t</c5>, <c6>tr</c6>, <c7>T</c7> and <c8>Tr</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T_RCons</span>",
+    "c2": "<span class=\"inlinecode\">t</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">rcons</span> <span class=\"inlinecode\">i<sub>0</sub></span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">tr</span>",
+    "c3": "<span class=\"inlinecode\">T</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">RCons</span> <span class=\"inlinecode\">i<sub>0</sub></span> <span class=\"inlinecode\">T</span> <span class=\"inlinecode\">Tr</span>",
+    "c4": "<span class=\"inlinecode\">i<sub>0</sub></span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">tr</span>",
+    "c7": "<span class=\"inlinecode\">T</span>",
+    "c8": "<span class=\"inlinecode\">Tr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "This leaves two possiblities to consider - either <c1>i0 = i</c1> or not.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i<sub>0</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "If <c1>i = i0</c1>, then since <c2>Tlookup i (RCons i0 T Tr) = Some Ti</c2> we have <c3>T = Ti</c3>. It follows that <c4>t</c4> itself satisfies the theorem.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">i<sub>0</sub></span>",
+    "c2": "<span class=\"inlinecode\">Tlookup</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">(RCons</span> <span class=\"inlinecode\">i<sub>0</sub></span> <span class=\"inlinecode\">T</span> <span class=\"inlinecode\">Tr)</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">Ti</span>",
+    "c3": "<span class=\"inlinecode\">T</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Ti</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "On the other hand, suppose <c1>i ≠ i0</c1>. Then <br/> <c2>Tlookup i T = Tlookup i Tr</c2> and <br/> <c3>tlookup i t = tlookup i tr,</c3> so the result follows from the induction hypothesis. <c4>☐</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">i<sub>0</sub></span>",
+    "c2": "<span class=\"inlinecode\">        Tlookup i T = Tlookup i Tr\n</span>",
+    "c3": "<span class=\"inlinecode\">        tlookup i t = tlookup i tr,\n</span>",
+    "c4": "<span class=\"qed\">☐</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Here is the formal statement:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* i is first *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(* get tail *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "h3",
+   "src": "Progress",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "comment",
+   "src": "(* Theorem: Suppose empty |-- t : T.  Then either\n\n       1. t is a value, or\n\n       2. t --&gt; t' for some t'.\n\n     Proof: By induction on the given typing derivation. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "comment",
+   "src": "(* The final rule in the given typing derivation cannot be\n\n       T_Var, since it can never be the case that\n\n       empty |-- x : T (since the context is empty). *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "comment",
+   "src": "(* If the T_Abs rule was the last used, then\n\n       t = abs x T11 t12, which is a value. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "comment",
+   "src": "(* If the last rule applied was T_App, then t = t1 t2,\n\n       and we know from the form of the rule that\n\n         empty |-- t1 : T1 → T2\n\n         empty |-- t2 : T1\n\n       By the induction hypothesis, each of t1 and t2 either is a value\n\n       or can take a step. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "comment",
+   "src": "(* t1 is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "comment",
+   "src": "(* t2 is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "comment",
+   "src": "(* If both t1 and t2 are values, then we know that\n\n         t1 = abs x T11 t12, since abstractions are the only\n\n         values that can have an arrow type.  But\n\n         (abs x T11 t12) t2 --&gt; [x:=t2]t12 by ST_AppAbs. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "comment",
+   "src": "(* t2 steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "comment",
+   "src": "(* If t1 is a value and t2 --&gt; t2', then\n\n           t1 t2 --&gt; t1 t2' by ST_App2. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "comment",
+   "src": "(* t1 steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "comment",
+   "src": "(* Finally, If t1 --&gt; t1', then t1 t2 --&gt; t1' t2\n\n         by ST_App1. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "comment",
+   "src": "(* If the last rule in the given derivation is T_Proj, then\n\n       t = rproj t i and\n\n           empty |-- t : (TRcd Tr)\n\n       By the IH, t either is a value or takes a step. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "comment",
+   "src": "(* rcd is value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "comment",
+   "src": "(* If t is a value, then we may use lemma\n\n         lookup_field_in_value to show tlookup i t = Some ti\n\n         for some ti which gives us rproj i t --&gt; ti by\n\n         ST_ProjRcd. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "comment",
+   "src": "(* On the other hand, if t --&gt; t', then\n\n         rproj t i --&gt; rproj t' i by ST_Proj1. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(* If the last rule in the given derivation is T_RNil,\n\n       then t = trnil, which is a value. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "comment",
+   "src": "(* If the last rule is T_RCons, then t = rcons i t tr and\n\n         empty |-- t : T\n\n         empty |-- tr : Tr\n\n       By the IH, each of t and tr either is a value or can\n\n       take a step. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "comment",
+   "src": "(* head is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "comment",
+   "src": "(* tail is a value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "comment",
+   "src": "(* If t and tr are both values, then rcons i t tr\n\n         is a value as well. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "comment",
+   "src": "(* tail steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "comment",
+   "src": "(* If t is a value and tr --&gt; tr', then\n\n           rcons i t tr --&gt; rcons i t tr' by\n\n           ST_Rcd_Tail. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "comment",
+   "src": "(* head steps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "comment",
+   "src": "(* If t --&gt; t', then\n\n         rcons i t tr --&gt; rcons i t' tr\n\n         by ST_Rcd_Head. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "h2",
+   "src": "Weakening",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "The weakening lemma is proved as in pure STLC.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "h3",
+   "src": "Preservation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "As before, we prove the substitution lemma by induction on the term t. The only new case (compared to the proof in StlcProp.v) is the case of rcons. For this case, we must do a little extra work to show that substituting into a term doesn't change whetherit is a record term.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "comment",
+   "src": "(* in each case, we'll want to get at the derivation of H *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "comment",
+   "src": "(* var *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "comment",
+   "src": "(* abs *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "comment",
+   "src": "(* rcons *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "comment",
+   "src": "(* &lt;=== only new case compared to pure STLC *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "comment",
+   "src": "(* &lt;=== new case compared to pure STLC *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "comment",
+   "src": "(* If the last rule was T_Proj, then t = rproj t1 i.\n\n       Two rules could have caused t --&gt; t': T_Proj1 and\n\n       T_ProjRcd.  The typing of t' follows from the IH\n\n       in the former case, so we only consider T_ProjRcd.\n\n\n\n       Here we have that t is a record value.  Since rule\n\n       T_Proj was used, we know empty |-- t ∈ Tr and\n\n       Tlookup i Tr = Some Ti for some i and Tr.\n\n       We may therefore apply lemma lookup_field_in_value\n\n       to find the record element this projection steps to. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "comment",
+   "src": "(* If the last rule was T_RCons, then t = rcons i t tr\n\n       for some i, t and tr such that record_tm tr.  If\n\n       the step is by ST_Rcd_Head, the result is immediate by\n\n       the IH.  If the step is by ST_Rcd_Tail, tr --&gt; tr2'\n\n       for some tr2' and we must also use lemma step_preserves_record_tm\n\n       to show record_tm tr2'. *)",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

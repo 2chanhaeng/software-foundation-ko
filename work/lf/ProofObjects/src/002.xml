@@ -1,0 +1,209 @@
+<chunk chapter="lf/ProofObjects" n="2" of="4">
+<seg id="35" kind="h1">Quantifiers, Implications, Functions</seg>
+<seg id="36" kind="p">In Rocq's computational universe (where data structures and programs live), there are two sorts of values that have arrows in their types: <i>constructors</i> introduced by <c1>Inductive</c1>ly defined data types, and <i>functions</i>.</seg>
+<seg id="37" kind="p">Similarly, in Rocq's logical universe (where we carry out proofs), there are two ways of giving evidence for an implication: constructors introduced by <c1>Inductive</c1>ly defined propositions, and... functions!</seg>
+<seg id="38" kind="p">For example, consider this statement:</seg>
+<code-context>
+Theorem ev_plus4 : ∀ n, ev n → ev (4 + n).
+
+Proof.
+
+  intros n H. simpl.
+
+  apply ev_SS.
+
+  apply ev_SS.
+
+  apply H.
+
+Qed.
+</code-context>
+<seg id="39" kind="p">What is the proof object corresponding to <c1>ev_plus4</c1>?</seg>
+<seg id="40" kind="p">We're looking for an expression whose <i>type</i> is <c1>∀ n, ev n → ev (4 + n)</c1> -- that is, a <i>function</i> that takes two arguments (one number and a piece of evidence) and returns a piece of evidence!</seg>
+<seg id="41" kind="p">Here it is:</seg>
+<code-context>
+Definition ev_plus4' : ∀ n, ev n → ev (4 + n) :=
+
+  fun (n : nat) ⇒ fun (H : ev n) ⇒
+
+    ev_SS (S (S n)) (ev_SS n H).
+</code-context>
+<seg id="42" kind="p">Recall that <c1>fun n ⇒ blah</c1> means "the function that, given <c2>n</c2>, yields <c3>blah</c3>," and that Rocq treats <c4>4 + n</c4> and <c5>S (S (S (S n)))</c5> as synonyms. Another equivalent way to write this definition is:</seg>
+<code-context>
+Definition ev_plus4'' (n : nat) (H : ev n)
+
+                    : ev (4 + n) :=
+
+  ev_SS (S (S n)) (ev_SS n H).
+
+Check ev_plus4'' : ∀ n : nat, ev n → ev (4 + n).
+</code-context>
+<seg id="43" kind="p">When we view the proposition being proved by <c1>ev_plus4</c1> as a function type, one interesting point becomes apparent: The second argument's type, <c2>ev n</c2>, mentions the <i>value</i> of the first argument, <c3>n</c3>.</seg>
+<seg id="44" kind="p">While such <i>dependent types</i> are not found in most mainstream programming languages, they can be quite useful in programming too, as the flurry of activity in the functional programming community over the past couple of decades demonstrates.</seg>
+<seg id="45" kind="p">Notice that both implication (<c1>→</c1>) and quantification (<c2>∀</c2>) correspond to functions on evidence. In fact, they are really the same thing: <c3>→</c3> is just a shorthand for a degenerate use of <c4>∀</c4> where there is no dependency, i.e., no need to give a name to the type on the left-hand side of the arrow: <br/> <c5>∀ (x:nat), nat = ∀ (_:nat), nat = nat → nat</c5></seg>
+<seg id="46" kind="p">For example, consider this proposition:</seg>
+<code-context>
+Definition ev_plus2 : Prop :=
+
+  ∀ n, ∀ (E : ev n), ev (n + 2).
+</code-context>
+<seg id="47" kind="p">A proof term inhabiting this proposition would be a function with two arguments: a number <c1>n</c1> and some evidence <c2>E</c2> that <c3>n</c3> is even. But the name <c4>E</c4> for this evidence is not used in the rest of the statement of <c5>ev_plus2</c5>, so it's a bit silly to bother making up a name for it. We could write it like this instead, using the dummy identifier <c6>_</c6> in place of a real name:</seg>
+<code-context>
+Definition ev_plus2' : Prop :=
+
+  ∀ n, ∀ (_ : ev n), ev (n + 2).
+</code-context>
+<seg id="48" kind="p">Or, equivalently, we can write it in a more familiar way:</seg>
+<code-context>
+Definition ev_plus2'' : Prop :=
+
+  ∀ n, ev n → ev (n + 2).
+</code-context>
+<seg id="49" kind="p">In general, "<c1>P → Q</c1>" is just syntactic sugar for "<c2>∀ (_:P), Q</c2>".</seg>
+<seg id="50" kind="h1">Programming with Tactics</seg>
+<seg id="51" kind="p">If we can build proofs by giving explicit terms rather than executing tactic scripts, you may wonder whether we can build <i>programs</i> using tactics rather than by writing down explicit terms.</seg>
+<seg id="52" kind="p">Naturally, the answer is yes!</seg>
+<code-context>
+Definition add2 : nat → nat.
+
+intros n.
+
+Show Proof.
+
+apply S.
+
+Show Proof.
+
+apply S.
+
+Show Proof.
+
+apply n. Defined.
+
+Print add2.
+
+(* ==&gt;
+
+    add2 = fun n : nat =&gt; S (S n)
+
+          : nat -&gt; nat
+
+*)
+
+Compute add2 2.
+
+(* ==&gt; 4 : nat *)
+</code-context>
+<seg id="53" kind="comment">(* ==&gt;
+
+    add2 = fun n : nat =&gt; S (S n)
+
+          : nat -&gt; nat
+
+*)</seg>
+<seg id="54" kind="comment">(* ==&gt; 4 : nat *)</seg>
+<seg id="55" kind="p">Notice that we terminated the <c1>Definition</c1> with a <c2>.</c2> rather than with <c3>:=</c3> followed by a term. This tells Rocq to enter <i>proof scripting mode</i> to build an object of type <c4>nat → nat</c4>. Also, we terminate the proof with <c5>Defined</c5> rather than <c6>Qed</c6>; this makes the definition <i>transparent</i> so that it can be used in computation like a normally-defined function. (<c7>Qed</c7>-defined objects are opaque during computation.)</seg>
+<seg id="56" kind="p">This feature is mainly useful for writing functions with dependent types, which we won't explore much further in this book. But it does illustrate the uniformity and orthogonality of the basic ideas in Rocq.</seg>
+<seg id="57" kind="h1">Logical Connectives as Inductive Types</seg>
+<seg id="58" kind="p">Inductive definitions are powerful enough to express most of the logical connectives we have seen so far. Indeed, only universal quantification (with implication as a special case) is built into Rocq; all the others are defined inductively.</seg>
+<seg id="59" kind="p">Let's see how.</seg>
+<code-context>
+Module Props.
+</code-context>
+<seg id="60" kind="h2">Conjunction</seg>
+<seg id="61" kind="p">To prove that <c1>P ∧ Q</c1> holds, we must present evidence for both <c2>P</c2> and <c3>Q</c3>. Thus, it makes sense to define a proof object for <c4>P ∧ Q</c4> to consist of a pair of two proofs: one for <c5>P</c5> and another one for <c6>Q</c6>. This leads to the following definition.</seg>
+<code-context>
+Module And.
+
+Inductive and (P Q : Prop) : Prop :=
+
+  | conj : P → Q → and P Q.
+
+Arguments conj [P] [Q].
+
+Notation "P /\ Q" := (and P Q) : type_scope.
+</code-context>
+<seg id="62" kind="p">Notice the similarity with the definition of the <c1>prod</c1> type, given in chapter <c2>Poly</c2>; the only difference is that <c3>prod</c3> takes <c4>Type</c4> arguments, whereas <c5>and</c5> takes <c6>Prop</c6> arguments.</seg>
+<code-context>
+Print prod.
+
+(* ===&gt;
+
+   Inductive prod (X Y : Type) : Type :=
+
+   | pair : X -&gt; Y -&gt; X * Y. *)
+</code-context>
+<seg id="63" kind="comment">(* ===&gt;
+
+   Inductive prod (X Y : Type) : Type :=
+
+   | pair : X -&gt; Y -&gt; X * Y. *)</seg>
+<seg id="64" kind="p">This similarity should clarify why <c1>destruct</c1> and <c2>intros</c2> patterns can be used on a conjunctive hypothesis. Case analysis allows us to consider all possible ways in which <c3>P ∧ Q</c3> was proved -- here just one (the <c4>conj</c4> constructor).</seg>
+<code-context>
+Theorem proj1' : ∀ P Q,
+
+  P ∧ Q → P.
+
+Proof.
+
+  intros P Q HPQ. destruct HPQ as [HP HQ]. apply HP.
+
+  Show Proof.
+
+Qed.
+</code-context>
+<seg id="65" kind="p">Similarly, the <c1>split</c1> tactic actually works for any inductively defined proposition with exactly one constructor. In particular, it works for <c2>and</c2>:</seg>
+<code-context>
+Lemma and_comm : ∀ P Q : Prop, P ∧ Q ↔ Q ∧ P.
+
+Proof.
+
+  intros P Q. split.
+
+  - intros [HP HQ]. split.
+
+    + apply HQ.
+
+    + apply HP.
+
+  - intros [HQ HP]. split.
+
+    + apply HP.
+
+    + apply HQ.
+
+Qed.
+
+End And.
+</code-context>
+<seg id="66" kind="p">This shows why the inductive definition of <c1>and</c1> can be manipulated by tactics as we've been doing. We can also use it to build proofs directly, using pattern-matching. For instance:</seg>
+<code-context>
+Definition proj1'' P Q (HPQ : P ∧ Q) : P :=
+
+  match HPQ with
+
+  | conj HP HQ ⇒ HP
+
+  end.
+
+Definition and_comm'_aux P Q (H : P ∧ Q) : Q ∧ P :=
+
+  match H with
+
+  | conj HP HQ ⇒ conj HQ HP
+
+  end.
+
+Definition and_comm' P Q : P ∧ Q ↔ Q ∧ P :=
+
+  conj (and_comm'_aux P Q) (and_comm'_aux Q P).
+</code-context>
+<seg id="68" kind="p">Construct a proof object for the following proposition.</seg>
+<code-context>
+Definition conj_fact : ∀ P Q R, P ∧ Q → Q ∧ R → P ∧ R
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+</chunk>

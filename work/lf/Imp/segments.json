@@ -1,0 +1,2576 @@
+{
+ "volume": "lf",
+ "chapter": "Imp",
+ "title_name": "Imp",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Simple Imperative Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "In this chapter, we take a more serious look at how to use Rocq as a tool to study other things. Our case study is a <i>simple imperative programming language</i> called Imp, embodying a tiny core fragment of conventional mainstream languages such as C and Java.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Here is a familiar mathematical function written in Imp. <br/> <c1>Z := X; Y := 1; while Z ≠ 0 do Y := Y × Z; Z := Z - 1 end</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">       Z := X;<br />\n       Y := 1;<br />\n       while Z ≠ 0 do<br />\n         Y := Y × Z;<br />\n         Z := Z - 1<br />\n       end\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "We concentrate here on defining the <i>syntax</i> and <i>semantics</i> of Imp; later, in <i>Programming Language Foundations</i> (<i>Software Foundations</i>, volume 2), we develop a theory of <i>program equivalence</i> and introduce <i>Hoare Logic</i>, a popular logic for reasoning about imperative programs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "h1",
+   "src": "Arithmetic and Boolean Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "We'll present Imp in three parts: first a core language of <i>arithmetic and boolean expressions</i>, then an extension of these with <i>variables</i>, and finally a language of <i>commands</i> including assignment, conditionals, sequencing, and loops.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h2",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "These two definitions specify the <i>abstract syntax</i> of arithmetic and boolean expressions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "In this chapter, we'll mostly elide the translation from the concrete syntax that a programmer would actually write to these abstract syntax trees -- the process that, for example, would translate the string <c1>\"1 + 2 × 3\"</c1> to the AST <br/> <c2>APlus (ANum 1) (AMult (ANum 2) (ANum 3)).</c2> The optional chapter <c3>ImpParser</c3> develops a simple lexical analyzer and parser that can perform this translation. You do not need to understand that chapter to understand this one, but if you haven't already taken a course where these techniques are covered (e.g., a course on compilers) you may want to skim it.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\"1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">3\"</span>",
+    "c2": "<span class=\"inlinecode\">      APlus (ANum 1) (AMult (ANum 2) (ANum 3)).\n</span>",
+    "c3": "<a href=\"ImpParser.html\"><span class=\"inlineref\">ImpParser</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "For comparison, here's a conventional BNF (Backus-Naur Form) grammar defining the same abstract syntax: <br/> <c1>a := nat | a + a | a - a | a × a b := true | false | a = a | a ≠ a | a ≤ a | a &gt; a | ¬b | b &amp;&amp; b</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    a := nat<br />\n        | a + a<br />\n        | a - a<br />\n        | a × a<br />\n<br />\n    b := true<br />\n        | false<br />\n        | a = a<br />\n        | a ≠ a<br />\n        | a ≤ a<br />\n        | a &gt; a<br />\n        | ¬b<br />\n        | b &amp;&amp; b\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "Compared to the Rocq version above...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "The BNF is more informal -- for example, it gives some suggestions about the surface syntax of expressions (like the fact that the addition operation is written with an infix <c1>+</c1>) while leaving other aspects of lexical analysis and parsing (like the relative precedence of <c2>+</c2>, <c3>-</c3>, and <c4>×</c4>, the use of parens to group subexpressions, etc.) unspecified. Some additional information -- and human intelligence -- would be required to turn this description into a formal definition, e.g., for implementing a compiler.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">+</span>",
+    "c2": "<span class=\"inlinecode\">+</span>",
+    "c3": "<span class=\"inlinecode\">-</span>",
+    "c4": "<span class=\"inlinecode\">×</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "The Rocq version consistently omits all this information and concentrates on the abstract syntax only.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "Conversely, the BNF version is lighter and easier to read. Its informality makes it flexible, a big advantage in situations like discussions at the blackboard, where conveying general ideas is more important than nailing down every detail precisely.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "Indeed, there are dozens of BNF-like notations and people switch freely among them -- usually without bothering to say which kind of BNF they're using, because there is no need to: a rough-and-ready informal understanding is all that's important.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "It's good to be comfortable with both sorts of notations: informal ones for communicating between humans and formal ones for carrying out implementations and proofs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "h2",
+   "src": "Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "<i>Evaluating</i> an arithmetic expression produces a number.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "Similarly, evaluating a boolean expression yields a boolean.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "h2",
+   "src": "Optimization",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "We haven't defined very much yet, but we can already get some mileage out of the definitions. Suppose we define a function that takes an arithmetic expression and slightly simplifies it, changing every occurrence of <c1>0 + e</c1> (i.e., <c2>(APlus (ANum 0) e</c2>) into just <c3>e</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">(APlus</span> <span class=\"inlinecode\">(ANum</span> <span class=\"inlinecode\">0)</span> <span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "To gain confidence that our optimization is doing the right thing we can test it on some examples and see if the output looks OK.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "But if we want to be certain the optimization is correct -- that evaluating an optimized expression <i>always</i> gives the same result as the original -- we should prove it!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "comment",
+   "src": "(* ANum *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* APlus *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* a1 = ANum n *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* a1 = APlus a1_1 a1_2 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "comment",
+   "src": "(* a1 = AMinus a1_1 a1_2 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* a1 = AMult a1_1 a1_2 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* AMinus *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "comment",
+   "src": "(* AMult *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "h1",
+   "src": "Rocq Automation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "The amount of repetition in this last proof is a little annoying. And if either the language of arithmetic expressions or the optimization being proved sound were significantly more complex, it would start to be a real problem.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "So far, we've been doing all our proofs using just a small handful of Rocq's tactics and completely ignoring its powerful facilities for constructing parts of proofs automatically. This section introduces some of these facilities, and we will see more over the next several chapters. Getting used to them will take some energy -- Rocq's automation is a power tool -- but it will allow us to scale up our efforts to more complex definitions and more interesting properties without becoming overwhelmed by boring, repetitive, low-level details.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "h2",
+   "src": "Tacticals",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "<i>Tacticals</i> is Rocq's term for tactics that take other tactics as arguments -- \"higher-order tactics,\" if you will.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "h3",
+   "src": "The <c1>try</c1> Tactical",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "If <c1>T</c1> is a tactic, then <c2>try T</c2> is a tactic that is just like <c3>T</c3> except that, if <c4>T</c4> fails, <c5>try T</c5> <i>successfully</i> does nothing at all (rather than failing).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">try</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">try</span> <span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "comment",
+   "src": "(* Plain reflexivity would have failed. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "comment",
+   "src": "(* We can still finish the proof in some other way. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "comment",
+   "src": "(* This just does reflexivity. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "There is not much reason to use <c1>try</c1> in completely manual proofs like these, but it is very useful for doing automated proofs in conjunction with the <c2>;</c2> tactical, which we show next.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>",
+    "c2": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "h3",
+   "src": "The <c1>;</c1> Tactical (Simple Form)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "In its most common form, the <c1>;</c1> tactical takes two tactics as arguments. The compound tactic <c2>T;T'</c2> first performs <c3>T</c3> and then performs <c4>T'</c4> on <i>each subgoal</i> generated by <c5>T</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>",
+    "c2": "<span class=\"inlinecode\">T;T'</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T'</span>",
+    "c5": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "For example, consider the following trivial lemma:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "comment",
+   "src": "(* Leaves two subgoals, which are discharged identically...  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "comment",
+   "src": "(* n=Sn' *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "We can simplify this proof using the <c1>;</c1> tactical:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "comment",
+   "src": "(* destruct the current goal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "comment",
+   "src": "(* then simpl each resulting subgoal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "comment",
+   "src": "(* and do reflexivity on each resulting subgoal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "Using <c1>try</c1> and <c2>;</c2> together, we can get rid of the repetition in the proof that was bothering us a little while ago.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>",
+    "c2": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "comment",
+   "src": "(* Most cases follow directly by the IH... *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* ... but the remaining cases -- ANum and APlus --\n\n       are different: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(* Again, most cases follow directly by the IH: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "comment",
+   "src": "(* The interesting case, on which the try...\n\n       does nothing, is when e1 = ANum n. In this\n\n       case, we have to destruct n (to see whether\n\n       the optimization applies) and rewrite with the\n\n       induction hypothesis. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Rocq experts often use this \"<c1>...; try...</c1>\" idiom after a tactic like <c2>induction</c2> to take care of many similar cases all at once. Indeed, this practice has an analog in informal proofs. For example, here is an informal proof of the optimization theorem that matches the structure of the formal one:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">...;</span> <span class=\"inlinecode\">try...</span> <span class=\"inlinecode\"></span>",
+    "c2": "<span class=\"inlinecode\">induction</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "<i>Theorem</i>: For all arithmetic expressions <c1>a</c1>, <br/> <c2>aeval (optimize_0plus a) = aeval a.</c2> <i>Proof</i>: By induction on <c3>a</c3>. Most cases follow directly from the IH. The remaining cases are as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a</span>",
+    "c2": "<span class=\"inlinecode\">       aeval (optimize_0plus a) = aeval a.\n</span>",
+    "c3": "<span class=\"inlinecode\">a</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "Suppose <c1>a = ANum n</c1> for some <c2>n</c2>. We must show <br/> <c3>aeval (optimize_0plus (ANum n)) = aeval (ANum n).</c3> This is immediate from the definition of <c4>optimize_0plus</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">ANum</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">          aeval (optimize_0plus (ANum n)) = aeval (ANum n).\n</span>",
+    "c4": "<span class=\"inlinecode\">optimize_0plus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "Suppose <c1>a = APlus a1 a2</c1> for some <c2>a1</c2> and <c3>a2</c3>. We must show <br/> <c4>aeval (optimize_0plus (APlus a1 a2)) = aeval (APlus a1 a2).</c4> Consider the possible forms of <c5>a1</c5>. For most of them, <c6>optimize_0plus</c6> simply calls itself recursively for the subexpressions and rebuilds a new expression of the same form as <c7>a1</c7>; in these cases, the result follows directly from the IH.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">APlus</span> <span class=\"inlinecode\">a<sub>1</sub></span> <span class=\"inlinecode\">a<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">a<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">a<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">          aeval (optimize_0plus (APlus a<sub>1</sub> a<sub>2</sub>)) = aeval (APlus a<sub>1</sub> a<sub>2</sub>).\n</span>",
+    "c5": "<span class=\"inlinecode\">a<sub>1</sub></span>",
+    "c6": "<span class=\"inlinecode\">optimize_0plus</span>",
+    "c7": "<span class=\"inlinecode\">a<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "The interesting case is when <c1>a1 = ANum n</c1> for some <c2>n</c2>. If <c3>n = 0</c3>, then <br/> <c4>optimize_0plus (APlus a1 a2) = optimize_0plus a2</c4> and the IH for <c5>a2</c5> is exactly what we need. On the other hand, if <c6>n = S n'</c6> for some <c7>n'</c7>, then again <c8>optimize_0plus</c8> simply calls itself recursively, and the result follows from the IH. <c9>☐</c9>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a<sub>1</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">ANum</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">0</span>",
+    "c4": "<span class=\"inlinecode\">          optimize_0plus (APlus a<sub>1</sub> a<sub>2</sub>) = optimize_0plus a<sub>2</sub>\n</span>",
+    "c5": "<span class=\"inlinecode\">a<sub>2</sub></span>",
+    "c6": "<span class=\"inlinecode\">n</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">S</span> <span class=\"inlinecode\">n'</span>",
+    "c7": "<span class=\"inlinecode\">n'</span>",
+    "c8": "<span class=\"inlinecode\">optimize_0plus</span>",
+    "c9": "<span class=\"qed\">☐</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "However, this proof can still be improved: the first case (for <c1>a = ANum n</c1>) is very trivial -- even more trivial than the cases that we said simply followed from the IH -- yet we have chosen to write it out in full. It would be better and clearer to drop it and just say, at the top, \"Most cases are either immediate or direct from the IH. The only interesting case is the one for <c2>APlus</c2>...\" We can make the same improvement in our formal proof too. Here's how it looks:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">ANum</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">APlus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "comment",
+   "src": "(* Most cases follow directly by the IH *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "comment",
+   "src": "(* ... or are immediate by definition *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "comment",
+   "src": "(* The interesting case is when a = APlus a1 a2. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "h3",
+   "src": "The <c1>;</c1> Tactical (General Form)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "The <c1>;</c1> tactical also has a more general form than the simple <c2>T;T'</c2> we've seen above. If <c3>T</c3>, <c4>T1</c4>, ..., <c5>Tn</c5> are tactics, then <br/> <c6>T; [T1 | T2 | ... | Tn]</c6> is a tactic that first performs <c7>T</c7> and then performs <c8>T1</c8> on the first subgoal generated by <c9>T</c9>, performs <c10>T2</c10> on the second subgoal, etc.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>",
+    "c2": "<span class=\"inlinecode\">T;T'</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">Tn</span>",
+    "c6": "<span class=\"inlinecode\">      T; [T<sub>1</sub> | T<sub>2</sub> | ... | Tn]\n</span>",
+    "c7": "<span class=\"inlinecode\">T</span>",
+    "c8": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c9": "<span class=\"inlinecode\">T</span>",
+    "c10": "<span class=\"inlinecode\">T<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "So <c1>T;T'</c1> is just special notation for the case when all of the <c2>Ti</c2>'s are the same tactic; i.e., <c3>T;T'</c3> is shorthand for: <br/> <c4>T; [T' | T' | ... | T']</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T;T'</span>",
+    "c2": "<span class=\"inlinecode\">Ti</span>",
+    "c3": "<span class=\"inlinecode\">T;T'</span>",
+    "c4": "<span class=\"inlinecode\">      T; [T' | T' | ... | T']\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "h3",
+   "src": "The <c1>repeat</c1> Tactical",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "The <c1>repeat</c1> tactical takes another tactic and keeps applying this tactic until it fails or until it succeeds but doesn't make any progress.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "Here is an example proving that <c1>10</c1> is in a long list using <c2>repeat</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">10</span>",
+    "c2": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "The tactic <c1>repeat T</c1> never fails: if the tactic <c2>T</c2> doesn't apply to the original goal, then repeat <i>succeeds</i> without changing the goal at all (i.e., it repeats zero times).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "The tactic <c1>repeat T</c1> does not have any upper bound on the number of times it applies <c2>T</c2>. If <c3>T</c3> is a tactic that <i>always</i> succeeds (and makes progress), then repeat <c4>T</c4> will loop forever.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "comment",
+   "src": "(* Uncomment the next line to see the infinite loop occur.  You will\n\n     then need to interrupt Rocq to make it listen to you again.  (In\n\n     Proof General, C-c C-c does this.) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "comment",
+   "src": "(* repeat rewrite Nat.add_comm. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "Wait -- did we just write an infinite loop in Rocq?!?!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Sort of.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "While evaluation in Rocq's term language, Gallina, is guaranteed to terminate, <i>tactic</i> evaluation is not. This does not affect Rocq's logical consistency, however, since the job of <c1>repeat</c1> and other tactics is to guide Rocq in constructing proofs; if the construction process diverges (i.e., it does not terminate), this simply means that we have failed to construct a proof at all, not that we have constructed a bad proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (optimize_0plus_b_sound)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (optimize_0plus_b_sound)"
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "Since the <c1>optimize_0plus</c1> transformation doesn't change the value of <c2>aexp</c2>s, we should be able to apply it to all the <c3>aexp</c3>s that appear in a <c4>bexp</c4> without changing the <c5>bexp</c5>'s value. Write a function that performs this transformation on <c6>bexp</c6>s and prove it is sound. Use the tacticals we've just seen to make the proof as short and elegant as possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">optimize_0plus</span>",
+    "c2": "<span class=\"inlinecode\">aexp</span>",
+    "c3": "<span class=\"inlinecode\">aexp</span>",
+    "c4": "<span class=\"inlinecode\">bexp</span>",
+    "c5": "<span class=\"inlinecode\">bexp</span>",
+    "c6": "<span class=\"inlinecode\">bexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "comment",
+   "src": "(* REPLACE THIS LINE WITH \":= _your_definition_ .\" *)",
+   "table": {},
+   "auto": "(* 이 줄을 \":= _여러분의_정의_ .\" 로 바꾸세요 *)"
+  },
+  {
+   "id": 82,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 83,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, optional (optimize)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 선택 (optimize)"
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "<i>Design exercise</i>: The optimization implemented by our <c1>optimize_0plus</c1> function is only one of many possible optimizations on arithmetic and boolean expressions. Write a more sophisticated optimizer and prove it correct. (You will probably find it easiest to start small -- add just a single, simple optimization and its correctness proof -- and build up incrementally to something more interesting.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">optimize_0plus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h2",
+   "src": "Defining New Tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "Rocq also provides facilities for \"programming\" in tactic scripts.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "The <c1>Ltac</c1> idiom illustrated below gives a handy way to define \"shorthand tactics\" that bundle several tactics into a single command.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ltac</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "Ltac also includes syntactic pattern-matching on the goal and context, as well as general programming facilities.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "It is useful for proof automation and there are several idioms for programming with Ltac. Because it is a language style you might not have seen before, a good reference is the textbook \"Certified Programming with dependent types\" <c1>CPDT</c1>, which is more advanced that what we will need in this course, but is considered by many the best reference for Ltac programming.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">CPDT</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "Just for future reference: Rocq provides two other ways of defining new tactics. There is a <c1>Tactic Notation</c1> command that allows defining new tactics with custom control over their concrete syntax. And there is also a low-level API that can be used to build tactics that directly manipulate Rocq's internal structures. We will not need either of these for present purposes.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Tactic</span> <span class=\"inlinecode\">Notation</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "Here's an example <c1>Ltac</c1> script called <c2>invert</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ltac</span>",
+    "c2": "<span class=\"inlinecode\">invert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "This defines a new tactic called <c1>invert</c1> that takes a hypothesis <c2>H</c2> as an argument and performs the sequence of commands <c3>inversion H; subst; clear H</c3>. This gives us quick way to do inversion on evidence and constructors, rewrite with the generated equations, and remove the redundant hypothesis at the end.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">invert</span>",
+    "c2": "<span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">inversion</span> <span class=\"inlinecode\">H;</span> <span class=\"inlinecode\">subst;</span> <span class=\"inlinecode\">clear</span> <span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h2",
+   "src": "The <c1>lia</c1> Tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "The <c1>lia</c1> tactic implements a decision procedure for integer linear arithmetic, a subset of propositional logic and arithmetic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "If the goal is a universally quantified formula made out of",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "numeric constants, addition (<c1>+</c1> and <c2>S</c2>), subtraction (<c3>-</c3> and <c4>pred</c4>), and multiplication by constants (this is what makes it Presburger arithmetic),",
+   "table": {
+    "c1": "<span class=\"inlinecode\">+</span>",
+    "c2": "<span class=\"inlinecode\">S</span>",
+    "c3": "<span class=\"inlinecode\">-</span>",
+    "c4": "<span class=\"inlinecode\">pred</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "equality (<c1>=</c1> and <c2>≠</c2>) and ordering (<c3>≤</c3> and <c4>&gt;</c4>), and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">=</span>",
+    "c2": "<span class=\"inlinecode\">≠</span>",
+    "c3": "<span class=\"inlinecode\">≤</span>",
+    "c4": "<span class=\"inlinecode\">&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "the logical connectives <c1>∧</c1>, <c2>∨</c2>, <c3>¬</c3>, and <c4>→</c4>,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∧</span>",
+    "c2": "<span class=\"inlinecode\">∨</span>",
+    "c3": "<span class=\"inlinecode\">¬</span>",
+    "c4": "<span class=\"inlinecode\">→</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "then invoking <c1>lia</c1> will either solve the goal or fail, meaning that the goal is actually false. (If the goal is <i>not</i> of this form, <c2>lia</c2> will fail.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "(Note the <c1>From Stdlib Require Import Lia.</c1> at the top of this file, which makes <c2>lia</c2> available.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">From</span> <span class=\"inlinecode\">Stdlib</span> <span class=\"inlinecode\">Require</span> <span class=\"inlinecode\">Import</span> <span class=\"inlinecode\">Lia.</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "h2",
+   "src": "A Few More Handy Tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "Finally, here are some miscellaneous tactics that you may find convenient.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "<c1>clear H</c1>: Delete hypothesis <c2>H</c2> from the context.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">clear</span> <span class=\"inlinecode\">H</span>",
+    "c2": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "<c1>subst x</c1>: Given a variable <c2>x</c2>, find an assumption <c3>x = e</c3> or <c4>e = x</c4> in the context, replace <c5>x</c5> with <c6>e</c6> throughout the context and current goal, and clear the assumption.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "<c1>subst</c1>: Substitute away <i>all</i> assumptions of the form <c2>x = e</c2> or <c3>e = x</c3> (where <c4>x</c4> is a variable).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span>",
+    "c2": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "<c1>rename... into...</c1>: Change the name of a hypothesis in the proof context. For example, if the context includes a variable named <c2>x</c2>, then <c3>rename x into y</c3> will change all occurrences of <c4>x</c4> to <c5>y</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rename...</span> <span class=\"inlinecode\">into...</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">rename</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">into</span> <span class=\"inlinecode\">y</span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "<c1>assumption</c1>: Try to find a hypothesis <c2>H</c2> in the context that exactly matches the goal; if one is found, solve the goal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assumption</span>",
+    "c2": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "<c1>contradiction</c1>: Try to find a hypothesis <c2>H</c2> in the context that is logically equivalent to <c3>False</c3>. If one is found, solve the goal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">contradiction</span>",
+    "c2": "<span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "<c1>constructor</c1>: Try to find a constructor <c2>c</c2> (from some <c3>Inductive</c3> definition in the current environment) that can be applied to solve the current goal. If one is found, behave like <c4>apply c</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">constructor</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">Inductive</span>",
+    "c4": "<span class=\"inlinecode\">apply</span> <span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "We'll see examples of all of these as we go along.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "h1",
+   "src": "Evaluation as a Relation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "We have presented <c1>aeval</c1> and <c2>beval</c2> as functions defined by <c3>Fixpoint</c3>s. Another way to think about evaluation -- one that is often more flexible -- is as a <i>relation</i> between expressions and their values. This perspective leads to <c4>Inductive</c4> definitions like the following...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aeval</span>",
+    "c2": "<span class=\"inlinecode\">beval</span>",
+    "c3": "<span class=\"inlinecode\">Fixpoint</span>",
+    "c4": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "A small notational aside. We could also write the definition of <c1>aevalR</c1> as follow, with explicit names for the hypotheses in each case:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "This style gives us more control over the names that Rocq chooses during proofs involving <c1>aevalR</c1>, at the cost of making the definition a little more verbose.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "It will be convenient to have an infix notation for <c1>aevalR</c1>. We'll write <c2>e ==&gt; n</c2> to mean that arithmetic expression <c3>e</c3> evaluates to value <c4>n</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aevalR</span>",
+    "c2": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "As we saw in our case study of regular expressions in chapter <c1>IndProp</c1>, Rocq provides a way to use this notation in the definition of <c2>aevalR</c2> itself.",
+   "table": {
+    "c1": "<a href=\"IndProp.html\"><span class=\"inlineref\">IndProp</span></a>",
+    "c2": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "h2",
+   "src": "Inference Rule Notation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "In informal discussions, it is convenient to write the rules for <c1>aevalR</c1> and similar relations in the more readable graphical form of <i>inference rules</i>, where the premises above the line justify the conclusion below the line.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "For example, the constructor <c1>E_APlus</c1>... <br/> <c2>| E_APlus : ∀ (e1 e2 : aexp) (n1 n2 : nat), aevalR e1 n1 → aevalR e2 n2 → aevalR (APlus e1 e2) (n1 + n2)</c2> ...can be written like this as an inference rule:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E_APlus</span>",
+    "c2": "<span class=\"inlinecode\">      | E_APlus : ∀ (e<sub>1</sub> e<sub>2</sub> : aexp) (n<sub>1</sub> n<sub>2</sub> : nat),<br />\n          aevalR e<sub>1</sub> n<sub>1</sub> →<br />\n          aevalR e<sub>2</sub> n<sub>2</sub> →<br />\n          aevalR (APlus e<sub>1</sub> e<sub>2</sub>) (n<sub>1</sub> + n<sub>2</sub>)\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "Formally, there is nothing deep about inference rules: they are just implications.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "You can read the rule name on the right as the name of the constructor and read each of the linebreaks between the premises above the line (as well as the line itself) as <c1>→</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">→</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "All the variables mentioned in the rule (<c1>e1</c1>, <c2>n1</c2>, etc.) are implicitly bound by universal quantifiers at the beginning. (Such variables are often called <i>metavariables</i> to distinguish them from the variables of the language we are defining. At the moment, our arithmetic expressions don't include variables, but we'll soon be adding them.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">n<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "The whole collection of rules is understood as being wrapped in an <c1>Inductive</c1> declaration. In informal prose, this is sometimes indicated by saying something like \"Let <c2>aevalR</c2> be the smallest relation closed under the following rules...\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Inductive</span>",
+    "c2": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "For example, we could define <c1>==&gt;</c1> as the smallest relation closed under these rules:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">==&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard, optional (beval_rules)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준, 선택 (beval_rules)"
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "Here, again, is the Rocq definition of the <c1>beval</c1> function: <br/> <c2>Fixpoint beval (e : bexp) : bool := match e with | BTrue ⇒ true | BFalse ⇒ false | BEq a1 a2 ⇒ (aeval a1) =? (aeval a2) | BNeq a1 a2 ⇒ negb ((aeval a1) =? (aeval a2)) | BLe a1 a2 ⇒ (aeval a1) &lt;=? (aeval a2) | BGt a1 a2 ⇒ negb ((aeval a1) &lt;=? (aeval a2)) | BNot b ⇒ negb (beval b) | BAnd b1 b2 ⇒ andb (beval b1) (beval b2) end.</c2> Write out a corresponding definition of boolean evaluation as a relation (in inference rule notation).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">beval</span>",
+    "c2": "<span class=\"inlinecode\">  Fixpoint beval (e : bexp) : bool :=<br />\n    match e with<br />\n    | BTrue       ⇒ true<br />\n    | BFalse      ⇒ false<br />\n    | BEq a<sub>1</sub> a<sub>2</sub>   ⇒ (aeval a<sub>1</sub>) =? (aeval a<sub>2</sub>)<br />\n    | BNeq a<sub>1</sub> a<sub>2</sub>  ⇒ negb ((aeval a<sub>1</sub>) =? (aeval a<sub>2</sub>))<br />\n    | BLe a<sub>1</sub> a<sub>2</sub>   ⇒ (aeval a<sub>1</sub>) &lt;=? (aeval a<sub>2</sub>)<br />\n    | BGt a<sub>1</sub> a<sub>2</sub>   ⇒ negb ((aeval a<sub>1</sub>) &lt;=? (aeval a<sub>2</sub>))<br />\n    | BNot b      ⇒ negb (beval b)<br />\n    | BAnd b<sub>1</sub> b<sub>2</sub>  ⇒ andb (beval b<sub>1</sub>) (beval b<sub>2</sub>)<br />\n    end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 128,
+   "kind": "h2",
+   "src": "Equivalence of the Definitions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "It is straightforward to prove that the relational and functional definitions of evaluation agree:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Again, we can make the proof quite a bit shorter using some tacticals.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "comment",
+   "src": "(* WORKED IN CLASS *)",
+   "table": {},
+   "auto": "(* 수업 시간에 풀이함 *)"
+  },
+  {
+   "id": 132,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (bevalR)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (bevalR)"
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "Write a relation <c1>bevalR</c1> in the same style as <c2>aevalR</c2>, and prove that it is equivalent to <c3>beval</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bevalR</span>",
+    "c2": "<span class=\"inlinecode\">aevalR</span>",
+    "c3": "<span class=\"inlinecode\">beval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "h2",
+   "src": "Computational vs. Relational Definitions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "For the definitions of evaluation for arithmetic and boolean expressions, the choice of whether to use functional or relational definitions is mainly a matter of taste: either way works fine.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "However, there are many situations where relational definitions of evaluation work much better than functional ones.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "For example, suppose that we wanted to extend the arithmetic operations with division:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "comment",
+   "src": "(* &lt;--- NEW *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "Extending the definition of <c1>aeval</c1> to handle this new operation would not be straightforward (what should we return as the result of <c2>ADiv (ANum 5) (ANum 0)</c2>?). But extending <c3>aevalR</c3> is very easy.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aeval</span>",
+    "c2": "<span class=\"inlinecode\">ADiv</span> <span class=\"inlinecode\">(ANum</span> <span class=\"inlinecode\">5)</span> <span class=\"inlinecode\">(ANum</span> <span class=\"inlinecode\">0)</span>",
+    "c3": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "comment",
+   "src": "(* &lt;----- NEW *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "Notice that this evaluation relation corresponds to a <i>partial</i> function: There are some inputs for which it does not specify an output.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "Or suppose that we want to extend the arithmetic operations by a nondeterministic number generator <c1>any</c1> that, when evaluated, may yield any number.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">any</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "(Note that this is not the same as making a <i>probabilistic</i> choice among all possible numbers -- we're not specifying any particular probability distribution for the results, just saying what results are <i>possible</i>.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "Again, extending <c1>aeval</c1> would be tricky, since now evaluation is <i>not</i> a deterministic function from expressions to numbers; but extending <c2>aevalR</c2> is no problem...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aeval</span>",
+    "c2": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "At this point you maybe wondering: Which of these styles should I use by default?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "In the examples we've just seen, relational definitions turned out to be more useful than functional ones. For situations like these, where the thing being defined is not easy to express as a function, or indeed where it is <i>not</i> a function, there is no real choice. But what about when both styles are workable?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "One point in favor of relational definitions is that they can be more elegant and easier to understand.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "Another is that Rocq automatically generates nice inversion and induction principles from <c1>Inductive</c1> definitions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "p",
+   "src": "On the other hand, functional definitions can often be more convenient:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "Functions are automatically deterministic and total; for a relational definition, we have to <i>prove</i> these properties explicitly if we need them.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "With functions we can also take advantage of Rocq's computation mechanism to simplify expressions during proofs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "Furthermore, functions can be directly \"extracted\" from Gallina to executable code in OCaml or Haskell.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "Ultimately, the choice often comes down to either the specifics of a particular situation or simply a question of taste. Indeed, in large Rocq developments it is common to see a definition given in <i>both</i> functional and relational styles, plus a lemma stating that the two coincide, allowing further proofs to switch from one point of view to the other at will.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "h1",
+   "src": "Expressions With Variables",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "Let's return to defining Imp, where the next thing we need to do is to enrich our arithmetic and boolean expressions with variables.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "To keep things simple, we'll assume that all variables are global and that they only hold numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "h2",
+   "src": "States",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "Since we'll want to look variables up to find out their current values, we'll use total maps from the <c1>Maps</c1> chapter.",
+   "table": {
+    "c1": "<a href=\"Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "A <i>machine state</i> (or just <i>state</i>) represents the current values of all variables at some point in the execution of a program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "p",
+   "src": "For simplicity, we assume that the state is defined for <i>all</i> variables, even though any given program is only able to mention a finite number of them. Because each variable stores a natural number, we can represent the state as a total map from strings (variable names) to <c1>nat</c1>, and will use <c2>0</c2> as default value in the store.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "h2",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "We can add variables to the arithmetic expressions we had before simply by including one more constructor:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "Defining a few variable names as notational shorthands will make examples easier to read:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "(This convention for naming program variables (<c1>X</c1>, <c2>Y</c2>, <c3>Z</c3>) clashes a bit with our earlier use of uppercase letters for types. Since we're not using polymorphism heavily in the chapters developed to Imp, this overloading should not cause confusion.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">Y</span>",
+    "c3": "<span class=\"inlinecode\">Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "The definition of <c1>bexp</c1>s is unchanged (except that it now refers to the new <c2>aexp</c2>s):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bexp</span>",
+    "c2": "<span class=\"inlinecode\">aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "h2",
+   "src": "Notations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "To make Imp programs easier to read and write, we introduce some notations and implicit coercions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "You do not need to understand exactly what these declarations do.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "Briefly, though:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "The <c1>Coercion</c1> declaration stipulates that a function (or constructor) can be implicitly used by the type system to coerce a value of the input type to a value of the output type. For instance, the coercion declaration for <c2>AId</c2> allows us to use plain strings when an <c3>aexp</c3> is expected; the string will implicitly be wrapped with <c4>AId</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Coercion</span>",
+    "c2": "<span class=\"inlinecode\">AId</span>",
+    "c3": "<span class=\"inlinecode\">aexp</span>",
+    "c4": "<span class=\"inlinecode\">AId</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "<c1>Declare Custom Entry com</c1> tells Rocq to create a new \"custom grammar\" for parsing Imp expressions and programs. The first notation declaration after this tells Rocq that anything between <c2>&lt;{</c2> and <c3>}&gt;</c3> should be parsed using the Imp grammar. Again, it is not necessary to understand the details, but it is important to recognize that we are defining <i>new</i> interpretations for some familiar operators like <c4>+</c4>, <c5>-</c5>, <c6>×</c6>, <c7>=</c7>, <c8>≤</c8>, etc., when they occur between <c9>&lt;{</c9> and <c10>}&gt;</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Declare</span> <span class=\"inlinecode\">Custom</span> <span class=\"inlinecode\">Entry</span> <span class=\"inlinecode\">com</span>",
+    "c2": "<span class=\"inlinecode\">&lt;{</span>",
+    "c3": "<span class=\"inlinecode\">}&gt;</span>",
+    "c4": "<span class=\"inlinecode\">+</span>",
+    "c5": "<span class=\"inlinecode\">-</span>",
+    "c6": "<span class=\"inlinecode\">×</span>",
+    "c7": "<span class=\"inlinecode\">=</span>",
+    "c8": "<span class=\"inlinecode\">≤</span>",
+    "c9": "<span class=\"inlinecode\">&lt;{</span>",
+    "c10": "<span class=\"inlinecode\">}&gt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "We can now write <c1>3 + (X × 2)</c1> instead of <c2>APlus 3 (AMult X 2)</c2>, and <c3>true &amp;&amp; ~(X ≤ 4)</c3> instead of <c4>BAnd true (BNot (BLe X 4))</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">3</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">(X</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">2)</span>",
+    "c2": "<span class=\"inlinecode\">APlus</span> <span class=\"inlinecode\">3</span> <span class=\"inlinecode\">(AMult</span> <span class=\"inlinecode\">X</span> <span class=\"inlinecode\">2)</span>",
+    "c3": "<span class=\"inlinecode\">true</span> <span class=\"inlinecode\">&amp;&amp;</span> <span class=\"inlinecode\">~(X</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">4)</span>",
+    "c4": "<span class=\"inlinecode\">BAnd</span> <span class=\"inlinecode\">true</span> <span class=\"inlinecode\">(BNot</span> <span class=\"inlinecode\">(BLe</span> <span class=\"inlinecode\">X</span> <span class=\"inlinecode\">4))</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "h2",
+   "src": "Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "p",
+   "src": "The arith and boolean evaluators must now be extended to handle variables in the obvious way, taking a state <c1>st</c1> as an extra argument:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "p",
+   "src": "We can use our notation for total maps in the specific case of states -- i.e., we write the empty state as <c1>(__ !-&gt; 0)</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(__</span> <span class=\"inlinecode\">!<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span></span> <span class=\"inlinecode\">0)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "Also, we can add a notation for a \"singleton state\" with just one variable bound to a value.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "h1",
+   "src": "Commands",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "Now we are ready to define the syntax and behavior of Imp <i>commands</i> (or <i>statements</i>).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "h2",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "Informally, commands <c1>c</c1> are described by the following BNF grammar. <br/> <c2>c := skip | x := a | c ; c | if b then c else c end | while b do c end</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c</span>",
+    "c2": "<span class=\"inlinecode\">     c := skip<br />\n        | x := a<br />\n        | c ; c<br />\n        | if b then c else c end<br />\n        | while b do c end\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "Here is the formal definition of the abstract syntax of commands:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "As we did for expressions, we can use a few <c1>Notation</c1> declarations to make reading and writing Imp programs more convenient.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Notation</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "For example, here is the factorial function again, written as a formal Rocq definition. When this command terminates, the variable <c1>Y</c1> will contain the factorial of the initial value of <c2>X</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span>",
+    "c2": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "h2",
+   "src": "Desugaring Notations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "Rocq offers a rich set of features to manage the increasing complexity of the objects we work with, such as coercions and notations. However, their heavy usage can make it hard to understand what the expressions we enter actually mean. In such situations it is often instructive to \"turn off\" those features to get a more elementary picture of things, using the following commands:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "<c1>Unset Printing Notations</c1> (undo with <c2>Set Printing Notations</c2>)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Unset</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">Notations</span>",
+    "c2": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">Notations</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "<c1>Set Printing Coercions</c1> (undo with <c2>Unset Printing Coercions</c2>)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">Coercions</span>",
+    "c2": "<span class=\"inlinecode\">Unset</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">Coercions</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "<c1>Set Printing All</c1> (undo with <c2>Unset Printing All</c2>)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Set</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">All</span>",
+    "c2": "<span class=\"inlinecode\">Unset</span> <span class=\"inlinecode\">Printing</span> <span class=\"inlinecode\">All</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "These commands can also be used in the middle of a proof, to elaborate the current goal and context.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n   fact_in_coq =\n\n   CSeq (CAsgn Z X)\n\n        (CSeq (CAsgn Y (S O))\n\n              (CWhile (BNot (BEq Z O))\n\n                      (CSeq (CAsgn Y (AMult Y Z))\n\n                            (CAsgn Z (AMinus Z (S O))))))\n\n        : com *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "comment",
+   "src": "(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (X &lt;= 4))}&gt; *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "comment",
+   "src": "(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (AId X &lt;= ANum 4))}&gt; *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n  fact_in_coq =\n\n  &lt;{ Z := (AId X);\n\n     Y := (ANum 1);\n\n     while ~ (AId Z) = (ANum 0) do\n\n       Y := (AId Y) * (AId Z);\n\n       Z := (AId Z) - (ANum 1)\n\n     end }&gt;\n\n       : com *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "h2",
+   "src": "<c1>Locate</c1> Again",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Locate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "h3",
+   "src": "Finding identifiers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "When used with an identifier, the <c1>Locate</c1> prints the full path to every value in scope with the same name. This is useful to troubleshoot problems due to variable shadowing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Locate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n     Inductive LF.Imp.aexp\n\n     Inductive LF.Imp.AExp.aexp\n\n       (shorter name to refer to it in current context is AExp.aexp)\n\n     Inductive LF.Imp.aevalR_division.aexp\n\n       (shorter name to refer to it in current context is aevalR_division.aexp)\n\n     Inductive LF.Imp.aevalR_extended.aexp\n\n       (shorter name to refer to it in current context is aevalR_extended.aexp)\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "h3",
+   "src": "Finding notations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "p",
+   "src": "When faced with an unknown notation, you can use <c1>Locate</c1> with a string containing one of its symbols to see its possible interpretations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Locate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n    Notation\n\n      \"x &amp;&amp; y\" := BAnd x y (default interpretation)\n\n      \"x &amp;&amp; y\" := andb x y : bool_scope (default interpretation)\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n    Notation\n\n      \"x '⊢&gt;' v ';' m\" := (update m x v) (default interpretation)\n\n      \"x ; y\" := (CSeq x y) (default interpretation)\n\n      \"x '!-&gt;' v ';' m\" := (t_update m x v) (default interpretation)\n\n      \" x ; y ; .. ; z \" := cons x (cons y .. (cons z nil) ..) : list_scope\n\n      (default interpretation) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "comment",
+   "src": "(* ===&gt;\n\n    Notation\n\n      \"'while' x 'do' y 'end'\" :=\n\n          (CWhile x y) (default interpretation)\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "h2",
+   "src": "More Examples",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "h3",
+   "src": "Assignment:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "h3",
+   "src": "Loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "h3",
+   "src": "An infinite loop:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "h1",
+   "src": "Evaluating Commands",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "p",
+   "src": "Next we need to define what it means to evaluate an Imp command. The fact that <c1>while</c1> loops don't necessarily terminate makes defining an evaluation function tricky...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "h2",
+   "src": "Evaluation as a Function (Failed Attempt)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "p",
+   "src": "Here's an attempt at defining an evaluation function for commands (with a bogus <c1>while</c1> case).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "comment",
+   "src": "(* bogus *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "p",
+   "src": "In a more conventional functional programming language like OCaml or Haskell we could add the <c1>while</c1> case as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "pre",
+   "src": "        Fixpoint ceval_fun (st : state) (c : com) : state :=\n          match c with\n            ...\n            | &lt;{ while b do c end}&gt; =&gt;\n                if (beval st b)\n                  then ceval_fun st &lt;{c ; while b do c end}&gt;\n                  else st\n          end.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "p",
+   "src": "Rocq doesn't accept such a definition (\"Error: Cannot guess decreasing argument of fix\") because the function we want to define is not guaranteed to terminate. Indeed, it <i>doesn't</i> always terminate: for example, the full version of the <c1>ceval_fun</c1> function applied to the <c2>loop</c2> program above would never terminate. Since Rocq aims to be not just a functional programming language but also a consistent logic, any potentially non-terminating function needs to be rejected.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval_fun</span>",
+    "c2": "<span class=\"inlinecode\">loop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "p",
+   "src": "Here is an example showing what would go wrong if Rocq allowed non-terminating recursive functions:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "pre",
+   "src": "         Fixpoint loop_false (n : nat) : False := loop_false n.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "p",
+   "src": "That is, propositions like <c1>False</c1> would become provable (<c2>loop_false 0</c2> would be a proof of <c3>False</c3>), which would be a disaster for Rocq's logical consistency.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">False</span>",
+    "c2": "<span class=\"inlinecode\">loop_false</span> <span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "p",
+   "src": "Thus, because it doesn't terminate on all inputs, <c1>ceval_fun</c1> cannot be written in Rocq -- at least not without additional tricks and workarounds (see chapter <c2>ImpCEvalFun</c2> if you're curious about those).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval_fun</span>",
+    "c2": "<a href=\"ImpCEvalFun.html\"><span class=\"inlineref\">ImpCEvalFun</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "h2",
+   "src": "Evaluation as a Relation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "p",
+   "src": "Here's a better way: define <c1>ceval</c1> as a <i>relation</i> rather than a <i>function</i> -- i.e., make its result a <c2>Prop</c2> rather than a <c3>state</c3>, similar to what we did for <c4>aevalR</c4> above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>",
+    "c2": "<span class=\"inlinecode\">Prop</span>",
+    "c3": "<span class=\"inlinecode\">state</span>",
+    "c4": "<span class=\"inlinecode\">aevalR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "p",
+   "src": "This is an important change. Besides freeing us from awkward workarounds, it gives us a ton more flexibility in the definition. For example, if we add nondeterministic features like <c1>any</c1> to the language, we want the definition of evaluation to be nondeterministic -- i.e., not only will it not be total, it will not even be a function!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">any</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "p",
+   "src": "We'll use the notation <c1>st =[ c ]=&gt; st'</c1> for the <c2>ceval</c2> relation: <c3>st =[ c ]=&gt; st'</c3> means that executing program <c4>c</c4> in a starting state <c5>st</c5> results in an ending state <c6>st'</c6>. This can be pronounced \"<c7>c</c7> takes state <c8>st</c8> to <c9>st'</c9>\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">st'</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>",
+    "c3": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">st'</span>",
+    "c4": "<span class=\"inlinecode\">c</span>",
+    "c5": "<span class=\"inlinecode\">st</span>",
+    "c6": "<span class=\"inlinecode\">st'</span>",
+    "c7": "<span class=\"inlinecode\">c</span>",
+    "c8": "<span class=\"inlinecode\">st</span>",
+    "c9": "<span class=\"inlinecode\">st'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "h3",
+   "src": "Operational Semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "Here is an informal definition of evaluation, presented as inference rules for readability:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "Here is the formal definition. Make sure you understand how it corresponds to the inference rules.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "p",
+   "src": "The cost of defining evaluation as a relation instead of a function is that we now need to construct a <i>proof</i> that some program evaluates to some result state, rather than just letting Rocq's computation mechanism do it for us.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "comment",
+   "src": "(* We must supply the intermediate state *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "comment",
+   "src": "(* assignment command *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "comment",
+   "src": "(* if command *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (ceval_example2)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (ceval_example2)"
+  },
+  {
+   "id": 231,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (pup_to_n)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (pup_to_n)"
+  },
+  {
+   "id": 232,
+   "kind": "p",
+   "src": "Write an Imp program that sums the numbers from <c1>1</c1> to <c2>X</c2> (inclusive: <c3>1 + 2 + ... + X</c3>) in the variable <c4>Y</c4>. Your program should update the state as shown in theorem <c5>pup_to_2_ceval</c5>, which you can reverse-engineer to discover the program you should write. The proof of that theorem will be somewhat lengthy.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">1</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">1</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">2</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>",
+    "c5": "<span class=\"inlinecode\">pup_to_2_ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "h2",
+   "src": "Determinism of Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "p",
+   "src": "Changing from a computational to a relational definition of evaluation is a good move because it frees us from the artificial requirement that evaluation should be a total function. But it also raises a question: Is the second definition of evaluation really a partial <i>function</i>? Or is it possible that, beginning from the same state <c1>st</c1>, we could evaluate some command <c2>c</c2> in different ways to reach two different output states <c3>st1</c3> and <c4>st2</c4>?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">st<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">st<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "In fact, this cannot happen: <c1>ceval</c1> <i>is</i> a partial function:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "comment",
+   "src": "(* E_IfTrue, b evaluates to true *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "comment",
+   "src": "(* E_IfTrue,  b evaluates to false (contradiction) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "comment",
+   "src": "(* E_IfFalse, b evaluates to true (contradiction) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 239,
+   "kind": "comment",
+   "src": "(* E_IfFalse, b evaluates to false *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 240,
+   "kind": "comment",
+   "src": "(* E_WhileFalse, b evaluates to false *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 241,
+   "kind": "comment",
+   "src": "(* E_WhileFalse, b evaluates to true (contradiction) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 242,
+   "kind": "comment",
+   "src": "(* E_WhileTrue, b evaluates to false (contradiction) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 243,
+   "kind": "comment",
+   "src": "(* E_WhileTrue, b evaluates to true *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 244,
+   "kind": "h1",
+   "src": "Reasoning About Imp Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 245,
+   "kind": "p",
+   "src": "We'll get into more systematic and powerful techniques for reasoning about Imp programs in <i>Programming Language Foundations</i>, but we can already do a few things (albeit in a somewhat low-level way) just by working with the bare definitions. This section explores some examples.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 246,
+   "kind": "p",
+   "src": "Inverting <c1>Heval</c1> essentially forces Rocq to expand one step of the <c2>ceval</c2> computation -- in this case revealing that <c3>st'</c3> must be <c4>st</c4> extended with the new value of <c5>X</c5>, since <c6>plus2</c6> is an assignment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Heval</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>",
+    "c3": "<span class=\"inlinecode\">st'</span>",
+    "c4": "<span class=\"inlinecode\">st</span>",
+    "c5": "<span class=\"inlinecode\">X</span>",
+    "c6": "<span class=\"inlinecode\">plus2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 247,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (XtimesYinZ_spec)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (XtimesYinZ_spec)"
+  },
+  {
+   "id": 248,
+   "kind": "p",
+   "src": "State and prove a specification of <c1>XtimesYinZ</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">XtimesYinZ</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 249,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, especially useful (loop_never_stops)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 특히 유용 (loop_never_stops)"
+  },
+  {
+   "id": 250,
+   "kind": "p",
+   "src": "Proceed by induction on the assumed derivation showing that <c1>loopdef</c1> terminates. Most of the cases are immediately contradictory and so can be solved in one step with <c2>discriminate</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">loopdef</span>",
+    "c2": "<span class=\"inlinecode\">discriminate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 251,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (no_whiles_eqv)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (no_whiles_eqv)"
+  },
+  {
+   "id": 252,
+   "kind": "p",
+   "src": "Consider the following function:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 253,
+   "kind": "p",
+   "src": "This predicate yields <c1>true</c1> just on programs that have no while loops. Using <c2>Inductive</c2>, write a property <c3>no_whilesR</c3> such that <c4>no_whilesR c</c4> is provable exactly when <c5>c</c5> is a program with no while loops. Then prove its equivalence with <c6>no_whiles</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">true</span>",
+    "c2": "<span class=\"inlinecode\">Inductive</span>",
+    "c3": "<span class=\"inlinecode\">no_whilesR</span>",
+    "c4": "<span class=\"inlinecode\">no_whilesR</span> <span class=\"inlinecode\">c</span>",
+    "c5": "<span class=\"inlinecode\">c</span>",
+    "c6": "<span class=\"inlinecode\">no_whiles</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 254,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (no_whiles_terminating)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (no_whiles_terminating)"
+  },
+  {
+   "id": 255,
+   "kind": "p",
+   "src": "Imp programs that don't involve while loops always terminate. State and prove a theorem <c1>no_whiles_terminating</c1> that says this. Use either <c2>no_whiles</c2> or <c3>no_whilesR</c3>, as you prefer.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">no_whiles_terminating</span>",
+    "c2": "<span class=\"inlinecode\">no_whiles</span>",
+    "c3": "<span class=\"inlinecode\">no_whilesR</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 256,
+   "kind": "h1",
+   "src": "Additional Exercises",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 257,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (stack_compiler)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (stack_compiler)"
+  },
+  {
+   "id": 258,
+   "kind": "p",
+   "src": "Old HP Calculators, programming languages like Forth and Postscript, and abstract machines like the Java Virtual Machine all evaluate arithmetic expressions using a <i>stack</i>. For instance, the expression",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 259,
+   "kind": "p",
+   "src": "would be written as",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 260,
+   "kind": "p",
+   "src": "and evaluated like this (where we show the program being evaluated on the right and the contents of the stack on the left):",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 261,
+   "kind": "p",
+   "src": "The goal of this exercise is to write a small compiler that translates <c1>aexp</c1>s into stack machine instructions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 262,
+   "kind": "p",
+   "src": "The instruction set for our stack language will consist of the following instructions:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 263,
+   "kind": "p",
+   "src": "<c1>SPush n</c1>: Push the number <c2>n</c2> on the stack.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SPush</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 264,
+   "kind": "p",
+   "src": "<c1>SLoad x</c1>: Load the identifier <c2>x</c2> from the store and push it on the stack",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SLoad</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 265,
+   "kind": "p",
+   "src": "<c1>SPlus</c1>: Pop the two top numbers from the stack, add them, and push the result onto the stack.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SPlus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 266,
+   "kind": "p",
+   "src": "<c1>SMinus</c1>: Similar, but subtract the first number from the second.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SMinus</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 267,
+   "kind": "p",
+   "src": "<c1>SMult</c1>: Similar, but multiply.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SMult</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 268,
+   "kind": "p",
+   "src": "Write a function to evaluate programs in the stack language. It should take as input a state, a stack represented as a list of numbers (top stack item is the head of the list), and a program represented as a list of instructions, and it should return the stack after executing the program. Test your function on the examples below.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 269,
+   "kind": "p",
+   "src": "Note that it is unspecified what to do when encountering an <c1>SPlus</c1>, <c2>SMinus</c2>, or <c3>SMult</c3> instruction if the stack contains fewer than two elements. In a sense, it is immaterial what we do, since a correct compiler will never emit such a malformed program. But for sake of later exercises, it would be best to skip the offending instruction and continue with the next one.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SPlus</span>",
+    "c2": "<span class=\"inlinecode\">SMinus</span>",
+    "c3": "<span class=\"inlinecode\">SMult</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 270,
+   "kind": "p",
+   "src": "Next, write a function that compiles an <c1>aexp</c1> into a stack machine program. The effect of running the program should be the same as pushing the value of the expression on the stack.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">aexp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 271,
+   "kind": "p",
+   "src": "After you've defined <c1>s_compile</c1>, prove the following to test that it works.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s_compile</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 272,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (execute_app)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (execute_app)"
+  },
+  {
+   "id": 273,
+   "kind": "p",
+   "src": "Execution can be decomposed in the following sense: executing stack program <c1>p1 ++ p2</c1> is the same as executing <c2>p1</c2>, taking the resulting stack, and executing <c3>p2</c3> from that stack. Prove that fact.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p<sub>1</sub></span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">p<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">p<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">p<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 274,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (stack_compiler_correct)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (stack_compiler_correct)"
+  },
+  {
+   "id": 275,
+   "kind": "p",
+   "src": "Now we'll prove the correctness of the compiler implemented in the previous exercise. Begin by proving the following lemma. If it becomes difficult, consider whether your implementation of <c1>s_execute</c1> or <c2>s_compile</c2> could be simplified.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s_execute</span>",
+    "c2": "<span class=\"inlinecode\">s_compile</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 276,
+   "kind": "p",
+   "src": "The main theorem should be a very easy corollary of that lemma.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 277,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (short_circuit)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (short_circuit)"
+  },
+  {
+   "id": 278,
+   "kind": "p",
+   "src": "Most modern programming languages use a \"short-circuit\" evaluation rule for boolean <c1>and</c1>: to evaluate <c2>BAnd b1 b2</c2>, first evaluate <c3>b1</c3>. If it evaluates to <c4>false</c4>, then the entire <c5>BAnd</c5> expression evaluates to <c6>false</c6> immediately, without evaluating <c7>b2</c7>. Otherwise, <c8>b2</c8> is evaluated to determine the result of the <c9>BAnd</c9> expression.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and</span>",
+    "c2": "<span class=\"inlinecode\">BAnd</span> <span class=\"inlinecode\">b<sub>1</sub></span> <span class=\"inlinecode\">b<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">b<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">false</span>",
+    "c5": "<span class=\"inlinecode\">BAnd</span>",
+    "c6": "<span class=\"inlinecode\">false</span>",
+    "c7": "<span class=\"inlinecode\">b<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">b<sub>2</sub></span>",
+    "c9": "<span class=\"inlinecode\">BAnd</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 279,
+   "kind": "p",
+   "src": "Write an alternate version of <c1>beval</c1> that performs short-circuit evaluation of <c2>BAnd</c2> in this manner, and prove that it is equivalent to <c3>beval</c3>. (N.b. This is only true because expression evaluation in Imp is rather simple. In a bigger language where evaluating an expression might diverge, the short-circuiting <c4>BAnd</c4> would <i>not</i> be equivalent to the original, since it would make more programs terminate.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">beval</span>",
+    "c2": "<span class=\"inlinecode\">BAnd</span>",
+    "c3": "<span class=\"inlinecode\">beval</span>",
+    "c4": "<span class=\"inlinecode\">BAnd</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 280,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, optional (break_imp)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 선택 (break_imp)"
+  },
+  {
+   "id": 281,
+   "kind": "p",
+   "src": "Imperative languages like C and Java often include a <c1>break</c1> or similar statement for interrupting the execution of loops. In this exercise we consider how to add <c2>break</c2> to Imp. First, we need to enrich the language of commands with an additional case.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break</span>",
+    "c2": "<span class=\"inlinecode\">break</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 282,
+   "kind": "p",
+   "src": "Next, we need to define the behavior of <c1>break</c1>. Informally, whenever <c2>break</c2> is executed in a sequence of commands, it stops the execution of that sequence and signals that the innermost enclosing loop should terminate. (If there aren't any enclosing loops, then the whole program simply terminates.) The final state should be the same as the one in which the <c3>break</c3> statement was executed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break</span>",
+    "c2": "<span class=\"inlinecode\">break</span>",
+    "c3": "<span class=\"inlinecode\">break</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 283,
+   "kind": "p",
+   "src": "One important point is what to do when there are multiple loops enclosing a given <c1>break</c1>. In those cases, <c2>break</c2> should only terminate the <i>innermost</i> loop. Thus, after executing the following... <br/> <c3>X := 0; Y := 1; while 0 ≠ Y do while true do break end; X := 1; Y := Y - 1 end</c3> ... the value of <c4>X</c4> should be <c5>1</c5>, and not <c6>0</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break</span>",
+    "c2": "<span class=\"inlinecode\">break</span>",
+    "c3": "<span class=\"inlinecode\">       X := 0;<br />\n       Y := 1;<br />\n       while 0 ≠ Y do<br />\n         while true do<br />\n           break<br />\n         end;<br />\n         X := 1;<br />\n         Y := Y - 1<br />\n       end\n</span>",
+    "c4": "<span class=\"inlinecode\">X</span>",
+    "c5": "<span class=\"inlinecode\">1</span>",
+    "c6": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 284,
+   "kind": "p",
+   "src": "One way of expressing this behavior is to add another parameter to the evaluation relation that specifies whether evaluation of a command executes a <c1>break</c1> statement:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 285,
+   "kind": "p",
+   "src": "Intuitively, <c1>st =[ c ]=&gt; st' / s</c1> means that, if <c2>c</c2> is started in state <c3>st</c3>, then it terminates in state <c4>st'</c4> and either signals that the innermost surrounding loop (or the whole program) should exit immediately (<c5>s = SBreak</c5>) or that execution should continue normally (<c6>s = SContinue</c6>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">st'</span> <span class=\"inlinecode\">/</span> <span class=\"inlinecode\">s</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">st'</span>",
+    "c5": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">SBreak</span>",
+    "c6": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">SContinue</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 286,
+   "kind": "p",
+   "src": "The definition of the \"<c1>st =[ c ]=&gt; st' / s</c1>\" relation is very similar to the one we gave above for the regular evaluation relation (<c2>st =[ c ]=&gt; st'</c2>) -- we just need to handle the termination signals appropriately:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">st'</span> <span class=\"inlinecode\">/</span> <span class=\"inlinecode\">s</span>",
+    "c2": "<span class=\"inlinecode\">st</span> <span class=\"inlinecode\">=[</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">]=&gt;</span> <span class=\"inlinecode\">st'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 287,
+   "kind": "p",
+   "src": "If the command is <c1>skip</c1>, then the state doesn't change and execution of any enclosing loop can continue normally.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">skip</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 288,
+   "kind": "p",
+   "src": "If the command is <c1>break</c1>, the state stays unchanged but we signal a <c2>SBreak</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">break</span>",
+    "c2": "<span class=\"inlinecode\">SBreak</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 289,
+   "kind": "p",
+   "src": "If the command is an assignment, then we update the binding for that variable in the state accordingly and signal that execution can continue normally.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 290,
+   "kind": "p",
+   "src": "If the command is of the form <c1>if b then c1 else c2 end</c1>, then the state is updated as in the original semantics of Imp, except that we also propagate the signal from the execution of whichever branch was taken.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">b</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">c<sub>1</sub></span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">c<sub>2</sub></span> <span class=\"inlinecode\">end</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 291,
+   "kind": "p",
+   "src": "If the command is a sequence <c1>c1 ; c2</c1>, we first execute <c2>c1</c2>. If this yields a <c3>SBreak</c3>, we skip the execution of <c4>c2</c4> and propagate the <c5>SBreak</c5> signal to the surrounding context; the resulting state is the same as the one obtained by executing <c6>c1</c6> alone. Otherwise, we execute <c7>c2</c7> on the state obtained after executing <c8>c1</c8>, and propagate the signal generated there.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">c<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">c<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">SBreak</span>",
+    "c4": "<span class=\"inlinecode\">c<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">SBreak</span>",
+    "c6": "<span class=\"inlinecode\">c<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">c<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">c<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 292,
+   "kind": "p",
+   "src": "Finally, for a loop of the form <c1>while b do c end</c1>, the semantics is almost the same as before. The only difference is that, when <c2>b</c2> evaluates to true, we execute <c3>c</c3> and check the signal that it raises. If that signal is <c4>SContinue</c4>, then the execution proceeds as in the original semantics. Otherwise, we stop the execution of the loop, and the resulting state is the same as the one resulting from the execution of the current iteration. In either case, since <c5>break</c5> only terminates the innermost loop, <c6>while</c6> signals <c7>SContinue</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span> <span class=\"inlinecode\">b</span> <span class=\"inlinecode\">do</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">end</span>",
+    "c2": "<span class=\"inlinecode\">b</span>",
+    "c3": "<span class=\"inlinecode\">c</span>",
+    "c4": "<span class=\"inlinecode\">SContinue</span>",
+    "c5": "<span class=\"inlinecode\">break</span>",
+    "c6": "<span class=\"inlinecode\">while</span>",
+    "c7": "<span class=\"inlinecode\">SContinue</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 293,
+   "kind": "p",
+   "src": "Based on the above description, complete the definition of the <c1>ceval</c1> relation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 294,
+   "kind": "p",
+   "src": "Now prove the following properties of your definition of <c1>ceval</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 295,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (while_break_true)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (while_break_true)"
+  },
+  {
+   "id": 296,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced, optional (ceval_deterministic)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급, 선택 (ceval_deterministic)"
+  },
+  {
+   "id": 297,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, optional (add_for_loop)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 선택 (add_for_loop)"
+  },
+  {
+   "id": 298,
+   "kind": "p",
+   "src": "Add C-style <c1>for</c1> loops to the language of commands, update the <c2>ceval</c2> definition to define the semantics of <c3>for</c3> loops, and add cases for <c4>for</c4> loops as needed so that all the proofs in this file are accepted by Rocq.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">for</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>",
+    "c3": "<span class=\"inlinecode\">for</span>",
+    "c4": "<span class=\"inlinecode\">for</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 299,
+   "kind": "p",
+   "src": "A <c1>for</c1> loop should be parameterized by (a) a statement executed initially, (b) a test that is run on each iteration of the loop to determine whether the loop should continue, (c) a statement executed at the end of each loop iteration, and (d) a statement that makes up the body of the loop. (You don't need to worry about making up a concrete Notation for <c2>for</c2> loops, but feel free to play with this too if you like.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">for</span>",
+    "c2": "<span class=\"inlinecode\">for</span>"
+   },
+   "auto": null
+  }
+ ]
+}

@@ -1,0 +1,248 @@
+<chunk chapter="slf/Arrays" n="4" of="6">
+<seg id="72" kind="h2">Formalization of Arrays of Integer Values</seg>
+<seg id="73" kind="p">To specify <c1>quicksort</c1> and other functions manipulating lists of integers, it is useful to introduce a conversion function <c2>vals_int</c2>, which converts a list of integers (type <c3>list int</c3>) into a list of values (type <c4>list val</c4>).</seg>
+<seg id="74" kind="p">In particular, <c1>hseg (vals_int L) p i</c1> describes an array segment containing integer values.</seg>
+<code-context>
+Definition vals_int (L:list int) : list val :=
+
+  LibList.map val_int L.
+</code-context>
+<seg id="75" kind="p">To ease the reasoning about <c1>vals_int</c1>, we add the rewriting rules, stated below, to the tactics <c2>rew_list</c2> and <c3>rew_listx</c3>. These tactics perform normalization by means of Rocq's <c4>autorewrite</c4> tactic. In an ideal world, we would use a single tactic <c5>rew_list</c5> to handle all rewriting rules related to lists. Unfortunately, <c6>autorewrite</c6> is undesirably slow when handling a large the data base of rewriting rules. The TLC library therefore relies on a 2-layer design: the tactic <c7>rew_list</c7> covers only the most frequently used rewriting rules, whereas the tactic <c8>rew_listx</c8> is slower but covers all rewriting rules.</seg>
+<code-context>
+Lemma vals_int_nil :
+
+  vals_int nil = nil.
+
+Proof using. intros. unfold vals_int. rew_listx*. Qed.
+
+Lemma vals_int_cons : ∀ x L,
+
+  vals_int (x :: L) = val_int x :: vals_int L.
+
+Proof using. intros. unfold vals_int. rew_listx*. Qed.
+
+Lemma vals_int_app : ∀ L1 L2,
+
+  vals_int (L1 ++ L2) = vals_int L1 ++ vals_int L2.
+
+Proof using. intros. unfold vals_int. rew_listx*. Qed.
+
+Lemma vals_int_last : ∀ x L,
+
+  vals_int (L &amp; x) = vals_int L &amp; val_int x.
+
+Proof using. intros. unfold vals_int. rew_listx*. Qed.
+
+Lemma length_vals_int : ∀ L,
+
+  length (vals_int L) = length L.
+
+Proof using. intros. unfold vals_int. rew_listx*. Qed.
+
+#[export] Hint Rewrite vals_int_nil vals_int_cons vals_int_app
+
+    vals_int_last length_vals_int : rew_list.
+
+#[export] Hint Rewrite vals_int_nil vals_int_cons vals_int_app
+
+    vals_int_last length_vals_int : rew_listx.
+</code-context>
+<seg id="76" kind="h2">Functional Correctness of Quicksort</seg>
+<seg id="77" kind="p">In order to verify <c1>quicksort</c1>, we need to refine the specification of the <c2>pivot</c2> function to include functional correctness properties.</seg>
+<seg id="78" kind="p">The postcondition of the pivot operation describes the elements in the segment as the list <c1>L'</c1>. This list decomposes as <c2>L1 ++ x :: L2</c2>, where <c3>x</c3> corresponds to the pivot. This time, the assertions <c4>list_of_le x L1</c4> and <c5>list_of_gt x L2</c5> are included.</seg>
+<code-context>
+Parameter triple_pivot : ∀ n p i L,
+
+  n = length L →
+
+  n ≥ 1 →
+
+  triple (val_pivot p i n)
+
+    (hseg (vals_int L) p i)
+
+    (fun r ⇒ \∃ j, \[r = val_int j] \*
+
+              \∃ x L' L1 L2, hseg (vals_int L') p i \* \[
+
+                  permut L L'
+
+               ∧ L' = L1 ++ x :: L2
+
+               ∧ j - i = length L1
+
+               ∧ list_of_le x L1
+
+               ∧ list_of_gt x L2 ]).
+</code-context>
+<seg id="80" kind="p">Prove that <c1>quicksort</c1> sorts the array segment targeted by its arguments. Hint: use <c2>xapp triple_pivot</c2>.</seg>
+<code-context>
+Lemma triple_quicksort : ∀ p i n L,
+
+  n = length L →
+
+  i ≥ 0 →
+
+  triple (val_quicksort p i n)
+
+    (hseg (vals_int L) p i)
+
+    (fun _ ⇒ \∃ L', \[permut L L' ∧ sorted L']
+
+                          \* hseg (vals_int L') p i).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="81" kind="p">The function <c1>quicksort_full p</c1> sorts all the elements stored in the array at address <c2>p</c2>.</seg>
+<code-context>
+Definition val_quicksort_full : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = val_array_length 'p in
+
+       val_quicksort 'p 0 'n }&gt;.
+</code-context>
+<seg id="82" kind="p">The predicate <c1>harray L p</c1> is defined as the conjunction of <c2>hheader (length L) p</c2>, which captures the fact that the header stores the length of the list <c3>L</c3>, and of <c4>hseg L p 0</c4>, which describes "full" array segment, ranging from the first to the last cell of the array.</seg>
+<code-context>
+Parameter harray_eq : ∀ p L,
+
+  harray L p = \∃ n, \[n = length L] \* hheader n p \* hseg L p 0.
+</code-context>
+<seg id="84" kind="p">Prove that <c1>val_quicksort_full</c1> sorts an array. Hint: use <c2>xchange</c2> and <c3>xchange &lt;-</c3> on <c4>harray_eq</c4> to convert between <c5>harray</c5> and <c6>hseg</c6>.</seg>
+<code-context>
+Lemma triple_quicksort_full : ∀ p L,
+
+  triple (val_quicksort_full p)
+
+    (harray (vals_int L) p)
+
+    (fun _ ⇒ \∃ L', \[permut L L' ∧ sorted L']
+
+              \* harray (vals_int L') p).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End QuickSort.
+</code-context>
+<seg id="85" kind="h2">Realization of <c1>hheader</c1> and <c2>hcell</c2></seg>
+<code-context>
+Module Realization.
+</code-context>
+<seg id="86" kind="p">So far, the predicates <c1>hheader</c1> and <c2>hcell</c2> were axiomatized. Let us show how they can be realized with respect to the concrete representation of the memory state, of type <c3>heap</c3>. The predicates <c4>hseg</c4> and <c5>harray</c5> can then be defined on top of <c6>hheader</c6> and <c7>hcell</c7>.</seg>
+<seg id="87" kind="p">Following the standard memory layout of allocated blocks in ML programs, we represent ML-style array of size <c1>n</c1> as a memory block of size <c2>n+1</c2>. The first cell, called the "header cell", stores the length of the array. The remaining cells store the elements from the array.</seg>
+<seg id="88" kind="p">The heap predicate <c1>hheader n p</c1> describes a cell at location <c2>p</c2> with contents <c3>n</c3>. Recall that the definition of <c4>hheader</c4> is opaque when reasoning about array-using programs, so there is no risk that the programmer attempts to reason about code that modifies header fields.</seg>
+<code-context>
+Definition hheader (n:int) (p:loc) : hprop :=
+
+  p ~~&gt; (val_int n).
+</code-context>
+<seg id="89" kind="p">Because Rocq's <c1>fold</c1> operation rarely applys as the user expects, we state a lemma that reformulates the definition of <c2>hheader</c2> as an equality. Performing a <c3>rewrite</c3> using this lemma corresponds either to an <c4>unfold</c4> or to a <c5>fold</c5> operation, depending on the direction. More generally, reformulating a definition as an equality is strongly recommended for every representation predicate.</seg>
+<code-context>
+Lemma hheader_eq : ∀ p n,
+
+  (hheader n p) = (p ~~&gt; (val_int n)).
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="90" kind="p">The predicate <c1>hcell v p i</c1> asserts that the cell at index <c2>i</c2> from the array at address <c3>p</c3> stores the value <c4>p</c4>. We defined this predicate informally by asserting that the cell in memory at address <c5>p+1+i</c5> stores the value <c6>v</c6>. Thus, as first approximation, the predicate <c7>hcell v p i</c7> could be defined as <c8>(p + 1 + abs i) ~~&gt; v</c8>. The actual definition also embeds the assertion <c9>i ≥ 0</c9> to guarantee that <c10>i</c10> refers to a valid index and <c11>p + 1 + abs i</c11> computes the expected offset.</seg>
+<code-context>
+Definition hcell (v:val) (p:loc) (i:int) : hprop :=
+
+  ((p + 1 + abs i)%nat ~~&gt; v) \* \[i ≥ 0].
+</code-context>
+<seg id="91" kind="p">The following lemma is useful for folding or unfolding the definition.</seg>
+<code-context>
+Lemma hcell_eq : ∀ v p i,
+
+  (hcell v p i) = ((p + 1 + abs i)%nat ~~&gt; v) \* \[i ≥ 0].
+
+Proof using. auto. Qed.
+</code-context>
+<seg id="92" kind="p">This one extracts the property <c1>i ≥ 0</c1> from <c2>hcell v p i</c2> .</seg>
+<code-context>
+Lemma hcell_nonneg : ∀ v p i,
+
+  hcell v p i ==&gt; hcell v p i \* \[i ≥ 0].
+
+Proof using. unfold hcell. xsimpl*. Qed.
+</code-context>
+<seg id="93" kind="h2">Realization of <c1>hseg</c1> and <c2>harray</c2></seg>
+<seg id="94" kind="p">The heap predicate <c1>hseg</c1> for array segments can be defined in terms of <c2>hcell</c2> as suggested earlier.</seg>
+<code-context>
+Fixpoint hseg (L:list val) (p:loc) (j:int) : hprop :=
+
+  match L with
+
+  | nil ⇒ \[]
+
+  | x::L' ⇒ (hcell x p j) \* (hseg L' p (j+1))
+
+  end.
+</code-context>
+<seg id="95" kind="p">The predicate for full arrays, <c1>harray</c1>, can be defined as the pair of an <c2>hheader</c2> predicate describing the header cell and a <c3>hseg</c3> covering the full contents of the array.</seg>
+<code-context>
+Definition harray (L:list val) (p:loc) : hprop :=
+
+  hheader (length L) p \* hseg L p 0.
+</code-context>
+<seg id="96" kind="p">The lemma <c1>harray_eq</c1> can be used for folding or unfolding <c2>harray</c2>.</seg>
+<code-context>
+Lemma harray_eq : ∀ p L,
+
+  harray L p = \∃ n, \[n = length L] \* hheader n p \* hseg L p 0.
+
+Proof using. unfold harray. xsimpl*. { intros; subst*. } Qed.
+</code-context>
+<seg id="97" kind="p">When proving properties about <c1>hseg L p j</c1>, one frequently faces a mismatch between <c2>hseg L p j1</c2> and <c3>hseg L p j2</c3>, where <c4>j1</c4> and <c5>j2</c5> are provably equal yet do not unify. To avoid cluttering proofs, the following lemma and associated hint are very useful.</seg>
+<code-context>
+Lemma hseg_start_eq : ∀ L p j1 j2,
+
+  j1 = j2 →
+
+  hseg L p j1 ==&gt; hseg L p j2.
+
+Proof using. intros. subst*. Qed.
+
+#[local] Hint Extern 1 (hseg ?L ?p ?j1 ==&gt; hseg ?L ?p ?j2) ⇒
+
+  apply hseg_start_eq; math.
+</code-context>
+<seg id="98" kind="p">We now prove the lemmas <c1>hseg_nil</c1> and <c2>hseg_one</c2> and <c3>hseg_cons</c3>, which we presented and used earlier in the chapter.</seg>
+<code-context>
+Lemma hseg_nil : ∀ p j,
+
+  hseg nil p j = \[].
+
+Proof using. auto. Qed.
+
+Lemma hseg_one : ∀ v p j,
+
+  hseg (v::nil) p j = hcell v p j.
+
+Proof using. intros. simpl. xsimpl*. Qed.
+
+Lemma hseg_cons : ∀ v p j L,
+
+  hseg (v::L) p j = hcell v p j \* hseg L p (j+1).
+
+Proof using. intros. simpl. xsimpl*. Qed.
+</code-context>
+<seg id="100" kind="p">Prove the splitting lemma for array segments. Hint: <c1>rew_list</c1> is helpful for simplifying list operations. Recall that <c2>xsimpl</c2> helps proving equalities on <c3>hprop</c3>.</seg>
+<code-context>
+Lemma hseg_app : ∀ L1 L2 p j,
+
+    hseg (L1 ++ L2) p j
+
+  = hseg L1 p j \* hseg L2 p (j + length L1).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

@@ -1,0 +1,370 @@
+<chunk chapter="lf/Rel" n="1" of="2">
+<seg id="1" kind="subtitle">Properties of Relations</seg>
+<seg id="2" kind="p">This short (and optional) chapter develops some basic definitions and a few theorems about binary relations in Rocq. The key definitions are repeated where they are actually used (in the <c1>Smallstep</c1> chapter of <i>Programming Language Foundations</i>), so readers who are already comfortable with these ideas can safely skim or skip this chapter. However, relations are also a good source of exercises for developing facility with Rocq's basic reasoning facilities, so it may be useful to look at this material just after the <c2>IndProp</c2> chapter.</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From LF Require Export IndProp.
+</code-context>
+<seg id="3" kind="h1">Relations</seg>
+<seg id="4" kind="p">A binary <i>relation</i> on a set <c1>X</c1> is a family of propositions parameterized by two elements of <c2>X</c2> -- i.e., a proposition about pairs of elements of <c3>X</c3>.</seg>
+<code-context>
+Definition relation (X: Type) := X → X → Prop.
+</code-context>
+<seg id="5" kind="p">Somewhat confusingly, the Rocq standard library hijacks the generic term "relation" for this specific instance of the idea. To maintain consistency with the library, we will do the same. So, henceforth, the Rocq identifier <c1>relation</c1> will always refer to a binary relation <i>on</i> some set (between the set and itself), whereas in ordinary mathematical English the word "relation" can refer either to this specific concept or the more general concept of a relation between any number of possibly different sets. The context of the discussion should always make clear which is meant.</seg>
+<seg id="6" kind="p">An example relation on <c1>nat</c1> is <c2>le</c2>, the less-than-or-equal-to relation, which we usually write <c3>n1 ≤ n2</c3>.</seg>
+<code-context>
+Print le.
+
+(* ====&gt; Inductive le (n : nat) : nat -&gt; Prop :=
+
+             le_n : n &lt;= n
+
+           | le_S : forall m : nat, n &lt;= m -&gt; n &lt;= S m *)
+
+Check le : nat → nat → Prop.
+
+Check le : relation nat.
+</code-context>
+<seg id="7" kind="comment">(* ====&gt; Inductive le (n : nat) : nat -&gt; Prop :=
+
+             le_n : n &lt;= n
+
+           | le_S : forall m : nat, n &lt;= m -&gt; n &lt;= S m *)</seg>
+<seg id="8" kind="p">(Why did we write it this way instead of starting with <c1>Inductive le : relation nat...</c1>? Because we wanted to put the first <c2>nat</c2> to the left of the <c3>:</c3>, which makes Rocq generate a somewhat nicer induction principle for reasoning about <c4>≤</c4>.)</seg>
+<seg id="9" kind="h1">Basic Properties</seg>
+<seg id="10" kind="p">As anyone knows who has taken an undergraduate discrete math course, there is a lot to be said about relations in general, including ways of classifying relations (as reflexive, transitive, etc.), theorems that can be proved generically about certain sorts of relations, constructions that build one relation from another, etc. For example...</seg>
+<seg id="11" kind="h3">Partial Functions</seg>
+<seg id="12" kind="p">A relation <c1>R</c1> on a set <c2>X</c2> is a <i>partial function</i> if, for every <c3>x</c3>, there is at most one <c4>y</c4> such that <c5>R x y</c5> -- i.e., <c6>R x y1</c6> and <c7>R x y2</c7> together imply <c8>y1 = y2</c8>.</seg>
+<code-context>
+Definition partial_function {X: Type} (R: relation X) :=
+
+  ∀ x y1 y2 : X, R x y1 → R x y2 → y1 = y2.
+</code-context>
+<seg id="13" kind="p">For example, the <c1>next_nat</c1> relation is a partial function.</seg>
+<code-context>
+Inductive next_nat : nat → nat → Prop :=
+
+  | nn n : next_nat n (S n).
+
+Check next_nat : relation nat.
+
+Theorem next_nat_partial_function :
+
+  partial_function next_nat.
+
+
+
+Proof.
+
+  unfold partial_function.
+
+  intros x y1 y2 H1 H2.
+
+  inversion H1. inversion H2.
+
+  reflexivity. Qed.
+</code-context>
+<seg id="14" kind="p">However, the <c1>≤</c1> relation on numbers is not a partial function. (Assume, for a contradiction, that <c2>≤</c2> is a partial function. But then, since <c3>0 ≤ 0</c3> and <c4>0 ≤ 1</c4>, it follows that <c5>0 = 1</c5>. This is nonsense, so our assumption was contradictory.)</seg>
+<code-context>
+Theorem le_not_a_partial_function :
+
+  ¬ (partial_function le).
+
+
+
+Proof.
+
+  unfold not. unfold partial_function. intros Hc.
+
+  assert (0 = 1) as Nonsense. {
+
+    apply Hc with (x := 0).
+
+    - apply le_n.
+
+    - apply le_S. apply le_n. }
+
+  discriminate Nonsense. Qed.
+</code-context>
+<seg id="16" kind="p">Show that the <c1>total_relation</c1> defined in (an exercise in) <c2>IndProp</c2> is not a partial function.</seg>
+<seg id="17" kind="p">Copy the definition of <c1>total_relation</c1> from your <c2>IndProp</c2> here so that this file can be graded on its own.</seg>
+<code-context>
+Inductive total_relation : nat → nat → Prop :=
+
+  (* FILL IN HERE *)
+
+.
+
+Theorem total_relation_not_partial_function :
+
+  ¬ (partial_function total_relation).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="20" kind="p">Show that the <c1>empty_relation</c1> defined in (an exercise in) <c2>IndProp</c2> is a partial function.</seg>
+<seg id="21" kind="p">Copy the definition of <c1>empty_relation</c1> from your <c2>IndProp</c2> here so that this file can be graded on its own.</seg>
+<code-context>
+Inductive empty_relation : nat → nat → Prop :=
+
+  (* FILL IN HERE *)
+
+.
+
+Theorem empty_relation_partial_function :
+
+  partial_function empty_relation.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="22" kind="h3">Reflexive Relations</seg>
+<seg id="23" kind="p">A <i>reflexive</i> relation on a set <c1>X</c1> is one for which every element of <c2>X</c2> is related to itself.</seg>
+<code-context>
+Definition reflexive {X: Type} (R: relation X) :=
+
+  ∀ a : X, R a a.
+
+Theorem le_reflexive :
+
+  reflexive le.
+
+
+
+Proof.
+
+  unfold reflexive. intros n. apply le_n. Qed.
+</code-context>
+<seg id="24" kind="h3">Transitive Relations</seg>
+<seg id="25" kind="p">A relation <c1>R</c1> is <i>transitive</i> if <c2>R a c</c2> holds whenever <c3>R a b</c3> and <c4>R b c</c4> do.</seg>
+<code-context>
+Definition transitive {X: Type} (R: relation X) :=
+
+  ∀ a b c : X, (R a b) → (R b c) → (R a c).
+
+Theorem le_trans :
+
+  transitive le.
+
+
+
+Proof.
+
+  intros n m o Hnm Hmo.
+
+  induction Hmo.
+
+  - (* le_n *) apply Hnm.
+
+  - (* le_S *) apply le_S. apply IHHmo. Qed.
+
+
+
+
+
+Theorem lt_trans:
+
+  transitive lt.
+
+
+
+Proof.
+
+  unfold lt. unfold transitive.
+
+  intros n m o Hnm Hmo.
+
+  apply le_S in Hnm.
+
+  apply le_trans with (a := (S n)) (b := (S m)) (c := o).
+
+  apply Hnm.
+
+  apply Hmo. Qed.
+</code-context>
+<seg id="27" kind="p">We can also prove <c1>lt_trans</c1> more laboriously by induction, without using <c2>le_trans</c2>. Do this.</seg>
+<code-context>
+Theorem lt_trans' :
+
+  transitive lt.
+
+Proof.
+
+  (* Prove this by induction on evidence that m is less than o. *)
+
+  unfold lt. unfold transitive.
+
+  intros n m o Hnm Hmo.
+
+  induction Hmo as [| m' Hm'o].
+
+    (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="28" kind="comment">(* Prove this by induction on evidence that m is less than o. *)</seg>
+<seg id="30" kind="p">Prove the same thing again by induction on <c1>o</c1>.</seg>
+<code-context>
+Theorem lt_trans'' :
+
+  transitive lt.
+
+
+
+Proof.
+
+  unfold lt. unfold transitive.
+
+  intros n m o Hnm Hmo.
+
+  induction o as [| o'].
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="31" kind="p">The transitivity of <c1>le</c1>, in turn, can be used to prove some facts that will be useful later (e.g., for the proof of antisymmetry below)...</seg>
+<code-context>
+Theorem le_Sn_le : ∀ n m, S n ≤ m → n ≤ m.
+
+
+
+Proof.
+
+  intros n m H. apply le_trans with (S n).
+
+  - apply le_S. apply le_n.
+
+  - apply H.
+
+Qed.
+</code-context>
+<code-context>
+Theorem le_S_n : ∀ n m,
+
+  (S n ≤ S m) → (n ≤ m).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="34" kind="p">Provide an informal proof of the following theorem:</seg>
+<seg id="35" kind="p">Theorem: For every <c1>n</c1>, <c2>¬ (S n ≤ n)</c2></seg>
+<seg id="36" kind="p">A formal proof of this is an optional exercise below, but try writing an informal proof without doing the formal proof first.</seg>
+<seg id="37" kind="p">Proof:</seg>
+<code-context>
+    (* FILL IN HERE *)
+
+☐
+</code-context>
+<code-context>
+Theorem le_Sn_n : ∀ n,
+
+  ¬ (S n ≤ n).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="39" kind="p">Reflexivity and transitivity are the main concepts we'll need for later chapters, but, for a bit of additional practice working with relations in Rocq, let's look at a few other common ones...</seg>
+<seg id="40" kind="h3">Symmetric and Antisymmetric Relations</seg>
+<seg id="41" kind="p">A relation <c1>R</c1> is <i>symmetric</i> if <c2>R a b</c2> implies <c3>R b a</c3>.</seg>
+<code-context>
+Definition symmetric {X: Type} (R: relation X) :=
+
+  ∀ a b : X, (R a b) → (R b a).
+</code-context>
+<code-context>
+Theorem le_not_symmetric :
+
+  ¬ (symmetric le).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="43" kind="p">A relation <c1>R</c1> is <i>antisymmetric</i> if <c2>R a b</c2> and <c3>R b a</c3> together imply <c4>a = b</c4> -- that is, if the only "cycles" in <c5>R</c5> are trivial ones.</seg>
+<code-context>
+Definition antisymmetric {X: Type} (R: relation X) :=
+
+  ∀ a b : X, (R a b) → (R b a) → a = b.
+</code-context>
+<code-context>
+Theorem le_antisymmetric :
+
+  antisymmetric le.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem le_step : ∀ n m p,
+
+  n &lt; m →
+
+  m ≤ S p →
+
+  n ≤ p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="46" kind="h3">Equivalence Relations</seg>
+<seg id="47" kind="p">A relation is an <i>equivalence</i> if it's reflexive, symmetric, and transitive.</seg>
+<code-context>
+Definition equivalence {X:Type} (R: relation X) :=
+
+  (reflexive R) ∧ (symmetric R) ∧ (transitive R).
+</code-context>
+<seg id="48" kind="h3">Partial Orders and Preorders</seg>
+<seg id="49" kind="p">A relation is a <i>partial order</i> when it's reflexive, <i>anti</i>-symmetric, and transitive. In the Rocq standard library it's called just "order" for short.</seg>
+<code-context>
+Definition order {X:Type} (R: relation X) :=
+
+  (reflexive R) ∧ (antisymmetric R) ∧ (transitive R).
+</code-context>
+<seg id="50" kind="p">A preorder is almost like a partial order, but doesn't have to be antisymmetric.</seg>
+<code-context>
+Definition preorder {X:Type} (R: relation X) :=
+
+  (reflexive R) ∧ (transitive R).
+
+Theorem le_order :
+
+  order le.
+
+
+
+Proof.
+
+  unfold order. split.
+
+    - (* refl *) apply le_reflexive.
+
+    - split.
+
+      + (* antisym *) apply le_antisymmetric.
+
+      + (* transitive. *) apply le_trans. Qed.
+</code-context>
+<seg id="51" kind="comment">(* refl *)</seg>
+<seg id="52" kind="comment">(* antisym *)</seg>
+<seg id="53" kind="comment">(* transitive. *)</seg>
+</chunk>

@@ -1,0 +1,263 @@
+<chunk chapter="slf/LibSepReference" n="8" of="8">
+<seg id="275" kind="h1">Demo Programs</seg>
+<code-context>
+Module DemoPrograms.
+
+Export ProgramSyntax.
+</code-context>
+<seg id="276" kind="h3">Definition and Verification of <c1>incr</c1>.</seg>
+<seg id="277" kind="p">Here is an implementation of the increment function, written in A-normal form.</seg>
+<seg id="278" kind="p">The notation <c1>'p</c1> stands for <c2>("x":var)</c2>. It is defined in <c3>LibSepVar.v</c3>.</seg>
+<code-context>
+Definition incr : val :=
+
+  &lt;{ fun 'p ⇒
+
+     let 'n = ! 'p in
+
+     let 'm = 'n + 1 in
+
+     'p := 'm }&gt;.
+</code-context>
+<seg id="279" kind="p">Here is the Separation Logic triple specifying increment. And the proof follows. Note that the script contains explicit references to the specification lemmas of the functions being called (e.g. <c1>triple_get</c1> for the <c2>get</c2> operation). The actual CFML2 setup is able to automatically infer those names.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ (p ~~&gt; (n+1))).
+
+Proof using.
+
+  xwp. xapp. xapp. xapp. xsimpl*.
+
+Qed.
+</code-context>
+<seg id="280" kind="p">We register this specification so that it may be automatically invoked in further examples.</seg>
+<code-context>
+#[global] Hint Resolve triple_incr : triple.
+</code-context>
+<seg id="281" kind="p">Alternative definition using variable names without quotes, obtained by importing the module <c1>Vars</c1> from <c2>LibSepVar.v</c2>.</seg>
+<code-context>
+Module Export Def_incr. Import Vars.
+
+Definition incr' : val :=
+
+  &lt;{ fun p ⇒
+
+       let n = ! p in
+
+       let m = n + 1 in
+
+       p := m }&gt;.
+
+End Def_incr.
+
+Lemma triple_incr' : ∀ (p:loc) (n:int),
+
+  triple (incr' p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ (p ~~&gt; (n+1))).
+
+Proof using.
+
+  xwp. xapp. xapp. xapp. xsimpl*.
+
+Qed.
+</code-context>
+<seg id="282" kind="h3">The Decrement Function</seg>
+<code-context>
+Definition decr : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = ! 'p in
+
+       let 'm = 'n - 1 in
+
+       'p := 'm }&gt;.
+
+Module Export Def_decr. Import Vars.
+
+Definition decr : val :=
+
+  &lt;{ fun p ⇒
+
+       let n = !p in
+
+       let m = n - 1 in
+
+       p := m }&gt;.
+
+End Def_decr.
+
+Lemma triple_decr : ∀ (p:loc) (n:int),
+
+  triple (trm_app decr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n-1)).
+
+Proof using.
+
+  xwp. xapp. xapp. xapp. xsimpl*.
+
+Qed.
+
+#[global] Hint Resolve triple_decr : triple.
+</code-context>
+<seg id="283" kind="h3">Definition and Verification of <c1>mysucc</c1>.</seg>
+<seg id="284" kind="p">Another example, involving a call to <c1>incr</c1>.</seg>
+<code-context>
+Module Export Def_mysucc. Import Vars.
+
+Definition mysucc : val :=
+
+  &lt;{ fun n ⇒
+
+       let r = ref n in
+
+       incr r;
+
+       let x = !r in
+
+       free r;
+
+       x }&gt;.
+
+End Def_mysucc.
+
+Lemma triple_mysucc : ∀ n,
+
+  triple (trm_app mysucc n)
+
+    \[]
+
+    (fun v ⇒ \[v = n+1]).
+
+Proof using.
+
+  xwp. xapp. intros r. xapp. xapp. xapp. xval. xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="285" kind="h3">Definition and Verification of <c1>myrec</c1>.</seg>
+<seg id="286" kind="p">Another example, involving a function involving 3 arguments, as well as record operations.</seg>
+<code-context>
+Definition myfield : field := 0%nat.
+
+Module Export Def_myrec. Import Vars.
+
+Definition myrec : val :=
+
+  &lt;{ fun p n1 n2 ⇒
+
+       let n = (p`.myfield) in
+
+       let m1 = n + n1 in
+
+       let m2 = m1 + n2 in
+
+       p`.myfield := m2 }&gt;.
+
+Lemma triple_myrec : ∀ (p:loc) (n n1 n2:int),
+
+  triple (myrec p n1 n2)
+
+    (p ~~~&gt; `{ myfield := n})
+
+    (fun _ ⇒ p ~~~&gt; `{ myfield := (n+n1+n2) }).
+
+Proof using.
+
+  xwp. xapp. xapp. xapp. xapp. xsimpl.
+
+Qed.
+
+End Def_myrec.
+</code-context>
+<seg id="287" kind="h3">Definition and Verification of <c1>myfun</c1>.</seg>
+<seg id="288" kind="p">Another example involving a local function definition.</seg>
+<code-context>
+Module Export Def_myfun. Import Vars.
+
+Definition myfun : val :=
+
+  &lt;{ fun p ⇒
+
+       let f = (fun_ u ⇒ incr p) in
+
+       f();
+
+       f() }&gt;.
+
+End Def_myfun.
+
+Lemma triple_myfun : ∀ (p:loc) (n:int),
+
+  triple (myfun p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+2)).
+
+Proof using.
+
+  xwp.
+
+  xfun (fun (f:val) ⇒ ∀ (m:int),
+
+    triple (f())
+
+      (p ~~&gt; m)
+
+      (fun _ ⇒ p ~~&gt; (m+1))); intros f Hf.
+
+  { intros. applys Hf. clear Hf. xapp. xsimpl. }
+
+  xapp. xapp.
+
+  replace (n+1+1) with (n+2); [|math]. xsimpl.
+
+Qed.
+</code-context>
+<seg id="289" kind="h3">Demo of a Function with Multiple Arguments.</seg>
+<code-context>
+Definition project_32 : val :=
+
+  &lt;{ fun 'a 'b 'c ⇒ 'b }&gt;.
+
+Lemma triple_project_32 : ∀ (a b c : int),
+
+  triple (project_32 a b c)
+
+    \[]
+
+    (fun r ⇒ \[r = b]).
+
+Proof using. xwp. xval. xsimpl*. Qed.
+
+Definition project_32_rec : val :=
+
+  &lt;{ fix 'f 'a 'b 'c ⇒ if false then 'f 'b end }&gt;.
+
+Lemma triple_project_32_rec : ∀ (a b c : int),
+
+  triple (project_32_rec a b c)
+
+    \[]
+
+    (fun _ ⇒ \[]).
+
+Proof using. xwp. xif; auto_false. intros _. xval. xsimpl. Qed.
+
+End DemoPrograms.
+
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

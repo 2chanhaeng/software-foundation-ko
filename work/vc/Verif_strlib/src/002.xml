@@ -1,0 +1,232 @@
+<chunk chapter="vc/Verif_strlib" n="2" of="3">
+<seg id="50" kind="h1">Function specs</seg>
+<seg id="51" kind="p"><c1>strlen(s)</c1> returns the length of the string <c2>s</c2>.</seg>
+<code-context>
+Definition strlen_spec :=
+
+ DECLARE _strlen
+
+  WITH sh: share, s : list byte, str: val
+
+  PRE [ tptr tschar ]
+
+    PROP (readable_share sh)
+
+    PARAMS (str)
+
+    SEP (cstring sh s str)
+
+  POST [ size_t ]
+
+    PROP ()
+
+    RETURN (Vptrofs (Ptrofs.repr (Zlength s)))
+
+    SEP (cstring sh s str).
+</code-context>
+<seg id="52" kind="h2">A digression about size_t</seg>
+<seg id="53" kind="p">Vptrofs? Ptrofs.repr? What's that?</seg>
+<seg id="54" kind="p">Programmers use <c1>size_t</c1> when writing C programs that are portable to 64-bit and 32-bit installations; this typedef stands for whatever size of unsigned (long) integer is the same size as a pointer. In Verifiable C, size_t is the corresponding C unsigned type:</seg>
+<code-context>
+Print size_t.
+
+(*   = if Archi.ptr64
+
+         then Tlong Unsigned noattr
+
+         else Tint I32 Unsigned noattr *)
+</code-context>
+<seg id="55" kind="comment">(*   = if Archi.ptr64
+
+         then Tlong Unsigned noattr
+
+         else Tint I32 Unsigned noattr *)</seg>
+<seg id="56" kind="p">Then, in the RETURN clause, instead of returning the value <c1>Vlong (Int64.repr (Zlength s))</c1> or <c2>Vint (Int.repr (Zlength s))</c2>, which would not be portable, we use Vptrofs, which stands for either Vlong or Vint, depending:</seg>
+<code-context>
+Print Vptrofs.
+
+(*  =  fun n : ptrofs =&gt;
+
+          if Archi.ptr64
+
+          then Vlong (Ptrofs.to_int64 n)
+
+          else Vint (Ptrofs.to_int n) *)
+</code-context>
+<seg id="57" kind="comment">(*  =  fun n : ptrofs =&gt;
+
+          if Archi.ptr64
+
+          then Vlong (Ptrofs.to_int64 n)
+
+          else Vint (Ptrofs.to_int n) *)</seg>
+<seg id="58" kind="p">The unpronounceable "ptrofs" stands for "pointer offset". It's a CompCert thing. Don't ask. The argument of Vptrofs is a <c1>ptrofs</c1>, that is <c2>Ptrofs.int</c2>. The module Ptrofs is isomorphic to Int64 in a 64-bit configuration, and isomorphic to Int in a 32-bit configuration. Isomorphic, but not identical; there are lemmas relating them:</seg>
+<code-context>
+Search Ptrofs.int Int64.int.
+
+Search Ptrofs.int Int.int.
+</code-context>
+<seg id="59" kind="p">VST-Floyd has proof automation tactics that try to help you by applying these lemmas where appropriate. For example, in the proofs in this chapter, you don't have to do much special to deal with the Vptrofs.</seg>
+<seg id="60" kind="h3">End of digression about size_t</seg>
+<seg id="61" kind="p"><c1>strcpy(dest,src)</c1> copies the string <c2>src</c2> to the array <c3>dest</c3>.</seg>
+<code-context>
+Definition strcpy_spec :=
+
+ DECLARE _strcpy
+
+  WITH wsh: share, rsh: share, dest : val, n : Z, src : val, s : list byte
+
+  PRE [ tptr tschar, tptr tschar ]
+
+    PROP (writable_share wsh; readable_share rsh; Zlength s &lt; n)
+
+    PARAMS (dest; src)
+
+    SEP (data_at_ wsh (tarray tschar n) dest; cstring rsh s src)
+
+  POST [ tptr tschar ]
+
+    PROP ()
+
+    RETURN (dest)
+
+    SEP (cstringn wsh s n dest; cstring rsh s src).
+</code-context>
+<seg id="62" kind="p"><c1>strcmp(s1,s2)</c1> compares strings s<sub>1</sub> and s<sub>2</sub> for lexicographic order. This funspec is an underspecification of the actual behavior, in that it specifies equality testing only.</seg>
+<code-context>
+Definition strcmp_spec :=
+
+ DECLARE _strcmp
+
+  WITH sh1: share, sh2: share, str1 : val, s1 : list byte, str2 : val,
+
+       s2 : list byte
+
+  PRE [ tptr tschar, tptr tschar ]
+
+    PROP (readable_share sh1; readable_share sh2)
+
+    PARAMS (str1; str2)
+
+    SEP (cstring sh1 s1 str1; cstring sh2 s2 str2)
+
+  POST [ tint ]
+
+   EX i : int,
+
+    PROP (if Int.eq_dec i Int.zero then s1 = s2 else s1 ≠ s2)
+
+    RETURN (Vint i)
+
+    SEP (cstring sh1 s1 str1; cstring sh2 s2 str2).
+
+Definition Gprog : funspecs := [ strlen_spec; strcpy_spec; strcmp_spec ].
+</code-context>
+<seg id="63" kind="h1">Proof of the <c1>strlen</c1> function</seg>
+<code-context>
+Lemma body_strlen: semax_body Vprog Gprog f_strlen strlen_spec.
+
+Proof.
+
+start_function.
+</code-context>
+<seg id="65" kind="p">Look at the proof goal below the line. We have the assertion, <br/> <c1>PROP ( ) LOCAL (temp _str str) SEP (cstring sh s str))</c1> When proving things about a string-manipulating function, the first decision is: Does this function treat the string <i>abstractly</i> or does it subscript the array and look at the individual characters?</seg>
+<seg id="66" kind="p">If abstract, then we should <i>not</i> unfold the definition <c1>cstring</c1>.</seg>
+<seg id="67" kind="p">If we subscript the array directly, we <i>must</i> unfold <c1>cstring</c1>.</seg>
+<seg id="68" kind="p">Since this <c1>strlen</c1> function does access the array contents, we start by unfolding <c2>cstring</c2>.</seg>
+<code-context>
+unfold cstring in ×.
+</code-context>
+<seg id="69" kind="p">Now, we have a <c1>Prop</c1>osition <c2>¬ In Byte.zero s</c2> in the <c3>SEP</c3> clause of our assertion; we can move it above the line by <c4>Intros</c4>.</seg>
+<code-context>
+Intros.
+
+forward. (* i=0; *)
+</code-context>
+<seg id="70" kind="p">Now we are at a for-loop. Unlike a simple while-loop, a for-loop may:</seg>
+<seg id="71" kind="p"><c1>break;</c1> (prematurely terminate the loop)</seg>
+<seg id="72" kind="p"><c1>continue;</c1> (prematurely terminate the body, skipping to the increment)</seg>
+<seg id="73" kind="p">So therefore the simple Hoare-logic <i>while</i> rule is not always applicable. The general form of Verifiable C's loop tactic is: <br/> <c1>forward_loop Inv1 continue: Inv2 break: Inv3</c1> where <c2>Inv1</c2> is the invariant that holds right before the loop test, <c3>Inv2</c3> is the invariant that holds right before the increment, and <c4>Inv3</c4> is the postcondition of the loop.</seg>
+<seg id="74" kind="p">Providing <c1>continue: Inv2</c1> is optional, as is <c2>break: Inv3</c2>. In many cases the <c3>forward_loop</c3> tactic can figure out that the <c4>continue:</c4> invariant is not needed (if the loop doesn't contain a <c5>continue</c5> statement), or the <c6>break:</c6> postcondition is not needed (if there's no <c7>break</c7> statement, or if there are no commands after the loop).</seg>
+<seg id="75" kind="p">So let's try this loop with only a single loop invariant:</seg>
+<code-context>
+forward_loop  (EX i : Z,
+
+  PROP (0 ≤ i &lt; Zlength s + 1)
+
+  LOCAL (temp _str str; temp _i (Vptrofs (Ptrofs.repr i)))
+
+  SEP (data_at sh (tarray tschar (Zlength s + 1))
+
+          (map Vbyte (s ++ [Byte.zero])) str)).
+</code-context>
+<seg id="76" kind="p">Look at the <c1>LOCAL</c1> clause that binds <c2>temp _i</c2> to the value <c3>Vptrofs (Ptrofs.repr i)</c3>. What is that? The answer is, in reasoning about C programs, we need:</seg>
+<seg id="77" kind="p">8-bit integers, <c1>Byte.int</c1> or simply <c2>byte</c2></seg>
+<seg id="78" kind="p">32-bit integers, <c1>Int.int</c1> or simply <c2>int</c2></seg>
+<seg id="79" kind="p">64-bit integers, <c1>Int64.int</c1></seg>
+<seg id="80" kind="p">But there is also the concept expressed in C as <c1>size_t</c1>, that is, <i>The integer type with the same number of bits as a pointer</i>. In this might be the same as 32-bit int, or it might be the same as 64-bit int.</seg>
+<seg id="81" kind="p">So, just as CompCert has the <c1>Int</c1> module for reasoning about 32-bit integers and the Int64 module for 64-bit integers, it has also the <c2>Ptrofs</c2> module for reasoning about <i>pointer offsets</i>. <c3>Ptrofs</c3> is isomorphic to (but not identical to) either <c4>Int64</c4> or <c5>Int</c5>, depending on the boolean value <c6>Archi.ptr64</c6>.</seg>
+<code-context>
+Compute Archi.ptr64. (* = false : bool *)
+</code-context>
+<seg id="82" kind="comment">(* = false : bool *)</seg>
+<seg id="83" kind="p">If this computes <c1>false</c1>, then this installation of Verifiable C is configured for 32-bit pointers; if <c2>true</c2>, then this Verifiable C is configured for 64-bit. But either way, to turn a <c3>Ptrofs.int</c3> value into a CompCert <c4>val</c4>, we have <c5>Vptrofs</c5>. And -- just as we can write C programs that are portable to 32-bit or 64-bit pointers using <c6>size_t</c6>, we can write proofs scripts portable by using <c7>Ptrofs</c7>.</seg>
+<code-context>
+Print Vptrofs. (* =
+
+ fun n : ptrofs =&gt;
+
+   if Archi.ptr64 then Vlong (Ptrofs.to_int64 n)
+
+                  else Vint (Ptrofs.to_int n)
+
+     : ptrofs -&gt; val  *)
+</code-context>
+<seg id="84" kind="comment">(* =
+
+ fun n : ptrofs =&gt;
+
+   if Archi.ptr64 then Vlong (Ptrofs.to_int64 n)
+
+                  else Vint (Ptrofs.to_int n)
+
+     : ptrofs -&gt; val  *)</seg>
+<seg id="85" kind="p">And therefore, <c1>_i</c1> is a C variable of type <c2>size_t</c2>, <c3>i</c3> is a Rocq variable of type <c4>Z</c4>, and and <c5>Vptrofs (Ptrofs.repr i)</c5> is a CompCert <c6>val</c6> that <i>represents</i> <c7>i</c7> as a <c8>val</c8>.</seg>
+<code-context>
+assert (Example: Archi.ptr64=false →
+
+          ∀ n, Vptrofs (Ptrofs.repr n) = Vint (Int.repr n)). {
+
+ intro Hx; try discriminate Hx. (* in case Archi.ptr64 = true *)
+
+  (* In a 32-bit C system: *)
+
+all:  intros.
+
+all:  hint.
+
+all:  autorewrite with norm.
+
+all:  auto.
+
+} clear Example.
+</code-context>
+<seg id="86" kind="comment">(* in case Archi.ptr64 = true *)</seg>
+<seg id="87" kind="comment">(* In a 32-bit C system: *)</seg>
+<seg id="88" kind="p">Now it's time to prove all the subgoals of <c1>forward_loop</c1>.</seg>
+<code-context>
+× (* Prove the precondition entails the loop invariant *)
+
+(* FILL IN HERE *) admit.
+
+× (* Prove the loop body preserves the invariant *)
+
+(* FILL IN HERE *) admit.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="89" kind="comment">(* Prove the precondition entails the loop invariant *)</seg>
+<seg id="91" kind="comment">(* Prove the loop body preserves the invariant *)</seg>
+</chunk>

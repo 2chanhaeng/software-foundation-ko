@@ -1,0 +1,324 @@
+<chunk chapter="secf/StaticIFC" n="7" of="8">
+<seg id="224" kind="p">Going one step further, we can package partitioned execution as a relation between initial and final states, in the style of <c1>sme_com</c1> from <c2>Noninterference</c2>:</seg>
+<code-context>
+Print sme_com. (* 
+
+= fun L c s s' ⇒ ∃ ps ss, split_state s L public =[ c ]=&gt; ps ∧
+
+    s =[ c ]=&gt; ss ∧
+
+    merge_states ps ss L = s'. 
+*)
+
+Definition partition_com (L:label_map) (c:com) (s s':state) : Prop :=
+
+  ∃ ps ss, split_state s L public =[ pub_slice L c ]=&gt; ps ∧
+
+    s =[ c ]=&gt; ss ∧
+
+    merge_states ps ss L = s'.
+
+From Stdlib Require Import FunctionalExtensionality.
+</code-context>
+<seg id="225" kind="comment">(* 
+
+= fun L c s s' ⇒ ∃ ps ss, split_state s L public =[ c ]=&gt; ps ∧
+
+    s =[ c ]=&gt; ss ∧
+
+    merge_states ps ss L = s'. 
+*)</seg>
+<seg id="227" kind="p">For an <i>enforcement mechanism</i>, security should hold for all programs, not just for the well-typed ones. This is indeed the case: <c1>partition_com L</c1> is a noninterferent evaluation relation for <i>any</i> program <c2>c</c2>, even an insecure one. Intuitively, the public outputs are computed by the slice from the state with the secrets zeroed out, so two publicly equivalent initial states lead to the very same public outputs. Prove this by adapting the proof of <c3>noninterferent_com_sme</c3> from <c4>Noninterference</c4>:</seg>
+<code-context>
+Theorem noninterferent_com_partition : ∀ L c,
+
+  noninterferent_com_R (partition_com L) L c.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="228" kind="p">For <c1>ni_well_typed</c1> programs, partitioned execution is a <i>fully transparent</i> enforcement mechanism: it has exactly the same behaviors as the original program. The intuition is that a partitioned execution is nothing more than a run of the original program plus a run of the slice, and our previous results already relate the two. In the left-to-right direction, <c2>pub_slice_fwd_correct_split</c2> provides the run of the slice whenever the original program terminates; in the right-to-left direction, <c3>pub_slice_split_merge</c3> shows that the merge lands back exactly on the original run's final state. For SME, only the right-to-left direction holds for noninterferent programs (<c4>somewhat_transparent_sme_com</c4>); the left-to-right direction needs TSNI (<c5>tsni_transparent_sme_com</c5>), since SME's public copy runs the whole program, which can diverge on the state with the secrets zeroed out even when the original run terminates (as <c6>termination_leak</c6> does whenever <c7>Y ≠ 0</c7>). The slice can also diverge, but only in loops under public control, which run the same way on the zeroed state as in the original run.</seg>
+<code-context>
+Theorem transparent_partition_com : ∀ L c,
+
+  L ;; public ⊢ni- c →
+
+  ∀ s s', s =[ c ]=&gt; s' ↔ partition_com L c s s'.
+
+
+
+Proof.
+
+  intros L c Hwt s s'. unfold partition_com. split.
+
+  - intros Hev.
+
+    destruct (pub_slice_fwd_correct_split L c s s' Hwt Hev)
+
+      as [ps [Hp Hpe]].
+
+    ∃ ps. ∃ s'. split.
+
+    + assumption.
+
+    + split.
+
+      × assumption.
+
+      × apply merge_state_pub_equiv. apply pub_equiv_sym.
+
+        assumption.
+
+  - intros [ps [ss [Hp [Hs Hm]]]]. subst s'.
+
+    rewrite (pub_slice_split_merge L c s ss ps Hwt Hs Hp).
+
+    assumption.
+
+Qed.
+</code-context>
+<seg id="229" kind="p">Since partitioned execution has exactly the same behaviors as the original program, it also inherits its security. For instance, for <c1>ts_well_typed</c1> programs ordinary execution satisfies TSNI (<c2>ts_well_typed_tsni</c2>), so partitioned execution does too -- for free. (For all other programs, <c3>partition_com</c3> still does not enforce TSNI: a partitioned execution exists only when the original program terminates, and for insecure programs termination can depend on the secrets.)</seg>
+<code-context>
+Corollary tsni_com_partition : ∀ L c,
+
+  L ;; public ⊢ts- c →
+
+  tsni_com_R (partition_com L) L c.
+
+
+
+Proof.
+
+  intros L c Hwt.
+
+  assert (Hni : L ;; public ⊢ni- c).
+
+  { apply ts_well_typed_ni_well_typed. assumption. }
+
+  unfold tsni_com_R. intros s1 s2 s1' Hp1 Heq.
+
+  apply transparent_partition_com in Hp1; try assumption.
+
+  destruct (ts_well_typed_tsni L c Hwt s1 s2 s1' Hp1 Heq)
+
+    as [s2' [Hev2 Heq']].
+
+  ∃ s2'. split.
+
+  - apply transparent_partition_com; assumption.
+
+  - assumption.
+
+Qed.
+</code-context>
+<seg id="230" kind="p">So far the slice is only trustworthy in the company of the original program: a <c1>partition_com</c1> execution always carries a run of the original program with it, and all our results assumed that run as a hypothesis -- even <c2>tsni_com_partition</c2>, whose <c3>ts_well_typed</c3> assumption only serves to make the original program itself TSNI. Can the slice also stand on its own though? That is, can we conclude from a run of the slice <i>alone</i> what the original program would do -- turning the slice from a correct <i>component</i> of partitioned execution into a correct <i>replacement</i> for the original program on the public side? For this we would need the converse of <c4>pub_slice_fwd_correct</c4>: from a run of the slice, reconstruct a matching run of the original program.</seg>
+<seg id="231" kind="p">Like the forward direction, this reconstruction can only work under a typing assumption; but <c1>ni_well_typed</c1>, which sufficed for all our correctness and transparency results so far, is not strong enough here. The obstacle is the very property that was a feature for transparency just above. There we relied on the slice terminating whenever the original program terminates; but this implication only goes one way: since the slice drops secret-guarded code containing loops, it can also terminate when the original program does not. For instance, we saw above that the slice of <c2>termination_leak</c2> is just <c3>skip</c3>, which always terminates, while <c4>termination_leak</c4> itself loops forever when <c5>Y = 0</c5>. Like most results in this chapter, forward compiler correctness is thus termination-insensitive.</seg>
+<seg id="232" kind="p">For <c1>ts_well_typed</c1> programs the situation is better: secret-guarded loops are disallowed, and secret-guarded code always terminates (we proved this as <c2>ts_secret_run_terminating</c2>). This will allow us to also reconstruct a run of the original program from any terminating run of the slice. Towards proving this, we start with three simple inversion lemmas for <c3>ts_well_typed</c3>:</seg>
+<code-context>
+Lemma ts_asgn_inv : ∀ L pc x a,
+
+  L ;; pc ⊢ts- &lt;{ x := a }&gt; →
+
+  can_flow (join pc (label_of_aexp L a)) (L x) = true.
+
+
+
+Proof.
+
+  intros L pc x a H.
+
+  inversion H as [ pc0 | pc0 X0 a0 la Ha Hf | pc0 ca cb Hca Hcb
+
+    | pc0 b0 l ca cb Hb Hca Hcb | b0 ca Hb Hca ]; subst.
+
+  erewrite &lt;- label_of_aexp_unique; eassumption.
+
+Qed.
+
+
+
+
+
+Lemma ts_if_inv : ∀ L pc b c1 c2,
+
+  L ;; pc ⊢ts- &lt;{ if b then c1 else c2 end }&gt; →
+
+  L ;; join pc (label_of_bexp L b) ⊢ts- c1 ∧
+
+  L ;; join pc (label_of_bexp L b) ⊢ts- c2.
+
+
+
+Proof.
+
+  intros L pc b c1 c2 H.
+
+  inversion H as [ pc0 | pc0 X0 a0 la Ha Hf | pc0 ca cb Hca Hcb
+
+    | pc0 b0 l ca cb Hb Hca Hcb | b0 ca Hb Hca ]; subst.
+
+  apply label_of_bexp_unique in Hb. subst. auto.
+
+Qed.
+
+
+
+
+
+Lemma ts_while_inv : ∀ L pc b c1,
+
+  L ;; pc ⊢ts- &lt;{ while b do c1 end }&gt; →
+
+  label_of_bexp L b = public ∧ L ;; public ⊢ts- c1.
+
+
+
+Proof.
+
+  intros L pc b c1 H.
+
+  inversion H as [ pc0 | pc0 X0 a0 la Ha Hf | pc0 ca cb Hca Hcb
+
+    | pc0 b0 l ca cb Hb Hca Hcb | b0 ca Hb Hca ]; subst.
+
+  apply label_of_bexp_unique in Hb.
+
+  split; [symmetry; assumption | assumption].
+
+Qed.
+</code-context>
+<seg id="233" kind="p">The following theorem delivers the promised converse for <c1>ts_well_typed</c1> programs: from any terminating run of the slice, started in a state <c2>t</c2> publicly equivalent to <c3>s</c3>, we can reconstruct a run of the original program from <c4>s</c4> that ends in a state publicly equivalent to the slice's final state. In compiler terminology this is a <i>backward compiler correctness</i> result: every run of the compiled program is matched by a run of the original one. We will prove another backward compiler correctness result for a security-related program transformation in <c5>SpecCT</c5>. The proof goes by induction on the evaluation derivation of the slice, rebuilding the corresponding run of the original program step by step:</seg>
+<code-context>
+Theorem pub_slice_bwd_correct : ∀ L c s t t',
+
+  L ;; public ⊢ts- c →
+
+  t =[ pub_slice L c ]=&gt; t' →
+
+  pub_equiv L s t →
+
+  ∃ s', s =[ c ]=&gt; s' ∧ pub_equiv L s' t'.
+
+
+
+Proof.
+
+  intros L c s t t' Hwt0 Heval.
+
+  remember (pub_slice L c) as cw eqn:Hc0.
+
+  generalize dependent s.
+
+  generalize dependent Hwt0. generalize dependent c.
+
+  induction Heval
+
+    as [ t | t a n x Hae
+
+       | cw1 cw2 t t1 t2 Hev1 IH1 Hev2 IH2
+
+       | t t' b cw1 cw2 Hbv Hev IH
+
+       | t t' b cw1 cw2 Hbv Hev IH
+
+       | b t cw1 Hbv
+
+       | t t1 t2 b cw1 Hbv Hev1 IH1 Hev2 IH2 ];
+
+    intros c Hc Hwt s Hs;
+
+    destruct c as [| X A | C1 C2 | B C1 C2 | B C1];
+
+    simpl in Hc; try discriminate;
+
+    try (destruct (can_flow (L X) public); discriminate);
+
+    try (destruct (can_flow (label_of_bexp L B) public); discriminate).
+
+  - (* E_Skip / skip *)
+
+    ∃ s. split; [constructor | assumption].
+
+  - (* E_Skip / dropped assignment *)
+
+    destruct (can_flow (L X) public) eqn:HX; [discriminate |].
+
+    ∃ (X !-&gt; aeval s A; s). split.
+
+    + apply E_Asgn. reflexivity.
+
+    + apply pub_equiv_update_secret_l; [assumption |].
+
+      destruct (L X); [discriminate | reflexivity].
+
+… (생략: 코드 4188자)
+</code-context>
+<seg id="234" kind="comment">(* E_Skip / skip *)</seg>
+<seg id="235" kind="comment">(* E_Skip / dropped assignment *)</seg>
+<seg id="236" kind="comment">(* E_Skip / dropped if (secret guard) *)</seg>
+<seg id="237" kind="comment">(* E_Skip / dropped while: impossible for ts_well_typed *)</seg>
+<seg id="238" kind="comment">(* E_Asgn / kept assignment *)</seg>
+<seg id="239" kind="comment">(* E_IfTrue / kept if *)</seg>
+<seg id="240" kind="comment">(* E_IfFalse / kept if *)</seg>
+<seg id="241" kind="comment">(* E_WhileFalse / kept while *)</seg>
+<seg id="242" kind="comment">(* E_WhileTrue / kept while *)</seg>
+<seg id="243" kind="p">Together, <c1>pub_slice_fwd_correct</c1> and its converse <c2>pub_slice_bwd_correct</c2> give a TSNI-style guarantee relating a <c3>ts_well_typed</c3> program and its public slice, in the style of our TSNI definitions from <c4>Noninterference</c4>: each terminating run of one is matched by a run of the other that ends in a publicly equivalent state:</seg>
+<code-context>
+Corollary pub_slice_tsni : ∀ L c s t,
+
+  L ;; public ⊢ts- c →
+
+  pub_equiv L s t →
+
+  (∀ s', s =[ c ]=&gt; s' →
+
+     ∃ t', t =[ pub_slice L c ]=&gt; t' ∧ pub_equiv L s' t') ∧
+
+  (∀ t', t =[ pub_slice L c ]=&gt; t' →
+
+     ∃ s', s =[ c ]=&gt; s' ∧ pub_equiv L s' t').
+
+
+
+Proof.
+
+  intros L c s t Hwt Hpe. split.
+
+  - intros s' Hev.
+
+    apply (pub_slice_fwd_correct L c s s' t
+
+      (ts_well_typed_ni_well_typed _ _ _ Hwt) Hev Hpe).
+
+  - intros t' Hevp.
+
+    apply (pub_slice_bwd_correct L c s t t' Hwt Hevp Hpe).
+
+Qed.
+</code-context>
+<seg id="245" kind="p">In particular, forgetting about the final states, a <c1>ts_well_typed</c1> program and its public slice terminate on exactly the same public inputs. Derive this by projecting the <c2>pub_slice_tsni</c2> corollary above:</seg>
+<code-context>
+Corollary pub_slice_equiterminating : ∀ L c s t,
+
+  L ;; public ⊢ts- c →
+
+  pub_equiv L s t →
+
+  ((∃ s', s =[ c ]=&gt; s') ↔
+
+   (∃ t', t =[ pub_slice L c ]=&gt; t')).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="246" kind="p">To recap, the results of this section add up to the following story:</seg>
+<seg id="247" kind="p">For <i>all</i> programs, even insecure ones, partitioned execution is noninterferent (<c1>noninterferent_com_partition</c1>): this is what makes partitioning an enforcement mechanism.</seg>
+<seg id="248" kind="p">For <c1>ni_well_typed</c1> programs the slice is a correct <i>component</i>: running it next to the original program, as in <c2>partition_com</c2>, changes no behaviors (<c3>transparent_partition_com</c3>), and partitioned execution thus also inherits any security guarantee of the original program, such as TSNI for <c4>ts_well_typed</c4> programs (<c5>tsni_com_partition</c5>).</seg>
+<seg id="249" kind="p">For <c1>ts_well_typed</c1> programs the slice is moreover a correct <i>replacement</i> for the original program on the public side: it computes the same public outputs with the same termination behavior (<c2>pub_slice_tsni</c2>), so it can also be run entirely on its own to obtain the public outputs.</seg>
+</chunk>

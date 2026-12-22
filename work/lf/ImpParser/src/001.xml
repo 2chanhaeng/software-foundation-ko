@@ -1,0 +1,577 @@
+<chunk chapter="lf/ImpParser" n="1" of="1">
+<seg id="1" kind="subtitle">Lexing and Parsing in Rocq</seg>
+<seg id="2" kind="p">The development of the Imp language in <c1>Imp.v</c1> completely ignores issues of concrete syntax -- how an ascii string that a programmer might write gets translated into abstract syntax trees defined by the datatypes <c2>aexp</c2>, <c3>bexp</c3>, and <c4>com</c4>. In this chapter, we illustrate how the rest of the story can be filled in by building a simple lexical analyzer and parser using Rocq's functional programming facilities.</seg>
+<seg id="3" kind="p">It is not important to understand all the details here (and accordingly, the explanations are fairly terse and there are no exercises). The main point is simply to demonstrate that it can be done. You are invited to look through the code -- most of it is not very complicated, though the parser relies on some "monadic" programming idioms that may require a little work to make out -- but most readers will probably want to just skim down to the Examples section at the very end to get the punchline.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From Stdlib Require Import Strings.String.
+
+From Stdlib Require Import Strings.Ascii.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import EqNat.
+
+From Stdlib Require Import List. Import ListNotations.
+
+From LF Require Import Maps Imp.
+
+Local Open Scope com_scope.
+</code-context>
+<seg id="4" kind="h1">Internals</seg>
+<seg id="5" kind="h2">Lexical Analysis</seg>
+<code-context>
+Definition isWhite (c : ascii) : bool :=
+
+  let n := nat_of_ascii c in
+
+  orb (orb (n =? 32)   (* space *)
+
+           (n =? 9))   (* tab *)
+
+      (orb (n =? 10)   (* linefeed *)
+
+           (n =? 13)). (* Carriage return. *)
+
+Notation "x '&lt;=?' y" := (x &lt;=? y)
+
+  (at level 70, no associativity) : nat_scope.
+
+Definition isLowerAlpha (c : ascii) : bool :=
+
+  let n := nat_of_ascii c in
+
+    andb (97 &lt;=? n) (n &lt;=? 122).
+
+Definition isAlpha (c : ascii) : bool :=
+
+  let n := nat_of_ascii c in
+
+    orb (andb (65 &lt;=? n) (n &lt;=? 90))
+
+        (andb (97 &lt;=? n) (n &lt;=? 122)).
+
+Definition isDigit (c : ascii) : bool :=
+
+  let n := nat_of_ascii c in
+
+     andb (48 &lt;=? n) (n &lt;=? 57).
+
+Inductive chartype := white | alpha | digit | other.
+
+Definition classifyChar (c : ascii) : chartype :=
+
+  if isWhite c then
+
+    white
+
+  else if isAlpha c then
+
+    alpha
+
+  else if isDigit c then
+
+    digit
+
+  else
+
+    other.
+
+Fixpoint list_of_string (s : string) : list ascii :=
+
+  match s with
+
+  | EmptyString ⇒ []
+
+  | String c s ⇒ c :: (list_of_string s)
+
+  end.
+
+Definition string_of_list (xs : list ascii) : string :=
+
+  fold_right String EmptyString xs.
+
+Definition token := string.
+
+… (생략: 코드 1092자)
+</code-context>
+<seg id="6" kind="comment">(* space *)</seg>
+<seg id="7" kind="comment">(* tab *)</seg>
+<seg id="8" kind="comment">(* linefeed *)</seg>
+<seg id="9" kind="comment">(* Carriage return. *)</seg>
+<seg id="10" kind="h2">Parsing</seg>
+<seg id="11" kind="h3">Options With Errors</seg>
+<seg id="12" kind="p">An <c1>option</c1> type with error messages:</seg>
+<code-context>
+Inductive optionE (X:Type) : Type :=
+
+  | SomeE (x : X)
+
+  | NoneE (s : string).
+
+Arguments SomeE {X}.
+
+Arguments NoneE {X}.
+</code-context>
+<seg id="13" kind="p">Some syntactic sugar to make writing nested match-expressions on optionE more convenient.</seg>
+<code-context>
+Notation "' p &lt;- e1 ;; e2"
+
+   := (match e1 with
+
+       | SomeE p ⇒ e2
+
+       | NoneE err ⇒ NoneE err
+
+       end)
+
+   (right associativity, p pattern, at level 60, e1 at next level).
+
+Notation "'TRY' e1 'OR' e2"
+
+   := (
+
+    let result := e1 in
+
+    match result with
+
+       | SomeE _  ⇒ result
+
+       | NoneE _ ⇒ e2
+
+       end)
+
+   (right associativity,
+
+    at level 60, e1 at next level, e2 at next level).
+</code-context>
+<seg id="14" kind="h3">Generic Combinators for Building Parsers</seg>
+<code-context>
+Open Scope string_scope.
+
+Definition parser (T : Type) :=
+
+  list token → optionE (T × list token).
+
+Fixpoint many_helper {T} (p : parser T) acc steps xs :=
+
+  match steps, p xs with
+
+  | 0, _ ⇒
+
+      NoneE "Too many recursive calls"
+
+  | _, NoneE _ ⇒
+
+      SomeE ((rev acc), xs)
+
+  | S steps', SomeE (t, xs') ⇒
+
+      many_helper p (t :: acc) steps' xs'
+
+  end.
+</code-context>
+<seg id="15" kind="p">A (step-indexed) parser that expects zero or more <c1>p</c1>s:</seg>
+<code-context>
+Definition many {T} (p : parser T) (steps : nat) : parser (list T) :=
+
+  many_helper p [] steps.
+</code-context>
+<seg id="16" kind="p">A parser that expects a given token, followed by <c1>p</c1>:</seg>
+<code-context>
+Definition firstExpect {T} (t : token) (p : parser T)
+
+                     : parser T :=
+
+  fun xs ⇒ match xs with
+
+            | x::xs' ⇒
+
+              if string_dec x t
+
+              then p xs'
+
+              else NoneE ("expected '" ++ t ++ "'.")
+
+            | [] ⇒
+
+              NoneE ("expected '" ++ t ++ "'.")
+
+            end.
+</code-context>
+<seg id="17" kind="p">A parser that expects a particular token:</seg>
+<code-context>
+Definition expect (t : token) : parser unit :=
+
+  firstExpect t (fun xs ⇒ SomeE (tt, xs)).
+</code-context>
+<seg id="18" kind="h3">A Recursive-Descent Parser for Imp</seg>
+<seg id="19" kind="p">Identifiers:</seg>
+<code-context>
+Definition parseIdentifier (xs : list token)
+
+                         : optionE (string × list token) :=
+
+match xs with
+
+| [] ⇒ NoneE "Expected identifier"
+
+| x::xs' ⇒
+
+    if forallb isLowerAlpha (list_of_string x) then
+
+      SomeE (x, xs')
+
+    else
+
+      NoneE ("Illegal identifier:'" ++ x ++ "'")
+
+end.
+</code-context>
+<seg id="20" kind="p">Numbers:</seg>
+<code-context>
+Definition parseNumber (xs : list token)
+
+                     : optionE (nat × list token) :=
+
+match xs with
+
+| [] ⇒ NoneE "Expected number"
+
+| x::xs' ⇒
+
+    if forallb isDigit (list_of_string x) then
+
+      SomeE (fold_left
+
+               (fun n d ⇒
+
+                  10 × n + (nat_of_ascii d -
+
+                            nat_of_ascii "0"%char))
+
+               (list_of_string x)
+
+               0,
+
+             xs')
+
+    else
+
+      NoneE "Expected number"
+
+end.
+</code-context>
+<seg id="21" kind="p">Parse arithmetic expressions</seg>
+<code-context>
+Fixpoint parsePrimaryExp (steps:nat)
+
+                         (xs : list token)
+
+                       : optionE (aexp × list token) :=
+
+  match steps with
+
+  | 0 ⇒ NoneE "Too many recursive calls"
+
+  | S steps' ⇒
+
+      TRY ' (i, rest) &lt;- parseIdentifier xs ;;
+
+          SomeE (AId i, rest)
+
+      OR
+
+      TRY ' (n, rest) &lt;- parseNumber xs ;;
+
+          SomeE (ANum n, rest)
+
+      OR
+
+      ' (e, rest) &lt;- firstExpect "(" (parseSumExp steps') xs ;;
+
+      ' (u, rest') &lt;- expect ")" rest ;;
+
+      SomeE (e,rest')
+
+  end
+
+
+
+with parseProductExp (steps:nat)
+
+                     (xs : list token) :=
+
+  match steps with
+
+  | 0 ⇒ NoneE "Too many recursive calls"
+
+  | S steps' ⇒
+
+    ' (e, rest) &lt;- parsePrimaryExp steps' xs ;;
+
+    ' (es, rest') &lt;- many (firstExpect "*" (parsePrimaryExp steps'))
+
+                          steps' rest ;;
+
+    SomeE (fold_left AMult es e, rest')
+
+  end
+
+
+
+with parseSumExp (steps:nat) (xs : list token)  :=
+
+  match steps with
+
+  | 0 ⇒ NoneE "Too many recursive calls"
+
+  | S steps' ⇒
+
+    ' (e, rest) &lt;- parseProductExp steps' xs ;;
+
+    ' (es, rest') &lt;-
+
+        many (fun xs ⇒
+
+                TRY ' (e,rest') &lt;-
+
+                    firstExpect "+"
+
+… (생략: 코드 651자)
+</code-context>
+<seg id="22" kind="p">Parsing boolean expressions:</seg>
+<code-context>
+Fixpoint parseAtomicExp (steps:nat)
+
+                        (xs : list token)  :=
+
+match steps with
+
+  | 0 ⇒ NoneE "Too many recursive calls"
+
+  | S steps' ⇒
+
+     TRY ' (u,rest) &lt;- expect "true" xs ;;
+
+         SomeE (BTrue,rest)
+
+     OR
+
+     TRY ' (u,rest) &lt;- expect "false" xs ;;
+
+         SomeE (BFalse,rest)
+
+     OR
+
+     TRY ' (e,rest) &lt;- firstExpect "~"
+
+                                   (parseAtomicExp steps')
+
+                                   xs ;;
+
+         SomeE (BNot e, rest)
+
+     OR
+
+     TRY ' (e,rest) &lt;- firstExpect "("
+
+                                   (parseConjunctionExp steps')
+
+                                   xs ;;
+
+         ' (u,rest') &lt;- expect ")" rest ;;
+
+         SomeE (e, rest')
+
+     OR
+
+     ' (e, rest) &lt;- parseProductExp steps' xs ;;
+
+     TRY ' (e', rest') &lt;- firstExpect "="
+
+                                  (parseAExp steps') rest ;;
+
+         SomeE (BEq e e', rest')
+
+     OR
+
+     TRY ' (e', rest') &lt;- firstExpect "&lt;="
+
+                                      (parseAExp steps') rest ;;
+
+         SomeE (BLe e e', rest')
+
+     OR
+
+     NoneE "Expected '=' or '&lt;=' after arithmetic expression"
+
+end
+
+
+
+with parseConjunctionExp (steps:nat)
+
+… (생략: 코드 759자)
+</code-context>
+<seg id="23" kind="comment">(*
+
+Eval compute in
+
+  testParsing parseProductExp "x.y.(x.x).x".
+
+
+
+Eval compute in
+
+  testParsing parseConjunctionExp "~(x=x&amp;&amp;x*x&lt;=(x*x)*x)&amp;&amp;x=x".
+
+*)</seg>
+<seg id="24" kind="p">Parsing commands:</seg>
+<code-context>
+Fixpoint parseSimpleCommand (steps:nat)
+
+                            (xs : list token) :=
+
+  match steps with
+
+  | 0 ⇒ NoneE "Too many recursive calls"
+
+  | S steps' ⇒
+
+    TRY ' (u, rest) &lt;- expect "skip" xs ;;
+
+        SomeE (&lt;{skip}&gt;, rest)
+
+    OR
+
+    TRY ' (e,rest) &lt;-
+
+            firstExpect "if"
+
+                        (parseBExp steps') xs ;;
+
+        ' (c,rest') &lt;-
+
+            firstExpect "then"
+
+                        (parseSequencedCommand steps') rest ;;
+
+        ' (c',rest'') &lt;-
+
+            firstExpect "else"
+
+                        (parseSequencedCommand steps') rest' ;;
+
+        ' (tt,rest''') &lt;-
+
+            expect "end" rest'' ;;
+
+       SomeE(&lt;{if e then c else c' end}&gt;, rest''')
+
+    OR
+
+    TRY ' (e,rest) &lt;-
+
+            firstExpect "while"
+
+                        (parseBExp steps') xs ;;
+
+        ' (c,rest') &lt;-
+
+            firstExpect "do"
+
+                        (parseSequencedCommand steps') rest ;;
+
+        ' (u,rest'') &lt;-
+
+            expect "end" rest' ;;
+
+        SomeE(&lt;{while e do c end}&gt;, rest'')
+
+    OR
+
+    TRY ' (i, rest) &lt;- parseIdentifier xs ;;
+
+        ' (e, rest') &lt;- firstExpect ":=" (parseAExp steps') rest ;;
+
+… (생략: 코드 793자)
+</code-context>
+<seg id="25" kind="h1">Examples</seg>
+<code-context>
+Example eg1 : parse "
+  if x = y + 1 + 2 - y * 6 + 3 then
+    x := x * 1;
+    y := 0
+  else
+    skip
+  end  "
+
+=
+
+  SomeE &lt;{
+
+      if ("x" = ("y" + 1 + 2 - "y" × 6 + 3)) then
+
+        "x" := "x" × 1;
+
+        "y" := 0
+
+      else
+
+        skip
+
+      end }&gt;.
+
+Proof. cbv. reflexivity. Qed.
+
+Example eg2 : parse "
+  skip;
+  z:=x*y*(x*x);
+  while x=x do
+    if (z &lt;= z*z) &amp;&amp; ~(x = 2) then
+      x := z;
+      y := z
+    else
+      skip
+    end;
+    skip
+  end;
+  x:=z  "
+
+=
+
+  SomeE &lt;{
+
+      skip;
+
+      "z" := "x" × "y" × ("x" × "x");
+
+      while ("x" = "x") do
+
+        if ("z" ≤ "z" × "z") &amp;&amp; ¬("x" = 2) then
+
+          "x" := "z";
+
+          "y" := "z"
+
+        else
+
+          skip
+
+        end;
+
+        skip
+
+      end;
+
+      "x" := "z" }&gt;.
+
+Proof. cbv. reflexivity. Qed.
+
+(* 2026-08-24 09:55 *)
+</code-context>
+</chunk>

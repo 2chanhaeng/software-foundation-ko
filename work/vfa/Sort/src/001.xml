@@ -1,0 +1,185 @@
+<chunk chapter="vfa/Sort" n="1" of="2">
+<seg id="1" kind="subtitle">Insertion Sort</seg>
+<seg id="2" kind="p">Sorting can be done in expected O(N log N) time by various algorithms (quicksort, mergesort, heapsort, etc.). But for smallish inputs, a simple quadratic-time algorithm such as insertion sort can actually be faster. It's certainly easier to implement -- and to verify.</seg>
+<seg id="3" kind="p">If you don't recall insertion sort or haven't seen it in a while, see Wikipedia or read any standard textbook; for example:</seg>
+<seg id="4" kind="p">Sections 2.0 and 2.1 of <i>Algorithms, Fourth Edition</i>, by Sedgewick and Wayne, Addison Wesley 2011; or</seg>
+<seg id="5" kind="p">Section 2.1 of <i>Introduction to Algorithms, 3rd Edition</i>, by Cormen, Leiserson, and Rivest, MIT Press 2009.</seg>
+<seg id="6" kind="h1">The Insertion-Sort Program</seg>
+<seg id="7" kind="p">Insertion sort is usually presented as an imperative program operating on arrays. But it works just as well as a functional program operating on linked lists.</seg>
+<code-context>
+(* insert i l inserts i into its sorted place in list l.
+
+   Precondition: l is sorted. *)
+
+Fixpoint insert (i : nat) (l : list nat) :=
+
+  match l with
+
+  | [] ⇒ [i]
+
+  | h :: t ⇒ if i &lt;=? h then i :: h :: t else h :: insert i t
+
+  end.
+
+Fixpoint sort (l : list nat) : list nat :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | h :: t ⇒ insert h (sort t)
+
+  end.
+
+Example sort_pi :
+
+  sort [3;1;4;1;5;9;2;6;5;3;5]
+
+  = [1;1;2;3;3;4;5;5;5;6;9].
+
+
+
+Proof. simpl. reflexivity. Qed.
+</code-context>
+<seg id="8" kind="comment">(* insert i l inserts i into its sorted place in list l.
+
+   Precondition: l is sorted. *)</seg>
+<seg id="9" kind="p">What Sedgewick/Wayne and Cormen/Leiserson/Rivest don't acknowlege is that the arrays-and-swaps model of sorting is not the only one in the world. We are writing <i>functional programs</i>, where our sequences are (typically) represented as linked lists, and where we do <i>not</i> destructively splice elements into those lists.</seg>
+<seg id="10" kind="p">As usual with functional lists, the output of <c1>sort</c1> may share memory with the input. For example:</seg>
+<code-context>
+Compute insert 7 [1; 3; 4; 8; 12; 14; 18].
+
+(* = 1; 3; 4; 7; 8; 12; 14; 18 *)
+</code-context>
+<seg id="11" kind="p">The tail of this list, <c1>12 :: 14 :: 18 :: []</c1>, is not disturbed or rebuilt by the <c2>insert</c2> algorithm. The head <c3>1 :: 3 :: 4 :: 7 :: ...</c3> contains new nodes constructed by <c4>insert</c4>. The first three nodes of the old list, <c5>1 :: 3 :: 4 :: ...</c5>, will likely be garbage-collected if no other data structure is still pointing at them. Thus, in this typical case,</seg>
+<seg id="12" kind="p">Time cost = 4X</seg>
+<seg id="13" kind="p">Space cost = (4-3)Y = Y</seg>
+<seg id="14" kind="p">where X and Y are constants, independent of the length of the tail. The value Y is the number of bytes in one list node: 2 to 4 words, depending on how the implementation handles constructor-tags. We write (4-3) to indicate that four list nodes are constructed, while three list nodes become eligible for garbage collection.</seg>
+<seg id="15" kind="p">We will not prove such things about the time and space cost, but they are true anyway, and we should keep them in consideration.</seg>
+<seg id="16" kind="h1">Specification of Correctness</seg>
+<seg id="17" kind="p">A sorting algorithm must rearrange the elements into a list that is totally ordered. There are many ways we might express that idea formally in Coq. One is with an inductively-defined relation that says:</seg>
+<seg id="18" kind="p">The empty list is sorted.</seg>
+<seg id="19" kind="p">Any single-element list is sorted.</seg>
+<seg id="20" kind="p">For any two adjacent elements, they must be in the proper order.</seg>
+<code-context>
+Inductive sorted : list nat → Prop :=
+
+| sorted_nil :
+
+    sorted []
+
+| sorted_1 : ∀ x,
+
+    sorted [x]
+
+| sorted_cons : ∀ x y l,
+
+    x ≤ y → sorted (y :: l) → sorted (x :: y :: l).
+</code-context>
+<seg id="21" kind="p">This definition might not be the most obvious. Another definition, perhaps more familiar, might be: for any two elements of the list (regardless of whether they are adjacent), they should be in the proper order. Let's try formalizing that.</seg>
+<seg id="22" kind="p">We can think in terms of indices into a list <c1>lst</c1>, and say: for any valid indices <c2>i</c2> and <c3>j</c3>, if <c4>i &lt; j</c4> then <c5>index lst i ≤ index lst j</c5>, where <c6>index lst n</c6> means the element of <c7>lst</c7> at index <c8>n</c8>. Unfortunately, formalizing this idea becomes messy, because any Coq function implementing <c9>index</c9> must be total: it must return some result even if the index is out of range for the list. The Coq standard library contains two such functions:</seg>
+<code-context>
+Check nth : ∀ A : Type, nat → list A → A → A.
+
+Check nth_error : ∀ A : Type, list A → nat → option A.
+</code-context>
+<seg id="23" kind="p">These two functions ensure totality in different ways:</seg>
+<seg id="24" kind="p"><c1>nth</c1> takes an additional argument of type <c2>A</c2> --a <i>default</i> value-- to be returned if the index is out of range, whereas</seg>
+<seg id="25" kind="p"><c1>nth_error</c1> returns <c2>Some v</c2> if the index is in range and <c3>None</c3> --an error-- otherwise.</seg>
+<seg id="26" kind="p">If we use <c1>nth</c1>, we must ensure that indices are in range:</seg>
+<code-context>
+Definition sorted'' (al : list nat) := ∀ i j,
+
+    i &lt; j &lt; length al →
+
+    nth i al 0 ≤ nth j al 0.
+</code-context>
+<seg id="27" kind="p">The choice of default value, here 0, is unimportant, because it will never be returned for the <c1>i</c1> and <c2>j</c2> we pass.</seg>
+<seg id="28" kind="p">If we use <c1>nth_error</c1>, we must add additional antecedents:</seg>
+<code-context>
+Definition sorted' (al : list nat) := ∀ i j iv jv,
+
+    i &lt; j →
+
+    nth_error al i = Some iv →
+
+    nth_error al j = Some jv →
+
+    iv ≤ jv.
+</code-context>
+<seg id="29" kind="p">Here, the validity of <c1>i</c1> and <c2>j</c2> are implicit in the fact that we get <c3>Some</c3> results back from each call to <c4>nth_error</c4>.</seg>
+<seg id="30" kind="p">All three definitions of sortedness are reasonable. In practice, <c1>sorted'</c1> is easier to work with than <c2>sorted''</c2> because it doesn't need to mention the <c3>length</c3> function. And <c4>sorted</c4> is easiest, because it doesn't need to mention indices.</seg>
+<seg id="31" kind="p">Using <c1>sorted</c1>, we specify what it means to be a correct sorting algorthm:</seg>
+<code-context>
+Definition is_a_sorting_algorithm (f: list nat → list nat) := ∀ al,
+
+    Permutation al (f al) ∧ sorted (f al).
+</code-context>
+<seg id="32" kind="p">Function <c1>f</c1> is a correct sorting algorithm if <c2>f al</c2> is <c3>sorted</c3> and is a permutation of its input.</seg>
+<seg id="33" kind="h1">Proof of Correctness</seg>
+<seg id="34" kind="p">In the following exercises, you will prove the correctness of insertion sort.</seg>
+<code-context>
+(* Prove that insertion maintains sortedness. Make use of tactic
+
+   bdestruct, defined in Perm. *)
+
+Lemma insert_sorted:
+
+  ∀ a l, sorted l → sorted (insert a l).
+
+Proof.
+
+  intros a l S. induction S; simpl.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="36" kind="comment">(* Prove that insertion maintains sortedness. Make use of tactic
+
+   bdestruct, defined in Perm. *)</seg>
+<seg id="39" kind="p">Using <c1>insert_sorted</c1>, prove that insertion sort makes a list sorted.</seg>
+<code-context>
+Theorem sort_sorted: ∀ l, sorted (sort l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="41" kind="p">The following lemma will be useful soon as a helper. Take advantage of helpful theorems from the <c1>Permutation</c1> library.</seg>
+<code-context>
+Lemma insert_perm: ∀ x l,
+
+    Permutation (x :: l) (insert x l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="43" kind="p">Prove that <c1>sort</c1> is a permutation, using <c2>insert_perm</c2>.</seg>
+<code-context>
+Theorem sort_perm: ∀ l, Permutation l (sort l).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="45" kind="p">Finish the proof of correctness!</seg>
+<code-context>
+Theorem insertion_sort_correct:
+
+    is_a_sorting_algorithm sort.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

@@ -1,0 +1,921 @@
+{
+ "volume": "vfa",
+ "chapter": "Trie",
+ "title_name": "Trie",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Number Representations and Efficient Lookup Tables",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h1",
+   "src": "LogN Penalties in Functional Programming",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Purely functional algorithms sometimes suffer from an asymptotic slowdown of order logN compared to imperative algorithms. The reason is that imperative programs can do <i>indexed array update</i> in constant time, while functional programs cannot.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "Let's take an example. Give an algorithm for detecting duplicate values in a sequence of N integers, each in the range 0..2N. As an imperative program, there's a very simple linear-time algorithm:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "pre",
+   "src": "  collisions=0;\n  for (i=0; i&lt;2N; i++)\n     a[i]=0;\n  for (j=0; j&lt;N; j++) {\n     i = input[j];\n     if (a[i] != 0)\n       collisions++;\n     a[i]=1;\n  }\n  return collisions;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "In a functional program, we must replace <c1>a[i]=1</c1> with the update of a finite map. If we use the inefficient maps in <c2>Maps.v</c2>, each lookup and update will take (worst-case) linear time, and the whole algorithm is quadratic time. If we use balanced binary search trees <c3>Redblack.v</c3>, each lookup and update will take (worst-case) logN time, and the whole algorithm takes NlogN. Comparing O(NlogN) to O(N), we see that there is a logN asymptotic penalty for using a functional implementation of finite maps. This penalty arises not only in this \"duplicates\" algorithm, but in any algorithm that relies on random access in arrays.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">a[i]=1</span>",
+    "c2": "<span class=\"inlinecode\">Maps.v</span>",
+    "c3": "<span class=\"inlinecode\">Redblack.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "One way to avoid this problem is to use the imperative (array) features of a not-really-functional language such as ML. But that's not really a functional program! In particular, in <i>Verified Functional Algorithms</i> we prove program correct by relying on the <i>tractable proof theory</i> of purely functional programs; if we use nonfunctional features of ML, then this style of proof will not work. We'd have to use something like Hoare logic instead (see <c1>Hoare.v</c1> in volume 2 of <i>Software Foundations</i>), and that is not <i>nearly</i> as nice.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Hoare.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "Another choice is to use a purely functional programming language designed for imperative programming: Haskell with the IO monad. The IO monad provides a pure-functional interface to efficient random-access arrays. This might be a reasonable approach, but we will not cover it here.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "Here, we accept the logN penalty, and focus on making the \"constant factors\" small: that is, let us at least have efficient functional finite maps.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "<c1>Extract</c1> showed one approach: use Ocaml integers. The advantage: constant-time greater-than comparison. The disadvantages: (1) Need to make sure you axiomatize them correctly in Coq, otherwise your proofs are unsound. (2) Can't easily axiomatize addition, multiplication, subtraction, because Ocaml integers don't behave like the \"mathematical\" integers upon 31-bit (or 63-bit) overflow. (3) Can <i>only</i> run the programs in Ocaml, not inside Coq.",
+   "table": {
+    "c1": "<a href=\"Extract.html\"><span class=\"inlineref\">Extract</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "So let's examine another approach, which is quite standard inside Coq: use a construction in Coq of arbitrary-precision binary numbers, with logN-time addition, subtraction, and comparison.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "h1",
+   "src": "A Simple Program That's Waaaaay Too Slow.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "comment",
+   "src": "(* for manual grading *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "This program takes cubic time, O(N^3). Let's assume that there are few duplicates, or none at all. There are <c1>N</c1> iterations of <c2>loop</c2>, each iteration does a <c3>table</c3> lookup, most iterations do a <c4>t_update</c4> as well, and those operations each do <c5>N</c5> comparisons. The average length of the <c6>table</c6> (the number of elements) averages only N/2, and (if there are few duplicates) the lookup will have to traverse the entire list, so really in each iteration there will be only <c7>N/2</c7> comparisons instead of <c8>N</c8>, but in asymptotic analysis we ignore the constant factors.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">N</span>",
+    "c2": "<span class=\"inlinecode\">loop</span>",
+    "c3": "<span class=\"inlinecode\">table</span>",
+    "c4": "<span class=\"inlinecode\">t_update</span>",
+    "c5": "<span class=\"inlinecode\">N</span>",
+    "c6": "<span class=\"inlinecode\">table</span>",
+    "c7": "<span class=\"inlinecode\">N/2</span>",
+    "c8": "<span class=\"inlinecode\">N</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "So far it seems like this is a quadratic-time algorithm, O(N^2). But to compare Coq natural numbers for equality takes O(N) time as well:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "comment",
+   "src": "(* fix eqb (n m : nat) {struct n} : bool :=\n\n  match n with\n\n  | 0 =&gt; match m with 0 =&gt; true | S _ =&gt; false end\n\n  | S n1 =&gt; match m with 0 =&gt; false | S m1 =&gt; eqb n1 m1 end\n\n  end *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "Remember, <c1>nat</c1> is a unary representation, with a number of <c2>S</c2> constructors proportional to the number being represented!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">S</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "h1",
+   "src": "Efficient Positive Numbers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "We can do better; we <i>must</i> do better. In fact, Coq's integer type, called <c1>Z</c1>, is a binary representation (not unary), so that operations such as <c2>plus</c2> and <c3>leq</c3> take time linear in the number of bits, that is, logarithmic in the value of the numbers. Here we will explore how <c4>Z</c4> is built.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Z</span>",
+    "c2": "<span class=\"inlinecode\">plus</span>",
+    "c3": "<span class=\"inlinecode\">leq</span>",
+    "c4": "<span class=\"inlinecode\">Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "We start with positive numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "A positive number is either",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "1, that is, <c1>xH</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xH</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "0+2n, that is, <c1>xO n</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xO</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "1+2n, that is, <c1>xI n</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xI</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "For example, ten is 0+2(1+2(0+2(1))).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "To interpret a <c1>positive</c1> number as a <c2>nat</c2>,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* = 10 : nat *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "We can read the binary representation of a positive number as the <i>backwards</i> sequence of <c1>xO</c1> (meaning 0) and <c2>xI/xH</c2> (1). Thus, ten is 1010 in binary.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xO</span>",
+    "c2": "<span class=\"inlinecode\">xI/xH</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Another way to see the \"binary representation\" is to make up postfix notation for <c1>xI</c1> and <c2>xO</c2>, as follows",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xI</span>",
+    "c2": "<span class=\"inlinecode\">xO</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* = xH~0~1~0 : positive *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "Why are we using positive numbers anyway? Since the zero was invented 2300 years ago by the Babylonians, it's sort of old-fashioned to use number systems that start at 1.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The answer is that it's highly inconvenient to have number systems with several different representations of the same number. For one thing, we don't want to worry about 00110=110. Then, when we extend this to the integers, with a \"minus sign\", we don't have to worry about -0 = +0.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "To find the successor of a binary number--that is to increment-- we work from low-order to high-order, until we hit a zero bit.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "To add binary numbers, we work from low-order to high-order, keeping track of the carry.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "In the rest of this chapter, you may use <c1>lia</c1> instead of proving results about arithmetic \"by hand\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "Note that conceptually, however, that is a bit of a shortcut: the arithmetic reasoning that <c1>lia</c1> performs rests on the correctness of the standard-library number representations such as <c2>Z</c2> and <c3>positive</c3>, and their associated operations such as <c4>add</c4>. Therefore, in the Rocq standard library, lemmas like those below are proved first, and only afterward is <c5>lia</c5> be built on top of them.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>",
+    "c2": "<span class=\"inlinecode\">Z</span>",
+    "c3": "<span class=\"inlinecode\">positive</span>",
+    "c4": "<span class=\"inlinecode\">add</span>",
+    "c5": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Nonetheless <c1>lia</c1> is allowed here so that you can focus on the algorithms and their correctness, rather than on routine arithmetic manipulation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (succ_correct)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (succ_correct)"
+  },
+  {
+   "id": 39,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 40,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (addc_correct)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (addc_correct)"
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Claim: the <c1>add</c1> function on positive numbers takes worst-case time proportional to the log base 2 of the result.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">add</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "We can't prove this in Coq, since Coq has no cost model for execution. But we can prove it informally. Notice that <c1>addc</c1> is structurally recursive on <c2>p</c2>, that is, the number of recursive calls is at most the height of the <c3>p</c3> structure; that's equal to log base 2 of <c4>p</c4> (rounded up to the nearest integer). The last call may call <c5>succ q</c5>, which is structurally recursive on <c6>q</c6>, but this <c7>q</c7> argument is what remained of the original <c8>q</c8> after stripping off a number of constructors equal to the height of <c9>p</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">addc</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">succ</span> <span class=\"inlinecode\">q</span>",
+    "c6": "<span class=\"inlinecode\">q</span>",
+    "c7": "<span class=\"inlinecode\">q</span>",
+    "c8": "<span class=\"inlinecode\">q</span>",
+    "c9": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "To implement comparison algorithms on positives, the recursion (Fixpoint) is easier to implement if we compute not only \"less-than / not-less-than\", but actually, \"less / equal / greater\". To express these choices, we use an Inductive data type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "h4",
+   "src": "Exercise: 5 stars, standard (compare_correct)",
+   "table": {},
+   "auto": "연습문제: 별 5개, 표준 (compare_correct)"
+  },
+  {
+   "id": 45,
+   "kind": "comment",
+   "src": "(* DELETE THIS CASE!  Replace it with cases that actually work. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Claim: <c1>compare x y</c1> takes time proportional to the log base 2 of <c2>x</c2>. Proof: it's structurally inductive on the height of <c3>x</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">compare</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">y</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "h2",
+   "src": "Coq's Integer Type, <c1>Z</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Coq's integer type is constructed from positive numbers:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "We can construct efficient (logN time) algorithms for operations on <c1>Z</c1>: <c2>add</c2>, <c3>subtract</c3>, <c4>compare</c4>, and so on. These algorithms call upon the efficient algorithms for <c5>positive</c5>s.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Z</span>",
+    "c2": "<span class=\"inlinecode\">add</span>",
+    "c3": "<span class=\"inlinecode\">subtract</span>",
+    "c4": "<span class=\"inlinecode\">compare</span>",
+    "c5": "<span class=\"inlinecode\">positive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "We won't show these here, because in this chapter we now turn to efficient maps over positive numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "comment",
+   "src": "(* Hide away our experiments with positive *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "These types, <c1>positive</c1> and <c2>Z</c2>, are part of the Coq standard library. We can access them here, because we imported <c3>PArith</c3> and <c4>ZArith</c4> at the top of the file.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>",
+    "c2": "<span class=\"inlinecode\">Z</span>",
+    "c3": "<span class=\"inlinecode\">PArith</span>",
+    "c4": "<span class=\"inlinecode\">ZArith</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "comment",
+   "src": "(* from the Coq standard library:\n\n  Inductive positive : Set :=\n\n  |  xI : positive -&gt; positive\n\n  | xO : positive -&gt; positive\n\n  | xH : positive *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(*   : positive -&gt; positive -&gt; comparison *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(* : positive -&gt; positive -&gt; positive *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "h2",
+   "src": "From <c1>N×N×N</c1> to <c2>N×N×logN</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">N×N×N</span>",
+    "c2": "<span class=\"inlinecode\">N×N×logN</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "This program runs in <c1>(N^2)*(log N)</c1> time. The <c2>loop</c2> does <c3>N</c3> iterations; the table lookup does <c4>O(N)</c4> comparisons, and each comparison takes <c5>O(log N)</c5> time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(N^2)*(log</span> <span class=\"inlinecode\">N)</span>",
+    "c2": "<span class=\"inlinecode\">loop</span>",
+    "c3": "<span class=\"inlinecode\">N</span>",
+    "c4": "<span class=\"inlinecode\">O(N)</span>",
+    "c5": "<span class=\"inlinecode\">O(log</span> <span class=\"inlinecode\">N)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "h2",
+   "src": "From <c1>N×N×logN</c1> to <c2>N×logN×logN</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">N×N×logN</span>",
+    "c2": "<span class=\"inlinecode\">N×logN×logN</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "We can use balanced binary search trees (red-black trees), with keys of type <c1>Z</c1>. Then the <c2>loop</c2> does <c3>N</c3> iterations; the table lookup does <c4>O(logN)</c4> comparisons, and each comparison takes <c5>O(log N)</c5> time. Overall, the asymptotic run time is <c6>N*(logN)^2</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Z</span>",
+    "c2": "<span class=\"inlinecode\">loop</span>",
+    "c3": "<span class=\"inlinecode\">N</span>",
+    "c4": "<span class=\"inlinecode\">O(logN)</span>",
+    "c5": "<span class=\"inlinecode\">O(log</span> <span class=\"inlinecode\">N)</span>",
+    "c6": "<span class=\"inlinecode\">N*(logN)^2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "h1",
+   "src": "Tries: Efficient Lookup Tables on Positive Binary Numbers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Binary search trees are very nice, because they can implement lookup tables from <i>any</i> totally ordered type to any other type. But when the type of keys is known specifically to be (small-to-medium size) integers, then we can use a more specialized representation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "By analogy, in imperative programming languages (C, Java, ML), when the index of a table is the integers in a certain range, you can use arrays. When the keys are not integers, you have to use something like hash tables or binary search trees.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "A <i>trie</i> is a tree in which the edges are labeled with letters from an alphabet, and you look up a word by following edges labeled by successive letters of the word. In fact, a trie is a special case of a Deterministic Finite Automaton (DFA) that happens to be a tree rather than a more general graph.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "A <i>binary trie</i> is a trie in which the alphabet is just {0,1}. The \"word\" is a sequence of bits, that is, a binary number. To look up the \"word\" 10001, use 0 as a signal to \"go left\", and 1 as a signal to \"go right.\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "The binary numbers we use will be type <c1>positive</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "comment",
+   "src": "(* Inductive positive : Set :=\n\n    xI : positive -&gt; positive\n\n | xO : positive -&gt; positive\n\n | xH : positive *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Given a <c1>positive</c1> number such as ten, we will go left to right in the <c2>xO</c2>/<c3>xI</c3> constructors (which is from the low-order bit to the high-order bit), using <c4>xO</c4> as a signal to go left, <c5>xI</c5> as a signal to go right, and <c6>xH</c6> as a signal to stop.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>",
+    "c2": "<span class=\"inlinecode\">xO</span>",
+    "c3": "<span class=\"inlinecode\">xI</span>",
+    "c4": "<span class=\"inlinecode\">xO</span>",
+    "c5": "<span class=\"inlinecode\">xI</span>",
+    "c6": "<span class=\"inlinecode\">xH</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "comment",
+   "src": "(* = (false,\n\n        Node (Node Leaf false (Node (Node Leaf true Leaf) false Leaf))\n\n                 false\n\n                 (Node Leaf true Leaf))\n\n     : trie_table bool  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "comment",
+   "src": "(*      = true; false; false; false; false  : list bool *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "h2",
+   "src": "From <c1>N×logN×logN</c1> to <c2>N×logN</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">N×logN×logN</span>",
+    "c2": "<span class=\"inlinecode\">N×logN</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "This program takes <c1>O(N log N)</c1> time: the loop executes <c2>N</c2> iterations, the <c3>lookup</c3> takes <c4>log N</c4> time, the <c5>insert</c5> takes <c6>log N</c6> time. One might worry about <c7>1+c</c7> computed in the natural numbers (unary representation), but this evaluates in one step to <c8>S c</c8>, which takes constant time, no matter how long <c9>c</c9> is. In \"real life\", one might be advised to use <c10>Z</c10> instead of <c11>nat</c11> for the <c12>c</c12> variables, in which case, <c13>1+c</c13> takes worst-case <c14>log N</c14>, and average-case constant time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">O(N</span> <span class=\"inlinecode\">log</span> <span class=\"inlinecode\">N)</span>",
+    "c2": "<span class=\"inlinecode\">N</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>",
+    "c4": "<span class=\"inlinecode\">log</span> <span class=\"inlinecode\">N</span>",
+    "c5": "<span class=\"inlinecode\">insert</span>",
+    "c6": "<span class=\"inlinecode\">log</span> <span class=\"inlinecode\">N</span>",
+    "c7": "<span class=\"inlinecode\">1+c</span>",
+    "c8": "<span class=\"inlinecode\">S</span> <span class=\"inlinecode\">c</span>",
+    "c9": "<span class=\"inlinecode\">c</span>",
+    "c10": "<span class=\"inlinecode\">Z</span>",
+    "c11": "<span class=\"inlinecode\">nat</span>",
+    "c12": "<span class=\"inlinecode\">c</span>",
+    "c13": "<span class=\"inlinecode\">1+c</span>",
+    "c14": "<span class=\"inlinecode\">log</span> <span class=\"inlinecode\">N</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (successor_of_Z_constant_time)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (successor_of_Z_constant_time)"
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "Explain why the average-case time for successor of a binary integer, with carry, is constant time. Assume that the input integer is random (uniform distribution from 1 to N), or assume that we are iterating successor starting at 1, so that each number from 1 to N is touched exactly once -- whichever way you like.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "comment",
+   "src": "(* explain here\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 76,
+   "kind": "h1",
+   "src": "Proving the Correctness of Trie Tables",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Trie tables are just another implementation of the <c1>Maps</c1> abstract data type. What we have to prove is the same as usual for an ADT: define a representation invariant, define an abstraction relation, prove that the operations respect the invariant and the abstraction relation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Maps</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "We will indeed do that. But this time we'll take a different approach. Instead of defining a \"natural\" abstraction relation based on what we see in the data structure, we'll define an abstraction relation that says, \"what you get is what you get.\" This will work, but it means we've moved the work into directly proving some things about the relation between the <c1>lookup</c1> and the <c2>insert</c2> operators.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "h2",
+   "src": "Lemmas About the Relation Between <c1>lookup</c1> and <c2>insert</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (look_leaf)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (look_leaf)"
+  },
+  {
+   "id": 81,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (look_ins_same)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (look_ins_same)"
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "This is a rather simple induction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (look_ins_other)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (look_ins_other)"
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "This also requires induction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h2",
+   "src": "Bijection Between <c1>positive</c1> and <c2>nat</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "In order to relate <c1>lookup</c1> on positives to <c2>total_map</c2> on nats, it's helpful to have a bijection between <c3>positive</c3> and <c4>nat</c4>. We'll relate <c5>1%positive</c5> to <c6>0%nat</c6>, <c7>2%positive</c7> to <c8>1%nat</c8>, and so on.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">total_map</span>",
+    "c3": "<span class=\"inlinecode\">positive</span>",
+    "c4": "<span class=\"inlinecode\">nat</span>",
+    "c5": "<span class=\"inlinecode\">1%positive</span>",
+    "c6": "<span class=\"inlinecode\">0%nat</span>",
+    "c7": "<span class=\"inlinecode\">2%positive</span>",
+    "c8": "<span class=\"inlinecode\">1%nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "comment",
+   "src": "(* You don't need to read this proof! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "Now, use those two lemmas to prove that it's really a bijection!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (pos2nat_bijective)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (pos2nat_bijective)"
+  },
+  {
+   "id": 90,
+   "kind": "h2",
+   "src": "Proving That Tries are a \"Table\" ADT.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "Representation invariant. Under what conditions is a trie well-formed? Fill in the simplest thing you can, to start; then correct it later as necessary.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "comment",
+   "src": "(* REPLACE THIS LINE WITH \":= _your_definition_ .\" *)",
+   "table": {},
+   "auto": "(* 이 줄을 \":= _여러분의_정의_ .\" 로 바꾸세요 *)"
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "Abstraction relation. This is what we mean by, \"what you get is what you get.\" That is, the abstraction of a <c1>trie_table</c1> is the total function, from naturals to <c2>A</c2> values, that you get by running the <c3>lookup</c3> function. Based on this abstraction relation, it'll be trivial to prove <c4>lookup_relate</c4>. But <c5>insert_relate</c5> will NOT be trivial.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trie_table</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>",
+    "c4": "<span class=\"inlinecode\">lookup_relate</span>",
+    "c5": "<span class=\"inlinecode\">insert_relate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (is_trie)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (is_trie)"
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "If you picked a <i>really simple</i> representation invariant, these should be easy. Later, if you need to change the representation invariant in order to get the <c1>_relate</c1> proofs to work, then you'll need to fix these proofs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">_relate</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (empty_relate)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (empty_relate)"
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "Just unfold a bunch of definitions, use <c1>extensionality</c1>, and use one of the lemmas you proved above, in the section \"Lemmas about the relation between <c2>lookup</c2> and <c3>insert</c3>.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">extensionality</span>",
+    "c2": "<span class=\"inlinecode\">lookup</span>",
+    "c3": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (lookup_relate)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (lookup_relate)"
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "Given the abstraction relation we've chosen, this one should be really simple.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (insert_relate)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (insert_relate)"
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "Given the abstraction relation we've chosen, this one should NOT be simple. However, you've already done the heavy lifting, with the lemmas <c1>look_ins_same</c1> and <c2>look_ins_other</c2>. You will not need induction here. Instead, unfold a bunch of things, use extensionality, and get to a case analysis on whether <c3>pos2nat k =? pos2nat j</c3>. To handle that case analysis, use <c4>bdestruct</c4>. You may also need <c5>pos2nat_injective</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">look_ins_same</span>",
+    "c2": "<span class=\"inlinecode\">look_ins_other</span>",
+    "c3": "<span class=\"inlinecode\">pos2nat</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">=?</span> <span class=\"inlinecode\">pos2nat</span> <span class=\"inlinecode\">j</span>",
+    "c4": "<span class=\"inlinecode\">bdestruct</span>",
+    "c5": "<span class=\"inlinecode\">pos2nat_injective</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "h2",
+   "src": "Sanity Check",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "comment",
+   "src": "(* Change this to Qed once you have is_trie defined and working. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "h1",
+   "src": "Conclusion",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "Efficient functional maps with (positive) integer keys are one of the most important data structures in functional programming. They are used for symbol tables in compilers and static analyzers; to represent directed graphs (the mapping from node-ID to edge-list); and (in general) anywhere that an imperative algorithm uses an array or <i>requires</i> a mutable pointer.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "Therefore, these <i>tries</i> on positive numbers are very important in Coq programming. They were introduced by Xavier Leroy and Sandrine Blazy in the CompCert compiler (2006), and are now available in the Coq standard library as the <c1>PositiveMap</c1> module, which implements the <c2>FMaps</c2> interface. The core implementation of <c3>PositiveMap</c3> is just as shown in this chapter, but <c4>FMaps</c4> uses different names for the functions <c5>insert</c5> and <c6>lookup</c6>, and also provides several other operations on maps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">PositiveMap</span>",
+    "c2": "<span class=\"inlinecode\">FMaps</span>",
+    "c3": "<span class=\"inlinecode\">PositiveMap</span>",
+    "c4": "<span class=\"inlinecode\">FMaps</span>",
+    "c5": "<span class=\"inlinecode\">insert</span>",
+    "c6": "<span class=\"inlinecode\">lookup</span>"
+   },
+   "auto": null
+  }
+ ]
+}

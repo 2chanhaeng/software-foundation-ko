@@ -1,0 +1,107 @@
+<chunk chapter="qc/QuickChickTool" n="3" of="3">
+<seg id="55" kind="h1">A Low-Level Stack Machine</seg>
+<seg id="56" kind="p">The second module of our development is <c1>Stack.v</c1>, which describes a low-level stack machine for arithmetic expressions. It contains a single section, <c2>stack_instructions</c2> which extends <c3>arithmetic_expressions</c3> but not <c4>optimizations</c4>. This allows us to independently run tests for the compiler or the optimzer without worrying about extra tests or mutants.</seg>
+<seg id="57" kind="p">We begin by defining a low-level stack machine instruction set, which closely corresponds to the high-level expression language.</seg>
+<code-context>
+Inductive sinstr : Type :=
+
+| SPush : nat → sinstr
+
+| SPlus : sinstr
+
+| SMinus : sinstr
+
+| SMult : sinstr.
+</code-context>
+<seg id="58" kind="p">Then we describe how to execute the stack machine.</seg>
+<code-context>
+Fixpoint execute (stack : list nat) (prog : list sinstr) : list nat :=
+
+  match (prog, stack) with
+
+  | (nil,             _           ) ⇒ stack
+
+  | (SPush n::prog',  _           ) ⇒ execute (n::stack) prog'
+
+  | (SPlus::prog',    m::n::stack') ⇒ execute ((m+n)::stack') prog'
+
+  | (SMinus::prog',   m::n::stack') ⇒ execute ((m-n)::stack') prog'
+
+  | (SMult::prog',    m::n::stack') ⇒ execute ((m×n)::stack') prog'
+
+  | (_::prog',        _           ) ⇒ execute stack prog'
+
+  end.
+</code-context>
+<seg id="59" kind="p">Given the current <c1>stack</c1> (a list of natural numbers) and the <c2>prog</c2>ram to be executed, we will produce a resulting stack.</seg>
+<seg id="60" kind="p">If <c1>prog</c1> is empty, we return the current <c2>stack</c2>.</seg>
+<seg id="61" kind="p">To <c1>Push</c1> an integer, we cons it in the front of the list and execute the remainder of the program.</seg>
+<seg id="62" kind="p">To perform an arithmetic operation, we expect two integers at the top of the stack, operate, push the result, and execute the remainder of the program.</seg>
+<seg id="63" kind="p">Finally, if such a thing is not possible (i.e. we tried to perform a binary operation with less than 2 elements on the stack), we ignore the instruction and proceed to the rest.</seg>
+<seg id="64" kind="p">Now we can compile expressions to their corresponding stack-instruction sequences.</seg>
+<code-context>
+Fixpoint compile (e : exp) : list sinstr :=
+
+  match e with
+
+  | ANum n ⇒ [SPush n]
+
+  | APlus  e1 e2 ⇒ compile e1 ++ compile e2 ++ [SPlus]
+
+  | AMinus e1 e2 ⇒ compile e1 ++ compile e2 ++ [SMinus]
+
+  | AMult  e1 e2 ⇒ compile e1 ++ compile e2 ++ [SMult]
+
+  end.
+</code-context>
+<seg id="65" kind="p">In the compilation above we have made a rookie compiler-writer mistake. (Can you spot it without running QuickChick?)</seg>
+<seg id="66" kind="p">The property we would expect to hold is that executing the compiled instruction sequence of a given expression <c1>e</c1>, would result in a single element stack with <c2>eval e</c2> as its only element.</seg>
+<code-context>
+Definition compiles_correctly (e : exp) := (execute [] (compile e)) = [eval e]?.
+
+(*! QuickChick compiles_correctly. *)
+</code-context>
+<seg id="67" kind="comment">(*! QuickChick compiles_correctly. *)</seg>
+<seg id="68" kind="p">The problem is that subtraction is not associative and we have compiled the two operands in the wrong order! We can now log that mutant in our development as shown in the <c1>Stack</c1> module.</seg>
+<seg id="69" kind="p">We can now run a different command to test <c1>compiles_correctly</c1>, using <c2>-s stack</c2> to only check the <c3>stack</c3> section. <br/> <c4>quickChick -color -top Stack -s stack</c4></seg>
+<seg id="70" kind="pre">    Testing base...
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    Checking Stack.compiles_correctly...
+    +++ Passed 10000 tests (0 discards)
+
+    Testing mutant 0 (./Stack.v: line 33): Wrong associativity
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    AMinus (ANum 0) (ANum 1)
+    Checking Stack.compiles_correctly...
+    *** Failed after 5 tests and 6 shrinks. (0 discards)
+
+    Testing mutant 1 (./Exp.v: line 20): Plus-copy-paste-error
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    APlus (ANum 0) (ANum 1)
+    Checking Stack.compiles_correctly...
+    *** Failed after 5 tests and 2 shrinks. (0 discards)
+    All tests produced the expected results</seg>
+<seg id="71" kind="p">We can see that the main property succeeds, while the two mutants (the one in <c1>arithmetic_expressions</c1> that was included because of the extension and the one in <c2>stack</c2>) both fail.</seg>
+<seg id="72" kind="h1">QuickChick Command-Line Tool Flags</seg>
+<seg id="73" kind="p">For more information on the tool's flags, look at the reference manual in <c1>QuickChickInterface</c1>.</seg>
+<code-context>
+(* 2026-08-24 10:31 *)
+</code-context>
+</chunk>

@@ -1,0 +1,199 @@
+<chunk chapter="lf/Maps" n="1" of="2">
+<seg id="1" kind="subtitle">Total and Partial Maps</seg>
+<seg id="2" kind="p"><i>Maps</i> (or <i>dictionaries</i>) are ubiquitous data structures both in ordinary programming and in the theory of programming languages; we're going to need them in many places in the coming chapters.</seg>
+<seg id="3" kind="p">They also make a nice case study using ideas we've seen in previous chapters, including building data structures out of higher-order functions (from <c1>Basics</c1> and <c2>Poly</c2>) and the use of reflection to streamline proofs (from <c3>IndProp</c3>).</seg>
+<seg id="4" kind="p">We'll define two flavors of maps: <i>total</i> maps, which include a "default" element to be returned when a key being looked up doesn't exist, and <i>partial</i> maps, which instead return an <c1>option</c1> to indicate success or failure. Partial maps are defined in terms of total maps, using <c2>None</c2> as the default element.</seg>
+<seg id="5" kind="h1">The Standard Library</seg>
+<seg id="6" kind="p">One small digression before we begin...</seg>
+<seg id="7" kind="p">Unlike the chapters we have seen so far, this one does not <c1>Require Import</c1> the chapter before it (or, transitively, all the earlier chapters). Instead, in this chapter and from now on, we're going to import the definitions and theorems we need directly from Rocq's standard library. You should not notice much difference, though, because we've been careful to name our own definitions and theorems the same as their counterparts in the standard library, wherever they overlap.</seg>
+<code-context>
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import Bool.
+
+From Stdlib Require Export Strings.String.
+
+From Stdlib Require Import FunctionalExtensionality.
+
+From Stdlib Require Import List.
+
+Import ListNotations.
+</code-context>
+<seg id="8" kind="p">Documentation for the standard library can be found at <a1>https://rocq-prover.org/doc/V9.0.0/stdlib/index.html</a1>.</seg>
+<seg id="9" kind="p">The <c1>Search</c1> command is a good way to look for theorems involving objects of specific types. See <c2>Lists</c2> for a reminder of how to use it.</seg>
+<seg id="10" kind="p">If you want to find out how or where a notation is defined, the <c1>Locate</c1> command is useful. For example, where is the natural addition operation defined in the standard library?</seg>
+<code-context>
+Locate "+".
+</code-context>
+<seg id="11" kind="p">(There are several uses of the <c1>+</c1> notation, but only one for naturals.)</seg>
+<code-context>
+Print Init.Nat.add.
+</code-context>
+<seg id="12" kind="p">We'll see some more uses of <c1>Locate</c1> in the <c2>Imp</c2> chapter.</seg>
+<seg id="13" kind="h1">Identifiers</seg>
+<seg id="14" kind="p">To define maps, we first need a type for the keys that we will use to index into our maps. In <c1>Lists.v</c1> we introduced a fresh type <c2>id</c2> for a similar purpose; here and for the rest of <i>Software Foundations</i> we will use the <c3>string</c3> type from Rocq's standard library.</seg>
+<seg id="15" kind="p">To compare strings, we use the function <c1>eqb_refl</c1> from the <c2>String</c2> module in the standard library.</seg>
+<code-context>
+Check String.eqb_refl :
+
+  ∀ x : string, (x =? x)%string = true.
+</code-context>
+<seg id="16" kind="p">We will often use a few basic properties of string equality...</seg>
+<code-context>
+Check String.eqb_eq :
+
+  ∀ n m : string, (n =? m)%string = true ↔ n = m.
+
+Check String.eqb_neq :
+
+  ∀ n m : string, (n =? m)%string = false ↔ n ≠ m.
+
+Check String.eqb_spec :
+
+  ∀ x y : string, reflect (x = y) (String.eqb x y).
+</code-context>
+<seg id="17" kind="h1">Total Maps</seg>
+<seg id="18" kind="p">Our main job in this chapter will be to build a definition of partial maps that is similar in behavior to the one we saw in the <c1>Lists</c1> chapter, plus accompanying lemmas about its behavior.</seg>
+<seg id="19" kind="p">This time around, though, we're going to use <i>functions</i>, rather than lists of key-value pairs, to build maps. The advantage of this representation is that it offers a more "extensional" view of maps: two maps that respond to queries in the same way will be represented as exactly the same function, rather than just as "equivalent" list structures. This simplifies proofs that use maps.</seg>
+<seg id="20" kind="p">We build up to partial maps in two steps. First, we define a type of <i>total maps</i> that return a default value when we look up a key that is not present in the map.</seg>
+<code-context>
+Definition total_map (A : Type) := string → A.
+</code-context>
+<seg id="21" kind="p">Intuitively, a total map over an element type <c1>A</c1> is just a function that can be used to look up <c2>string</c2>s, yielding <c3>A</c3>s.</seg>
+<seg id="22" kind="p">The function <c1>t_empty</c1> yields an empty total map, given a default element; this map always returns the default element when applied to any string.</seg>
+<code-context>
+Definition t_empty {A : Type} (v : A) : total_map A :=
+
+  (fun _ ⇒ v).
+</code-context>
+<seg id="23" kind="p">More interesting is the map-updating function, which (as always) takes a map <c1>m</c1>, a key <c2>x</c2>, and a value <c3>v</c3> and returns a new map that takes <c4>x</c4> to <c5>v</c5> and takes every other key to whatever <c6>m</c6> does. The novelty here is that we achieve this effect by wrapping a new function around the old one.</seg>
+<code-context>
+Definition t_update {A : Type} (m : total_map A)
+
+                    (x : string) (v : A) :=
+
+  fun x' ⇒ if String.eqb x x' then v else m x'.
+</code-context>
+<seg id="24" kind="p">This definition is a nice example of higher-order programming: <c1>t_update</c1> takes a <i>function</i> <c2>m</c2> and yields a new function <c3>fun x' ⇒ ...</c3> that behaves like the desired map.</seg>
+<seg id="25" kind="p">For example, we can build a map taking <c1>string</c1>s to <c2>bool</c2>s, where <c3>"foo"</c3> and <c4>"bar"</c4> are mapped to <c5>true</c5> and every other key is mapped to <c6>false</c6>, like this:</seg>
+<code-context>
+Definition examplemap :=
+
+  t_update (t_update (t_empty false) "foo" true)
+
+           "bar" true.
+</code-context>
+<seg id="26" kind="p">Next, let's introduce some notations to facilitate working with maps.</seg>
+<seg id="27" kind="p">First, we use the following notation to represent an empty total map with a default value.</seg>
+<code-context>
+Notation "'__' '!-&gt;' v" := (t_empty v)
+
+  (at level 100, right associativity).
+
+Example example_empty := ( false).
+</code-context>
+<seg id="28" kind="p">We next introduce a symbolic notation for extending an existing map with a new binding.</seg>
+<code-context>
+Notation "x '!-&gt;' v ';' m" := (t_update m x v)
+
+                                (at level 100, v constr at level 100, right associativity).
+</code-context>
+<seg id="29" kind="p">The <c1>examplemap</c1> above can now be defined as follows:</seg>
+<code-context>
+Definition examplemap' :=
+
+  ( "bar" !-&gt; true;
+
+    "foo" !-&gt; true;
+
+    __    !-&gt; false
+
+  ).
+</code-context>
+<seg id="30" kind="p">This completes the definition of total maps. Note that we don't need to define a <c1>find</c1> operation on this representation of maps because it is just function application!</seg>
+<seg id="31" kind="p">When we use maps in later chapters, we'll need several fundamental facts about how they behave.</seg>
+<seg id="32" kind="p">Even if you don't work the following exercises, make sure you thoroughly understand the statements of the lemmas!</seg>
+<seg id="33" kind="p">(Some of the proofs require the functional extensionality axiom, which was discussed in the <c1>Logic</c1> chapter.)</seg>
+<seg id="35" kind="p">First, the empty map returns its default element for all keys:</seg>
+<code-context>
+Lemma t_apply_empty : ∀ (A : Type) (x : string) (v : A),
+
+  (__ !-&gt; v) x = v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="38" kind="p">Next, if we update a map <c1>m</c1> at a key <c2>x</c2> with a new value <c3>v</c3> and then look up <c4>x</c4> in the map resulting from the <c5>update</c5>, we get back <c6>v</c6>:</seg>
+<code-context>
+Lemma t_update_eq : ∀ (A : Type) (m : total_map A) x v,
+
+  (x !-&gt; v ; m) x = v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="40" kind="p">On the other hand, if we update a map <c1>m</c1> at a key <c2>x1</c2> and then look up a <i>different</i> key <c3>x2</c3> in the resulting map, we get the same result that <c4>m</c4> would have given:</seg>
+<code-context>
+Theorem t_update_neq : ∀ (A : Type) (m : total_map A) x1 x2 v,
+
+  x1 ≠ x2 →
+
+  (x1 !-&gt; v ; m) x2 = m x2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="42" kind="p">If we update a map <c1>m</c1> at a key <c2>x</c2> with a value <c3>v1</c3> and then update again with the same key <c4>x</c4> and another value <c5>v2</c5>, the resulting map behaves the same (gives the same result when applied to any key) as the simpler map obtained by performing just the second <c6>update</c6> on <c7>m</c7>:</seg>
+<code-context>
+Lemma t_update_shadow : ∀ (A : Type) (m : total_map A) x v1 v2,
+
+  (x !-&gt; v2 ; x !-&gt; v1 ; m) = (x !-&gt; v2 ; m).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="44" kind="p">Given <c1>string</c1>s <c2>x1</c2> and <c3>x2</c3>, we can use the tactic <c4>destruct (eqb_spec x1 x2)</c4> to simultaneously perform case analysis on the result of <c5>String.eqb x1 x2</c5> and generate hypotheses about the equality (in the sense of <c6>=</c6>) of <c7>x1</c7> and <c8>x2</c8>. With the example in chapter <c9>IndProp</c9> as a template, use <c10>String.eqb_spec</c10> to prove the following theorem, which states that if we update a map to assign key <c11>x</c11> the same value as it already has in <c12>m</c12>, then the result is equal to <c13>m</c13>:</seg>
+<code-context>
+Theorem t_update_same : ∀ (A : Type) (m : total_map A) x,
+
+  (x !-&gt; m x ; m) = m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="46" kind="p">Similarly, use <c1>String.eqb_spec</c1> to prove one final property of the <c2>update</c2> function: If we update a map <c3>m</c3> at two distinct keys, it doesn't matter in which order we do the updates.</seg>
+<code-context>
+Theorem t_update_permute : ∀ (A : Type) (m : total_map A)
+
+                                  v1 v2 x1 x2,
+
+  x2 ≠ x1 →
+
+  (x1 !-&gt; v1 ; x2 !-&gt; v2 ; m)
+
+  =
+
+  (x2 !-&gt; v2 ; x1 !-&gt; v1 ; m).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

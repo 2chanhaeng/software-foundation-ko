@@ -1,0 +1,2325 @@
+{
+ "volume": "secf",
+ "chapter": "Noninterference",
+ "title_name": "Noninterference",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Defining Secrecy and Secure Multi-Execution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "Programmers have to be very careful about how information flows in the software they develop to prevent leaking secret data. For instance, in course management systems students shouldn't be able to obtain information about other students' grades or passwords.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Information-flow control tries to prevent leaking such secret information. But how does one formalize that a program doesn't leak any information about the secret inputs to public outputs?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "We first investigate this question of how to define secrecy in the very simple setting of Rocq functions taking two arguments, one we call the public input and the other one we call the secret input. Our functions return a pair where the first element is the public output and the second one the secret output.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "Say we have the following function working on natural numbers:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "This function seems intuitively secure, since the first output <c1>pi+1</c1>, which we assume to be public, only depends on the public input <c2>pi</c2>, but not on the secret input <c3>si</c3>. The second output <c4>pi+si*2</c4> depends on both the public input and the secret input, but that's okay, since we assume this second output to be secret.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pi+1</span>",
+    "c2": "<span class=\"inlinecode\">pi</span>",
+    "c3": "<span class=\"inlinecode\">si</span>",
+    "c4": "<span class=\"inlinecode\">pi+si*2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "Still, how can we mathematically define that this function is secure?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h1",
+   "src": "Naive attempt at defining secrecy",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "A naive security definition, which we'll only use as a strawman, is one that simply requires that the public output is different from the secret input, for all inputs of function <c1>f</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "This broken definition would reject our <c1>secure_f</c1> above as insecure though. Here is a counterexample:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">secure_f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "In this (spurious) counterexample the public output <c1>8</c1> happens to be equal to the value of the secret input <c2>8</c2>. But the secret input wasn't used at all in computing the public output. The public output was simply computed as <c3>7+1</c3>, where <c4>7</c4> is the <i>public</i> input. The fact that this returns the same value as the secret input is just a coincidence, not an information leak.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">8</span>",
+    "c2": "<span class=\"inlinecode\">8</span>",
+    "c3": "<span class=\"inlinecode\">7+1</span>",
+    "c4": "<span class=\"inlinecode\">7</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "Even worse, this broken definition of security would allow <i>insecure</i> functions, such as the following one whose public output is <c1>si+1</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">si+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "This function's public output is <i>never equal</i> to its secret input, yet an attacker can easily compute one from the other by just subtracting <c1>1</c1>. So the secret is entirely leaked, yet our broken definition accepts this as secure:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "This naive attempt at defining secure information flow by looking at how inputs and outputs are related for a single execution of the program was a complete failure. In fact, it is well known in the formal security research community that secure information flow <i>cannot</i> be defined by looking at just one single program execution.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "h1",
+   "src": "Noninterference for pure functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "The simplest correct way to define secure information flow is a property called <i>noninterference</i> <c1>[Sabelfeld and Myers 2003]</c1>, which in its most standard form looks at <i>two</i> program executions: for two different secret inputs the public outputs should not change:",
+   "table": {
+    "c1": "<a href=\"Bib.html#Sabelfeld-and Myers 2003\"><span class=\"inlineref\">[Sabelfeld and Myers 2003]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "This definition prevents changes in secret inputs from changing the public outputs, so it prevents secret inputs from interfering with public outputs in any way. At the same time it allows secret inputs to influence secret outputs and also public inputs to influence both public and secret outputs: <br/> <c1>┌───╮ │ f │ pi ─&gt;┼───┼─&gt; po │╲ │ │ ╲ │ │ ╲│ si ─&gt;┼───┼─&gt; so └───╯</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">                                ┌───╮<br />\n                                │ f │<br />\n                           pi ─&gt;┼───┼─&gt; po<br />\n                                │╲  │<br />\n                                │ ╲ │<br />\n                                │  ╲│<br />\n                           si ─&gt;┼───┼─&gt; so<br />\n                                └───╯\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "The definition above states noninterference for arbitrary types of inputs and outputs, so we can instantiate them to <c1>nat</c1> when looking at our example functions above:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "comment",
+   "src": "(* fun pi si : nat =&gt; (pi + 1, pi + si * 2) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "comment",
+   "src": "(* fun pi si : nat =&gt; (si + 1, pi + si * 2) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "comment",
+   "src": "(* WORKED IN CLASS *)",
+   "table": {},
+   "auto": "(* 수업 시간에 풀이함 *)"
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "The <c1>secure_f</c1> function above is quite obviously noninterferent, because the expression <c2>pi+1</c2> computing the public output doesn't syntactically mention the secret input at all. Since noninterference is a semantic property though (not a syntactic one), functions where the expression computing the public output does syntactically mention the secret input can still be noninterferent. Here is a first example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">secure_f</span>",
+    "c2": "<span class=\"inlinecode\">pi+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "This new function is noninterferent: since the public output is the constant <c1>0</c1>, it can't depend on <c2>si</c2>, even if it syntactically mentions it:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0</span>",
+    "c2": "<span class=\"inlinecode\">si</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "Here is another example of a function that is noninterferent, even if this is not syntactically obvious:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "For proving this function noninterferent we first show that the public output of this function is in fact always equal to just its public input:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "Branching on a secret is dangerous, since one can easily leak the secret this way, even if both the <c1>then</c1> and the <c2>else</c2> branches are public constants. For instance the following function leaks whether <c3>si</c3> is zero or not, so it is not secure.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">then</span>",
+    "c2": "<span class=\"inlinecode\">else</span>",
+    "c3": "<span class=\"inlinecode\">si</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h2",
+   "src": "Noninterference Exercises",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Let's practice with some \"prove or disprove noninterference\" exercises, for which you are required to give constructive proofs, i.e. the use of classical axioms like excluded middle is not allowed.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (prove_or_disprove_obvious_f<sub>1</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (prove_or_disprove_obvious_f<sub>1</sub>)"
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 31,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (prove_or_disprove_obvious_f<sub>2</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (prove_or_disprove_obvious_f<sub>2</sub>)"
+  },
+  {
+   "id": 32,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (prove_or_disprove_less_obvious_f<sub>4</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (prove_or_disprove_less_obvious_f<sub>4</sub>)"
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "Is the <c1>less_obvious_f4</c1> function noninterferent or not?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">less_obvious_f<sub>4</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (prove_or_disprove_less_obvious_f<sub>5</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (prove_or_disprove_less_obvious_f<sub>5</sub>)"
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "Is the <c1>less_obvious_f5</c1> function noninterferent or not?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">less_obvious_f<sub>5</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (prove_or_disprove_less_obvious_f<sub>6</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (prove_or_disprove_less_obvious_f<sub>6</sub>)"
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Is the <c1>less_obvious_f6</c1> function noninterferent or not?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">less_obvious_f<sub>6</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (prove_or_disprove_less_obvious_f<sub>7</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (prove_or_disprove_less_obvious_f<sub>7</sub>)"
+  },
+  {
+   "id": 39,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (noninterferent_diff_si_same)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (noninterferent_diff_si_same)"
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "Finally, consider the following alternative definition of noninterference, which requires the two secret inputs to be different. It more directly captures the original intuition that <i>changing</i> the secret input should not change the public output:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Prove that this definition of noninterference is equivalent to the original one, at least on type <c1>nat</c1> (which supports decidable equality; otherwise we would need excluded middle to prove this).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "h1",
+   "src": "A too-strong secrecy definition",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "In the definition of noninterference above we pass the same public inputs to the two executions and this allows public outputs to depend on public inputs. To convince ourselves of this, let's look at the following overly strong definition of security:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "This basically says that the public output of <c1>f</c1> can depend neither on the public input nor on the secret input, so it has to be constant, which is not the case for our <c2>secure_f</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">secure_f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h1",
+   "src": "Noninterferent the same as being splittable",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Noninterference is still a very strong property, though. In particular, <c1>f</c1> being noninterferent is equivalent to <c2>f</c2> being splittable into two distinct functions: a public function that doesn't get the secret input, and a secret function that does.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "One of the equivalence directions is easy:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "The other equivalence direction is more interesting:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "comment",
+   "src": "(* we require SI to be an inhabited type! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "comment",
+   "src": "(* we construct pf and sf using f itself *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "comment",
+   "src": "(* for pf we pass the SI inhabitant as a dummy secret value! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "comment",
+   "src": "(* we then use NI to change from dummy secret to real one *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "This splittability result is also the key idea behind static <i>program partitioning</i> <c1>[Zdancewic et al 2002]</c1>, where a program is split so that its public part never even mentions the secrets -- in contrast to secure multi-execution below, which runs the unchanged program on dummy secret inputs. We formalize a simple variant of program partitioning for Imp in the \"Program partitioning\" section of <c2>StaticIFC</c2>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Zdancewic-et al 2002\"><span class=\"inlineref\">[Zdancewic et al 2002]</span></a>",
+    "c2": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "h1",
+   "src": "Secure Multi-Execution (SME)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "The previous proof also captures the key idea behind Secure Multi-Execution (SME) <c1>[Devriese and Piessens 2010]</c1>, an enforcement mechanism that can make <i>any</i> function noninterferent. To achieve this SME runs the function twice, once passing a dummy secret as input to obtain the public output, and once using the real secret input to obtain the secret output.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Devriese-and Piessens 2010\"><span class=\"inlineref\">[Devriese and Piessens 2010]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "Functions protected by <c1>sme</c1> are guaranteed to satisfy noninterference:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Moreover, if the function we pass to <c1>sme</c1> is already noninterferent, then its behavior will not change; so we say that <c2>sme</c2> is a <i>transparent</i> enforcement mechanism for noninterference:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "comment",
+   "src": "(* The rest is the same as noninterferent_splittable proof *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "It is interesting to look at what <c1>sme</c1> does for <i>interferent</i> functions, like <c2>insecure_f</c2>, whose public output was its secret input plus <c3>1</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">insecure_f</span>",
+    "c3": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "Now the public output of <c1>sme insecure_f 0</c1> is the dummy secret <c2>0</c2> plus <c3>1</c3>, so always the constant <c4>1</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span> <span class=\"inlinecode\">insecure_f</span> <span class=\"inlinecode\">0</span>",
+    "c2": "<span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">1</span>",
+    "c4": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "This is a secure behavior, but it is different from that of the original <c1>insecure_f</c1> function. So we are giving up some correctness for security. There is no free lunch!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insecure_f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "Of course the public output of <c1>sme</c1> does not always become constant, since some functions still use the public input.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (sme_another_insecure_f<sub>2</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (sme_another_insecure_f<sub>2</sub>)"
+  },
+  {
+   "id": 64,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (sme_another_insecure_f<sub>3</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (sme_another_insecure_f<sub>3</sub>)"
+  },
+  {
+   "id": 65,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (sme_correct_so)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (sme_correct_so)"
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "While the public output of <c1>sme</c1> can be incorrect, the secret output of <c2>sme</c2> is obviously always correct:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Beyond giving up on correctness for the public outputs of insecure functions, the other downside of SME is that we have to run the function twice for our two security levels, public and secret. In general, we need to run the program as many times as we have security levels, which can be a large number (e.g., exponential if we take our security levels to be sets of users). This is inefficient!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "Other information-flow control mechanisms overcome these downsides, but have their own pros and cons, for instance:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "<i>Information-flow type systems</i> (<c1>StaticIFC</c1>) do not introduce any runtime overhead, but use static overapproximations that reject some secure programs.",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "<i>Relational Hoare Logic</i> is static and precise, but requires nontrivial manual proofs for each individual program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "<i>Dynamic information-flow control</i> (a secure variant of dynamic taint tracking) is generally more efficient than SME, but uses dynamic overapproximations that unnecessarily change some program behavior to prevent leaks, for instance forcefully terminating even some secure programs (which is not transparent).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "Again, there is no free lunch!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h1",
+   "src": "Noninterference for state transformers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "The noninterference formalization above can be adapted to Rocq functions that transform states to states (of type <c1>state→state</c1>), where we label each variable as either public or secret using a <i>label map</i>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">state→state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "comment",
+   "src": "(* state = total_map nat = string -&gt; nat *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "comment",
+   "src": "(* = string -&gt; label *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Equality of labels is decidable, and we introduce the usual <c1>=?</c1> notation for the corresponding boolean equality test:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">=?</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "As opposed to the state, which the transformer changes, the label of the variables is fixed.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "A noninterference attacker can only observe the final values of variables our label map (<c1>L</c1>) considers public (<c2>L x = public</c2>), not of secret ones (<c3>L x = secret</c3>). We formalize this as a notion of <i>publicly equivalent states</i> that agree on the values of all public variables:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">L</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">public</span>",
+    "c3": "<span class=\"inlinecode\">L</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">secret</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "<c1>pub_equiv L</c1> is an equivalence relation on states -- reflexive, symmetric, and transitive.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pub_equiv</span> <span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "This makes this noninterference definition symmetric, since we can use <c1>pub_equiv</c1> both for the initial states (i.e., inputs) and for the final states (i.e., outputs):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pub_equiv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "Formally, a state transformer <c1>f</c1> is <i>noninterferent</i> whenever it maps any two publicly equivalent initial states <c2>s1</c2> and <c3>s2</c3> to publicly equivalent final states <c4>f s1</c4> and <c5>f s2</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">s<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">s<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">s<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">s<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "Intuitively, this ensures that the values of the public variables in the final state can only depend on the value of public variables in the initial state, and do not depend on the initial value of secret variables. In particular, changing the value of the secret variables in the initial state (as allowed by <c1>pub_equiv L s1 s2</c1>), should lead to no change in the final value of the public variables (as required by <c2>pub_equiv L s1' s2'</c2>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pub_equiv</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">s<sub>1</sub></span> <span class=\"inlinecode\">s<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">pub_equiv</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">s<sub>1</sub>'</span> <span class=\"inlinecode\">s<sub>2</sub>'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "As a first example, the identity state transformer is noninterferent:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "Another simple example, the transformer that assigns the constant <c1>c</c1> to the public variable <c2>X</c2> is also noninterferent:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c</span>",
+    "c2": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "This is just syntactic sugar defined in <c1>Maps</c1> for <c2>t_update s X c</c2>.",
+   "table": {
+    "c1": "<a href=\"Maps.html\"><span class=\"inlineref\">Maps</span></a>",
+    "c2": "<span class=\"inlinecode\">t_update</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">X</span> <span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "In this and the further examples we will consider a fixed variable assignment <c1>LXP</c1>, in which <c2>X</c2> is the only public variable, and all other variables are secret.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LXP</span>",
+    "c2": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "For proving <c1>tconstX</c1> noninterferent with respect to the <c2>LXP</c2> variable mapping we first prove a lemma specific to <c3>LXP</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">tconstX</span>",
+    "c2": "<span class=\"inlinecode\">LXP</span>",
+    "c3": "<span class=\"inlinecode\">LXP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "In the proof above we are using the <c1>t_update_neq</c1> and <c2>t_apply_empty</c2> lemmas from <c3>Maps</c3>. We also used lemma <c4>String.eqb_spec</c4> to do case analysis on whether the <c5>x</c5> is equal to <c6>X</c6>. For more details on how this works, please check out the explanations about the <c7>reflect</c7> inductive predicate in the <c8>IndProp</c8> chapter from Logical Foundations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t_update_neq</span>",
+    "c2": "<span class=\"inlinecode\">t_apply_empty</span>",
+    "c3": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html\"><span class=\"inlineref\">Maps</span></a>",
+    "c4": "<span class=\"inlinecode\">String.eqb_spec</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">X</span>",
+    "c7": "<span class=\"inlinecode\">reflect</span>",
+    "c8": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/IndProp.html\"><span class=\"inlineref\">IndProp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "Now back to our noninterference proof for <c1>tconstX</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">tconstX</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (noninterferent_tincX)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (noninterferent_tincX)"
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "Prove that the transformer incrementing <c1>X</c1> is noninterferent, using the <c2>pub_equiv</c2> hypothesis:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">pub_equiv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (noninterferent_tincY)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (noninterferent_tincY)"
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "Prove that the transformer incrementing <c1>Y</c1> is also noninterferent, since the value of the public variable <c2>X</c2> is unaffected:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span>",
+    "c2": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "The transformer copying the secret in <c1>Y</c1> to public variable <c2>X</c2> is insecure:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span>",
+    "c2": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "We prove a trivial lemma to be used in the proof below:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "comment",
+   "src": "(* We choose two states that differ in secret variable Y *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "comment",
+   "src": "(* These two states are equivalent wrt LXP\n\n     so we can instantiate Hc with them *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "comment",
+   "src": "(* We obtained Hc : s1 Y = s2 Y, but that is a contradiction *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "The <c1>set</c1> tactic in the proof above allows us to give names to complex expressions, making proofs more readable and manageable. It's particularly useful when constructing concrete counterexamples where one needs to work with specific values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">set</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (interferent_tXtimesYtoX)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (interferent_tXtimesYtoX)"
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "Prove that multiplying <c1>X</c1> and <c2>Y</c2> and storing the result in <c3>X</c3> is also insecure, since <c4>Y</c4> is secret:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">Y</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "h3",
+   "src": "Relating current and previous noninterference definitions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "Our <c1>noninterferent_state</c1> definition works for <c2>state→state</c2> functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_state</span>",
+    "c2": "<span class=\"inlinecode\">state→state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "comment",
+   "src": "(* fun (L : label_map) (f : state -&gt; state) =&gt;\n\n   forall s1 s2 : state, pub_equiv L s1 s2 -&gt; pub_equiv L (f s1) (f s2) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "In contrast, our original <c1>noninterferent</c1> definition was for functions on pairs:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "comment",
+   "src": "(* fun {PI SI PO SO : Type} (f : PI -&gt; SI -&gt; PO * SO) =&gt;\n\n   forall (pi : PI) (si1 si2 : SI), fst (f pi si1) = fst (f pi si2) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "We can prove an equivalence between <c1>noninterferent_state</c1> and our original <c2>noninterferent</c2> definition. For this we need to split and merge states. We also need a few helper lemmas.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_state</span>",
+    "c2": "<span class=\"inlinecode\">noninterferent</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "The way we define <c1>split_state</c1> and <c2>merge_state</c2> is a good example of programming with higher-order functions, and there's more of this in the <c3>Maps</c3> chapter of Logical Foundations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">split_state</span>",
+    "c2": "<span class=\"inlinecode\">merge_state</span>",
+    "c3": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "The <c1>split_state</c1> function takes a state <c2>s</c2> and zeroes out the variables <c3>x</c3> for which <c4>L x</c4> is different from an argument label <c5>l</c5>. So <c6>split_state s L public</c6> keeps the public variables, and zeroes out the secret ones. Dually, <c7>split_state s L secret</c7> keeps the secret variables, and zeroes out the public ones.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">split_state</span>",
+    "c2": "<span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">L</span> <span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">l</span>",
+    "c6": "<span class=\"inlinecode\">split_state</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">public</span>",
+    "c7": "<span class=\"inlinecode\">split_state</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">secret</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "The <c1>merge_state</c1> function takes in two states <c2>ps</c2> and <c3>ss</c3> and produces a new state that contains the public variables from <c4>ps</c4> and the secret variables from <c5>ss</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">merge_state</span>",
+    "c2": "<span class=\"inlinecode\">ps</span>",
+    "c3": "<span class=\"inlinecode\">ss</span>",
+    "c4": "<span class=\"inlinecode\">ps</span>",
+    "c5": "<span class=\"inlinecode\">ss</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "Using <c1>merge_states</c1> and <c2>split_state</c2> we can convert state transformers working on merged states into functions working on split states (which we will use to instantiate the original <c3>noninterferent</c3> definition):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">merge_states</span>",
+    "c2": "<span class=\"inlinecode\">split_state</span>",
+    "c3": "<span class=\"inlinecode\">noninterferent</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "The technical development needed for the equivalence proof between <c1>noninterferent_state</c1> and our original <c2>noninterferent</c2> definition is not that interesting though, and one can skip directly to the <c3>noninterferent_state_ni</c3> statement on first read.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_state</span>",
+    "c2": "<span class=\"inlinecode\">noninterferent</span>",
+    "c3": "<span class=\"inlinecode\">noninterferent_state_ni</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "Now we can finally state our equivalence theorem between <c1>noninterferent_state</c1> and <c2>noninterferent</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_state</span>",
+    "c2": "<span class=\"inlinecode\">noninterferent</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "h1",
+   "src": "Secure Multi-Execution for state transformers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "We can use the <c1>split_state</c1> and <c2>merge_states</c2> functions above to also define SME for state transformers. We call the <c3>split_state</c3> below to zero out all secret variables before calling <c4>f</c4> the first time to obtain the final value of the public variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">split_state</span>",
+    "c2": "<span class=\"inlinecode\">merge_states</span>",
+    "c3": "<span class=\"inlinecode\">split_state</span>",
+    "c4": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "We will see examples of this below, but for now we prove the same two theorems for <c1>sme_state</c1> as for <c2>sme</c2>; first noninterference:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>",
+    "c2": "<span class=\"inlinecode\">sme</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Then for transparency we first need a few extra lemmas:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "Before turning to concrete <c1>sme_state</c1> examples we prove some more lemmas that allow us to reason at a higher level, without unfolding <c2>merge_states</c2> and <c3>split_state</c3> by hand everywhere.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>",
+    "c2": "<span class=\"inlinecode\">merge_states</span>",
+    "c3": "<span class=\"inlinecode\">split_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "The first two characterize <c1>split_state _ _ public</c1>: it keeps the public variables unchanged and zeroes out the secret ones.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">split_state</span> <span class=\"inlinecode\">_</span> <span class=\"inlinecode\">_</span> <span class=\"inlinecode\">public</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "The next two lemmas spell out the interaction between <c1>merge_states</c1> and updates to public variables. Recall that a merge takes its public variables from the first argument and its secret variables from the second. So updating a <i>public</i> variable <c2>x</c2> on the first argument survives the merge ...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">merge_states</span>",
+    "c2": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "... while updating a public variable <c1>x</c1> on the second argument is a no-op, since the merge never reads public variables from there.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "Dually, updating a <i>secret</i> variable <c1>x</c1> on the first argument is a no-op (the merge reads public variables from the first argument, not secret ones) ...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "... while updating a secret variable <c1>x</c1> on the second argument survives the merge.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "Combining the previous lemmas, we get what happens when <i>both</i> runs update the same variable <c1>x</c1> (with possibly different values), which is the situation that arises in practice. For a public <c2>x</c2> the merge keeps the first argument's value...",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "... while for a secret <c1>x</c1> it keeps the second argument's value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "The final lemma captures what <c1>sme_state</c1> does to a transformer that updates a single <i>public</i> variable <c2>x</c2> (leaving everything else untouched): the value written to <c3>x</c3> is computed from the public projection <c4>split_state s L public</c4> of the state, rather than from the full state <c5>s</c5>. This is exactly the mechanism by which SME severs the dependency of public outputs on secret inputs. Using the lemmas above we can prove it purely by rewriting, without unfolding <c6>merge_states</c6>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">split_state</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">public</span>",
+    "c5": "<span class=\"inlinecode\">s</span>",
+    "c6": "<span class=\"inlinecode\">merge_states</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "Here is an example showing how <c1>sme_state</c1> changes the behavior of insecure transformers so that they become secure:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "comment",
+   "src": "(* the public run reads Y from the secret-zeroed state, so X := 0 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (sme_state_tXplusYtoX)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (sme_state_tXplusYtoX)"
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "Show that applying <c1>sme_state</c1> to the following transformer turns it into identity. (Hint: It helps if, like in the proof above, one uses high-level lemmas instead of unfolding everything.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "h2",
+   "src": "Optional: Connection between <c1>sme</c1> and <c2>sme_state</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "We can formally relate <c1>sme</c1> and <c2>sme_state</c2>, but this gets pretty technical, so the curious reader can directly skip to the two theorems at the end of this subsection.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "First, we show a relationship between <c1>sme</c1> and <c2>sme_state</c2> using <c3>split_state_fun</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme_state</span>",
+    "c3": "<span class=\"inlinecode\">split_state_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "Second, we also show a relationship between <c1>sme</c1> and <c2>sme_state</c2> using <c3>merge_state_fun</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme</span>",
+    "c2": "<span class=\"inlinecode\">sme_state</span>",
+    "c3": "<span class=\"inlinecode\">merge_state_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "h1",
+   "src": "Noninterference for Imp programs without loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "For programs without loops the \"failed attempt\" evaluation function from <c1>Imp</c1> works well and allows us to easily define a state transformer function for each Imp command.",
+   "table": {
+    "c1": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Imp.html\"><span class=\"inlineref\">Imp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "comment",
+   "src": "(* = fix ceval_fun_no_while (st : state) (c : com) : state := *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "comment",
+   "src": "(*   match c with                                             *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "comment",
+   "src": "(*     | &lt;{ skip }&gt; =&gt;                                        *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "comment",
+   "src": "(*         st                                                 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "comment",
+   "src": "(*         (x !-&gt; aeval st a ; st)                            *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "comment",
+   "src": "(*         let st' := ceval_fun_no_while st c1 in             *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "comment",
+   "src": "(*         ceval_fun_no_while st' c2                          *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "comment",
+   "src": "(*     | &lt;{ if b then c1 else c2 end}&gt; =&gt;                     *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "comment",
+   "src": "(*         if (beval st b)                                    *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "comment",
+   "src": "(*           then ceval_fun_no_while st c1                    *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "comment",
+   "src": "(*           else ceval_fun_no_while st c2                    *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "comment",
+   "src": "(*     | &lt;{ while b do c end }&gt; =&gt;                            *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "comment",
+   "src": "(*         st  (/* bogus */)                                  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "comment",
+   "src": "(*   end.                                                     *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "A command <c1>c</c1> without loops is noninterferent if the state transformer obtained by interpreting the command with <c2>cinterp</c2> maps public-equivalent states to public-equivalent states.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c</span>",
+    "c2": "<span class=\"inlinecode\">cinterp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "We can use this definition to prove that the following command is noninterferent:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "comment",
+   "src": "(* Since x is the only public variable in LXP, we know x = X *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "comment",
+   "src": "(* From public equivalence we show s1 X = s2 X. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "comment",
+   "src": "(* We use computation (running cinterp) to show that\n\n     X in secure_com depends only on the initial X. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (noninterferent_secure_ex<sub>1</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (noninterferent_secure_ex<sub>1</sub>)"
+  },
+  {
+   "id": 158,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (noninterferent_secure_ex<sub>2</sub>)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (noninterferent_secure_ex<sub>2</sub>)"
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "Now let's look at a couple of insecure commands:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "comment",
+   "src": "(* &lt;- bad explicit flow! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "An <i>explicit flow</i> is when a command directly assigns an expression depending on secret variables to a public variable, like the <c1>X := Y+1</c1> assignment above. Explicit flows are easier to find automatically and even simple taint-tracking would be enough for discovering this.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">Y+1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "We prove that <c1>insecure_com1</c1> is insecure:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insecure_com1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "comment",
+   "src": "(* Choose s1 and s2 that are pub_equiv\n\n     but that differ in secret variable Y. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "comment",
+   "src": "(* Computing reveals that the final value of X in insecure_com1\n\n     depends on the initial Y. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "comment",
+   "src": "(* Contradiction: LHS gives X = 1, RHS gives X = 2,\n\n                    but Hc claims they're equal. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (interferent_insecure_com_explicit)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (interferent_insecure_com_explicit)"
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "Noninterference can be violated not only by explicit flows, but also by <i>implicit flows</i>, which leak secret information via the control-flow of the program. Here is a simple example:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "comment",
+   "src": "(* &lt;- bad implicit flow! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "Here the expression <c1>X+1</c1> we are assigning to <c2>X</c2> is public information, but we are doing this assignment after we branched on a secret condition <c3>Y = 0</c3>, which indirectly leaks information about the value of <c4>Y</c4>: an attacker can infer that if <c5>X</c5> got incremented the initial value of <c6>Y</c6> was not <c7>0</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X+1</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">0</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>",
+    "c5": "<span class=\"inlinecode\">X</span>",
+    "c6": "<span class=\"inlinecode\">Y</span>",
+    "c7": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "comment",
+   "src": "(* The same proof as for insecure_com1 does the job *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "comment",
+   "src": "(* Choose s1 and s2 that are pub_equiv but have different secret inputs. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "comment",
+   "src": "(* Computing reveals that X in insecure_com2 depends on the initial Y. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "comment",
+   "src": "(* Contradiction: LHS gives X = 0, RHS gives X = 1,\n\n                    but Hc claims they're equal. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (interferent_insecure_com_implicit)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (interferent_insecure_com_implicit)"
+  },
+  {
+   "id": 175,
+   "kind": "p",
+   "src": "We will return to explicit and implicit flows in the <c1>StaticIFC</c1> chapter.",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "h1",
+   "src": "Optional: SME for Imp programs without loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "We can use <c1>sme_state</c1> on such insecure programs to obtain a noninterferent state transformer which runs programs 2 times, once on a state where the secrets are zeroed out and once on the original input state, and then merging the final states.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "comment",
+   "src": "(*  fun f L s =&gt; merge_states (f (split_state s L public)) (f s) L. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "The result of applying <c1>sme_no_while</c1> to a program is not a program, but a state transformer.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_no_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "We prove noninterference and transparency for the state transformers obtained by <c1>sme_no_while</c1> using our noninterference and transparency theorems about <c2>sme_state</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_no_while</span>",
+    "c2": "<span class=\"inlinecode\">sme_state</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "Perhaps more interesting is to look at how <c1>sme_no_while</c1> changes the behavior of some insecure commands:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_no_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "comment",
+   "src": "(* no explicit flow *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "comment",
+   "src": "(* but Y has to be computed in a different way *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "comment",
+   "src": "(* Both runs update the secret Y; the merge keeps the secret run's. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "comment",
+   "src": "(* Both runs update the public X; the merge keeps the public run's. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "comment",
+   "src": "(* Merging the public projection with st gives back st. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "comment",
+   "src": "(* Both sides update X then Y over st.  The values of X\n\n     agree definitionally (they are both 1), so f_equal leaves\n\n     only the values of Y, which we show are the same in the two runs: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "The example above shows that the effect of applying <c1>sme_no_while</c1> is hard to predict statically and it is not just a simple syntactic transformation of the original command.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_no_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "Here is another example of that:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "comment",
+   "src": "(* &lt;- no implicit flow (no branching) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "comment",
+   "src": "(* The public run takes the then branch (it sees Y = 0); the secret\n\n     run branches on st Y.  Either way both runs update X, and the\n\n     merge keeps the public run's value 42. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "For simplicity, above we looked at a modified <c1>insecure_com2'</c1>. What about the effect of <c2>sme_no_while</c2> on the <i>original</i> <c3>insecure_com2</c3>?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insecure_com2'</span>",
+    "c2": "<span class=\"inlinecode\">sme_no_while</span>",
+    "c3": "<span class=\"inlinecode\">insecure_com2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "comment",
+   "src": "(* &lt;{ if Y = 0 then *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "comment",
+   "src": "(*      Y := 42  &lt;- updating Y here *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "comment",
+   "src": "(*    else *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "comment",
+   "src": "(*      X := X+1 &lt;- bad implicit flow! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "comment",
+   "src": "(*    end }&gt;. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "This is more challenging, but it turns out there is a general and systematic way to characterize the effect of <c1>sme_no_while</c1> as a single program. We borrow ideas from <i>self-composition</i> <c2>[Barthe et al 2004]</c2> and construct one program that captures two executions of the original program. In our case the two executions are the ones performed by <c3>sme_no_while</c3>: first a secret execution on the unmodified initial state and then a public execution with zeroed out secret variables. Finally, we merge the results of these two executions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_no_while</span>",
+    "c2": "<a href=\"Bib.html#Barthe-et al 2004\"><span class=\"inlineref\">[Barthe et al 2004]</span></a>",
+    "c3": "<span class=\"inlinecode\">sme_no_while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "comment",
+   "src": "(* we save a copy of the initial values of public variables *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "comment",
+   "src": "(* we run the original program to simulate the secret run *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "comment",
+   "src": "(* &lt;- X later overwritten *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "comment",
+   "src": "(* for the public run we zero the p-version of secret variables *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "comment",
+   "src": "(* we simulate the effect of the public run using the p variables *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "comment",
+   "src": "(* &lt;- the branching is on pY *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "comment",
+   "src": "(* we merge the results of the two runs *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "p",
+   "src": "Because in our simple Imp language we have no way to restore the <c1>pX</c1> and <c2>pY</c2> variables to their original state, the equivalence lemma below needs to account for the fact that their values will be different. We do this by reusing our old friend <c3>pub_equiv</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pX</span>",
+    "c2": "<span class=\"inlinecode\">pY</span>",
+    "c3": "<span class=\"inlinecode\">pub_equiv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "comment",
+   "src": "(* The left side collapses directly: the public run takes the then\n\n     branch and updates the secret Y, and the merge keeps secret\n\n     variables from the secret run and public ones from the public run.\n\n     We reuse the merge_states_update_× lemmas. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "comment",
+   "src": "(* It remains to compare with secure_com2, which also writes\n\n     the auxiliary secret variables pX and pY.  This part is an\n\n     ordinary variable-by-variable check. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "comment",
+   "src": "(* The interpreter's inner branch also tests st Y (read via pX := X). *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "comment",
+   "src": "(* Both sides now branch on st Y =? 0; check each variable. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "By optimizing the <c1>secure_com2</c1> program above quite a bit we can finally figure out what <c2>sme_no_while</c2> does for <c3>insecure_com2</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">secure_com2</span>",
+    "c2": "<span class=\"inlinecode\">sme_no_while</span>",
+    "c3": "<span class=\"inlinecode\">insecure_com2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "comment",
+   "src": "(* &lt;- implicit flow gone *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "comment",
+   "src": "(* The public run always takes the then branch (it sees Y = 0) and\n\n     updates the secret Y; the secret run branches on st Y. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "comment",
+   "src": "(* The public run updated the secret Y (dropped by the merge) and\n\n       the secret run updated the public X (also dropped), leaving st. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "p",
+   "src": "As mentioned above, to construct <c1>secure_com2</c1> we used ideas from self-composition <c2>[Barthe et al 2004]</c2>. Self-composition and the more general concept of a <i>product program</i> <c3>[Barthe et al 2011]</c3> are generally useful techniques of their own (e.g., for reducing relational properties proved by Relational Hoare Logic to regular properties proved by standard Hoare Logic), but we will not discuss them here any further.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">secure_com2</span>",
+    "c2": "<a href=\"Bib.html#Barthe-et al 2004\"><span class=\"inlineref\">[Barthe et al 2004]</span></a>",
+    "c3": "<a href=\"Bib.html#Barthe-et al 2011\"><span class=\"inlineref\">[Barthe et al 2011]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "h1",
+   "src": "Noninterference for Imp programs with loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "p",
+   "src": "In the presence of loops, we need to define noninterference using the evaluation relation of Imp (<c1>ceval</c1>):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "p",
+   "src": "We re-prove noninterference of <c1>secure_com</c1> for this new definition:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">secure_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "comment",
+   "src": "(* the proof is the same, but with additional ugly inverts *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "p",
+   "src": "Before turning to loops, here are two exercises on applying the new <c1>noninterferent_com</c1> definition to a couple other simple loop-free programs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (noninterferent_incX)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (noninterferent_incX)"
+  },
+  {
+   "id": 222,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (interferent_YtoX_com)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (interferent_YtoX_com)"
+  },
+  {
+   "id": 223,
+   "kind": "p",
+   "src": "The advantage of the new definition is that it also says something meaningful about programs with while loops, since it uses a proper semantics for such loops.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "For instance, we can prove that <c1>subtract_slowly</c1> from <c2>Imp</c2> does not leak the initial value of <c3>Z</c3> to <c4>X</c4>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subtract_slowly</span>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Imp.html\"><span class=\"inlineref\">Imp</span></a>",
+    "c3": "<span class=\"inlinecode\">Z</span>",
+    "c4": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "comment",
+   "src": "(* = &lt;{ while X &lt;&gt; 0 do *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "comment",
+   "src": "(*      end }&gt;.         *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "To prove this we use the fact that in this example the final value of <c1>X</c1> is constant <c2>0</c2>. The general observation is that a <c3>while</c3> loop can only stop once its guard has become false:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">while</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "comment",
+   "src": "(* E_WhileFalse: the loop stopped, so the guard is false *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "comment",
+   "src": "(* E_WhileTrue: the IH gives the guard false after the rest *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "p",
+   "src": "For <c1>subtract_slowly</c1> the guard is <c2>X ≠ 0</c2>, so once the loop stops <c3>X</c3> must be <c4>0</c4>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subtract_slowly</span>",
+    "c2": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 231,
+   "kind": "p",
+   "src": "We now change to a different label map <c1>LZP</c1>, for which <c2>subtract_slowly</c2> is not secure. This is a nice example of leakage through an implicit flow: the number of loop iterations depends on the secret <c3>X</c3>, and each iteration decreases the public <c4>Z</c4>, so the final value of <c5>Z</c5> leaks the initial value of <c6>X</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LZP</span>",
+    "c2": "<span class=\"inlinecode\">subtract_slowly</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">Z</span>",
+    "c5": "<span class=\"inlinecode\">Z</span>",
+    "c6": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 232,
+   "kind": "comment",
+   "src": "(* s1 (with X = 1) runs the loop body once and ends in s1'... *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "comment",
+   "src": "(* ... while s2 (with X = 0) doesn't enter the loop, so s2' = s2. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (noninterferent_fact_in_coq_LXP)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (noninterferent_fact_in_coq_LXP)"
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "As an exercise, we prove that <c1>fact_in_coq</c1> from <c2>Imp</c2> does not leak the initial value of <c3>Y</c3> or <c4>Z</c4> to <c5>X</c5>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fact_in_coq</span>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Imp.html\"><span class=\"inlineref\">Imp</span></a>",
+    "c3": "<span class=\"inlinecode\">Y</span>",
+    "c4": "<span class=\"inlinecode\">Z</span>",
+    "c5": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "comment",
+   "src": "(*      while Z &lt;&gt; 0 do            *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "comment",
+   "src": "(*      end }&gt;.                    *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "p",
+   "src": "One reason for this is that the variable <c1>X</c1> is never assigned. We capture this once and for all: a command leaves unchanged every variable to which it does not assign:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 239,
+   "kind": "p",
+   "src": "Hence <c1>fact_in_coq</c1> leaves <c2>X</c2> unchanged: it only assigns <c3>Z</c3> and <c4>Y</c4>, never <c5>X</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fact_in_coq</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">Z</span>",
+    "c4": "<span class=\"inlinecode\">Y</span>",
+    "c5": "<span class=\"inlinecode\">X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 240,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (noninterferent_fact_in_coq_LZP)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (noninterferent_fact_in_coq_LZP)"
+  },
+  {
+   "id": 241,
+   "kind": "p",
+   "src": "The same <c1>fact_in_coq</c1> is <i>also</i> noninterferent under the labeling <c2>LZP</c2>, where <c3>Z</c3> is public and <c4>X</c4>, <c5>Y</c5> are secret -- but for a very different reason than under <c6>LXP</c6>. Here <c7>Z</c7> <i>is</i> assigned (indeed <c8>Z := X</c8> even copies the secret <c9>X</c9> into it!), yet the loop <c10>while Z ≠ 0 do ...; Z := Z - 1 end</c10> then drives <c11>Z</c11> back down to <c12>0</c12>, so the final <c13>Z</c13> is <c14>0</c14> no matter what the secrets were. (This is analogous to <c15>subtract_slowly</c15> leaving <c16>X</c16> equal to <c17>0</c17>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fact_in_coq</span>",
+    "c2": "<span class=\"inlinecode\">LZP</span>",
+    "c3": "<span class=\"inlinecode\">Z</span>",
+    "c4": "<span class=\"inlinecode\">X</span>",
+    "c5": "<span class=\"inlinecode\">Y</span>",
+    "c6": "<span class=\"inlinecode\">LXP</span>",
+    "c7": "<span class=\"inlinecode\">Z</span>",
+    "c8": "<span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">X</span>",
+    "c9": "<span class=\"inlinecode\">X</span>",
+    "c10": "<span class=\"inlinecode\">while</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">0</span> <span class=\"inlinecode\">do</span> <span class=\"inlinecode\">...;</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">-</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">end</span>",
+    "c11": "<span class=\"inlinecode\">Z</span>",
+    "c12": "<span class=\"inlinecode\">0</span>",
+    "c13": "<span class=\"inlinecode\">Z</span>",
+    "c14": "<span class=\"inlinecode\">0</span>",
+    "c15": "<span class=\"inlinecode\">subtract_slowly</span>",
+    "c16": "<span class=\"inlinecode\">X</span>",
+    "c17": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 242,
+   "kind": "h1",
+   "src": "SME for Imp programs with loops",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 243,
+   "kind": "p",
+   "src": "The definition of SME in the presence of while loops also needs to be a relation, of a similar type to <c1>ceval</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 244,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (sme_com_YtoX)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (sme_com_YtoX)"
+  },
+  {
+   "id": 245,
+   "kind": "p",
+   "src": "As a warm-up, here is a concrete computation showing how <c1>sme_com</c1> changes the behavior of a leaky program: running <c2>X := Y</c2> under SME sets <c3>X</c3> to <c4>0</c4>, because the secret <c5>Y</c5> is zeroed out in the public run.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>",
+    "c2": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">Y</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">0</span>",
+    "c5": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 246,
+   "kind": "p",
+   "src": "(Hint: For extra elegance <c1>merge_states_update_pub</c1>, <c2>merge_state_pub_equiv</c2>, and <c3>pub_equiv_split_state</c3> let you discharge the final <c4>merge_states</c4> goal without unfolds.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">merge_states_update_pub</span>",
+    "c2": "<span class=\"inlinecode\">merge_state_pub_equiv</span>",
+    "c3": "<span class=\"inlinecode\">pub_equiv_split_state</span>",
+    "c4": "<span class=\"inlinecode\">merge_states</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 247,
+   "kind": "p",
+   "src": "To state that <c1>sme_com</c1> is secure, we need to generalize our noninterference definition, so that we can apply it not only to <c2>ceval</c2>, but to any evaluation relation, including <c3>sme_com L</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>",
+    "c3": "<span class=\"inlinecode\">sme_com</span> <span class=\"inlinecode\">L</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 248,
+   "kind": "p",
+   "src": "The proof that <c1>sme_com</c1> is noninterferent is as before, but now it relies on the determinism of <c2>ceval</c2>, which was obvious for state transformer functions, but is not obvious for evaluation relations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 249,
+   "kind": "p",
+   "src": "Turns out we can only prove a weak version of transparency for noninterferent programs, and this has to do with nontermination (more later).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 250,
+   "kind": "p",
+   "src": "More specifically, we can only prove that an <c1>sme_com</c1> execution implies a <c2>ceval</c2> execution:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>",
+    "c2": "<span class=\"inlinecode\">ceval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 251,
+   "kind": "p",
+   "src": "But we cannot prove the reverse implication, since a command terminating when starting in state <c1>s</c1>, does not necessarily still terminate when starting in state <c2>split_state s L public</c2>, as would be needed for proving <c3>sme_com</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s</span>",
+    "c2": "<span class=\"inlinecode\">split_state</span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">public</span>",
+    "c3": "<span class=\"inlinecode\">sme_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 252,
+   "kind": "p",
+   "src": "The <i>program partitioning</i> mechanism from <c1>StaticIFC</c1> will overcome precisely this limitation: instead of running the whole program on the state with the secrets zeroed out, it runs only its <i>public slice</i>, which drops the code guarded by secrets, and thus terminates whenever the original program terminates. This will make partitioned execution enforce noninterference for all programs, while being <i>fully transparent</i> for the well-typed ones.",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 253,
+   "kind": "p",
+   "src": "Yet it seems we can still do most of the things as in the setting without while loops, including SME (just not fully transparent). So is there anything special about loops and nontermination?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 254,
+   "kind": "p",
+   "src": "Yes, there is! Let's look at our noninterference definition again: <br/> <c1>Definition noninterferent_com L c := ∀ s1 s2 s1' s2', pub_equiv L s1 s2 → s1 =[ c ]=&gt; s1' → s2 =[ c ]=&gt; s2' → pub_equiv L s1' s2'.</c1> It says that for any two <i>terminating</i> executions, if the initial states agree on their public variables, then so do the final states. This is traditionally called <i>termination-insensitive</i> noninterference (TINI), since it doesn't consider nontermination to be observable to an attacker.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Definition noninterferent_com L c := ∀ s<sub>1</sub> s<sub>2</sub> s<sub>1</sub>' s<sub>2</sub>',<br />\n  pub_equiv L s<sub>1</sub> s<sub>2</sub> →<br />\n  s<sub>1</sub> =[ c ]=&gt; s<sub>1</sub>' →<br />\n  s<sub>2</sub> =[ c ]=&gt; s<sub>2</sub>' →<br />\n  pub_equiv L s<sub>1</sub>' s<sub>2</sub>'.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 255,
+   "kind": "p",
+   "src": "In particular, the following program is <i>secure</i> wrt TINI:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 256,
+   "kind": "comment",
+   "src": "(* Y is a secret variable *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 257,
+   "kind": "comment",
+   "src": "(* if Y = 0 run forever *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 258,
+   "kind": "comment",
+   "src": "(* if Y &lt;&gt; 0 terminate immediately *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 259,
+   "kind": "p",
+   "src": "We use a lemma that is a homework exercise in Imp:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 260,
+   "kind": "h1",
+   "src": "Termination-Sensitive Noninterference",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 261,
+   "kind": "p",
+   "src": "We can give a stronger definition of security that disallows such nontermination leaks. It is traditionally called <i>termination-sensitive noninterference</i> (TSNI) and it is defined as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 262,
+   "kind": "p",
+   "src": "First a simple program that does satisfy TSNI. Note that, unlike for <c1>noninterferent_com</c1>, you now have to <i>exhibit</i> the second run and show it terminates (the <c2>∃ s2'</c2>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_com</span>",
+    "c2": "<span class=\"inlinecode\">∃</span> <span class=\"inlinecode\">s<sub>2</sub>'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 263,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (tsni_incX)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (tsni_incX)"
+  },
+  {
+   "id": 264,
+   "kind": "p",
+   "src": "We can prove that <c1>termination_leak</c1> doesn't satisfy TSNI:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">termination_leak</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 265,
+   "kind": "p",
+   "src": "More generally, we can prove that TSNI is strictly stronger than TINI (noninterferent_com).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 266,
+   "kind": "p",
+   "src": "The reverse direction of the implication doesn't hold in general, and we already proved above that the program called <c1>termination_leak</c1> is a counterexample:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">termination_leak</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 267,
+   "kind": "p",
+   "src": "The reverse direction of the implication only holds for programs that always terminate (such as most of our simple examples above, except <c1>termination_leak</c1>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">termination_leak</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 268,
+   "kind": "p",
+   "src": "For instance, since <c1>subtract_slowly</c1> terminates on every initial state (<c2>X</c2> counts down to <c3>0</c3>), TSNI follows from <c4>terminating_noninterferent_tsni</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subtract_slowly</span>",
+    "c2": "<span class=\"inlinecode\">X</span>",
+    "c3": "<span class=\"inlinecode\">0</span>",
+    "c4": "<span class=\"inlinecode\">terminating_noninterferent_tsni</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 269,
+   "kind": "p",
+   "src": "Now for a more interesting use of TSNI: it turns out that <c1>sme_com</c1> is fully transparent for programs satisfying TSNI.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 270,
+   "kind": "p",
+   "src": "Unfortunately <c1>sme_com</c1> does not <i>enforce</i> TSNI and this is hard to fix in our current setting, where programs only return a result in the end, a final state, which for <c2>sme_com</c2> merges the results of the public and the secret executions. Instead, SME is commonly defined in a setting with interactive IO, in which public outputs and secret outputs can be performed independently, during the execution <c3>[Devriese and Piessens 2010]</c3>. In that setting, an SME version was proved to transparently enforce a version of noninterference called Indirect TSNI <c4>[Ngo et al 2018]</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sme_com</span>",
+    "c2": "<span class=\"inlinecode\">sme_com</span>",
+    "c3": "<a href=\"Bib.html#Devriese-and Piessens 2010\"><span class=\"inlineref\">[Devriese and Piessens 2010]</span></a>",
+    "c4": "<a href=\"Bib.html#Ngo-et al 2018\"><span class=\"inlineref\">[Ngo et al 2018]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 271,
+   "kind": "h2",
+   "src": "Optional: Counterexample showing that SME doesn't enforce TSNI",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 272,
+   "kind": "p",
+   "src": "We build a counterexample command that does not satisfy TSNI and for which the same publicly equivalent initial states <c1>s1</c1> and <c2>s2</c2> can be used to show that it still does not satisfy TSNI when run with <c3>sme_com</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">s<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">sme_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 273,
+   "kind": "p",
+   "src": "In particular, we choose <c1>s1</c1> below so that the command terminates and so that zeroing out the secret variable Y has no effect on <c2>s1</c2>. We choose <c3>s2</c3> so that the command loops, which implies that it will still loop on <c4>s2</c4> also when executed with <c5>sme_com</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">s<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">s<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">s<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">sme_com</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 274,
+   "kind": "comment",
+   "src": "(* x is secret, and s1 is zero on all secret variables *)",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

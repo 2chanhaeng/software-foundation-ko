@@ -1,0 +1,325 @@
+<chunk chapter="secf/Noninterference" n="7" of="7">
+<seg id="260" kind="h1">Termination-Sensitive Noninterference</seg>
+<seg id="261" kind="p">We can give a stronger definition of security that disallows such nontermination leaks. It is traditionally called <i>termination-sensitive noninterference</i> (TSNI) and it is defined as follows:</seg>
+<code-context>
+Definition tsni_com_R (R:com→state→state→Prop) L c :=
+
+  ∀ s1 s2 s1',
+
+  R c s1 s1' →
+
+  pub_equiv L s1 s2 →
+
+  (∃ s2', R c s2 s2' ∧ pub_equiv L s1' s2').
+</code-context>
+<seg id="262" kind="p">First a simple program that does satisfy TSNI. Note that, unlike for <c1>noninterferent_com</c1>, you now have to <i>exhibit</i> the second run and show it terminates (the <c2>∃ s2'</c2>).</seg>
+<code-context>
+Lemma tsni_incX : tsni_com_R ceval LXP &lt;{ X := X + 1 }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="264" kind="p">We can prove that <c1>termination_leak</c1> doesn't satisfy TSNI:</seg>
+<code-context>
+Definition tsni_insecure_termination_leak :
+
+  ¬tsni_com_R ceval LXP termination_leak.
+
+
+
+Proof.
+
+  unfold tsni_com_R, termination_leak.
+
+  intros Hc.
+
+  specialize (Hc (X !-&gt; 0 ; Y !-&gt; 1) (X !-&gt; 0 ; Y !-&gt; 0)
+
+                 (X !-&gt; 0 ; Y !-&gt; 1)).
+
+  assert (HH : (X !-&gt; 0; Y !-&gt; 1) =[ termination_leak ]=&gt;
+
+               (X !-&gt; 0; Y !-&gt; 1)).
+
+  { clear. unfold termination_leak. apply E_IfFalse.
+
+    - reflexivity.
+
+    - apply E_Skip. }
+
+  specialize (Hc HH). clear HH.
+
+  assert (H: ∀ x, LXP x = public →
+
+                       (X !-&gt; 0; Y !-&gt; 1) x = (X !-&gt; 0; Y !-&gt; 0) x).
+
+  { clear Hc. intros x H. apply LXP_public in H. subst. reflexivity. }
+
+  specialize (Hc H). clear H.
+
+  destruct Hc as [s2' [Hc _]].
+
+  invert Hc.
+
+  - apply loop_never_stops in H5. contradiction.
+
+  - simpl in H4. discriminate.
+
+Qed.
+</code-context>
+<seg id="265" kind="p">More generally, we can prove that TSNI is strictly stronger than TINI (noninterferent_com).</seg>
+<code-context>
+Lemma tsni_noninterferent : ∀ L c,
+
+  tsni_com_R ceval L c →
+
+  noninterferent_com_R ceval L c.
+
+
+
+Proof.
+
+  unfold noninterferent_com_R, tsni_com_R.
+
+  intros L c Htsni s1 s2 s1' s2' Hequiv H1 H2.
+
+  specialize (Htsni s1 s2 s1' H1 Hequiv).
+
+  destruct Htsni as [s2'' [H2' Hequiv']].
+
+  rewrite (ceval_deterministic _ _ _ _ H2 H2').
+
+  apply Hequiv'.
+
+Qed.
+</code-context>
+<seg id="266" kind="p">The reverse direction of the implication doesn't hold in general, and we already proved above that the program called <c1>termination_leak</c1> is a counterexample:</seg>
+<code-context>
+Lemma noninterferent_not_tsni :
+
+  ¬ (∀ L c, noninterferent_com_R ceval L c →
+
+                 tsni_com_R ceval L c).
+
+Proof.
+
+  intros H. apply tsni_insecure_termination_leak.
+
+  apply H. apply tini_secure_termination_leak.
+
+Qed.
+</code-context>
+<seg id="267" kind="p">The reverse direction of the implication only holds for programs that always terminate (such as most of our simple examples above, except <c1>termination_leak</c1>).</seg>
+<code-context>
+Lemma terminating_noninterferent_tsni: ∀ L c,
+
+  (∀ s, ∃ s', s =[ c ]=&gt; s') →
+
+  noninterferent_com_R ceval L c →
+
+  tsni_com_R ceval L c.
+
+
+
+Proof.
+
+  unfold noninterferent_com_R, tsni_com_R.
+
+  intros L c Hterminating Hni s1 s2 s1' H Eq.
+
+  destruct (Hterminating s2) as [s2' H'].
+
+  ∃ s2'; split; [assumption|].
+
+  apply Hni with (s1 := s1) (s2 := s2); assumption.
+
+Qed.
+</code-context>
+<seg id="268" kind="p">For instance, since <c1>subtract_slowly</c1> terminates on every initial state (<c2>X</c2> counts down to <c3>0</c3>), TSNI follows from <c4>terminating_noninterferent_tsni</c4>.</seg>
+<code-context>
+Lemma subtract_slowly_terminates : ∀ s,
+
+  ∃ s', s =[ subtract_slowly ]=&gt; s'.
+
+
+
+Proof.
+
+  unfold subtract_slowly. intros s. remember (s X) as n eqn:Hn.
+
+  generalize dependent s. induction n as [| n IH]; intros s Hn.
+
+  - ∃ s. apply E_WhileFalse. simpl. rewrite &lt;- Hn. reflexivity.
+
+  - assert (Hn'' : n = (X !-&gt; s X - 1; Z !-&gt; s Z - 1; s) X).
+
+    { rewrite t_update_eq. lia. }
+
+    destruct (IH _ Hn'') as [s' Hs'].
+
+    ∃ s'. eapply E_WhileTrue with (st' := (X !-&gt; s X - 1; Z !-&gt; s Z - 1; s)).
+
+    + simpl. rewrite &lt;- Hn. reflexivity.
+
+    + unfold subtract_slowly_body. eapply E_Seq.
+
+      × eapply E_Asgn. reflexivity.
+
+      × eapply E_Asgn. reflexivity.
+
+    + apply Hs'.
+
+Qed.
+
+
+
+
+
+Definition tsni_secure_subtract_slowly :
+
+  tsni_com_R ceval LXP subtract_slowly.
+
+Proof.
+
+  apply terminating_noninterferent_tsni.
+
+  - apply subtract_slowly_terminates.
+
+  - apply noninterferent_subtract_slowly_LXP.
+
+Qed.
+</code-context>
+<seg id="269" kind="p">Now for a more interesting use of TSNI: it turns out that <c1>sme_com</c1> is fully transparent for programs satisfying TSNI.</seg>
+<code-context>
+Theorem tsni_transparent_sme_com : ∀ L c,
+
+  tsni_com_R ceval L c →
+
+  (∀ s s', s =[ c ]=&gt; s' ↔ (sme_com L) c s s').
+
+
+
+Proof.
+
+  unfold tsni_com_R, sme_com.
+
+  intros L c Hni s s'.
+
+  assert(HH:pub_equiv L s (split_state s L public)).
+
+    { apply pub_equiv_sym. apply pub_equiv_split_state. }
+
+  split.
+
+  - intros H. specialize (Hni s (split_state s L public) s' H HH).
+
+    destruct Hni as [s'' [Heval Hequiv]].
+
+    ∃ s''. ∃ s'. split.
+
+    + assumption.
+
+    + split.
+
+      × assumption.
+
+      × apply merge_state_pub_equiv. apply pub_equiv_sym. assumption.
+
+  - intros [ps [ss [Hp [Hs Hm]]]]. subst s'.
+
+    specialize (Hni s (split_state s L public) ss Hs HH).
+
+    destruct Hni as [s' [Hp' Hni]].
+
+    rewrite (ceval_deterministic _ _ _ _ Hp Hp').
+
+    apply pub_equiv_sym in Hni. apply merge_state_pub_equiv in Hni.
+
+    rewrite Hni. apply Hs.
+
+Qed.
+</code-context>
+<seg id="270" kind="p">Unfortunately <c1>sme_com</c1> does not <i>enforce</i> TSNI and this is hard to fix in our current setting, where programs only return a result in the end, a final state, which for <c2>sme_com</c2> merges the results of the public and the secret executions. Instead, SME is commonly defined in a setting with interactive IO, in which public outputs and secret outputs can be performed independently, during the execution <c3>[Devriese and Piessens 2010]</c3>. In that setting, an SME version was proved to transparently enforce a version of noninterference called Indirect TSNI <c4>[Ngo et al 2018]</c4>.</seg>
+<seg id="271" kind="h2">Optional: Counterexample showing that SME doesn't enforce TSNI</seg>
+<seg id="272" kind="p">We build a counterexample command that does not satisfy TSNI and for which the same publicly equivalent initial states <c1>s1</c1> and <c2>s2</c2> can be used to show that it still does not satisfy TSNI when run with <c3>sme_com</c3>.</seg>
+<seg id="273" kind="p">In particular, we choose <c1>s1</c1> below so that the command terminates and so that zeroing out the secret variable Y has no effect on <c2>s1</c2>. We choose <c3>s2</c3> so that the command loops, which implies that it will still loop on <c4>s2</c4> also when executed with <c5>sme_com</c5>.</seg>
+<code-context>
+Section TSNICOUNTER.
+
+Definition counter : com := &lt;{ while (Y = 1) do skip end; X := 1 }&gt;.
+
+Definition s1: state := X !-&gt; 0; Y !-&gt; 0; empty_st.
+
+Definition s2: state := X !-&gt; 0; Y !-&gt; 1; empty_st.
+
+Definition s1': state := X !-&gt; 1; s1.
+
+Lemma counter_s1_terminates_s1': s1 =[ counter ]=&gt; s1'.
+
+
+
+Proof.
+
+  unfold counter, s1. eapply E_Seq.
+
+  - eapply E_WhileFalse. simpl. reflexivity.
+
+  - eapply E_Asgn. simpl. reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma counter_s2_loops : ∀ s2',
+
+  ¬ (s2 =[ counter ]=&gt; s2').
+
+
+
+Proof.
+
+  unfold counter. intros s2' Hcontra.
+
+  assert (NSTOP: ∀ s s', s Y = 1 →
+
+                         s =[ while Y = 1 do skip end ]=&gt; s' →
+
+                         False).
+
+  { clear. intros.
+
+    remember &lt;{ while Y = 1 do skip end }&gt; as loopdef
+
+             eqn:Heqloopdef.
+
+    generalize dependent H.
+
+    induction H0; try (discriminate Heqloopdef).
+
+    (* E_WhileFalse *)
+
+    - intros HY.
+
+      injection Heqloopdef as H0 H1. subst.
+
+      simpl in H. rewrite HY in H. discriminate H.
+
+    (* E_WhileTrue *)
+
+    - intros HY.
+
+      injection Heqloopdef as H0 H1. subst.
+
+      inversion H0_; subst. eapply IHceval2; eauto. }
+
+
+
+… (생략: 코드 2074자)
+</code-context>
+<seg id="274" kind="comment">(* x is secret, and s1 is zero on all secret variables *)</seg>
+</chunk>

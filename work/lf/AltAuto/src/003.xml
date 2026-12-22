@@ -1,0 +1,279 @@
+<chunk chapter="lf/AltAuto" n="3" of="7">
+<seg id="80" kind="h2">The <c1>contradiction</c1> tactic</seg>
+<seg id="81" kind="p">The <c1>contradiction</c1> tactic handles some ad hoc situations where a hypothesis contains <c2>False</c2>, or two hypotheses derive <c3>False</c3>.</seg>
+<code-context>
+Theorem false_assumed : False → 0 = 1.
+
+Proof.
+
+  intros H. destruct H.
+
+Qed.
+
+Theorem false_assumed' : False → 0 = 1.
+
+Proof.
+
+  intros. contradiction.
+
+Qed.
+
+Theorem contras : ∀ (P : Prop), P → ¬P → 0 = 1.
+
+Proof.
+
+  intros P HP HNP. exfalso. apply HNP. apply HP.
+
+Qed.
+
+Theorem contras' : ∀ (P : Prop), P → ¬P → 0 = 1.
+
+Proof.
+
+  intros. contradiction.
+
+Qed.
+</code-context>
+<seg id="82" kind="h2">The <c1>subst</c1> tactic</seg>
+<seg id="83" kind="p">The <c1>subst</c1> tactic substitutes away an identifier, replacing it everywhere and eliminating it from the context. That helps us to avoid naming hypotheses in <c2>rewrite</c2>s.</seg>
+<code-context>
+Theorem many_eq : ∀ (n m o p : nat),
+
+  n = m →
+
+  o = p →
+
+  [n; o] = [m; p].
+
+Proof.
+
+  intros n m o p Hnm Hop. rewrite Hnm. rewrite Hop. reflexivity.
+
+Qed.
+
+Theorem many_eq' : ∀ (n m o p : nat),
+
+  n = m →
+
+  o = p →
+
+  [n; o] = [m; p].
+
+Proof.
+
+  intros. subst. reflexivity.
+
+Qed.
+</code-context>
+<seg id="84" kind="p">Actually there are two forms of this tactic.</seg>
+<seg id="85" kind="p"><c1>subst x</c1> finds an assumption <c2>x = e</c2> or <c3>e = x</c3> in the context, replaces <c4>x</c4> with <c5>e</c5> throughout the context and current goal, and removes the assumption from the context.</seg>
+<seg id="86" kind="p"><c1>subst</c1> substitutes away <i>all</i> assumptions of the form <c2>x = e</c2> or <c3>e = x</c3>.</seg>
+<seg id="87" kind="h2">The <c1>constructor</c1> tactic</seg>
+<seg id="88" kind="p">The <c1>constructor</c1> tactic tries to find a constructor <c2>c</c2> (from the appropriate <c3>Inductive</c3> definition in the current environment) that can be applied to solve the current goal.</seg>
+<code-context>
+Check ev_0 : ev 0.
+
+Check ev_SS : ∀ n : nat, ev n → ev (S (S n)).
+
+Example constructor_example: ∀ (n:nat),
+
+    ev (n + n).
+
+Proof.
+
+  induction n; simpl.
+
+  - constructor. (* applies ev_0 *)
+
+  - rewrite add_comm. simpl. constructor. (* applies ev_SS *)
+
+    assumption.
+
+Qed.
+</code-context>
+<seg id="89" kind="comment">(* applies ev_0 *)</seg>
+<seg id="90" kind="comment">(* applies ev_SS *)</seg>
+<seg id="91" kind="p">Warning: if more than one constructor can apply, <c1>constructor</c1> picks the first one, in the order in which they were defined in the <c2>Inductive</c2> definition. That might not be the one you want.</seg>
+<seg id="92" kind="h1">Automatic Solvers</seg>
+<seg id="93" kind="p">Rocq has several special-purpose tactics that can solve certain kinds of goals in a completely automated way. These tactics are based on sophisticated algorithms developed for verification in specific mathematical or logical domains.</seg>
+<seg id="94" kind="p">Some automatic solvers are <i>decision procedures</i>, which are algorithms that always terminate, and always give a correct answer. Here, that means that they always find a correct proof, or correctly determine that the goal is invalid. Other automatic solvers are <i>incomplete</i>: they might fail to find a proof of a valid goal.</seg>
+<seg id="95" kind="h2">Linear Integer Arithmetic: The <c1>lia</c1> Tactic</seg>
+<seg id="96" kind="p">The <c1>lia</c1> tactic implements a decision procedure for integer linear arithmetic, a subset of propositional logic and arithmetic. As input it accepts goals constructed as follows:</seg>
+<seg id="97" kind="p">variables and constants of type <c1>nat</c1>, <c2>Z</c2>, and other integer types;</seg>
+<seg id="98" kind="p">arithmetic operators <c1>+</c1>, <c2>-</c2>, <c3>×</c3>, and <c4>^</c4>;</seg>
+<seg id="99" kind="p">equality <c1>=</c1> and ordering <c2>&lt;</c2>, <c3>&gt;</c3>, <c4>≤</c4>, <c5>≥</c5>; and</seg>
+<seg id="100" kind="p">the logical connectives <c1>∧</c1>, <c2>∨</c2>, <c3>¬</c3>, <c4>→</c4>, and <c5>↔</c5>; and constants <c6>True</c6> and <c7>False</c7>.</seg>
+<seg id="101" kind="p"><i>Linear</i> goals involve (in)equalities over expressions of the form <c1>c1 × x1 + ... + cn × xn</c1>, where <c2>ci</c2> are constants and <c3>xi</c3> are variables.</seg>
+<seg id="102" kind="p">For linear goals, <c1>lia</c1> will either solve the goal or fail, meaning that the goal is actually invalid.</seg>
+<seg id="103" kind="p">For non-linear goals, <c1>lia</c1> will also either solve the goal or fail. But in this case, the failure does not necessarily mean that the goal is invalid -- it might just be beyond <c2>lia</c2>'s reach to prove because of non-linearity.</seg>
+<seg id="104" kind="p">Also, <c1>lia</c1> will do <c2>intros</c2> as necessary.</seg>
+<code-context>
+From Stdlib Require Import Lia.
+
+Theorem lia_succeed1 : ∀ (n : nat),
+
+  n &gt; 0 → n × 2 &gt; n.
+
+Proof. lia. Qed.
+
+Theorem lia_succeed2 : ∀ (n m : nat),
+
+    n × m = m × n.
+
+Proof.
+
+  lia. (* solvable though non-linear *)
+
+Qed.
+
+Theorem lia_fail1 : 0 = 1.
+
+Proof.
+
+  Fail lia. (* goal is invalid *)
+
+Abort.
+
+Theorem lia_fail2 : ∀ (n : nat),
+
+    n ≥ 1 → 2 ^ n = 2 × 2 ^ (n - 1).
+
+Proof.
+
+  Fail lia. (*goal is non-linear, valid, but unsolvable by lia *)
+
+Abort.
+</code-context>
+<seg id="105" kind="comment">(* solvable though non-linear *)</seg>
+<seg id="106" kind="comment">(* goal is invalid *)</seg>
+<seg id="107" kind="comment">(*goal is non-linear, valid, but unsolvable by lia *)</seg>
+<seg id="108" kind="p">There are other tactics that can solve arithmetic goals. The <c1>ring</c1> and <c2>field</c2> tactics, for example, can solve equations over the algebraic structures of <i>rings</i> and <i>fields</i>, from which the tactics get their names. These tactics do not do <c3>intros</c3>.</seg>
+<code-context>
+From Stdlib Require Import Ring.
+
+Theorem mult_comm : ∀ (n m : nat),
+
+    n × m = m × n.
+
+Proof.
+
+  intros n m. ring.
+
+Qed.
+</code-context>
+<seg id="109" kind="h2">Equalities: The <c1>congruence</c1> Tactic</seg>
+<seg id="110" kind="p">The <c1>lia</c1> tactic makes use of facts about addition and multiplication to prove equalities. A more basic way of treating such formulas is to regard every function appearing in them as a black box: nothing is known about the function's behavior. Based on the properties of equality itself, it is still possible to prove some formulas. For example, <c2>y = f x → g y = g (f x)</c2>, even if we know nothing about <c3>f</c3> or <c4>g</c4>:</seg>
+<code-context>
+Theorem eq_example1 :
+
+  ∀ (A B C : Type) (f : A → B) (g : B → C) (x : A) (y : B),
+
+    y = f x → g y = g (f x).
+
+Proof.
+
+  intros. rewrite H. reflexivity.
+
+Qed.
+</code-context>
+<seg id="111" kind="p">The essential properties of equality are that it is:</seg>
+<seg id="112" kind="p">reflexive</seg>
+<seg id="113" kind="p">symmetric</seg>
+<seg id="114" kind="p">transitive</seg>
+<seg id="115" kind="p">a <i>congruence</i>: it respects function and predicate application.</seg>
+<seg id="116" kind="p">It is that congruence property that we're using when we <c1>rewrite</c1> in the proof above: if <c2>a = b</c2> then <c3>f a = f b</c3>. (The <c4>ProofObjects</c4> chapter explores this idea further under the name "Leibniz equality".)</seg>
+<seg id="117" kind="p">The <c1>congruence</c1> tactic is a decision procedure for equality with uninterpreted functions and other symbols.</seg>
+<code-context>
+Theorem eq_example1' :
+
+  ∀ (A B C : Type) (f : A → B) (g : B → C) (x : A) (y : B),
+
+    y = f x → g y = g (f x).
+
+Proof.
+
+  congruence.
+
+Qed.
+</code-context>
+<seg id="118" kind="p">The <c1>congruence</c1> tactic is able to work with constructors, even taking advantage of their injectivity and distinctness.</seg>
+<code-context>
+Theorem eq_example2 : ∀ (n m o p : nat),
+
+    n = m →
+
+    o = p →
+
+    (n, o) = (m, p).
+
+Proof.
+
+  congruence.
+
+Qed.
+
+Theorem eq_example3 : ∀ (X : Type) (h : X) (t : list X),
+
+    [] ≠ h :: t.
+
+Proof.
+
+  congruence.
+
+Qed.
+</code-context>
+<seg id="119" kind="h2">Propositions: The <c1>intuition</c1> Tactic</seg>
+<seg id="120" kind="p">A <i>tautology</i> is a logical formula that is always provable. A formula is <i>propositional</i> if it does not use quantifiers -- or at least, if quantifiers do not have to be instantiated to carry out the proof. The <c1>intuition</c1> tactic implements a decision procedure for propositional tautologies in Rocq's constructive (that is, intuitionistic) logic. Even if a goal is not a propositional tautology, <c2>intuition</c2> will still attempt to reduce it to simpler subgoals.</seg>
+<code-context>
+Theorem intuition_succeed1 : ∀ (P : Prop),
+
+    P → P.
+
+Proof. intuition. Qed.
+
+Theorem intuition_succeed2 : ∀ (P Q : Prop),
+
+    ¬ (P ∨ Q) → ¬P ∧ ¬Q.
+
+Proof. intuition. Qed.
+
+Theorem intuition_simplify1 : ∀ (P : Prop),
+
+    ~~P → P.
+
+Proof.
+
+  intuition. (* not a constructively valid formula *)
+
+Abort.
+
+Theorem intuition_simplify2 : ∀ (x y : nat) (P Q : nat → Prop),
+
+  x = y ∧ (P x → Q x) ∧ P x → Q y.
+
+Proof.
+
+  Fail congruence. (* the propositions stump it *)
+
+  intuition. (* the = stumps it, but it simplifies the propositions *)
+
+  congruence.
+
+Qed.
+</code-context>
+<seg id="121" kind="comment">(* not a constructively valid formula *)</seg>
+<seg id="122" kind="comment">(* the propositions stump it *)</seg>
+<seg id="123" kind="comment">(* the = stumps it, but it simplifies the propositions *)</seg>
+<seg id="124" kind="p">In the previous example, neither <c1>congruence</c1> nor <c2>intuition</c2> alone can solve the goal. But after <c3>intuition</c3> simplifies the propositions involved in the goal, <c4>congruence</c4> can succeed. For situations like this, <c5>intuition</c5> takes an optional argument, which is a tactic to apply to all the unsolved goals that <c6>intuition</c6> generated. Using that we can offer a shorter proof:</seg>
+<code-context>
+Theorem intuition_simplify2' : ∀ (x y : nat) (P Q : nat → Prop),
+
+  x = y ∧ (P x → Q x) ∧ P x → Q y.
+
+Proof.
+
+  intuition congruence.
+
+Qed.
+</code-context>
+</chunk>

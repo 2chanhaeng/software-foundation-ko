@@ -1,0 +1,340 @@
+<chunk chapter="slf/Records" n="3" of="4">
+<seg id="54" kind="h2">Implementation of Record Accesses using Pointer Arithmetic</seg>
+<seg id="55" kind="p">The get operation on a field, written <c1>p`.k</c1>, is encoded as <c2>val_get (p+1+k)</c2>. In the definition shown below, the braces around <c3>nat_to_Z k</c3> are used to embed the Rocq natural number <c4>k</c4> into the code, in the form of an integer represented in the grammar of terms using the implicit coercion <c5>val_int</c5>.</seg>
+<code-context>
+Definition val_get_field (k:field) : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'p1 = val_ptr_add 'p 1 in
+
+       let 'q = val_ptr_add 'p1 {nat_to_Z k} in
+
+       val_get 'q }&gt;.
+
+Notation "t1 '`.' f" :=
+
+  (val_get_field f t1)
+
+  (in custom trm at level 56, f at level 0, format "t1 '`.' f" ).
+
+#[export]Hint Resolve triple_ptr_add_nonneg : triple.
+
+Lemma triple_get_field : ∀ p k v,
+
+  triple ((val_get_field k) p)
+
+    (p`.k ~~&gt; v)
+
+    (fun r ⇒ \[r = v] \* (p`.k ~~&gt; v)).
+
+Proof using.
+
+  unfold hfield. xwp. xapp. xapp. unfolds field.
+
+  math_rewrite (p + abs 1 + abs k = p+1+k)%nat. xapp. xsimpl*.
+
+Qed.
+</code-context>
+<seg id="56" kind="p">The set operation on a field, written <c1>Set p`.k := v</c1>, is encoded as <c2>val_set (p+1+k) v</c2>.</seg>
+<code-context>
+Definition val_set_field (k:field) : val :=
+
+  &lt;{ fun 'p 'v ⇒
+
+       let 'p1 = val_ptr_add 'p 1 in
+
+       let 'q = val_ptr_add 'p1 {nat_to_Z k} in
+
+       val_set 'q 'v }&gt;.
+
+Lemma triple_set_field : ∀ v1 p k v2,
+
+  triple ((val_set_field k) p v2)
+
+    (p`.k ~~&gt; v1)
+
+    (fun _ ⇒ p`.k ~~&gt; v2).
+
+Proof using.
+
+  unfold hfield. intros. xwp. xapp. xapp.
+
+  math_rewrite (p + abs 1 + abs k = p+1+k)%nat. xapp. xsimpl.
+
+Qed.
+
+Notation "t1 '`.' f ':=' t2" :=
+
+  (val_set_field f t1 t2)
+
+  (in custom trm at level 56, f at level 0, format "t1 '`.' f  ':='  t2").
+</code-context>
+<seg id="57" kind="h2">Specification of Record Accesses w.r.t. <c1>hfields</c1></seg>
+<seg id="58" kind="p">The specifications <c1>triple_get_field</c1> and <c2>triple_set_field</c2> proved in the previous section correspond to small-footprint specifications, with preconditions mentioning a single field. Corollaries to these specifications can be established with preconditions mentioning a list of fields, with preconditions expressed using <c3>hfields</c3>.</seg>
+<code-context>
+Lemma triple_get_field_hfields : ∀ kvs p k v,
+
+  hfields_lookup k kvs = Some v →
+
+  triple (val_get_field k p)
+
+    (hfields kvs p)
+
+    (fun r ⇒ \[r = v] \* hfields kvs p).
+
+Proof using.
+
+  intros L. induction L as [| [ki vi] L']; simpl; introv E.
+
+  { inverts E. }
+
+  { case_if.
+
+    { inverts E. subst ki. applys triple_conseq_frame.
+
+      { applys triple_get_field. } { xsimpl. } { xsimpl*. } }
+
+    { applys triple_conseq_frame.
+
+      { applys IHL' E. }
+
+      { xsimpl. }
+
+      { xsimpl*. } } }
+
+Qed.
+
+Lemma triple_set_field_hfields : ∀ kvs kvs' k p v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  triple (val_set_field k p v)
+
+    (hfields kvs p)
+
+    (fun _ ⇒ hfields kvs' p).
+
+Proof using.
+
+  intros kvs. induction kvs as [| [ki vi] kvs']; simpl; introv E.
+
+  { inverts E. }
+
+  { case_if.
+
+    { inverts E. subst ki. applys triple_conseq_frame.
+
+      { applys triple_set_field. } { xsimpl. } { xsimpl*. } }
+
+    { cases (hfields_update k v kvs') as C2; tryfalse. inverts E.
+
+      applys triple_conseq_frame. { applys IHkvs' C2. }
+
+      { xsimpl. } { simpl. xsimpl*. } } }
+
+Qed.
+</code-context>
+<seg id="59" kind="h2">Specification of Record Accesses w.r.t. <c1>hrecord</c1></seg>
+<seg id="60" kind="p">This section further refines the specification for <c1>val_get_field</c1> and <c2>val_set_field</c2>, into specification expressed using <c3>hrecord</c3>. For <c4>val_get_field</c4>, the proof is straightforward.</seg>
+<code-context>
+Lemma triple_get_field_hrecord : ∀ kvs p k v,
+
+  hfields_lookup k kvs = Some v →
+
+  triple (val_get_field k p)
+
+    (hrecord kvs p)
+
+    (fun r ⇒ \[r = v] \* hrecord kvs p).
+
+Proof using.
+
+  introv M. unfold hrecord. xtriple. xpull. intros z Hz.
+
+  xapp (&gt;&gt; triple_get_field_hfields M). xsimpl*.
+
+Qed.
+</code-context>
+<seg id="61" kind="p">For <c1>val_set_field</c1>, however, we need an auxiliary lemma about <c2>hfields_update</c2>, showing that the update operation preserves the names of the fields. This lemma is established in two steps.</seg>
+<code-context>
+Lemma hfields_update_preserves_fields : ∀ kvs kvs' k v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  LibList.map fst kvs' = LibList.map fst kvs.
+
+Proof using.
+
+  intros kvs. induction kvs as [|[ki vi] kvs1]; simpl; introv E.
+
+  { introv _ H. inverts H. }
+
+  { case_if.
+
+    { inverts E. rew_listx*. subst. fequals. }
+
+    { cases (hfields_update k v kvs1).
+
+      { inverts E. rew_listx. fequals*. }
+
+      { inverts E. } } }
+
+Qed.
+
+Lemma hfields_update_preserves_maps_all_fields : ∀ kvs kvs' z k v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  maps_all_fields z kvs = maps_all_fields z kvs'.
+
+Proof using.
+
+  introv M. unfold maps_all_fields. extens.
+
+  rewrites* (&gt;&gt; hfields_update_preserves_fields M).
+
+Qed.
+</code-context>
+<seg id="62" kind="p">We are then ready to derive the specification for <c1>val_set_field</c1>.</seg>
+<code-context>
+Lemma triple_set_field_hrecord : ∀ kvs kvs' k p v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  triple (val_set_field k p v)
+
+    (hrecord kvs p)
+
+    (fun _ ⇒ hrecord kvs' p).
+
+Proof using.
+
+  introv M. unfold hrecord. xtriple. xpull. intros z Hz.
+
+  xapp (&gt;&gt; triple_set_field_hfields M). xsimpl.
+
+  rewrites* &lt;- (&gt;&gt; hfields_update_preserves_maps_all_fields z M).
+
+Qed.
+</code-context>
+<seg id="63" kind="h2">Implementation of Record Allocation without Initialization</seg>
+<seg id="64" kind="p">Recall that a record with <c1>n</c1> fields is represented as a memory block of size <c2>n+1</c2>. The first memory cell in the block corresponds to the header, and stores the number of fields, that is, the value <c3>n</c3>. The <c4>n</c4> other cells store the value associated with each of the fields.</seg>
+<seg id="65" kind="p">The operation that allocates and initializes a fresh record with specific values can be implemented in two stages. The first function, named <c1>val_alloc_hrecord</c1>, takes a list of <c2>n</c2> field names, and allocates a record with <c3>n</c3> fields, with contents specified as "uninitialized". The second function, named <c4>val_new_hrecord</c4>, takes <c5>n</c5> field names and <c6>n</c6> values. It invokes the first function to allocate the record, then performs one write per field to store the provided values into the corresponding memory cells.</seg>
+<seg id="66" kind="p">The present section focuses on the first part, namely the allocation without initialization. The Rocq value <c1>val_alloc_hrecord ks</c1> depends on a list of field names. This value corresponds to a function that, when applied to a unit argument, allocates a record with <c2>length ks</c2> fields. The operation <c3>(val_alloc_hrecord ks) ()</c3> is only specified when <c4>ks</c4> corresponds to a list of names whose unfolding is of the form <c5>0 :: 1 :: 2 :: ... (n-1)</c5>.</seg>
+<seg id="67" kind="p">The implementation of this operation allocates a block of size <c1>n+1</c1> at a fresh location <c2>p</c2>, then sets the header cell to the value <c3>n</c3>, then returns the address <c4>p</c4>. In the statement below, the expression <c5>{LibListExec.length ks}</c5> in braces computes in Rocq the expression <c6>length ks</c6>, and inserts the result in the code as a constant integer -- that is, as a value of the form <c7>val_int (LibListExec.length ks)</c7>.</seg>
+<code-context>
+Definition val_alloc_hrecord (ks:list field) : val :=
+
+  &lt;{ fun 'v ⇒
+
+       let 'm = {LibListExec.length ks} + 1 in
+
+       let 'p = val_alloc 'm in
+
+       val_set 'p {LibListExec.length ks};
+
+       'p }&gt;.
+</code-context>
+<seg id="68" kind="p">A key auxiliary result asserts that, if <c1>kvs</c1> is a list of key-value pairs such that the keys correspond to consecutive field names, then a list of fields described as <c2>hfields kvs p</c2> corresponds to a range of consecutive cells as described by <c3>hrange (List.map snd kvs) (p+1)</c3>, for the definition of <c4>hrange</c4> given in <c5>Arrays</c5>.</seg>
+<code-context>
+Lemma hfields_eq_hrange : ∀ z L p kvs,
+
+  maps_all_fields z kvs →
+
+  z = length L →
+
+  L = LibList.map snd kvs →
+
+  hfields kvs p = hrange L (p+1)%nat.
+
+Proof using.
+
+  asserts Ind: (∀ L p kvs o,
+
+    LibList.map fst kvs = nat_seq o (length L) →
+
+    L = LibList.map snd kvs →
+
+    hfields kvs p = hrange L (p+1+o)%nat).
+
+  { intros L. induction L as [|v L']; introv M E; rew_listx in *;
+
+    destruct kvs as [|[k v'] kvs']; tryfalse; rew_listx in *.
+
+    { auto. }
+
+    { simpls. inverts M as M'. inverts E as E'. rew_listx in *.
+
+      unfold hfield. fequals. math_rewrite (p+1+o+1=p+1+(o+1))%nat.
+
+      applys* IHL'. math_rewrite* (o+1=S o)%nat. } }
+
+  introv M HL E. subst z. rewrites (&gt;&gt; Ind M E). fequals. unfold loc. math.
+
+Qed.
+</code-context>
+<seg id="69" kind="p">The specification of <c1>val_alloc_hrecord ks</c1> involves an empty precondition and a postcondition of the form <c2>hrecord kvs p</c2>, where the list <c3>kvs</c3> maps the fields names from <c4>ks</c4> to the value <c5>val_uninit</c5>. The premise <c6>ks = nat_seq 0 (length ks)</c6> checks that the list <c7>ks</c7> contains consecutive offsets starting from zero.</seg>
+<seg id="70" kind="p">Recall that <c1>LibListExec.length</c1> is a variant of <c2>LibList.length</c2> that computes in Rocq (using <c3>simpl</c3> or <c4>reflexivity</c4>). Likewise <c5>LibListExec.map</c5> is a computable version of <c6>LibList.map</c6>.</seg>
+<code-context>
+Lemma triple_alloc_hrecord : ∀ ks,
+
+  ks = nat_seq 0 (LibListExec.length ks) →
+
+  triple ((val_alloc_hrecord ks) ())
+
+    \[]
+
+    (funloc p ⇒ hrecord (LibListExec.map (fun k ⇒ (k,val_uninit)) ks) p).
+
+Proof using.
+
+  introv Hks. xwp. xapp. xapp. intros p Hp. unfolds field.
+
+  rewrite LibListExec.length_eq in *. set (n := length ks) in *.
+
+  math_rewrite (abs (n + 1) = S n). rew_listx. simpl.
+
+  xapp. xval. xsimpl*. unfold hrecord. autorewrite with rew_list_exec.
+
+  asserts R: (maps_all_fields n (LibList.map (fun k ⇒ (k, val_uninit)) ks)).
+
+  { unfolds. rewrite Hks. clears ks p. generalize 0%nat as o.
+
+    induction n as [|n']; intros; simpl; rew_listx; fequals*. }
+
+  xsimpl* n. xchange* &lt;- (@hfields_eq_hrange n). { rew_listx*. }
+
+  { unfold n. clears n p. induction ks as [|ks']; rew_listx; fequals*. }
+
+Qed.
+
+#[global] Hint Resolve triple_alloc_hrecord : triple.
+</code-context>
+<seg id="71" kind="p">The interest of using the computable counterparts of the function <c1>length</c1> and <c2>map</c2> is that a call to <c3>simpl</c3> will yield exactly the expected result, with lists indexed using field names. For example, the allocation of a list cell is specified as follows.</seg>
+<code-context>
+Lemma triple_alloc_mcons :
+
+  triple (val_alloc_hrecord (head::tail::nil) ())
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ head := val_uninit ; tail := val_uninit }).
+
+Proof using.
+
+  dup.
+
+  { (* Detailed proof: *)
+
+    applys triple_alloc_hrecord. simpl. rew_listx. reflexivity. }
+
+  { (* Short proof: *)
+
+    applys* triple_alloc_hrecord. }
+
+Qed.
+</code-context>
+<seg id="72" kind="comment">(* Detailed proof: *)</seg>
+<seg id="73" kind="comment">(* Short proof: *)</seg>
+</chunk>

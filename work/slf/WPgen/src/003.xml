@@ -1,0 +1,85 @@
+<chunk chapter="slf/WPgen" n="3" of="10">
+<seg id="34" kind="h1">More Details</seg>
+<seg id="35" kind="h2">Definition of <c1>wpgen</c1> for Each Term Construct</seg>
+<seg id="36" kind="p">The function <c1>wpgen</c1> computes a heap predicate that has the same meaning as <c2>wp</c2>. In essence, <c3>wpgen</c3> takes the form of a recursive function that, like <c4>wp</c4>, expects a term <c5>t</c5> and a postcondition <c6>Q</c6> and produces a heap predicate. The function is recursively defined, and its result is guided by the structure of the term <c7>t</c7>. In essence, the definition of <c8>wpgen</c8> has the following shape: <br/> <c9>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ .. | trm_seq t1 t2 ⇒ .. | trm_let x t1 t2 ⇒ .. | trm_var x ⇒ .. | trm_app t1 t2 ⇒ .. | trm_fun x t1 ⇒ .. | trm_fix f x t1 ⇒ .. | trm_if v0 t1 t2 ⇒ .. end.</c9> Our first goal is to figure out how to fill in the dots for each of the term constructors. The intention that guides us is the soundness theorem for <c10>wpgen</c10>, which has the following form: <br/> <c11>wpgen t Q ==&gt; wp t Q</c11> This entailment asserts in particular that, if we are able to establish a statement of the form <c12>H ==&gt; wpgen t Q</c12>, then we can derive <c13>H ==&gt; wp t Q</c13> from it. The latter is also equivalent to <c14>triple t H Q</c14>. Thus, <c15>wpgen</c15> can be viewed as a practical tool for establishing triples.</seg>
+<seg id="37" kind="p">The reciprocal implication, namely <c1>wp t Q ==&gt; wpgen t Q</c1>, would correspond to a completeness theorem. Completeness is beyond the scope of this course. The historical notes section, located at the end of the chapter, contains a few comments on this question.</seg>
+<seg id="38" kind="h3">Definition of <c1>wpgen</c1> for Values</seg>
+<seg id="39" kind="p">Consider first the case of a value <c1>v</c1>. Recall the reasoning rule for values in weakest-precondition style.</seg>
+<code-context>
+Parameter wp_val : ∀ v Q,
+
+  Q v ==&gt; wp (trm_val v) Q.
+</code-context>
+<seg id="40" kind="p">The soundness theorem for <c1>wpgen</c1> requires the entailment <c2>wpgen (trm_val v) Q ==&gt; wp (trm_val v) Q</c2> to hold.</seg>
+<seg id="41" kind="p">To satisfy this entailment, according to the rule <c1>wp_val</c1>, it suffices to define <c2>wpgen (trm_val v) Q</c2> as <c3>Q v</c3>.</seg>
+<seg id="42" kind="p">Concretely, we fill in the first dots as follows: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v ...</c1></seg>
+<seg id="43" kind="h3">Definition of <c1>wpgen</c1> for Functions</seg>
+<seg id="44" kind="p">Consider the case of a function definition <c1>trm_fun x t</c1>. Recall that the <c2>wp</c2> reasoning rule for functions is very similar to the one for values.</seg>
+<code-context>
+Parameter wp_fun : ∀ x t1 Q,
+
+  Q (val_fun x t1) ==&gt; wp (trm_fun x t1) Q.
+</code-context>
+<seg id="45" kind="p">Following this rule, we define <c1>wpgen (trm_fun x t1) Q</c1> as <c2>Q (val_fun x t1)</c2>. Likewise for recursive functions, we define <c3>wpgen (trm_fix f x t1) Q</c3> as <c4>Q (val_fix f x t1)</c4>.</seg>
+<seg id="46" kind="p">An interesting question that arises here is: why does <c1>wpgen (trm_fun x t1) Q</c1> not trigger a recursive call to <c2>wpgen</c2> on <c3>t1</c3>? The long answer is detailed in the last section of this chapter (module <c4>WPgenRec</c4>). The short answer is:</seg>
+<seg id="47" kind="p">it is not technically needed to recurse in the body of local functions, in the sense that the user does not loose any ability to reason about local functions;</seg>
+<seg id="48" kind="p">it may be interesting to recurse the body of local functions because it may save the need for the user to manually invoke the tactic <c1>xwp</c1> for each local function.</seg>
+<seg id="49" kind="h3">Definition of <c1>wpgen</c1> for Sequences</seg>
+<seg id="50" kind="p">Recall the <c1>wp</c1> reasoning rule for a sequence <c2>trm_seq t1 t2</c2>.</seg>
+<code-context>
+Parameter wp_seq : ∀ t1 t2 Q,
+
+  wp t1 (fun v ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q.
+</code-context>
+<seg id="51" kind="p">The intention is for <c1>wpgen</c1> to admit the same semantics as <c2>wp</c2>. We thus expect the definition of <c3>wpgen (trm_seq t1 t2) Q</c3> to have a similar shape to <c4>wp t1 (fun v ⇒ wp t2 Q)</c4>.</seg>
+<seg id="52" kind="p">We therefore define <c1>wpgen (trm_seq t1 t2) Q</c1> as <c2>wpgen t1 (fun v ⇒ wpgen t2 Q)</c2>. The definition of <c3>wpgen</c3> is extended as follows: <br/> <c4>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_seq t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen t2 Q) ...</c4></seg>
+<seg id="53" kind="h3">Definition of <c1>wpgen</c1> for Let-Bindings</seg>
+<seg id="54" kind="p">The case of let bindings is similar to that of sequences, except that it involves a substitution. Recall the <c1>wp</c1> rule:</seg>
+<code-context>
+Parameter wp_let : ∀ x t1 t2 Q,
+
+  wp t1 (fun v ⇒ wp (subst x v t2) Q) ==&gt; wp (trm_let x t1 t2) Q.
+</code-context>
+<seg id="55" kind="p">We fill in the dots as follows: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) ...</c1> Observe that in the above definition, the second recursive call is invoked on <c2>subst x v t2</c2>, which is not a strict subterm of <c3>t</c3>. As explained earlier, this recursion pattern motivates the introduction of substitution contexts, written <c4>E</c4>, to delay the computation of substitutions until the leaves of the recursion.</seg>
+<seg id="56" kind="h3">Definition of <c1>wpgen</c1> for Variables</seg>
+<seg id="57" kind="p">We have seen no reasoning rules for establishing a triple for a program variable, that is, to prove <c1>triple (trm_var x) H Q</c1>. Indeed, <c2>trm_var x</c2> is a stuck term: its execution does not produce an output. A source term may of course contain program variables, but all these variables should be substituted away before the execution reaches them.</seg>
+<seg id="58" kind="p">In the case of the function <c1>wpgen</c1>, a variable bound by a let-binding get substituted while traversing that let-binding construct. Thus, if a free variable is reached by <c2>wpgen</c2>, it means that this variable was originally a dangling free variable, and therefore that the initial source term was invalid.</seg>
+<seg id="59" kind="p">But, although we have no reasoning rules for <c1>triple (trm_var x) H Q</c1> nor for <c2>H ==&gt; wp (trm_var x) Q</c2>, we nevertheless have to provide some meaningful definition for <c3>wpgen (trm_var x) Q</c3>. This definition should capture the fact that this case must not happen. The heap predicate <c4>\[False]</c4> appropriately captures this intention. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_var x ⇒ \[False] ...</c5></seg>
+<seg id="60" kind="p">Remark: the use of \<c1>False</c1> embodies the fact that, technically, we could have stated a Separation Logic rule for free variables, using <c2>False</c2> as precondition. There are three ways of presenting this rule:</seg>
+<code-context>
+Lemma wp_var : ∀ x Q,
+
+  \[False] ==&gt; wp (trm_var x) Q.
+
+Proof using. intros. intros h Hh. destruct (hpure_inv Hh). false. Qed.
+
+Lemma triple_var : ∀ x H Q,
+
+  False →
+
+  triple (trm_var x) H Q.
+
+Proof using. intros. false. Qed.
+
+Lemma triple_var' : ∀ x Q,
+
+  triple (trm_var x) \[False] Q.
+
+Proof using. intros. rewrite &lt;- wp_equiv. applys wp_var. Qed.
+</code-context>
+<seg id="61" kind="p">All these rules are correct, albeit totally useless.</seg>
+<seg id="62" kind="h3">Definition of <c1>wpgen</c1> for Function Applications</seg>
+<seg id="63" kind="p">Consider an application in A-normal form, that is, an application of the form <c1>trm_app v1 v2</c1>. We have seen <c2>wp</c2>-style rules to reason about the application of a known function, e.g. <c3>trm_app (val_fun x t1) v2</c3>. Yet, typically the function <c4>v1</c4> is a function specified in terms of <c5>triple</c5>. (If <c6>v1</c6> is a primitive function, or if it comes from a function argument, it might not even be the case that <c7>v1</c7> admits the shape <c8>val_fun x t1</c8>.)</seg>
+<seg id="64" kind="p">Thus, we wish to reason about an application <c1>trm_app v1 v2</c1> by exhibiting a triple of the form <c2>triple (trm_app v1 v2) H Q</c2>. As suggested earlier in the chapter, the definition of <c3>wpgen (trm_app t1 t2) Q</c3> needs to correspond to some heap predicate <c4>H</c4> for which <c5>triple (trm_app v1 v2) H Q</c5> holds.</seg>
+<seg id="65" kind="p">The formula that formalizes this intuition is: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_app t1 t2 ⇒ ∃ H, H \* \[triple t H Q] ...</c1></seg>
+<seg id="66" kind="p">Another possibility would be to define <c1>wpgen (trm_app t1 t2) Q</c1> as <c2>wp (trm_app t1 t2) Q</c2>. In other words, to define <c3>wpgen</c3> for a function application, we could fall back to the semantic definition of <c4>wp</c4>. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_app t1 t2 ⇒ wp t Q ...</c5> However, this definition would require converting the <c6>wp</c6> into a <c7>triple</c7> each time, because specifications are, by convention, expressed using the predicate <c8>triple</c8>.</seg>
+<seg id="67" kind="p">Remark: we assume throughout the course that terms are written in A-normal form. Nevertheless, we need to define <c1>wpgen</c1> even on terms that are not in A-normal form. One possibility is to map all these terms to <c2>\[False]</c2>. However, even in the case of an application of the form <c3>trm_app t1 t2</c3> where <c4>t1</c4> and <c5>t2</c5> are not both values, it is still correct to define <c6>wpgen (trm_app t1 t2))</c6> as <c7>wp (trm_app t1 t2)</c7>. So, we need not bother checking in the definition of <c8>wpgen</c8> that the arguments of <c9>trm_app</c9> are actually values.</seg>
+<seg id="68" kind="h3">Definition of <c1>wpgen</c1> for Conditionals</seg>
+<seg id="69" kind="p">Finally, consider an if-statement. Recall the <c1>wp</c1>-style reasoning rule stated using a Rocq conditional.</seg>
+<code-context>
+Parameter wp_if : ∀ (b:bool) t1 t2 Q,
+
+  (if b then (wp t1 Q) else (wp t2 Q)) ==&gt; wp (trm_if (val_bool b) t1 t2) Q.
+</code-context>
+<seg id="70" kind="p">Typically, a source program may feature a conditional <c1>trm_if (trm_var x) t1 t2</c1> that, after substitution for <c2>x</c2>, becomes <c3>trm_if (trm_val v) t1 t2</c3>, for some abstract <c4>v</c4> of type <c5>val</c5>. Yet, in general, because we are working here with possibly ill-typed programs, this value is not know to be a boolean value. We therefore need to define <c6>wpgen</c6> for all if-statements of the form <c7>trm_if (trm_val v0) t1 t2</c7>, where <c8>v0</c8> could be a value of unknown shape.</seg>
+</chunk>

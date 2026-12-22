@@ -1,0 +1,235 @@
+<chunk chapter="lf/CurryHoward" n="4" of="5">
+<seg id="132" kind="h2">Programs: Adding Products, Sums, and the Empty Type</seg>
+<seg id="133" kind="p">Next we extend our programming language to have pairs and variants.</seg>
+<seg id="134" kind="p">A <i>pair</i> is just like the two-element pairs we've previously used in Rocq, e.g., <c1>(1, true)</c1>. Each component of the pair has a potentially different type. The type of a pair is a <c2>product</c2>. Informally, we write a product type as <c3>t1 × t2</c3>. We introduce <i>projection</i> functions <c4>fst</c4> and <c5>snd</c5> to return the first and second components of pairs.</seg>
+<seg id="135" kind="p">A <i>variant</i> is like the following Rocq type:</seg>
+<seg id="136" kind="p">That is, it has two constructors named <c1>inl</c1> and <c2>inr</c2>. These are so-called <i>injection</i> functions that take a single value and inject it into the <c3>sum</c3> type. The <c4>l</c4> and <c5>r</c5> stand for "left" and "right", i.e., whether the type is <c6>T1</c6> on the left of the sum, or <c7>T2</c7> on the right. A value of a sum type is thus a value of either type <c8>T1</c8> or <c9>T2</c9>, along with a tag (the constructor) to say which type it came from. Informally we write a sum type as <c10>T1 + T2</c10>.</seg>
+<seg id="137" kind="p">To make use of a <c1>sum</c1>, we add a <c2>case</c2> expression, which says how to compute a result based on whether the value being examined is tagged with <c3>inl</c3> or <c4>inr</c4>. Informally, we notate it as</seg>
+<seg id="138" kind="pre">        case e of (x1 : t1) =&gt; e1 | (x2 : t2) =&gt; e2 end</seg>
+<seg id="139" kind="p">That is much like the following Rocq expression:</seg>
+<seg id="140" kind="p">In fact we would happily use "match" as the name for it, but that word is reserved by Rocq. The type annotations are required for our <c1>case</c1> expression so that we can avoid any worries about type inference or reconstruction.</seg>
+<seg id="141" kind="p">We also take this opportunity to introduce a new type and expression that we will need much later on to complete the second of the main Curry-Howard theorems. We introduce the <i>empty</i> type, which has no values. It corresponds to the <c1>false</c1> proposition.</seg>
+<seg id="142" kind="p">And, we introduce the <c1>magic</c1> program, where <c2>magic t e</c2> is "magically" an expression of type <c3>t</c3> as long as <c4>e : empty</c4> -- which of course is impossible, since there are no values of the <c5>empty</c5> type. The <c6>magic</c6> program somewhat resembles a type cast, except that type casts in some languages allow arbitrary casting without justification, whereas <c7>magic</c7> is justified by an impossible premise (a value of the empty type).</seg>
+<code-context>
+Inductive type :=
+
+  | tvar (id : string)
+
+  | arrow (t1 t2 : type)
+
+  | product (t1 t2 : type)
+
+  | sum (t1 t2 : type)
+
+  | empty.
+
+Inductive expr :=
+
+  | var (id : string)
+
+  | abs (id : string) (t : type) (e : expr)
+
+  | app (e1 e2 : expr)
+
+  | magic (t : type) (e : expr)
+
+  | pair (e1 e2 : expr)
+
+  | fst (e : expr)
+
+  | snd (e : expr)
+
+  | inl (e1 : expr)
+
+  | inr (e2 : expr)
+
+  | case (e : expr) (id1 : string) (t1 : type) (e1 : expr)
+
+                    (id2 : string) (t2 : type) (e2 : expr).
+</code-context>
+<seg id="143" kind="p">The new type system rules are as follows:</seg>
+<seg id="144" kind="p">The new rules can be interpreted as follows:</seg>
+<seg id="145" kind="p">T-Magic: if <c1>e</c1> has type <c2>empty</c2>, then <c3>magic t e</c3> has type <c4>t</c4> for any <c5>t</c5>. That is, from an impossible value (one of type <c6>empty</c6>), we can produce a value of any type.</seg>
+<seg id="146" kind="p">T-Pair: if <c1>e1</c1> has type <c2>t1</c2> and <c3>e2</c3> has type <c4>t2</c4>, then the pair <c5>pair e1 e2</c5> has type <c6>t1 × t2</c6>. That is, a pair packages together two values, one of each type.</seg>
+<seg id="147" kind="p">T-Fst: if <c1>e</c1> has type <c2>t1 × t2</c2>, then <c3>fst e</c3> has type <c4>t1</c4>. That is, from a pair, we can extract its first component.</seg>
+<seg id="148" kind="p">T-Snd: if <c1>e</c1> has type <c2>t1 × t2</c2>, then <c3>snd e</c3> has type <c4>t2</c4>. That is, from a pair, we can extract its second component.</seg>
+<seg id="149" kind="p">T-Inl: if <c1>e</c1> has type <c2>t1</c2>, then <c3>inl e</c3> has type <c4>t1 + t2</c4> for any type <c5>t2</c5>. That is, we can inject a value into the left side of a sum type.</seg>
+<seg id="150" kind="p">T-Inr: if <c1>e</c1> has type <c2>t2</c2>, then <c3>inr e</c3> has type <c4>t1 + t2</c4> for any type <c5>t1</c5>. That is, we can inject a value into the right side of a sum type.</seg>
+<seg id="151" kind="p">T-Case: if <c1>e</c1> has type <c2>t1 + t2</c2>, and if assuming <c3>x1 : t1</c3> we can show that <c4>e1</c4> has type <c5>t</c5>, and assuming <c6>x2 : t2</c6> we can show that <c7>e2</c7> has type <c8>t</c8>, then the case expression has type <c9>t</c9>. That is, to use a value of sum type, we must consider both possibilities, one for each injection, and ensure that both branches produce the same type of result.</seg>
+<seg id="152" kind="p">We formalize those as follows.</seg>
+<code-context>
+Definition tenv := list (string × type).
+
+Inductive hastype : tenv → expr → type → Prop :=
+
+  (* The first three rules were part of our previous development. *)
+
+  | t_var : ∀ E x t,
+
+      In (x, t) E →
+
+      hastype E (var x) t
+
+  | t_abs : ∀ E x t1 e t2,
+
+      hastype ((x, t1) :: E) e t2 →
+
+      hastype E (abs x t1 e) (arrow t1 t2)
+
+  | t_app : ∀ E e1 t1 t2 e2,
+
+      hastype E e1 (arrow t1 t2) →
+
+      hastype E e2 t1 →
+
+      hastype E (app e1 e2) t2
+
+  (* The next seven rules are new. *)
+
+  | t_magic : ∀ E e t,
+
+      hastype E e empty →
+
+      hastype E (magic t e) t
+
+  | t_pair : ∀ E e1 e2 t1 t2,
+
+      hastype E e1 t1 →
+
+      hastype E e2 t2 →
+
+      hastype E (pair e1 e2) (product t1 t2)
+
+  | t_fst : ∀ E e t1 t2,
+
+      hastype E e (product t1 t2) →
+
+      hastype E (fst e) t1
+
+  | t_snd : ∀ E e t1 t2,
+
+      hastype E e (product t1 t2) →
+
+      hastype E (snd e) t2
+
+  | t_inl : ∀ E e t1 t2,
+
+      hastype E e t1 →
+
+      hastype E (inl e) (sum t1 t2)
+
+  | t_inr : ∀ E e t1 t2,
+
+      hastype E e t2 →
+
+      hastype E (inr e) (sum t1 t2)
+
+  | t_case : ∀ E e x1 t1 e1 x2 t2 e2 t,
+
+      hastype E e (sum t1 t2) →
+
+      hastype ((x1, t1) :: E) e1 t →
+
+… (생략: 코드 84자)
+</code-context>
+<seg id="153" kind="comment">(* The first three rules were part of our previous development. *)</seg>
+<seg id="154" kind="comment">(* The next seven rules are new. *)</seg>
+<seg id="156" kind="p">Show that there exists a program that can swap products.</seg>
+<code-context>
+Theorem swap_product :
+
+  ∀ (t1 t2 : type), ∃ (e : expr),
+
+    hastype [] e (arrow (product t1 t2) (product t2 t1)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="158" kind="p">Show that there exists a program that can swap sums.</seg>
+<code-context>
+Theorem swap_sum :
+
+  ∀ (t1 t2 : type), ∃ (e : expr),
+
+    hastype [] e (arrow (sum t1 t2) (sum t2 t1)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="160" kind="p">Show that there exists a program that can distribute a product over a sum.</seg>
+<code-context>
+Theorem product_of_sum__sum_of_product :
+
+  ∀ (t1 t2 t3 : type), ∃ (e : expr),
+
+    hastype [] e (arrow (product t1 (sum t2 t3))
+
+                        (sum (product t1 t2) (product t1 t3))).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="161" kind="h2">Proving the Extended Correspondence</seg>
+<seg id="162" kind="p">The new rules we've added are also in a correspondence:</seg>
+<seg id="163" kind="p"><c1>false_elim</c1> corresponds to <c2>t_magic</c2>.</seg>
+<seg id="164" kind="p"><c1>and_intro</c1> corresponds to <c2>t_pair</c2>.</seg>
+<seg id="165" kind="p"><c1>and_elim_L</c1> corresponds to <c2>t_fst</c2>.</seg>
+<seg id="166" kind="p"><c1>and_elim_R</c1> corresponds to <c2>t_snd</c2>.</seg>
+<seg id="167" kind="p"><c1>or_intro_L</c1> corresponds to <c2>t_inl</c2>.</seg>
+<seg id="168" kind="p"><c1>or_intro_R</c1> corresponds to <c2>t_inr</c2>.</seg>
+<seg id="169" kind="p"><c1>or_elim</c1> corresponds to <c2>t_case</c2>.</seg>
+<seg id="170" kind="p">And therefore there is an extended correspondence between logical connectives and programming language features:</seg>
+<seg id="171" kind="p">(<i>Propositional variables</i> correspond to <i>program variables</i>.)</seg>
+<seg id="172" kind="p">(<i>Implication</i> corresponds to <i>functions and application</i>.)</seg>
+<seg id="173" kind="p"><i>False</i> corresponds to the <i>empty type</i>.</seg>
+<seg id="174" kind="p"><i>Conjunction</i> corresponds to <i>pairs</i>.</seg>
+<seg id="175" kind="p"><i>Disjunction</i> corresponds to <i>variants</i>.</seg>
+<seg id="176" kind="p">Now we can re-prove the first of the two main Curry-Howard theorems for our extended logic and programming language. First, we extend our conversion function to change products to conjunctions, and sums to disjunctions.</seg>
+<code-context>
+Fixpoint proposition_of_type (t : type) : proposition :=
+
+  match t with
+
+  | tvar x ⇒ atom x
+
+  | arrow t1 t2 ⇒
+
+    implies (proposition_of_type t1) (proposition_of_type t2)
+
+  | product t1 t2 ⇒
+
+    and (proposition_of_type t1) (proposition_of_type t2)
+
+  | sum t1 t2 ⇒
+
+    or (proposition_of_type t1) (proposition_of_type t2)
+
+  | empty ⇒ false
+
+  end.
+
+Definition assumptions_of_tenv (E : tenv) : list proposition :=
+
+  map proposition_of_type (map Datatypes.snd E).
+</code-context>
+<seg id="178" kind="p">Derivation of typability for a program still yields a derivation of provability for a proposition.</seg>
+<seg id="179" kind="p">Hint: the first three cases of the proof should go through with minimal changes from your previous version. The new cases should be similar in difficulty to the previous cases.</seg>
+<code-context>
+Theorem curry_howard_extended : ∀ E e t,
+
+  hastype E e t →
+
+  provable (assumptions_of_tenv E) (proposition_of_type t).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

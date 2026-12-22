@@ -1,0 +1,334 @@
+<chunk chapter="plf/Norm" n="3" of="6">
+<seg id="73" kind="p">Note 1: There is more than one valid way to do this; if your first attempt does not work out well when you come to the later proofs, try another!</seg>
+<seg id="74" kind="p">Note 2: you can skip this exercise until you are ready to start extending the later proofs.</seg>
+<code-context>
+Fixpoint N (T:ty) (t:tm) : Prop :=
+
+  empty |-- t \in T ∧ halts t ∧
+
+  (match T with
+
+   | &lt;{ Bool }&gt;  ⇒ True
+
+   | &lt;{ T1 → T2 }&gt; ⇒ (∀ s, N T1 s → N T2 &lt;{t s}&gt; )
+
+
+
+   (* ... edit the next line when dealing with products *)
+
+   | &lt;{ T1 × T2 }&gt; ⇒ False    (* FILL IN HERE *)
+
+   end).
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_N_products : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="75" kind="comment">(* ... edit the next line when dealing with products *)</seg>
+<seg id="76" kind="p">As immediate consequences of this definition, we have that every element of every set <c1>N_T</c1> halts in a value and is closed with type <c2>T</c2> :</seg>
+<code-context>
+Lemma N_halts : ∀ {T t}, N T t → halts t.
+
+
+
+Proof.
+
+  intros.
+
+  destruct T; unfold N in H; destruct H as [_ [H _]]; assumption.
+
+Qed.
+
+
+
+
+
+Lemma N_typable_empty : ∀ {T t}, N T t → empty |-- t \in T.
+
+
+
+Proof.
+
+  intros.
+
+  destruct T; unfold N in H; destruct H as [H _]; assumption.
+
+Qed.
+</code-context>
+<seg id="77" kind="h2">Membership in <c1>N_T</c1> Is Invariant Under Reduction</seg>
+<seg id="78" kind="p">There's a deeper property of <c1>N_T</c1> that will turn out to be essential for the normalization proof, namely that membership in <c2>N_T</c2> is <i>invariant</i> under reduction. We will need this property in both directions, i.e., both to show that a term in <c3>N_T</c3> stays in <c4>N_T</c4> when it takes a forward step, and to show that any term that ends up in <c5>N_T</c5> after a step must have been in <c6>N_T</c6> to begin with. This means that, if any term in a chain of reductions is in <c7>N_T</c7>, then so is every other (well-typed) term. We will use this to establish that well-typed abstraction terms are indeed in <c8>N_T</c8>.</seg>
+<seg id="79" kind="p">This lemma is similar to the <c1>step_preserves_halting</c1> property we gave above, but the proof is more complicated because it makes fundamental use of the structure of types. Each direction of the lemma proceeds by induction on the type <c2>T</c2>.</seg>
+<seg id="80" kind="p">One requirement for staying in <c1>N_T</c1> is to stay in type <c2>T</c2>. In the forward direction, we get this from ordinary type preservation. The product case is left as an exercise for you.</seg>
+<code-context>
+Lemma step_preserves_N: ∀ {T t t'}, (t --&gt; t') → N T t → N T t'.
+
+
+
+Proof.
+
+ induction T;  intros t t' E Nt; simpl in Nt ⊢ *;
+
+               destruct Nt as [typable_empty_t [halts_t NN]].
+
+  - (* Bool *)
+
+    split;[|split].
+
+    + eapply preservation; eauto.
+
+    + apply (step_preserves_halting E); eauto.
+
+    + auto.
+
+  - (* Arrow *)
+
+    split;[|split].
+
+    + eapply preservation; eauto.
+
+    + apply (step_preserves_halting E); eauto.
+
+    + intros.
+
+      eapply IHT2.
+
+      × apply ST_App1. apply E.
+
+      × apply NN; auto.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="82" kind="comment">(* Bool *)</seg>
+<seg id="83" kind="comment">(* Arrow *)</seg>
+<seg id="84" kind="p">The generalization to multiple steps is trivial:</seg>
+<code-context>
+Lemma multistep_preserves_N : ∀ {T t t'},
+
+  (t --&gt;* t') → N T t → N T t'.
+
+
+
+Proof.
+
+  intros T t t' STM; induction STM; intros.
+
+  - assumption.
+
+  - apply IHSTM. eapply step_preserves_N.
+
+    + apply H.
+
+    + assumption.
+
+Qed.
+</code-context>
+<seg id="85" kind="p">In the reverse direction, we must add the fact that <c1>t</c1> has type <c2>T</c2> <i>before</i> stepping as an additional hypothesis, because <i>subject expansion</i> does not hold for this language (see <c3>StlcProp</c3>).</seg>
+<code-context>
+Lemma step_preserves_N' : ∀ {T t t'},
+
+  empty |-- t \in T → (t --&gt; t') → N T t' → N T t.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<code-context>
+Lemma multistep_preserves_N' : ∀ {T t} t',
+
+  empty |-- t \in T → (t --&gt;* t') → N T t' → N T t.
+
+
+
+Proof.
+
+  intros T t t' HT STM.
+
+  induction STM; intros.
+
+    assumption.
+
+    eapply step_preserves_N'. assumption. apply H. apply IHSTM.
+
+    eapply preservation;  eauto. auto.
+
+Qed.
+</code-context>
+<seg id="87" kind="h2">Second Proof Attempt</seg>
+<seg id="88" kind="p">Given the <c1>N_halts</c1> lemma, the task of proving normalization reduces to proving that every well-typed closed term of type <c2>T</c2> is a member of <c3>N_T</c3>. So let's attempt to prove that fact, again by induction on the typing derivation. We'll ultimately get stuck again, but the failed proof sketch will again be instructive.</seg>
+<seg id="89" kind="p">Unlike our previous attempt, the difficult part of this proof will be in the <c1>Abs</c1> case, while the <c2>App</c2> case will fall out directly from the definition of <c3>N_T</c3>.</seg>
+<code-context>
+Lemma typable_N_try1: ∀ t T,
+
+    empty |-- t \in T →
+
+    N T t.
+
+Proof.
+
+  intros t T HT.
+
+  remember empty as Gamma. (* as before, we must do this to induct
+
+                               over HT. *)
+
+  induction HT; subst Gamma; intros.
+
+  - (* Var *)
+
+    (* This case is again impossible because t is closed. *)
+
+    rewrite apply_empty in H. inv H.
+
+  - (* Abs *)
+
+    simpl; split; [| split].
+
+    + econstructor; eauto.
+
+    + eapply value_halts. econstructor.
+
+    + intros s NS.
+
+      (* This is now the hard (sub)case.
+
+         Taking stock of what we know, we first observe that
+
+         s reduces to a value v *)
+
+      destruct (N_halts NS) as [v [STV V]].
+
+      (* Moreover, using the invariance of N under reduction,
+
+         we know that v is in N T2. *)
+
+      assert (NV: N T2 v) by (eapply multistep_preserves_N; eauto).
+
+      (* Also, the application in the goal reduces to a substitution. *)
+
+      assert (ST: &lt;{ (\ x : T2, t1) s }&gt; --&gt;* &lt;{ [x := v] t1 }&gt;).
+
+      { eapply multi_trans with &lt;{ (\ x : T2, t1) v }&gt;.
+
+        - clear - STV. induction STV; eauto. (* using ST_App2 *)
+
+        - eapply multi_trans.
+
+          + eapply multi_R; eapply ST_AppAbs; auto.
+
+… (생략: 코드 1322자)
+</code-context>
+<seg id="90" kind="comment">(* as before, we must do this to induct
+
+                               over HT. *)</seg>
+<seg id="91" kind="comment">(* This case is again impossible because t is closed. *)</seg>
+<seg id="92" kind="comment">(* This is now the hard (sub)case.
+
+         Taking stock of what we know, we first observe that
+
+         s reduces to a value v *)</seg>
+<seg id="93" kind="comment">(* Moreover, using the invariance of N under reduction,
+
+         we know that v is in N T2. *)</seg>
+<seg id="94" kind="comment">(* Also, the application in the goal reduces to a substitution. *)</seg>
+<seg id="95" kind="comment">(* And the application in the gaol is well-typed *)</seg>
+<seg id="96" kind="comment">(* Now we can use the the invariance of N under
+
+         reverse steps to simplify the goal. *)</seg>
+<seg id="97" kind="comment">(* Alas, we have no way to prove this goal!  If we knew that
+
+         t1 was in N, the goal would be plausible: substituting
+
+         an N term into a N body "should" give a N result. And
+
+         since t1 is a subterm of the original application, we might
+
+         hope that the induction hypothesis would tell us something
+
+         useful about it.  But in fact, the induction hypothesis
+
+         IHHT is completely useless, since its assumption
+
+         ((x) ⊢&gt; T2) = empty is false!  Moreover, the conclusion
+
+         N T1 t1 of IHHT doesn't make sense anyway, since all
+
+         terms in N are closed but t1 may contain x free.
+
+         All this suggests that we need an even more general induction
+
+         hypothesis that talks about open terms. *)</seg>
+<seg id="98" kind="comment">(* impossible! *)</seg>
+<seg id="99" kind="comment">(* at least this case is now immediate, as we expected *)</seg>
+<seg id="100" kind="h2">Closing Multi-substitutions and Instantiations</seg>
+<seg id="101" kind="p">The upshot of this failed proof attempt is that we need another generalization to state and prove <c1>typable_N</c1> properly. To recap: Since we are arguing by induction, the demonstration that a term <c2>\x : T1, t2</c2> belongs to <c3>N_(T1→T2)</c3> should involve applying the induction hypothesis to show that <c4>t2</c4> belongs to <c5>N_T2</c5>. But <c6>N_T2</c6> is defined to be a set of <i>closed</i> terms, while <c7>t2</c7> may contain <c8>x</c8> free, so this does not make sense.</seg>
+<seg id="102" kind="p">We resolve this problem by using a standard trick to suitably generalize the induction hypothesis: instead of proving a statement involving a closed term, we generalize it to cover all closed <i>instances</i> of an open term <c1>t</c1> that satisfy N. Informally, the statement of the lemma will look like this:</seg>
+<seg id="103" kind="p">If <c1>x1:T1,..xn:Tn |-- t : T</c1> and <c2>v1,...,vn</c2> are values such that <c3>N T1 v1</c3>, <c4>N T2 v2</c4>, ..., <c5>N Tn vn</c5>, then <c6>N T ([x1:=v1][x2:=v2]...[xn:=vn]t)</c6>.</seg>
+<seg id="104" kind="p">The proof will proceed by induction on the typing derivation <c1>x1:T1,..xn:Tn |-- t : T</c1>; the most interesting case will be the one for abstraction.</seg>
+<seg id="105" kind="p">However, before we can proceed to formalize the statement and proof of the lemma, we'll need to take a detour to build some (rather tedious) machinery to deal with the fact that we are performing <i>multiple</i> substitutions on term <c1>t</c1> and <i>multiple</i> extensions of the typing context. In particular, we must be precise about the order in which the substitutions occur and how they act on each other. Often these details are simply elided in informal paper proofs, but of course Rocq won't let us do that. Since here we are substituting closed terms, we don't need to worry about how one substitution might affect the term put in place by another. But we still do need to worry about the <i>order</i> of substitutions, because it is quite possible for the same variable name to appear multiple times among the <c2>x1,...xn</c2> with different associated <c3>vi</c3> and <c4>Ti</c4>.</seg>
+<seg id="106" kind="p">To make everything precise, we will assume that typing context updates are performed from right to left, and multiple term substitutions are performed from left to right. To see that this is consistent, suppose we have a type assignment written as <c1>...,y:Bool,...,y:Bool×Bool,...</c1> and a corresponding term substitution written as <c2>...[y:=true]...[y:=(false,false)]...t</c2>. Since contexts are extended from right to left, the binding <c3>y:Bool</c3> hides the binding <c4>y:Bool×Bool</c4>; since substitutions are performed left to right, we do the substitution <c5>y:=true</c5> first, so the substitution <c6>y:=(false,false)</c6> has no effect. Substitution thus correctly preserves the type of the term.</seg>
+<seg id="107" kind="p">With these points in mind, the following definitions should make sense.</seg>
+<seg id="108" kind="p">A <i>multi-substitution</i> is the result of applying a list of substitutions, which we call an <i>environment</i>.</seg>
+<code-context>
+Definition env := list (string × tm).
+
+Fixpoint msubst (ss:env) (t:tm) : tm :=
+
+match ss with
+
+| nil ⇒ t
+
+| ((x,s)::ss') ⇒ msubst ss' &lt;{ [x:=s]t }&gt;
+
+end.
+</code-context>
+<seg id="109" kind="p">We need similar machinery to talk about repeated extension of a typing context using a list of (variable, type) pairs, which we call a <i>type assignment</i>. This is a more concrete representation of typing contexts than the partial maps (developed in <c1>Maps</c1>) that we have used up to this point. Representing maps as functions is appealingly simple for many purposes, but it has one major drawback: we cannot enumerate the domain of a map or perform induction over it. We <i>can</i> do induction over type assignments, and this turns out to be very useful.</seg>
+<code-context>
+Definition tass := list (string × ty).
+
+Fixpoint mupdate (Gamma : context) (xts : tass) : context :=
+
+  match xts with
+
+  | nil ⇒ Gamma
+
+  | ((x,v)::xts') ⇒ update (mupdate Gamma xts') x v
+
+  end.
+</code-context>
+<seg id="110" kind="p">A type assignment is readily converted into a typing context.</seg>
+<code-context>
+Definition tass_context (c:tass) := mupdate empty c.
+
+Hint Unfold tass_context : core.
+</code-context>
+<seg id="111" kind="p">Finally, we describe the combination of a type assignment and a value environment that have the same domain and where corresponding type and value elements are related. We call this an <i>instantiation</i>. We parameterize the definition over an arbitrary type-indexed predicate R over closed terms, since many properties of instantiations don't depend on the specific choice of R. (This will allow us to reuse these definitions and properties on other logical predicates besides N later in the chapter.)</seg>
+<code-context>
+Definition R_closed (R: ty → tm → Prop) :=
+
+  ∀ T t, R T t → closed t.
+
+Hint Unfold R_closed : core.
+
+Inductive instantiation (R: ty → tm → Prop)  (RC: R_closed R) :
+
+                                            tass → env → Prop :=
+
+| V_nil :
+
+    instantiation R RC nil nil
+
+| V_cons : ∀ x T v c e,
+
+    value v → R T v →
+
+    instantiation R RC c e →
+
+    instantiation R RC ((x,T)::c) ((x,v)::e).
+
+Hint Constructors instantiation: core.
+</code-context>
+</chunk>

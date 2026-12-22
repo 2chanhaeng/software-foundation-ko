@@ -1,0 +1,509 @@
+<chunk chapter="plf/Smallstep" n="2" of="5">
+<seg id="41" kind="p">We will usually want to call <c1>solve_by_inverts</c1> with argument <c2>1</c2> (especially as larger arguments can lead to very slow proof checking), so we define <c3>solve_by_invert</c3> as a shorthand for this case.</seg>
+<code-context>
+Ltac solve_by_invert :=
+
+  solve_by_inverts 1.
+</code-context>
+<seg id="42" kind="p">The proof of the previous theorem can now be simplified...</seg>
+<code-context>
+Module SimpleArith3.
+
+Import SimpleArith1.
+
+Theorem step_deterministic_alt: deterministic step.
+
+Proof.
+
+  intros x y1 y2 Hy1.
+
+  generalize dependent y2.
+
+  induction Hy1; intros y2 Hy2;
+
+    inversion Hy2; subst; try solve_by_invert.
+
+  - (* ST_PCC *) reflexivity.
+
+  - (* ST_P1 *)
+
+    apply IHHy1 in H2. rewrite H2. reflexivity.
+
+  - (* ST_P2 *)
+
+    apply IHHy1 in H2. rewrite H2. reflexivity.
+
+Qed.
+
+End SimpleArith3.
+</code-context>
+<seg id="43" kind="h2">Values</seg>
+<seg id="44" kind="p">Next, it will be useful to slightly reformulate the definition of single-step reduction by stating it in terms of "values."</seg>
+<seg id="45" kind="p">It can be useful to think of the <c1>--&gt;</c1> relation as defining an <i>abstract machine</i>:</seg>
+<seg id="46" kind="p">At any moment, the <i>state</i> of the machine is a term.</seg>
+<seg id="47" kind="p">A <i>step</i> of the machine is an atomic unit of computation -- here, a single "add" operation.</seg>
+<seg id="48" kind="p">The <i>halting states</i> of the machine are ones where there is no more computation to be done.</seg>
+<seg id="49" kind="p">We can then <i>execute</i> a term <c1>t</c1> as follows:</seg>
+<seg id="50" kind="p">Take <c1>t</c1> as the starting state of the machine.</seg>
+<seg id="51" kind="p">Repeatedly use the <c1>--&gt;</c1> relation to find a sequence of machine states, starting with <c2>t</c2>, where each state steps to the next.</seg>
+<seg id="52" kind="p">When no more reduction is possible, "read out" the final state of the machine as the result of execution.</seg>
+<seg id="53" kind="p">Intuitively, it is clear that the final states of our machine are always terms of the form <c1>C n</c1> for some <c2>n</c2>. We call such terms <i>values</i>.</seg>
+<code-context>
+Inductive value : tm → Prop :=
+
+  | v_C : ∀ n, value (C n).
+</code-context>
+<seg id="54" kind="p">Having introduced the idea of values, we can use it in the definition of the <c1>--&gt;</c1> relation to write <c2>ST_P2</c2> rule in a slightly more elegant way:</seg>
+<seg id="55" kind="p">Again, the variable names in the informal presentation carry important information: by convention, <c1>v1</c1> ranges only over values, while <c2>t1</c2> and <c3>t2</c3> range over arbitrary terms.</seg>
+<seg id="56" kind="p">(Given this convention, the explicit <c1>value</c1> hypothesis is arguably redundant, since the naming convention tells us where to add it when translating the informal rule to Rocq. We'll keep it for now, to maintain a close correspondence between the informal and Rocq versions of the rules, but later on we'll drop it in informal rules for brevity.)</seg>
+<seg id="57" kind="p">Here are the formal rules:</seg>
+<code-context>
+Reserved Notation " t '--&gt;' t' " (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_PCC : ∀ n1 n2,
+
+          P (C n1) (C n2)
+
+      --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+        t1 --&gt; t1' →
+
+        P t1 t2 --&gt; P t1' t2
+
+  | ST_P2 : ∀ v1 t2 t2',
+
+        value v1 →                     (* &lt;--- n.b. *)
+
+        t2 --&gt; t2' →
+
+        P v1 t2 --&gt; P v1 t2'
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+</code-context>
+<seg id="59" kind="p">As a sanity check on this change, let's re-verify determinism. Here's an informal proof:</seg>
+<seg id="60" kind="p"><i>Proof sketch</i>: We must show that if <c1>x</c1> steps to both <c2>y1</c2> and <c3>y2</c3>, then <c4>y1</c4> and <c5>y2</c5> are equal. Consider the final rules used in the derivations of <c6>step x y1</c6> and <c7>step x y2</c7>.</seg>
+<seg id="61" kind="p">If both are <c1>ST_PCC</c1>, the result is immediate.</seg>
+<seg id="62" kind="p">The cases when both derivations end with <c1>ST_P1</c1> or <c2>ST_P2</c2> follow by the induction hypothesis.</seg>
+<seg id="63" kind="p">It cannot happen that one is <c1>ST_PCC</c1> and the other is <c2>ST_P1</c2> or <c3>ST_P2</c3>, since this would imply that <c4>x</c4> has the form <c5>P t1 t2</c5> where both <c6>t1</c6> and <c7>t2</c7> are constants (by <c8>ST_PCC</c8>) <i>and</i> one of <c9>t1</c9> or <c10>t2</c10> has the form <c11>P _</c11>.</seg>
+<seg id="64" kind="p">Similarly, it cannot happen that one is <c1>ST_P1</c1> and the other is <c2>ST_P2</c2>, since this would imply that <c3>x</c3> has the form <c4>P t1 t2</c4> where <c5>t1</c5> both has the form <c6>P t11 t12</c6> and is a value (hence has the form <c7>C n</c7>). <c8>☐</c8></seg>
+<seg id="65" kind="p">Most of this proof is the same as the one above. But to get maximum benefit from the exercise you should try to write your formal version from scratch and just use the earlier one if you get stuck.</seg>
+<code-context>
+Theorem step_deterministic :
+
+  deterministic step.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="66" kind="h2">Strong Progress and Normal Forms</seg>
+<seg id="67" kind="p">The definition of single-step reduction for our toy language is fairly simple, but for a larger language it would be easy to forget one of the rules and accidentally create a situation where some term cannot take a step even though it has not been completely reduced to a value. The following theorem shows that we did not, in fact, make such a mistake here.</seg>
+<seg id="68" kind="p"><i>Theorem</i> (<i>Strong Progress</i>): If <c1>t</c1> is a term, then either <c2>t</c2> is a value or else there exists a term <c3>t'</c3> such that <c4>t --&gt; t'</c4>.</seg>
+<seg id="69" kind="p"><i>Proof</i>: By induction on <c1>t</c1>.</seg>
+<seg id="70" kind="p">Suppose <c1>t = C n</c1>. Then <c2>t</c2> is a value.</seg>
+<seg id="71" kind="p">Suppose <c1>t = P t1 t2</c1>, where (by the IH) <c2>t1</c2> either is a value or can step to some <c3>t1'</c3>, and where <c4>t2</c4> is either a value or can step to some <c5>t2'</c5>. We must show <c6>P t1 t2</c6> is either a value or steps to some <c7>t'</c7>.</seg>
+<seg id="72" kind="p">If <c1>t1</c1> and <c2>t2</c2> are both values, then <c3>t</c3> can take a step, by <c4>ST_PCC</c4>.</seg>
+<seg id="73" kind="p">If <c1>t1</c1> is a value and <c2>t2</c2> can take a step, then so can <c3>t</c3>, by <c4>ST_P2</c4>.</seg>
+<seg id="74" kind="p">If <c1>t1</c1> can take a step, then so can <c2>t</c2>, by <c3>ST_P1</c3>. <c4>☐</c4></seg>
+<seg id="75" kind="p">Or, formally:</seg>
+<code-context>
+Theorem strong_progress : ∀ t,
+
+  value t ∨ (∃ t', t --&gt; t').
+
+
+
+Proof.
+
+  induction t.
+
+  - (* C case *) left. apply v_C.
+
+  - (* P case *) right. destruct IHt1 as [IHt1 | [t1' Ht1] ].
+
+    + (* t1 is a value *) destruct IHt2 as [IHt2 | [t2' Ht2] ].
+
+      × (* t2 is a value *) inversion IHt1. inversion IHt2.
+
+        ∃ (C (n + n0)).
+
+        apply ST_PCC.
+
+      × (* t2 steps *)
+
+        ∃ (P t1 t2').
+
+        apply ST_P2; auto.
+
+    + (* t1 steps *)
+
+      ∃ (P t1' t2).
+
+      apply ST_P1. apply Ht1.
+
+Qed.
+</code-context>
+<seg id="76" kind="comment">(* C case *)</seg>
+<seg id="77" kind="comment">(* P case *)</seg>
+<seg id="78" kind="comment">(* t1 is a value *)</seg>
+<seg id="79" kind="comment">(* t2 is a value *)</seg>
+<seg id="80" kind="comment">(* t2 steps *)</seg>
+<seg id="81" kind="comment">(* t1 steps *)</seg>
+<seg id="82" kind="p">This important property is called <i>strong progress</i>, because every term either is a value or can "make progress" by stepping to some other term. (The qualifier "strong" distinguishes it from a more refined version that we'll see in later chapters, called simply <i>progress</i>.)</seg>
+<seg id="83" kind="p">The idea of "making progress" can be extended to tell us something interesting about values in this language: they are exactly the terms that do <i>not</i> make progress in this sense.</seg>
+<seg id="84" kind="p">To state this observation formally, let's begin by giving a name to "terms that cannot make progress." We'll call them <i>normal forms</i>.</seg>
+<code-context>
+Definition normal_form {X : Type}
+
+              (R : relation X) (t : X) : Prop :=
+
+  ¬ ∃ t', R t t'.
+</code-context>
+<seg id="85" kind="p">Note that this definition specifies what it is to be a normal form for an <i>arbitrary</i> relation <c1>R</c1> over an arbitrary set <c2>X</c2>, not just for the particular single-step reduction relation over terms that we are interested in at the moment. We'll re-use the same terminology for talking about other relations later in the course.</seg>
+<seg id="86" kind="p">We can use this terminology to generalize the observation we made in the strong progress theorem: in this language (though not necessarily, in general), normal forms and values are actually the same thing.</seg>
+<code-context>
+Lemma value_is_nf : ∀ v,
+
+  value v → normal_form step v.
+
+
+
+Proof.
+
+  unfold normal_form. intros v H contra.
+
+  destruct contra. destruct H. inversion H0.
+
+Qed.
+
+
+
+
+
+Lemma nf_is_value : ∀ t,
+
+  normal_form step t → value t.
+
+
+
+Proof. (* a corollary of strong_progress... *)
+
+  unfold normal_form. intros t H.
+
+  assert (G : value t ∨ ∃ t', t --&gt; t').
+
+  { apply strong_progress. }
+
+  destruct G as [G | G].
+
+  - (* l *) apply G.
+
+  - (* r *) contradiction.
+
+Qed.
+
+
+
+
+
+Corollary nf_same_as_value : ∀ t,
+
+  normal_form step t ↔ value t.
+
+
+
+Proof.
+
+  split.
+
+  - apply nf_is_value.
+
+  - apply value_is_nf.
+
+Qed.
+</code-context>
+<seg id="87" kind="comment">(* a corollary of strong_progress... *)</seg>
+<seg id="88" kind="p">Why is this interesting?</seg>
+<seg id="89" kind="p">Because <c1>value</c1> is a syntactic concept -- it is defined by looking at the way a term is written -- while <c2>normal_form</c2> is a semantic one -- it is defined by looking at how the term steps.</seg>
+<seg id="90" kind="p">It is not obvious that these concepts should characterize the same set of terms!</seg>
+<seg id="91" kind="p">Indeed, we could easily have written the definitions (incorrectly) so that they would <i>not</i> coincide...</seg>
+<seg id="93" kind="p">We might, for example, define <c1>value</c1> so that it includes some terms that are not finished reducing: (Even if you don't work this exercise and the following ones in Rocq, make sure you can think of an example of such a term.)</seg>
+<code-context>
+Module Temp1.
+
+Inductive value : tm → Prop :=
+
+  | v_C : ∀ n, value (C n)
+
+  | v_funny : ∀ t1 n,
+
+                value (P t1 (C n)). (* &lt;--- *)
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_PCC : ∀ n1 n2,
+
+      P (C n1) (C n2) --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+      t1 --&gt; t1' →
+
+      P t1 t2 --&gt; P t1' t2
+
+  | ST_P2 : ∀ v1 t2 t2',
+
+      value v1 →
+
+      t2 --&gt; t2' →
+
+      P v1 t2 --&gt; P v1 t2'
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+
+Lemma value_not_same_as_normal_form :
+
+  ∃ v, value v ∧ ¬ normal_form step v.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+
+End Temp1.
+
+☐
+</code-context>
+<seg id="95" kind="p">Or we might (again, wrongly) define <c1>step</c1> so that it permits something designated as a value to reduce further.</seg>
+<code-context>
+Module Temp2.
+
+Inductive value : tm → Prop :=
+
+  | v_C : ∀ n, value (C n). (* Original definition *)
+
+Reserved Notation " t '--&gt;' t' " (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_Funny : ∀ n,
+
+      C n --&gt; P (C n) (C 0)                  (* &lt;--- NEW *)
+
+  | ST_PCC : ∀ n1 n2,
+
+      P (C n1) (C n2) --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+      t1 --&gt; t1' →
+
+      P t1 t2 --&gt; P t1' t2
+
+  | ST_P2 : ∀ v1 t2 t2',
+
+      value v1 →
+
+      t2 --&gt; t2' →
+
+      P v1 t2 --&gt; P v1 t2'
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+
+Lemma value_not_same_as_normal_form :
+
+  ∃ v, value v ∧ ¬ normal_form step v.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+
+End Temp2.
+
+☐
+</code-context>
+<seg id="96" kind="comment">(* Original definition *)</seg>
+<seg id="97" kind="comment">(* &lt;--- NEW *)</seg>
+<seg id="99" kind="p">Finally, we might define <c1>value</c1> and <c2>step</c2> so that there is some term that is not a value but that cannot take a step in the <c3>step</c3> relation. Such terms are said to be <i>stuck</i>. In this case, this is caused by a mistake in the semantics, but we will also see situations where, even in a correct language definition, it makes sense to allow some terms to be stuck.</seg>
+<code-context>
+Module Temp3.
+
+Inductive value : tm → Prop :=
+
+  | v_C : ∀ n, value (C n).
+
+Reserved Notation " t '--&gt;' t' " (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_PCC : ∀ n1 n2,
+
+      P (C n1) (C n2) --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+      t1 --&gt; t1' →
+
+      P t1 t2 --&gt; P t1' t2
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+</code-context>
+<seg id="100" kind="p">(Note that <c1>ST_P2</c1> is missing.)</seg>
+<code-context>
+Lemma value_not_same_as_normal_form :
+
+  ∃ t, ¬ value t ∧ normal_form step t.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+
+
+
+
+End Temp3.
+
+☐
+</code-context>
+<seg id="101" kind="h3">Additional Exercises</seg>
+<code-context>
+Module Temp4.
+</code-context>
+<seg id="102" kind="p">Here is another very simple language whose terms, instead of being just addition expressions and numbers, are just the booleans true and false plus a conditional expression...</seg>
+<code-context>
+Inductive tm : Type :=
+
+  | tru : tm
+
+  | fls : tm
+
+  | test : tm → tm → tm → tm.
+
+Inductive value : tm → Prop :=
+
+  | v_tru : value tru
+
+  | v_fls : value fls.
+
+
+
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_IfTrue : ∀ t1 t2,
+
+      test tru t1 t2 --&gt; t1
+
+  | ST_IfFalse : ∀ t1 t2,
+
+      test fls t1 t2 --&gt; t2
+
+  | ST_If : ∀ t1 t1' t2 t3,
+
+      t1 --&gt; t1' →
+
+      test t1 t2 t3 --&gt; test t1' t2 t3
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+</code-context>
+<seg id="104" kind="p">Which of the following propositions are provable? (This is just a thought exercise, but for an extra challenge feel free to prove your answers in Rocq.)</seg>
+<code-context>
+Definition bool_step_prop1 :=
+
+  fls --&gt; fls.
+
+(* FILL IN HERE *)
+
+Definition bool_step_prop2 :=
+
+     test
+
+       tru
+
+       (test tru tru tru)
+
+       (test fls fls fls)
+
+  --&gt;
+
+     tru.
+
+(* FILL IN HERE *)
+
+Definition bool_step_prop3 :=
+
+     test
+
+       (test tru tru tru)
+
+       (test tru tru tru)
+
+       fls
+
+   --&gt;
+
+     test
+
+       tru
+
+       (test tru tru tru)
+
+       fls.
+
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_smallstep_bools : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="107" kind="p">Just as we proved a progress theorem for plus expressions, we can do so for boolean expressions as well.</seg>
+<code-context>
+Theorem strong_progress_bool : ∀ t,
+
+  value t ∨ (∃ t', t --&gt; t').
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem step_deterministic : deterministic step.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Module Temp5.
+</code-context>
+</chunk>

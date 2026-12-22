@@ -1,0 +1,1546 @@
+{
+ "volume": "qc",
+ "chapter": "TImp",
+ "title_name": "TImp: Case Study",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "a Typed Imperative Language",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "Having covered the basics of QuickChick in the previous chapter, we are ready to dive into a more realistic case study: a typed variant of Imp, the simple imperative language introduced in <i>Logical Foundations</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "The version of Imp presented there enforces a syntactic separation between boolean and arithmetic expressions: <c1>bexp</c1> just ranges over boolean expressions, while <c2>aexp</c2> ranges over arithmetic ones. Moreover, variables are only allowed in <c3>aexp</c3> and hence only take numeric values. By contrast, in <i>Typed Imp</i> (TImp) we collapse the expression syntax and allow variables to range over both numbers and booleans. With the unified syntax, we introduce the notion of <i>well-typed</i> Imp expressions and programs (where every variable only ranges over values of a single type throughout the whole program). We then give an operational semantics to TImp in the form of a (partial) evaluation function -- partial since, in the unified syntax, we can write nonsensical expressions such as <c4>0 + True</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bexp</span>",
+    "c2": "<span class=\"inlinecode\">aexp</span>",
+    "c3": "<span class=\"inlinecode\">aexp</span>",
+    "c4": "<span class=\"inlinecode\">0</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">True</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "A common mantra in functional programming is \"well-typed programs cannot go wrong,\" and TImp is no exception. The <i>soundness</i> property for TImp will state that evaluating well-typed expressions and programs always succeeds.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "From the point of view of testing, soundness is interesting because it is a <i>conditional</i> property. As we saw in the previous chapter, testing such properties effectively requires custom generators. In this chapter, we show how to scale the techniques for writing generators explained in <c1>QC</c1> to more realistic generators for well-typed expressions and programs. In addition, we dicuss the need for custom shrinkers preserving invariants, a problem dual to that of custom generators.",
+   "table": {
+    "c1": "<a href=\"QC.html\"><span class=\"inlineref\">QC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Acknowledgement: We are grateful to Nicolas Koh for important contributions to an early version of this chapter.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h1",
+   "src": "Identifiers, Types and Contexts",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h2",
+   "src": "Identifiers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "For the type of identifiers of TImp we will use a wrapper around plain natural numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "We will need one identifier-specific operation, <c1>fresh</c1>: given any finite set of identifiers, we can produce one that is distinct from all other identifiers in the set.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fresh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "To compute a fresh <c1>id</c1> given a list of <c2>id</c2>s we can just produce the number that is 1 larger than the maximum element:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">id</span>",
+    "c2": "<span class=\"inlinecode\">id</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "We will also need a way of testing for equality, which we can derive with the standard <c1>dec_eq</c1> tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">dec_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "One advantage of using natural numbers as identifiers is that we can take advantage of the <c1>Show</c1> instance of <c2>nat</c2> to print them.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Show</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "To generate identifiers for TImp, we will not just generate arbitrary natural numbers. More often than not, we will need to generate a set of identifiers, or pick an identifier from such a set. If we represent a set as a list, we can do the former with a recursive function that generates <c1>n</c1> fresh <c2>nat</c2>s starting from the empty list. For the latter, we have QuickChick's <c3>elems_</c3> combinator.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>",
+    "c3": "<span class=\"inlinecode\">elems_</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (genId)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (genId)"
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "Write a <c1>Gen</c1> instance for <c2>id</c2> using the <c3>elems_</c3> combinator and <c4>get_fresh_ids</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gen</span>",
+    "c2": "<span class=\"inlinecode\">id</span>",
+    "c3": "<span class=\"inlinecode\">elems_</span>",
+    "c4": "<span class=\"inlinecode\">get_fresh_ids</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "There remains the question of how to <c1>shrink id</c1>s. We will answer that question when <c2>id</c2>s are used later in the chapter. For now, let's leave the <c3>Shrink</c3> instance as a no-op.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">shrink</span> <span class=\"inlinecode\">id</span>",
+    "c2": "<span class=\"inlinecode\">id</span>",
+    "c3": "<span class=\"inlinecode\">Shrink</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "h2",
+   "src": "Types",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "Here is the type of TImp types:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "That is, TImp has two kinds of values: booleans and natural numbers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "To use <c1>ty</c1> in testing, we will need <c2>Arbitrary</c2>, <c3>Show</c3>, and <c4>Dec</c4> instances.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ty</span>",
+    "c2": "<span class=\"inlinecode\">Arbitrary</span>",
+    "c3": "<span class=\"inlinecode\">Show</span>",
+    "c4": "<span class=\"inlinecode\">Dec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "In QC.v, we saw how to write such generators by hand. We also saw, however, that this process can largely be automated for simple inductive types (like <c1>ty</c1>, <c2>nat</c2>, <c3>list</c3>, <c4>tree</c4>, etc.). QuickChick provides a top-level vernacular command to derive such instances.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ty</span>",
+    "c2": "<span class=\"inlinecode\">nat</span>",
+    "c3": "<span class=\"inlinecode\">list</span>",
+    "c4": "<span class=\"inlinecode\">tree</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "comment",
+   "src": "(* ==&gt;\n\n    GenSizedty is defined\n\n    Shrinkty is defined\n\n    Showty is defined\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* ==&gt; GenSizedty : GenSized ty *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* ==&gt; Shrinkty  : Shrink ty   *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* ==&gt; Showty : Show ty     *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Decidable equality instances are not yet derived fully automatically by QuickChick. However, the boilerplate we have to write is largely straightforward. As we saw in the previous chapters, <c1>Dec</c1> is a typeclass wrapper around ssreflect's <c2>decidable</c2> and we can use the <c3>dec_eq</c3> tactic to automate the process.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Dec</span>",
+    "c2": "<span class=\"inlinecode\">decidable</span>",
+    "c3": "<span class=\"inlinecode\">dec_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "h2",
+   "src": "List-Based Maps",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "To encode typing environments (and, later on, states), we will need maps from identifiers to values. However, the function-based representation in the <i>Software Foundations</i> version of Imp is not well suited for testing: we need to be able to access the domain of the map, fold over it, and test for equality; these are all awkward to define for Rocq functions. Therefore, we introduce a simple list-based map representation that uses <c1>id</c1>s as the keys.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">id</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "The operations we need are:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "<c1>empty</c1> : To create the empty map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "<c1>get</c1> : To look up the binding of an element, if any.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">get</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "<c1>set</c1> : To update the binding of an element.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">set</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "<c1>dom</c1> : To get the list of keys in the map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">dom</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "The implementation of a map is a simple association list. If a list contains multiple tuples with the same key, then the binding of the key in the map is the one that appears first in the list; that is, later bindings can be shadowed.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The <c1>empty</c1> map is the empty list.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "To <c1>get</c1> the binding of an identifier <c2>x</c2>, we just need to walk through the list and find the first <c3>cons</c3> cell where the key is equal to <c4>x</c4>, if any.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">get</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">cons</span>",
+    "c4": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "To <c1>set</c1> the binding of an identifier, we just need to <c2>cons</c2> it at the front of the list.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">set</span>",
+    "c2": "<span class=\"inlinecode\">cons</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "Finally, the domain of a map is just the set of its keys.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "We next introduce a simple inductive relation, <c1>bound_to m x a</c1>, that holds precisely when the binding of some identifier <c2>x</c2> is equal to <c3>a</c3> in <c4>m</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound_to</span> <span class=\"inlinecode\">m</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">a</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">a</span>",
+    "c4": "<span class=\"inlinecode\">m</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "h2",
+   "src": "Deciding <c1>bound_to</c1> (optional)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound_to</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "We can now decide whether <c1>bound_to m x a</c1> holds for a given arrangement of <c2>m</c2>, <c3>x</c3> and <c4>a</c4>. On a first reading, you may prefer to skip the next few paragraphs (until the start of the <c5>Context</c5> subsection), which deal with partially automating the proofs for such instances.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound_to</span> <span class=\"inlinecode\">m</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">a</span>",
+    "c2": "<span class=\"inlinecode\">m</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">a</span>",
+    "c5": "<span class=\"inlinecode\">Context</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "After unfolding <c1>decidable</c1> and destructing <c2>map_get Gamma x</c2>, we are left with two subgoals. In the first, we know that <c3>map_get Gamma x = Some a</c3> and effectively want to decide whether <c4>map_get Gamma x = Some T</c4> or not. Which means we need to decide whether <c5>a = T</c5>. Thankfully, we can decide that using our hypothesis <c6>D</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">decidable</span>",
+    "c2": "<span class=\"inlinecode\">map_get</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">map_get</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">a</span>",
+    "c4": "<span class=\"inlinecode\">map_get</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">T</span>",
+    "c6": "<span class=\"inlinecode\">D</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "At this point, the first goal can be immediately decided positevely using constructor.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "In the second subgoal, we can show that <c1>bound_to</c1> doesn't hold.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound_to</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "Both of these tactic patterns are very common in non-trival <c1>Dec</c1> instances. It is worth we automating them a bit using LTac.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Dec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "A lot of the time, we can immediately decide a property positivly using constructor applications. That is captured in <c1>solve_left</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">solve_left</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "Much of the time, we can also immediately decide that a property <i>doesn't</i> hold by assuming it, doing inversion, and using <c1>congruence</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">congruence</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "We group both in a single tactic, which does nothing at all if it fails to solve a goal, thanks to <c1>try solve</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span> <span class=\"inlinecode\">solve</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "We can now prove the <c1>Dec</c1> instance quite concisely.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Dec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "h2",
+   "src": "Contexts",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Typing contexts in TImp are just maps from identifiers to types.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "Given a context <c1>Gamma</c1> and a type <c2>T</c2>, we can try to generate a random <c3>identifier</c3> whose binding in <c4>Gamma</c4> is <c5>T</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">identifier</span>",
+    "c4": "<span class=\"inlinecode\">Gamma</span>",
+    "c5": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "We use <c1>List.filter</c1> to extract all of the elements in <c2>Gamma</c2> whose type is equal to <c3>T</c3> and then, for each <c4>(a,T')</c4> that remains, return the name <c5>a</c5>. We use the <c6>oneOf_</c6> combinator to pick an generator from this list at random.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">List.filter</span>",
+    "c2": "<span class=\"inlinecode\">Gamma</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">(a,T')</span>",
+    "c5": "<span class=\"inlinecode\">a</span>",
+    "c6": "<span class=\"inlinecode\">oneOf_</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "Since the filtered list might be empty we return an <c1>option</c1>, we use <c2>ret None</c2> as the default element for <c3>oneOf_</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">option</span>",
+    "c2": "<span class=\"inlinecode\">ret</span> <span class=\"inlinecode\">None</span>",
+    "c3": "<span class=\"inlinecode\">oneOf_</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "We also need to generate typing contexts.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "Given some natural number <c1>n</c1> to serve as the size of the context, we first create its domain, <c2>n</c2> fresh identifiers. We then create <c3>n</c3> arbitrary types with <c4>vectorOf</c4>, using the <c5>Gen</c5> instance for <c6>ty</c6> we derived earlier. Finally, we zip (<c7>List.combine</c7>) the domain with the ranges which creates the (list-based) map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">vectorOf</span>",
+    "c5": "<span class=\"inlinecode\">Gen</span>",
+    "c6": "<span class=\"inlinecode\">ty</span>",
+    "c7": "<span class=\"inlinecode\">List.combine</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "h1",
+   "src": "Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "We are now ready to introduce the syntax of expressions in TImp. The original Imp had two distinct types of expressions, arithmetic and boolean expressions; variables were only allowed to range over natural numbers. In TImp, we extend variables to range over boolean values as well, and we collapse expressions into a single type <c1>exp</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">exp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "To print expressions we derive a <c1>Show</c1> Instance.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Show</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "h2",
+   "src": "Typed Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "The following inductive relation characterizes well-typed expressions of a particular type. It is straightforward, using <c1>bound_to</c1> to access the typing context in the variable case",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound_to</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "While the typing relation is almost entirely standard, there is a choice to make about the <c1>Ty_Eq</c1> rule. The <c2>Ty_Eq</c2> constructor above requires that the arguments to an equality check are both arithmetic expressions (just like it was in Imp), which simplifies some of the discussion in the remainder of the chapter. We could have allowed for equality checks between booleans as well - that will become an exercise at the end of this chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ty_Eq</span>",
+    "c2": "<span class=\"inlinecode\">Ty_Eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "Once again, we need a decidable instance for the typing relation of TImp. You can skip to the next exercise if you are not interested in specific proof details. Or read later in the chapter about how to automatically derive such instances!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "We will need a bit more automation for this proof. We will have a lot of hypotheses of the form: <br/> <c1>IH : ∀ (T : ty) (Gamma : context), ssrbool.decidable (Gamma |⊢ e1 \\IN T)</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">   IH : ∀ (T : ty) (Gamma : context),<br />\n          ssrbool.decidable (Gamma |⊢ e<sub>1</sub> \\IN T)\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Using a brute-force approach, we instantiate such <c1>IH</c1> with both <c2>TNat</c2> and <c3>TBool</c3>, destruct them and then call <c4>solve_sum</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">IH</span>",
+    "c2": "<span class=\"inlinecode\">TNat</span>",
+    "c3": "<span class=\"inlinecode\">TBool</span>",
+    "c4": "<span class=\"inlinecode\">solve_sum</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "The <c1>pose proof</c1> tactic introduces a new hypothesis in our context, while <c2>clear IH</c2> removes it so that we don't try the same instantiations again and again.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">pose</span> <span class=\"inlinecode\">proof</span>",
+    "c2": "<span class=\"inlinecode\">clear</span> <span class=\"inlinecode\">IH</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Typing in TImp is decidable: given an expression <c1>e</c1>, a context <c2>Gamma</c2> and a type <c3>T</c3>, we can decide whether <c4>has_type Gamma e T</c4> holds.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">Gamma</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">has_type</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">e</span> <span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "comment",
+   "src": "(* bound_to case: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (arbitraryExp)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (arbitraryExp)"
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "Derive <c1>Arbitrary</c1> for expressions. To see how good it is at generating <i>well-typed</i> expressions, write a conditional property <c2>cond_prop</c2> that is (trivially) always true, with the precondition that some expression is well-typed. Try to check that property like this: <br/> <c3>QuickChickWith (updMaxSize stdArgs 3) cond_prop.</c3> This idiom sets the maximum-size parameter for all generators to <c4>3</c4>, rather the default, which is something larger like 10. When generating examples, QuickChick will start with size 0, gradually increase the size until the maximum size is reached, and then start over. What happens when you vary the size bound?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Arbitrary</span>",
+    "c2": "<span class=\"inlinecode\">cond_prop</span>",
+    "c3": "<span class=\"inlinecode\">    QuickChickWith (updMaxSize stdArgs 3) cond_prop.\n</span>",
+    "c4": "<span class=\"inlinecode\">3</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h2",
+   "src": "Generating Typed Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "Instead of generating expressions and filtering them using <c1>has_type</c1>, we can be smarter and generate <i>well-typed</i> expressions for a given context directly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "It is common for conditional generators to return <c1>option</c1>s, allowing the possibility of failure if a wrong choice is made internally. For example, if we wanted to generate an expression of type <c2>TNat</c2> and chose to try to do so by generating a variable, then we might not be able to finish (if the context is empty or only binds booleans).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">option</span>",
+    "c2": "<span class=\"inlinecode\">TNat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "To chain together two generators with types of the form <c1>G (option ...)</c1>, we need to execute the first generator, match on its result, and, when it is a <c2>Some</c2>, apply the second generator.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">G</span> <span class=\"inlinecode\">(option</span> <span class=\"inlinecode\">...)</span>",
+    "c2": "<span class=\"inlinecode\">Some</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "This pattern is common enough that QuickChick introduces explicit monadic notations, using a double arrow, that have to be explicitly imported.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "This brings us to our first interesting generator -- one for typed expressions. We assume that <c1>Gamma</c1> and <c2>T</c2> are inputs to the generation process. We also use a <c3>size</c3> parameter to control the depth of generated expressions (i.e., we'll define a sized generator).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">size</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "Let's start with a much smaller relation: <c1>has_type_1</c1> (which consists of just the first constructor of <c2>has_type</c2>), to demonstrate how to build up complex generators for typed expressions from smaller parts.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type_1</span>",
+    "c2": "<span class=\"inlinecode\">has_type</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "To generate <c1>e</c1> such that <c2>has_type Gamma e T</c2> holds, we need to pick one of its constructors (there is only one choice, here) and then try to satisfy its preconditions by generating more things. To satisfy <c3>Ty_Var</c3> (given <c4>Gamma</c4> and <c5>T</c5>), we need to generate <c6>x</c6> such that <c7>bound_to Gamma x T</c7>. But we already have such a generator! We just need to wrap it in an <c8>EVar</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">has_type</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">e</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">Ty_Var</span>",
+    "c4": "<span class=\"inlinecode\">Gamma</span>",
+    "c5": "<span class=\"inlinecode\">T</span>",
+    "c6": "<span class=\"inlinecode\">x</span>",
+    "c7": "<span class=\"inlinecode\">bound_to</span> <span class=\"inlinecode\">Gamma</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">T</span>",
+    "c8": "<span class=\"inlinecode\">EVar</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "(Note that this is the <c1>ret</c1> of the <c2>GOpt</c2> monad.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ret</span>",
+    "c2": "<span class=\"inlinecode\">GOpt</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "Now let's consider an extended typing relation, extending the previous one with all of the constructors of <c1>has_type</c1> that do not recursively require <c2>has_type</c2> as a side-condition. These will be the <i>base cases</i> for our final generator.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type</span>",
+    "c2": "<span class=\"inlinecode\">has_type</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "We can already generate values satisfying <c1>Ty_Var</c1> using <c2>gen_typed_evar</c2>. For the rest of the rules, we will need to pattern match on the input <c3>T</c3>, since <c4>Ty_Num</c4> can only be used if <c5>T = TNat</c5>, while <c6>Ty_True</c6> and <c7>Ty_False</c7> can only be used if <c8>T = TBool</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ty_Var</span>",
+    "c2": "<span class=\"inlinecode\">gen_typed_evar</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">Ty_Num</span>",
+    "c5": "<span class=\"inlinecode\">T</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">TNat</span>",
+    "c6": "<span class=\"inlinecode\">Ty_True</span>",
+    "c7": "<span class=\"inlinecode\">Ty_False</span>",
+    "c8": "<span class=\"inlinecode\">T</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">TBool</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "We now need to go from a list of (optional) generators to a single generator. We could do that using the <c1>oneOf</c1> combinator (which chooses uniformly), or the <c2>freq</c2> combinator (by adding weights).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">oneOf</span>",
+    "c2": "<span class=\"inlinecode\">freq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "Instead, we introduce a new one, called <c1>backtrack</c1>: <br/> <c2>backtrack : list (nat × GOpt ?A) → GOpt ?A</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">backtrack</span>",
+    "c2": "<span class=\"inlinecode\">       backtrack : list (nat × GOpt ?A) → GOpt ?A\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "Just like <c1>freq</c1>, <c2>backtrack</c2> selects one of the generators according to the input weights. Unlike <c3>freq</c3>, if the chosen generator fails (i.e. produces <c4>None</c4>), <c5>backtrack</c5> will discard it, choose another, and keep going until one succeeds or all possibilities are exhausted. Our base-case generator could then be like this:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">freq</span>",
+    "c2": "<span class=\"inlinecode\">backtrack</span>",
+    "c3": "<span class=\"inlinecode\">freq</span>",
+    "c4": "<span class=\"inlinecode\">None</span>",
+    "c5": "<span class=\"inlinecode\">backtrack</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "To see how we handle recursive rules, let's consider a third sub-relation, <c1>has_type_3</c1>, with just variables and addition:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type_3</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "Typing derivations involving <c1>EPlus</c1> nodes are binary trees, so we need to add a <c2>size</c2> parameter to enforce termination. The base case (<c3>Ty_Var3</c3>) is handled using <c4>gen_typed_evar</c4> just like before. The non-base case can choose between trying to generate <c5>Ty_Var3</c5> and trying to generate <c6>Ty_Plus3</c6>. For the latter, the input type <c7>T</c7> must be <c8>TNat</c8>, otherwise it is not applicable. Once again, this leads to a match on <c9>T</c9>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EPlus</span>",
+    "c2": "<span class=\"inlinecode\">size</span>",
+    "c3": "<span class=\"inlinecode\">Ty_Var3</span>",
+    "c4": "<span class=\"inlinecode\">gen_typed_evar</span>",
+    "c5": "<span class=\"inlinecode\">Ty_Var3</span>",
+    "c6": "<span class=\"inlinecode\">Ty_Plus3</span>",
+    "c7": "<span class=\"inlinecode\">T</span>",
+    "c8": "<span class=\"inlinecode\">TNat</span>",
+    "c9": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "Putting all this together, we get the full generator for well-typed expressions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "When writing such complex generators, it's good to have some tests to verify that we are generating what we expect. For example, here we would expect <c1>gen_exp_typed_sized</c1> to always return expressions that are well typed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">gen_exp_typed_sized</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "We can use <c1>forAll</c1> to encode such a property.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forAll</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "comment",
+   "src": "(* QuickChick gen_typed_has_type. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h1",
+   "src": "Values and States",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "h2",
+   "src": "Values",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "In the original Imp language from <i>Logical Foundations</i>, variables ranged over natural numbers, so states were just maps from identifiers to <c1>nat</c1>. Since we now want to extend this to also include booleans, we need a type of <c2>value</c2>s that includes both.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">value</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "We can also quickly define a typing relation for values, a Dec instance for it, and a generator for values of a given type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "h2",
+   "src": "States",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "<i>States</i> in TImp are just maps from identifiers to values",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "We introduce an inductive relation that specifies when a state is well typed in a context (that is, when all of its variables are mapped to values of appropriate types).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "We encode this in an element-by-element style inductive relation: empty states are only well typed with respect to an empty context, while non-empty states need to map their head identifier to a value of the appropriate type (and their tail must similarly be well typed).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "To write a generator for well-typed states given a context <c1>Gamma</c1>, we use the QuickChick combinator <c2>sequenceGen : list (G A) → G (list A)</c2>, which takes a list of generators and produces a generator for lists.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span>",
+    "c2": "<span class=\"inlinecode\">sequenceGen</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">list</span> <span class=\"inlinecode\">(G</span> <span class=\"inlinecode\">A)</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">G</span> <span class=\"inlinecode\">(list</span> <span class=\"inlinecode\">A)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "We just need to iterate (<c1>map</c1>) through the context, producing an arbitrary value of the appropriate type for each pair <c2>(x,T)</c2>. The <c3>sequenceGen</c3> combinator will then chain all those generators in sequence, producing a generator for well-typed states",
+   "table": {
+    "c1": "<span class=\"inlinecode\">map</span>",
+    "c2": "<span class=\"inlinecode\">(x,T)</span>",
+    "c3": "<span class=\"inlinecode\">sequenceGen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "h1",
+   "src": "Evaluation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "The evaluation function takes a state and an expression and returns an optional value, which can be <c1>None</c1> if the expression encounters a dynamic type error like trying to perform addition on a boolean.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">None</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "comment",
+   "src": "(* Let's include a silly bug here! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "comment",
+   "src": "(*  | Some (VBool b1), Some (VBool b2) =&gt; Some (VBool (andb b1 b2)) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "We will see in a later chapter (<c1>QuickChickTool</c1>) how we can use QuickChick to introduce such <i>mutations</i> and have them automatically checked.",
+   "table": {
+    "c1": "<a href=\"QuickChickTool.html\"><span class=\"inlineref\">QuickChickTool</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "<i>Type soundness</i> states that, if we have an expression <c1>e</c1> of a given type <c2>T</c2> as well as a well-typed state <c3>st</c3>, then evaluating <c4>e</c4> in <c5>st</c5> will never fail.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">st</span>",
+    "c4": "<span class=\"inlinecode\">e</span>",
+    "c5": "<span class=\"inlinecode\">st</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "p",
+   "src": "To test this property, we construct an appropriate checker:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "comment",
+   "src": "(* QuickChick expression_soundness_exec. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "pre",
+   "src": "     ===&gt;\n       QuickChecking expression_soundness_exec\n       [(1,TNat), (2,TNat), (3,TBool), (4,TNat)]\n       [(1,VNat 0), (2,VNat 0), (3,VBool true), (4,VNat 0)]\n       TBool\n       Some EAnd (EAnd (EEq (EVar 4) (EVar 1)) (EEq (ENum 0) (EVar 4))) EFalse\n       *** Failed after 8 tests and 0 shrinks. (0 discards)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "Where is the bug?? Looks like we need some shrinking!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "h2",
+   "src": "Shrinking for Expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "Let's see what happens if we use the default shrinker for expressions carelessly.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "comment",
+   "src": "(* QuickChick expression_soundness_exec_firstshrink. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "pre",
+   "src": "     ===&gt;\n       QuickChecking expression_soundness_exec_firsttry\n       [(1,TBool), (2,TNat), (3,TBool), (4,TBool)]\n       [(1,VBool false), (2,VNat 0), (3,VBool true), (4,VBool false)]\n       TBool\n       Some EAnd (ENum 0) ETrue\n       *** Failed after 28 tests and 7 shrinks. (0 discards)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "The expression shrank to something ill-typed! Since it causes the checker to fail, QuickChick views this as a succesfull shrink, even though this could not actually be produced by our generator and doesn't satisfy our preconditions! One solution would be to check the preconditions in the Checker, filtering out shrinks. But that would be inefficient.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "We not only need to shrink expressions, we need to shrink them so that their type is preserved! To accomplish this, we need to intuitively follow the opposite of the procedure we did for generators: look at a typing derivation and see what parts of it we can shrink to while maintaining their types so that the type of the entire thing is preserved.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "As in the case of <c1>gen_exp_typed</c1>, we are going to build up the full shrinker in steps. Let's begin with shrinking constants.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">gen_exp_typed</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "If <c1>e = ENum x</c1> for some <c2>x</c2>, all we can do is try to shrink <c3>x</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">ENum</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "If <c1>e = ETrue</c1> or <c2>e = EFalse</c2>, we could shrink it to the other. But remember, we don't want to do both, as this would lead to an infinite loop in shrinking! We choose to shrink <c3>EFalse</c3> to <c4>ETrue</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">ETrue</span>",
+    "c2": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">EFalse</span>",
+    "c3": "<span class=\"inlinecode\">EFalse</span>",
+    "c4": "<span class=\"inlinecode\">ETrue</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "The next case, <c1>EVar</c1>, must take the type <c2>T</c2> to be preserved into account. To shrink an <c3>EVar</c3> we could try shrinking the inner identifier, but shrinking an identifier by shrinking its natural number representation makes little sense. Better, we can try to shrink the <c4>EVar</c4> to a constant of the appropriate type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EVar</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">EVar</span>",
+    "c4": "<span class=\"inlinecode\">EVar</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "Finally, we need to be able to shrink the recursive cases. Consider <c1>EPlus e1 e2</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EPlus</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "We could try (recursively) shrinking <c1>e1</c1> or <c2>e2</c2> preserving their <c3>TNat</c3> type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">TNat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "We could try to shrink directly to <c1>e1</c1> or <c2>e2</c2> since their type is the same as <c3>EPlus e1 e2</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">EPlus</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "On the other hand, consider <c1>EEq e1 e2</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EEq</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "Again, we could recursively shrink <c1>e1</c1> or <c2>e2</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "But we can't shrink <i>to</i> <c1>e1</c1> or <c2>e2</c2> since they are of a different type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "For faster shrinking, we can also try to shrink such expressions to boolean constants directly.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Putting it all together yields the following smart shrinker:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "As we saw for generators, we can also perform sanity checks on our shrinkers. Here, when the shrinker is applied to an expression of a given type, all of its results should have the same type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "comment",
+   "src": "(* QuickChick shrink_typed_has_type. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "h2",
+   "src": "Back to Soundness",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "To lift the shrinker to optional expressions, QuickChick provides the following function.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "Armed with shrinking, we can pinpoint the bug in the <c1>EAnd</c1> branch of the evaluator.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">EAnd</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "comment",
+   "src": "(* QuickChick expression_soundness_exec'. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "pre",
+   "src": "     ===&gt;\n        QuickChecking expression_soundness_exec'\n        [(1,TNat), (2,TNat), (3,TNat), (4,TBool)]\n        [(1,VNat 0), (2,VNat 0), (3,VNat 0), (4,VBool false)]\n        TBool\n        Some EAnd ETrue ETrue\n        *** Failed after 8 tests and 1 shrinks. (0 discards)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "h1",
+   "src": "Well-Typed Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "Now we're ready to introduce TImp commands; they are just like the ones in Imp.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "(Of course, the derived <c1>Show</c1> instance is not going to use these notations!)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Show</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "We can now define what it means for a command to be well typed for a given context. The interesting cases are <c1>TAsgn</c1> and <c2>TIf</c2>/<c3>TWhile</c3>. The first one, ensures that the type of the variable we are assigning to is the same as that of the expression. The latter, requires that the conditional is indeed a boolean expression.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">TAsgn</span>",
+    "c2": "<span class=\"inlinecode\">TIf</span>",
+    "c3": "<span class=\"inlinecode\">TWhile</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "h2",
+   "src": "Decidable instance for well-typed.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "A couple of lemmas and a custom tactic will help the decidability proof...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "Now, here is a brute-force decision procedure for the typing relation (which amounts to a simple typechecker).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (arbitrary_well_typed_com)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (arbitrary_well_typed_com)"
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "Write a generator and a shrinker for well_typed programs given some context <c1>Gamma</c1>. Write some appropriate sanity checks and make sure they give expected results.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Gamma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "To complete the tour of testing for TImp, here is a (buggy??) evaluation function for commands given a state. To ensure termination, we've included a \"fuel\" parameter: if it gets to zero we return <c1>OutOfGas</c1>, signifying that we're not sure if evaluation would have succeeded, failed, or diverged if we'd gone on evaluating.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">OutOfGas</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "<i>Type soundness</i>: well-typed commands never fail.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (well_typed_state_never_stuck)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (well_typed_state_never_stuck)"
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "Write a checker for the above property, find any bugs, and fix them.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (ty_eq_polymorphic)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (ty_eq_polymorphic)"
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "In the <c1>has_type</c1> relation we allowed equality checks between only arithmetic expressions. Introduce an additional typing rule that allows for equality checks between booleans. <br/> <c2>| Ty_Eq : ∀ Gamma e1 e2, Gamma |⊢ e1 \\IN TBool → Gamma |⊢ e2 \\IN TBool → Gamma |⊢ EEq e1 e2 \\IN TBool</c2> Make sure you also update the evaluation relation to compare boolean values. Update the generators and shrinkers accordingly to find counterexamples to the buggy properties above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type</span>",
+    "c2": "<span class=\"inlinecode\">    | Ty_Eq : ∀ Gamma e<sub>1</sub> e<sub>2</sub>,<br />\n        Gamma |⊢ e<sub>1</sub> \\IN TBool → Gamma |⊢ e<sub>2</sub> \\IN TBool →<br />\n        Gamma |⊢ EEq e<sub>1</sub> e<sub>2</sub> \\IN TBool\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "HINT: When updating the shrinker, you will need to come up with the type of the equated expressions. The <c1>Dec</c1> instance of <c2>has_type</c2> will come in handy.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Dec</span>",
+    "c2": "<span class=\"inlinecode\">has_type</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "h1",
+   "src": "Automation (Revisited)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "QuickChick is under very active development. Our vision is that it should automate most of the tedious parts of testing, while retaining full customizability.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "We close this case study with a brief demo of some things it can do now.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "Recall the <c1>has_type_value</c1> property and its corresponding generator: <br/> <c2>Inductive has_type_value : value → ty → Prop := | TyVNat : ∀ n, has_type_value (VNat n) TNat | TyVBool : ∀ b, has_type_value (VBool b) TBool. Definition gen_typed_value (T : ty) : G value := match T with | TNat ⇒ n &lt;- arbitrary;; ret (VNat n) | TBool ⇒ b &lt;- arbitrary;; ret (VBool b) end.</c2> QuickChick includes a derivation mechanism that can <i>automatically</i> produce such generators -- i.e., generators for data structures satisfying inductively defined properties!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_type_value</span>",
+    "c2": "<span class=\"inlinecode\">  Inductive has_type_value : value → ty → Prop :=<br />\n    | TyVNat  : ∀ n, has_type_value (VNat  n) TNat<br />\n    | TyVBool : ∀ b, has_type_value (VBool b) TBool.<br />\n<br />\n  Definition gen_typed_value (T : ty) : G value :=<br />\n    match T with<br />\n    | TNat  ⇒ n &lt;- arbitrary;; ret (VNat n)<br />\n    | TBool ⇒ b &lt;- arbitrary;; ret (VBool b)<br />\n    end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "===&gt; GenSizedSuchThathas_type_value is defined.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "Let's take a closer look at what is being generated (after doing some renaming and reformatting).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "pre",
+   "src": "     ===&gt;\n       GenSizedSuchThathas_type_value = fun T : ty =&gt;\n       {| arbitrarySizeST :=\n          let fix aux_arb (size0 : nat) (T : ty) {struct size0}\n                : G (option value) :=\n            match size0 with\n            | 0 =&gt; backtrack [(1, match T with\n                                  | TBool =&gt; ret None\n                                  | TNat =&gt; n &lt;- arbitrary;;\n                                            ret (Some (VNat n))\n                                  end)\n                             ;(1, match T with\n                                  | TBool =&gt; b &lt;- arbitrary;;\n                                             ret (Some (VBool b)))\n                                  | TNat =&gt; ret None\n                                  end)]\n            | S _ =&gt; backtrack [(1, match T with\n                                    | TBool =&gt; ret None\n                                    | TNat =&gt; n &lt;- arbitrary;;\n                                              ret (Some (VNat n))\n                                    end)\n                               ;(1, match T with\n                                    | TBool =&gt; b &lt;- arbitrary;;\n                                               ret (Some (VBool b)))\n                                    | TNat =&gt; ret None\n                                    end)]\n            end in\n            fun size0 : nat =&gt; aux_arb size0 T |}\n\n       : forall T : ty,\n           GenSizedSuchThat value\n               (fun v =&gt; has_type_value v T)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "This is a rather more verbose version of the <c1>gen_typed_value</c1> generator, but the end result is actually exactly the same distribution!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">gen_typed_value</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "Moreover, QuickChick can also derive DecOpt instances automatically, as well as proofs of correctness!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "comment",
+   "src": "(* For more information as to how that's possible, look at the PLDI\n\n'22 paper Computing Correctly with Inductive Relations *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "h2",
+   "src": "(More) Typeclasses for Generation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "QuickChick provides typeclasses for automating the generation for data satisfying predicates.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "A variant that takes a size,...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "...an unsized variant,...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "...convenient notation,...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "comment",
+   "src": "(*\n\nNotation \"'genST' x\" := (@arbitraryST _ x _) (at level 70).\n\n *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "...and a coercion between the two:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "h2",
+   "src": "Using \"SuchThat\" Typeclasses",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "QuickChick can now (ab)use the typeclass resolution mechanism to perform a bit of black magic:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "comment",
+   "src": "(* QuickChick conditional_prop_example. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "pre",
+   "src": "  ==&gt;\n    QuickChecking conditional_prop_example\n    +++ Passed 10000 tests (0 discards)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "p",
+   "src": "Notice the \"0 discards\": that means that quickchick is using generators that produce <c1>x</c1> and <c2>y</c2> such that <c3>x = y</c3>!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">y</span>",
+    "c3": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "h1",
+   "src": "Acknowledgements",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "The first version of this material was developed in collaboration with Nicolas Koh.",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

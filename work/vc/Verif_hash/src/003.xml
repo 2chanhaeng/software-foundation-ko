@@ -1,0 +1,338 @@
+<chunk chapter="vc/Verif_hash" n="3" of="4">
+<seg id="100" kind="h1">field_compatible</seg>
+<seg id="101" kind="p">Let's discuss how to address individual fields of structs, or individual slots of arrays.</seg>
+<seg id="102" kind="p">First, <c1>data_at sh (Tstruct _ _)</c1> is equivalent to the conjunction of individual <c2>field_at</c2> predicates for each of the fields. (Something similar holds for arrays.)</seg>
+<code-context>
+Lemma example_split_struct:
+
+ ∀ p (x y z: val), 
+
+      data_at Ews tcell (x,(y,z)) p
+
+   =   (field_at Ews tcell [StructField _key] x p
+
+     × field_at Ews tcell [StructField _count] y p
+
+     × spacer Ews (nested_field_offset tcell [StructField _count] + sizeof tuint)
+
+                       (nested_field_offset tcell [StructField _next]) p
+
+      × field_at Ews tcell [StructField _next] z p)%logic.
+
+Proof.
+
+intros.
+
+unfold_data_at (data_at _ _ _ p).
+
+unfold spacer; simpl; rewrite ?sepcon_emp. (* This line needed in 32-bit mode, harmless in 64-bit mode *)
+
+rewrite !sepcon_assoc.
+
+reflexivity.
+
+Qed.
+</code-context>
+<seg id="103" kind="comment">(* This line needed in 32-bit mode, harmless in 64-bit mode *)</seg>
+<seg id="104" kind="p">Second, <c1>field_at sh t gfs z p</c1> is equivalent to <c2>data_at sh (tptr t) z (field_address t gfs p)</c2>, that is, <c3>field_address</c3> is a way to describe the offset (in bytes) from the base of a struct to the address of a field of that struct (or similarly to an element of an array).</seg>
+<code-context>
+Lemma example_field_at_data_at:
+
+ ∀ p (z: val),
+
+   field_at Ews tcell [StructField _next] z p =
+
+   data_at Ews (tptr tcell) z 
+
+    (field_address tcell [StructField _next] p).
+
+Proof.
+
+intros.
+
+ rewrite field_at_data_at.
+
+ reflexivity.
+
+Qed.
+</code-context>
+<seg id="105" kind="p">The <c1>_next</c1> field of <c2>struct cell</c2> is the third field, after two integer fields. If there is no padding between those fields (which is the case here), then the distance from the base of the struct to the base of the <c3>_next</c3> field should be <c4>2*sizeof(tint)</c4>.</seg>
+<code-context>
+Lemma example_field_at_data_at':
+
+ ∀ p (z: val),
+
+   field_at Ews tcell [StructField _next] z p |--
+
+   data_at Ews (tptr tcell) z 
+
+    (offset_val (2 × sizeof size_t) p).
+
+Proof.
+
+intros.
+
+ rewrite field_at_data_at.
+
+ unfold field_address.
+
+ if_tac; simpl; auto.
+
+ cancel.
+
+ entailer!.
+
+ destruct H0 as [H0 _].
+
+ contradiction H0.
+
+Qed.
+</code-context>
+<seg id="106" kind="p">But the converse does not hold:</seg>
+<code-context>
+Lemma example_field_at_data_at'':
+
+ ∀ p (z: val),
+
+   data_at Ews (tptr tcell) z 
+
+    (offset_val (2 × sizeof size_t) p)
+
+ |-- field_at Ews tcell [StructField _next] z p.
+
+Proof.
+
+ intros.
+
+ rewrite field_at_data_at.
+
+ simpl.
+
+ unfold field_address.
+
+ rewrite if_true.
+
+ simpl.
+
+ cancel.
+
+ (* Not provable! *)
+
+Abort.
+</code-context>
+<seg id="107" kind="comment">(* Not provable! *)</seg>
+<seg id="108" kind="p">If we assume an extra premise, we can prove this, however:</seg>
+<code-context>
+Lemma example_field_at_data_at''':
+
+ ∀ p (z: val),
+
+  field_compatible tcell [StructField _next] p →
+
+   data_at Ews (tptr tcell) z 
+
+    (offset_val (2 × sizeof size_t) p)
+
+ |-- field_at Ews tcell [StructField _next] z p.
+
+Proof.
+
+ intros.
+
+ rewrite field_at_data_at.
+
+ simpl.
+
+ unfold field_address.
+
+ rewrite if_true by assumption.
+
+ simpl.
+
+ cancel.
+
+Qed.
+</code-context>
+<seg id="109" kind="p">Why is that? The answer is in the definition of <c1>field_address</c1>:</seg>
+<code-context>
+Print field_address. (* = 
+
+   fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+    if field_compatible_dec t gfs p 
+
+    then offset_val (nested_field_offset t gfs) p 
+
+    else Vundef *)
+</code-context>
+<seg id="110" kind="comment">(* = 
+
+   fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+    if field_compatible_dec t gfs p 
+
+    then offset_val (nested_field_offset t gfs) p 
+
+    else Vundef *)</seg>
+<seg id="111" kind="p">This says, if <c1>field_compatible t gfs p</c1> then the address of the field is (for example) <c2>offset_val (2 × sizeof tint) p</c2>, but if <c3>¬ field_compatible t gfs p</c3> then the address is <c4>Vundef</c4>. That is, <c5>field_address t gfs p</c5> is defined only if the address <c6>p</c6> is compatible with <c7>t</c7> and <c8>gfs</c8>. What is <c9>field_compatible</c9> ?</seg>
+<seg id="112" kind="p">Let <c1>p</c1> be a address, and let <c2>t</c2> be a C-language type. We might ask, is it legal to put an object of type <c3>t</c3> at address <c4>p</c4>? Not always! We require all these conditions:</seg>
+<seg id="113" kind="p"><c1>isptr p</c1>: <c2>p</c2> must be a pointer value (Vptr), not an integer or undefined.</seg>
+<seg id="114" kind="p"><c1>complete_legal_cosu_type t = true</c1>: <c2>t</c2> must be complete, e.g., if <c3>typedef struct foo ×t</c3> then there must be a definition for <c4>struct foo</c4>.</seg>
+<seg id="115" kind="p"><c1>size_compatible t p</c1>: there must be at least <c2>sizeof t</c2> bytes before the maximum-possible address.</seg>
+<seg id="116" kind="p"><c1>align_compatible t p</c1>: p must be an appropriate multiple of 2, of 4, or of 8 as necessary, so that each subfield of type <c2>t</c2> is appropriately aligned as required by the data type of that subfield.</seg>
+<seg id="117" kind="p"><c1>legal_nested_field t gfs</c1>: If we ask, "is it legal to put an object of type <c2>t</c2> with field-path <c3>gfs</c3> at address <c4>p</c4>?" then we must also know that <c5>gfs</c5> is a possible field-path in type <c6>t</c6>. For example, <c7>StructField _count</c7> is a possible field-path for type <c8>tcell</c8>, but <c9>StructField _s</c9> is not-- there's no such field.</seg>
+<seg id="118" kind="p">We encapsulate all these properties of <c1>t, p, gfs</c1> in the predicate <c2>field_compatible</c2>:</seg>
+<code-context>
+Print field_compatible. (* = 
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field t gfs  *)
+</code-context>
+<seg id="119" kind="comment">(* = 
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field t gfs  *)</seg>
+<seg id="120" kind="p"><c1>_count</c1> is a field of <c2>struct cell</c2></seg>
+<code-context>
+Goal (legal_nested_field tcell [StructField _count]).
+
+compute; auto 10.
+
+Qed.
+</code-context>
+<seg id="121" kind="p"><c1>_s</c1> is not a field of <c2>struct cell</c2></seg>
+<code-context>
+Goal (~ legal_nested_field tcell [StructField _s]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="122" kind="p">0 is a legal subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (legal_nested_field (tarray (tptr tcell) 109) [ArraySubsc 0]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="123" kind="p">108 is a legal subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (legal_nested_field (tarray (tptr tcell) 109) [ArraySubsc 108]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="124" kind="p">109 is not a legal subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (~ legal_nested_field (tarray (tptr tcell) 109) [ArraySubsc 109]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="125" kind="p">Sometimes in the C language we want a pointer <i>just at the end</i> of an array. That is, given <c1>struct cell ×a[109]</c1> we want the pointer value <c2>&amp;a[109]</c2>. This is legal, even though this slot of the array does not exist.</seg>
+<seg id="126" kind="p">For this we want a variant of <c1>legal_nested_field</c1> that permits "just at the end":</seg>
+<code-context>
+Check legal_nested_field0. (* : type -&gt; list gfield -&gt; Prop *)
+</code-context>
+<seg id="127" kind="comment">(* : type -&gt; list gfield -&gt; Prop *)</seg>
+<seg id="128" kind="p">108 is an an addressible subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (legal_nested_field0 (tarray (tptr tcell) 109) [ArraySubsc 108]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="129" kind="p">109 is an an addressible subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (legal_nested_field0 (tarray (tptr tcell) 109) [ArraySubsc 109]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="130" kind="p">110 is not an addressible subscript of <c1>struct cell ×a[109]</c1></seg>
+<code-context>
+Goal (~ legal_nested_field (tarray (tptr tcell) 109) [ArraySubsc 110]).
+
+compute. intuition congruence.
+
+Qed.
+</code-context>
+<seg id="131" kind="p">Based on these two notions,</seg>
+<seg id="132" kind="p"><c1>legal_nested_field</c1> (loadable/storable field) and</seg>
+<seg id="133" kind="p"><c1>legal_nested_field0</c1> (addressible field),</seg>
+<seg id="134" kind="p">we have, respectively <c1>field_compatible</c1> and <c2>field_compatible0</c2>.</seg>
+<code-context>
+Print field_compatible0. (* = 
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field0 t gfs  *)
+</code-context>
+<seg id="135" kind="comment">(* = 
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field0 t gfs  *)</seg>
+<seg id="136" kind="h2">Where does field_compatible come from?</seg>
+<seg id="137" kind="p">Let's look again at this lemma:</seg>
+<code-context>
+Check example_field_at_data_at'''. (* : forall p (z: val),
+
+  field_compatible tcell StructField _next p -&gt;
+
+   data_at Ews (tptr tcell) z 
+
+    (offset_val (2 * sizeof tint) p)
+
+ |-- field_at Ews tcell StructField _next z p. *)
+</code-context>
+<seg id="138" kind="comment">(* : forall p (z: val),
+
+  field_compatible tcell StructField _next p -&gt;
+
+   data_at Ews (tptr tcell) z 
+
+    (offset_val (2 * sizeof tint) p)
+
+ |-- field_at Ews tcell StructField _next z p. *)</seg>
+<seg id="139" kind="p">We can apply this lemma if <c1>field_compatible...</c1> is above the line. How can we get that hypothesis above the line? Often the <c2>entailer</c2> or <c3>entailer!</c3> does this automatically, deriving it from <c4>data_at</c4> or <c5>field_at</c5> facts in the SEP clause of your left-hand side.</seg>
+</chunk>

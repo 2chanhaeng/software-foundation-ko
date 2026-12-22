@@ -1,0 +1,230 @@
+<chunk chapter="lf/Lists" n="4" of="4">
+<seg id="144" kind="h1">Options</seg>
+<seg id="145" kind="p">Suppose we want to write a function that returns the <c1>n</c1>th element of some list. If we give it type <c2>nat → natlist → nat</c2>, then we'll have to choose some number to return when the list is too short...</seg>
+<code-context>
+Fixpoint nth_bad (l:natlist) (n:nat) : nat :=
+
+  match l with
+
+  | nil ⇒ 42
+
+  | a :: l' ⇒ match n with
+
+               | 0 ⇒ a
+
+               | S n' ⇒ nth_bad l' n'
+
+               end
+
+  end.
+</code-context>
+<seg id="146" kind="p">This solution is not so good: If <c1>nth_bad</c1> returns <c2>42</c2>, we don't know whether that value actually appears in the input or whether we gave bad arguments. A better alternative is to change the return type of <c3>nth_bad</c3> to include an error value as a possible outcome. We call this new type <c4>natoption</c4>.</seg>
+<code-context>
+Inductive natoption : Type :=
+
+  | Some (n : nat)
+
+  | None.
+
+(* Note that we've capitalized the constructor names None and
+
+   Some, following their definition in Rocq's standard library.  In
+
+   general, constructor (and variable) names can begin with either
+
+   capital or lowercase letters. *)
+</code-context>
+<seg id="147" kind="comment">(* Note that we've capitalized the constructor names None and
+
+   Some, following their definition in Rocq's standard library.  In
+
+   general, constructor (and variable) names can begin with either
+
+   capital or lowercase letters. *)</seg>
+<seg id="148" kind="p">We can then change the above definition of <c1>nth_bad</c1> to return <c2>None</c2> when the list is too short and <c3>Some a</c3> when the list has enough members and <c4>a</c4> appears at position <c5>n</c5>. We call this new function <c6>nth_error</c6> to indicate that it may result in an error.</seg>
+<seg id="149" kind="p">(As we see here, constructors of inductive definitions are allowed to be be capitalized.)</seg>
+<code-context>
+Fixpoint nth_error (l:natlist) (n:nat) : natoption :=
+
+  match l with
+
+  | nil ⇒ None
+
+  | a :: l' ⇒ match n with
+
+               | O ⇒ Some a
+
+               | S n' ⇒ nth_error l' n'
+
+               end
+
+  end.
+
+Example test_nth_error1 : nth_error [4;5;6;7] 0 = Some 4.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_nth_error2 : nth_error [4;5;6;7] 3 = Some 7.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_nth_error3 : nth_error [4;5;6;7] 9 = None.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="150" kind="p">(In the HTML version, the boilerplate proofs of these examples are elided. Click on a box if you want to see the details.)</seg>
+<seg id="151" kind="p">The function below pulls the <c1>nat</c1> out of a <c2>natoption</c2>, returning a supplied default in the <c3>None</c3> case.</seg>
+<code-context>
+Definition option_elim (d : nat) (o : natoption) : nat :=
+
+  match o with
+
+  | Some n' ⇒ n'
+
+  | None ⇒ d
+
+  end.
+</code-context>
+<seg id="153" kind="p">Using the same idea, fix the <c1>hd</c1> function from earlier so we don't have to pass a default element for the <c2>nil</c2> case.</seg>
+<code-context>
+Definition hd_error (l : natlist) : natoption
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_hd_error1 : hd_error [] = None.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_hd_error2 : hd_error [1] = Some 1.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_hd_error3 : hd_error [5;6] = Some 5.
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="155" kind="p">This exercise relates your new <c1>hd_error</c1> to the old <c2>hd</c2>.</seg>
+<code-context>
+Theorem option_elim_hd : ∀ (l:natlist) (default:nat),
+
+  hd default l = option_elim default (hd_error l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End NatList.
+</code-context>
+<seg id="156" kind="h1">Partial Maps</seg>
+<seg id="157" kind="p">As a final illustration of how data structures can be defined in Rocq, here is a simple <i>partial map</i> data type, analogous to the map or dictionary data structures found in most programming languages.</seg>
+<seg id="158" kind="p">First, we define a new inductive datatype <c1>id</c1> to serve as the "keys" of our partial maps.</seg>
+<code-context>
+Inductive id : Type :=
+
+  | Id (n : nat).
+</code-context>
+<seg id="159" kind="p">Internally, an <c1>id</c1> is just a number. Introducing a separate type by wrapping each nat with the tag <c2>Id</c2> makes definitions more readable and gives us flexibility to change representations later if we want to.</seg>
+<seg id="160" kind="p">We'll also need an equality test for <c1>id</c1>s:</seg>
+<code-context>
+Definition eqb_id (x1 x2 : id) :=
+
+  match x1, x2 with
+
+  | Id n1, Id n2 ⇒ n1 =? n2
+
+  end.
+</code-context>
+<code-context>
+Theorem eqb_id_refl : ∀ x, eqb_id x x = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="162" kind="p">Now we define the type of partial maps:</seg>
+<code-context>
+Module PartialMap.
+
+Export NatList. (* make the definitions from NatList available here *)
+
+Inductive partial_map : Type :=
+
+  | empty
+
+  | record (i : id) (v : nat) (m : partial_map).
+</code-context>
+<seg id="163" kind="comment">(* make the definitions from NatList available here *)</seg>
+<seg id="164" kind="p">This declaration can be read: "There are two ways to construct a <c1>partial_map</c1>: either using the constructor <c2>empty</c2> to represent an empty partial map, or applying the constructor <c3>record</c3> to a key, a value, and an existing <c4>partial_map</c4> to construct a <c5>partial_map</c5> with an additional key-to-value mapping."</seg>
+<seg id="165" kind="p">The <c1>update</c1> function overrides the entry for a given key in a partial map by shadowing it with a new one (or simply adds a new entry if the given key is not already present).</seg>
+<code-context>
+Definition update (d : partial_map)
+
+                  (x : id) (value : nat)
+
+                  : partial_map :=
+
+  record x value d.
+</code-context>
+<seg id="166" kind="p">Last, the <c1>find</c1> function searches a <c2>partial_map</c2> for a given key. It returns <c3>None</c3> if the key was not found and <c4>Some val</c4> if the key was associated with <c5>val</c5>. If the same key is mapped to multiple values, <c6>find</c6> will return the first one it encounters.</seg>
+<code-context>
+Fixpoint find (x : id) (d : partial_map) : natoption :=
+
+  match d with
+
+  | empty         ⇒ None
+
+  | record y v d' ⇒ if eqb_id x y
+
+                     then Some v
+
+                     else find x d'
+
+  end.
+</code-context>
+<code-context>
+Theorem update_eq :
+
+  ∀ (d : partial_map) (x : id) (v: nat),
+
+    find x (update d x v) = Some v.
+
+Proof.
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem update_neq :
+
+  ∀ (d : partial_map) (x y : id) (o: nat),
+
+    eqb_id x y = false → find x (update d y o) = find x d.
+
+Proof.
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End PartialMap.
+
+(* 2026-08-24 09:55 *)
+</code-context>
+</chunk>

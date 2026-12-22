@@ -1,0 +1,348 @@
+<chunk chapter="vfa/Color" n="3" of="3">
+<seg id="65" kind="h2">Cardinality</seg>
+<seg id="66" kind="p">The <i>cardinality</i> of a set is the number of distinct elements. The cardinality of a finite map is, essentially, the cardinality of its domain set.</seg>
+<code-context>
+Lemma cardinal_map:  ∀ A B (f: A → B) g,
+
+     M.cardinal (M.map f g) = M.cardinal g.
+</code-context>
+<seg id="68" kind="p">Hint: To prove this theorem, I used these lemmas. You might find a different way.</seg>
+<code-context>
+Check M.cardinal_1.
+
+Check M.elements_1.
+
+Check M.elements_2.
+
+Check M.elements_3.
+
+Check length_map.
+
+Check eqlistA_length.
+
+Check SortE_equivlistE_eqlistE.
+
+Check InA_map_fst_key.
+
+Check WF.map_mapsto_iff.
+
+Check Sorted_lt_key.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma Sremove_cardinal_less: ∀ i s,
+
+        S.In i s →    S.cardinal (S.remove i s) &lt; S.cardinal s.
+
+Proof.
+
+intros.
+
+repeat rewrite S.cardinal_1.
+
+generalize (Sremove_elements _ _ H); intro.
+
+rewrite H0; clear H0.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="70" kind="p">We have a lemma <c1>SortA_equivlistA_eqlistA</c1> that talks about arbitrary equivalence relations and arbitrary total-order relations (as long as they are compatible. Here is a specialization to a particular equivalence (<c2>M.eq_key_elt</c2>) and order (<c3>M.lt_key</c3>).</seg>
+<code-context>
+Lemma specialize_SortA_equivlistA_eqlistA:
+
+  ∀ A al bl,
+
+  Sorted (@M.lt_key A) al →
+
+  Sorted (@M.lt_key A) bl →
+
+  equivlistA (@M.eq_key_elt A) al bl →
+
+  eqlistA (@M.eq_key_elt A) al bl.
+
+Proof.
+
+intros.
+
+apply SortA_equivlistA_eqlistA with (@M.lt_key A); auto.
+
+apply M.eqke_equiv.
+
+apply M.ltk_strorder.
+
+clear.
+
+repeat intro.
+
+unfold M.lt_key, M.eq_key_elt in ×.
+
+destruct H, H0. rewrite H,H0. split; auto.
+
+Qed.
+
+Lemma Proper_eq_key_elt:
+
+ ∀ A,
+
+   Proper (@M.eq_key_elt A ==&gt; @M.eq_key_elt A ==&gt; iff)
+
+                (fun x y : E.t × A ⇒ E.lt (fst x) (fst y)).
+
+Proof.
+
+ repeat intro. destruct H,H0. rewrite H,H0. split; auto.
+
+Qed.
+</code-context>
+<code-context>
+Lemma Mremove_elements:  ∀ A i s,
+
+  M.In i s →
+
+     eqlistA (@M.eq_key_elt A) (M.elements (M.remove i s))
+
+              (List.filter (fun x ⇒ if E.eq_dec (fst x) i then false else true) (M.elements s)).
+
+(* Hints: *)
+
+Check specialize_SortA_equivlistA_eqlistA.
+
+Check M.elements_1.
+
+Check M.elements_2.
+
+Check M.elements_3.
+
+Check M.remove_1.
+
+Check M.eqke_equiv.
+
+Check M.ltk_strorder.
+
+Check Proper_eq_key_elt.
+
+Check filter_InA.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="72" kind="comment">(* Hints: *)</seg>
+<code-context>
+Lemma Mremove_cardinal_less: ∀ A i (s: M.t A), M.In i s →
+
+        M.cardinal (M.remove i s) &lt; M.cardinal s.
+</code-context>
+<seg id="74" kind="p">Look at the proof of <c1>Sremove_cardinal_less</c1>, if you succeeded in that, for an idea of how to do this one.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma fold_right_rev_left:
+
+  ∀ (A B: Type) (f: A → B → A) (l: list B) (i: A),
+
+  fold_left f l i = fold_right (fun x y ⇒ f y x) i (rev l).
+
+(* FILL IN HERE *) Admitted.
+
+Lemma Snot_in_empty: ∀ n, ¬ S.In n S.empty.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma Sin_domain: ∀ A n (g: M.t A), S.In n (Mdomain g) ↔ M.In n g.
+</code-context>
+<seg id="77" kind="p">To reason about <c1>M.fold</c1>, used in the definition of <c2>Mdomain</c2>, a useful theorem is <c3>WP.fold_rec_bis</c3>.</seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="78" kind="h1">Now Begins the Graph Coloring Program</seg>
+<code-context>
+Definition node := E.t.
+
+Definition nodeset := S.t.
+
+Definition nodemap: Type → Type := M.t.
+
+Definition graph := nodemap nodeset.
+
+Definition adj (g: graph) (i: node) : nodeset :=
+
+  match M.find i g with Some a ⇒ a | None ⇒ S.empty end.
+
+Definition undirected (g: graph) :=
+
+   ∀ i j, S.In j (adj g i) → S.In i (adj g j).
+
+Definition no_selfloop (g: graph) := ∀ i, ¬ S.In i (adj g i).
+
+Definition nodes (g: graph) := Mdomain g.
+
+Definition subset_nodes
+
+                    (P: node → nodeset → bool)
+
+                    (g: graph) :=
+
+   M.fold (fun n adj s ⇒ if P n adj then S.add n s else s) g S.empty.
+</code-context>
+<seg id="79" kind="p">A node has "low degree" if the cardinality of its adjacency set is less than <c1>K</c1></seg>
+<code-context>
+Definition low_deg (K: nat) (n: node) (adj: nodeset) : bool := S.cardinal adj &lt;? K.
+
+Definition remove_node (n: node) (g: graph) : graph :=
+
+  M.map (S.remove n) (M.remove n g).
+</code-context>
+<seg id="80" kind="h2">Some Proofs in Support of Termination</seg>
+<seg id="81" kind="p">We need to prove some lemmas related to the termination of the algorithm before we can actually define the <c1>Function</c1>.</seg>
+<code-context>
+Lemma subset_nodes_sub:  ∀ P g, S.Subset (subset_nodes P g) (nodes g).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma select_terminates:
+
+  ∀ (K: nat) (g : graph) (n : S.elt),
+
+   S.choose (subset_nodes (low_deg K) g) = Some n →
+
+   M.cardinal (remove_node n g) &lt; M.cardinal g.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="84" kind="h2">The Rest of the Algorithm</seg>
+<code-context>
+From Stdlib Require Import Recdef. (* Must import this to use the Function feature *)
+
+Function select (K: nat) (g: graph) {measure M.cardinal g}: list node :=
+
+  match S.choose (subset_nodes (low_deg K) g) with
+
+  | Some n ⇒ n :: select K (remove_node n g)
+
+  | None ⇒ nil
+
+  end.
+
+Proof. apply select_terminates.
+
+Defined. (* Do not use Qed on a Function, otherwise it won't Compute! *)
+
+Definition coloring := M.t node.
+
+Definition colors_of (f: coloring) (s: S.t) : S.t :=
+
+   S.fold (fun n s ⇒ match M.find n f with Some c ⇒ S.add c s | None ⇒ s end) s S.empty.
+
+Definition color1 (palette: S.t) (g: graph) (n: node) (f: coloring) : coloring :=
+
+   match S.choose (S.diff palette (colors_of f (adj g n))) with
+
+   | Some c ⇒ M.add n c f
+
+   | None ⇒ f
+
+   end.
+
+Definition color (palette: S.t) (g: graph) : coloring :=
+
+  fold_right (color1 palette g)  (M.empty _) (select (S.cardinal palette) g).
+</code-context>
+<seg id="85" kind="comment">(* Must import this to use the Function feature *)</seg>
+<seg id="86" kind="comment">(* Do not use Qed on a Function, otherwise it won't Compute! *)</seg>
+<seg id="87" kind="h1">Proof of Correctness of the Algorithm.</seg>
+<seg id="88" kind="p">We want to show that any coloring produced by the <c1>color</c1> function actually respects the interference constraints. This property is called <c2>coloring_ok</c2>.</seg>
+<code-context>
+Definition coloring_ok (palette: S.t) (g: graph) (f: coloring) :=
+
+ ∀ i j, S.In j (adj g i) →
+
+     (∀ ci, M.find i f = Some ci → S.In ci palette) ∧
+
+     (∀ ci cj, M.find i f = Some ci → M.find j f = Some cj → ci≠cj).
+</code-context>
+<code-context>
+Lemma adj_ext: ∀ g i j, E.eq i j → S.eq (adj g i) (adj g j).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma in_colors_of_1:
+
+  ∀ i s f c, S.In i s → M.find i f = Some c → S.In c (colors_of f s).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem color_correct:
+
+  ∀ palette g,
+
+       no_selfloop g →
+
+       undirected g →
+
+       coloring_ok palette g (color palette g).
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="92" kind="p">That concludes the proof that the algorithm is correct.</seg>
+<seg id="93" kind="h1">Trying Out the Algorithm on an Actual Test Case</seg>
+<code-context>
+Local Open Scope positive.
+
+(* now 1,2,3, etc. are notation for positive numbers. *)
+
+(* Let's use only three colors *)
+
+Definition palette: S.t := fold_right S.add S.empty [1; 2; 3].
+
+Definition add_edge (e: (E.t×E.t)) (g: graph) : graph :=
+
+ M.add (fst e) (S.add (snd e) (adj g (fst e)))
+
+  (M.add (snd e) (S.add (fst e) (adj g (snd e))) g).
+
+Definition mk_graph (el: list (E.t×E.t)) :=
+
+  fold_right add_edge (M.empty _) el.
+
+Definition G :=
+
+    mk_graph [ (5,6); (6,2); (5,2); (1,5); (1,2); (2,4); (1,4)].
+
+Compute (S.elements (Mdomain G)). (* = 4; 2; 6; 1; 5 *)
+
+Compute (M.elements (color palette G)). (* = (4, 1); (2, 3); (6, 2); (1, 2); (5, 1) *)
+</code-context>
+<seg id="94" kind="comment">(* now 1,2,3, etc. are notation for positive numbers. *)</seg>
+<seg id="95" kind="comment">(* Let's use only three colors *)</seg>
+<seg id="96" kind="p">That is our graph coloring: Node <c1>4</c1> is colored with color <c2>1</c2>, node <c3>2</c3> with color <c4>3</c4>, nodes <c5>6</c5> and <c6>1</c6> with <c7>2</c7>, and node <c8>5</c8> with color <c9>1</c9>.</seg>
+<code-context>
+(* 2026-08-24 09:43 *)
+</code-context>
+</chunk>

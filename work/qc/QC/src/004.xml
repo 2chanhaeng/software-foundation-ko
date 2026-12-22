@@ -1,0 +1,297 @@
+<chunk chapter="qc/QC" n="4" of="6">
+<seg id="152" kind="h2">Exercise: Ternary Trees</seg>
+<seg id="153" kind="p">For a comprehensive but still fairly simple exercise involving most of what we have seen, let's consider ternary trees, whose nodes have three childen instead of two.</seg>
+<code-context>
+Inductive TernaryTree A :=
+
+| TLeaf : TernaryTree A
+
+| TNode :
+
+    A → TernaryTree A → TernaryTree A → TernaryTree A → TernaryTree A.
+
+Arguments TLeaf {A}.
+
+Arguments TNode {A} _ _ _ _.
+</code-context>
+<seg id="154" kind="p">Also consider the following (faulty?) mirror function. We'll want to do some testing to see what we can find about this function.</seg>
+<code-context>
+Fixpoint tern_mirror {A : Type} (t : TernaryTree A) : TernaryTree A :=
+
+  match t with
+
+    | TLeaf ⇒ TLeaf
+
+    | TNode x l m r ⇒ TNode x (tern_mirror r) m (tern_mirror l)
+
+  end.
+</code-context>
+<seg id="156" kind="p">Write a <c1>Show</c1> instance for Ternary Trees.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="158" kind="p">Write a generator for ternary trees.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="159" kind="p">The following line should generate a bunch of nat ternary trees.</seg>
+<code-context>
+(* Sample (@genTernTreeSized nat 3 (choose (0,10))). *)
+
+☐
+</code-context>
+<seg id="160" kind="comment">(* Sample (@genTernTreeSized nat 3 (choose (0,10))). *)</seg>
+<seg id="162" kind="p">Write a shrinker for ternary trees.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="163" kind="p">From the root node, we can define a path in a ternary tree by first defining a direction corresponding to a choice of child tree...</seg>
+<code-context>
+Inductive direction := Left | Middle | Right.
+</code-context>
+<seg id="164" kind="p">A direction tells us which child node we wish to visit. The <c1>traverse_node</c1> function uses a <c2>direction</c2> to visit the corresponding child.</seg>
+<code-context>
+Definition traverse_node {A} (t:direction) (l m r: TernaryTree A) :=
+
+  match t with
+
+  | Left ⇒ l
+
+  | Middle ⇒ m
+
+  | Right ⇒ r
+
+  end.
+</code-context>
+<seg id="165" kind="p">A <c1>path</c1> in a ternary tree is a list of <c2>direction</c2>s.</seg>
+<code-context>
+Definition path := list direction.
+</code-context>
+<seg id="166" kind="p">We can traverse a path by iterating over the <c1>direction</c1>s in the path and traversing the corresponding nodes.</seg>
+<code-context>
+Fixpoint traverse_path {A} (p:path) (t: TernaryTree A) :=
+
+  match t with
+
+  | TLeaf ⇒
+
+    TLeaf
+
+  | TNode x l m r ⇒
+
+    match p with
+
+    | h :: tl ⇒ traverse_path tl (traverse_node h l m r)
+
+    | [] ⇒ t
+
+    end
+
+  end.
+</code-context>
+<seg id="167" kind="p">And we can mirror a path by simply swapping left and right throughout.</seg>
+<code-context>
+Definition path_mirror := map (fun t ⇒ match t with
+
+                                     | Left ⇒ Right
+
+                                     | Right ⇒ Left
+
+                                     | _ ⇒ t
+
+                                     end).
+</code-context>
+<seg id="168" kind="p">Before we can state some properties about paths in ternary trees, it's useful to have a decidable equality for ternary trees of <c1>nat</c1>s.</seg>
+<code-context>
+#[export] Instance eq_dec_tern_tree (t1 t2 : TernaryTree nat) : Dec (t1 = t2).
+
+Proof. constructor; dec_eq. Defined.
+</code-context>
+<seg id="169" kind="p">Traversing a path in a tree should be the same as traversing the mirror of the path in the mirror of the tree, just with a mirrored tree result.</seg>
+<code-context>
+Definition tern_mirror_path_flip (t:TernaryTree nat) (p:path) :=
+
+  (  traverse_path p t
+
+   = tern_mirror (traverse_path (path_mirror p) (tern_mirror t))) ?.
+</code-context>
+<seg id="170" kind="p">Before using this property to test <c1>tern_mirror</c1>, we'll need to be able to generate, show, and shrink paths. To start, we'll derive those For <c2>directions</c2>. The <c3>Show</c3> and <c4>G</c4> definitions for <c5>direction</c5> are simple to write; the <c6>shrink</c6> will by default go left.</seg>
+<code-context>
+#[export] Instance showDirection : Show direction :=
+
+  {| show x :=
+
+       match x with
+
+       | Left ⇒ "Left"
+
+       | Middle ⇒ "Middle"
+
+       | Right ⇒ "Right"
+
+       end |}.
+
+Definition genDirection : G direction :=
+
+  elems [Left; Middle; Right].
+
+#[export] Instance shrinkDirection : Shrink direction :=
+
+  {| shrink d :=
+
+       match d with
+
+       | Left ⇒ []
+
+       | Right | Middle ⇒ [Left]
+
+       end |}.
+</code-context>
+<seg id="171" kind="p">For generating a list of paths, we'll use the built-in function <c1>listOf</c1>, which takes a generator for a type and generates lists of elements of that type. We do the same for <c2>show</c2> and <c3>shrink</c3> with <c4>showList</c4> and <c5>shrinkList</c5> respectively.</seg>
+<code-context>
+#[export] Instance showPath : Show path := showList.
+
+#[export] Instance genPath : Gen path :=
+
+  {arbitrary := listOf genDirection }.
+
+#[export] Instance shrinkPath : Shrink path := shrinkList.
+</code-context>
+<seg id="173" kind="p">Using <c1>genTernTreeSized</c1> and <c2>shrinkTernTree</c2> find (and fix!) any bugs in <c3>tern_mirror</c3>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="174" kind="h1">Putting it all Together</seg>
+<seg id="175" kind="p">Now we've got pretty much all the basic machinery we need, but the way we write properties -- using <c1>forAllShrink</c1> and explicitly providing generators and shrinkers -- is still heavier than it needs to be. We can use a bit more typeclass magic to further lighten things.</seg>
+<seg id="176" kind="p">First, we introduce a typeclass <c1>Gen A</c1> with a single operator <c2>arbitrary</c2> of type <c3>G A</c3>.</seg>
+<code-context>
+Module DefineGen.
+
+Class Gen (A : Type) :=
+
+  {
+
+    arbitrary : G A
+
+  }.
+
+End DefineGen.
+</code-context>
+<seg id="177" kind="p">Intuitively, <c1>Gen</c1> is a way of uniformly packaging up the generators for various types so that we do not need to remember their individual names -- we can just call them all <c2>arbitrary</c2>.</seg>
+<code-context>
+#[export] Instance gen_color : Gen color :=
+
+  {
+
+    arbitrary := genColor
+
+  }.
+</code-context>
+<seg id="178" kind="p">Next, for convenience we package <c1>Gen</c1> and <c2>Shrink</c2> together into an <c3>Arbitrary</c3> typeclass that is a subclass of both.</seg>
+<code-context>
+Module DefineArbitrary.
+
+Import DefineGen.
+
+Class Arbitrary (A : Type) `{Gen A} `{Shrink A}.
+</code-context>
+<seg id="179" kind="p">(The empty "body" of <c1>Arbitrary</c1> is elided.)</seg>
+<code-context>
+End DefineArbitrary.
+</code-context>
+<seg id="180" kind="p">We can use the top-level <c1>QuickChick</c1> command on quantified propositions with generatable and decidable conclusions, stating just the property and letting the typeclass machinery figure out the rest.</seg>
+<seg id="181" kind="p">For example, suppose we want to test this:</seg>
+<code-context>
+Conjecture every_color_is_red : ∀ c, c = Red.
+</code-context>
+<seg id="182" kind="p">Since we have already defined <c1>Gen</c1> and <c2>Shrink</c2> instances for <c3>color</c3>, we automatically get an <c4>Arbitrary</c4> instance. The <c5>Gen</c5> part is used by the checker instance for "forall" propositions to generate random <c6>color</c6> arguments.</seg>
+<seg id="183" kind="p">To show that the conclusion is decidable, we need to define a <c1>Dec</c1> instance for equality on colors.</seg>
+<code-context>
+#[export] Instance eq_dec_color (x y : color) : Dec (x = y).
+
+Proof. dec_eq. Defined.
+</code-context>
+<seg id="184" kind="p">Putting it all together:</seg>
+<code-context>
+(* QuickChick every_color_is_red. *)
+</code-context>
+<seg id="185" kind="comment">(* QuickChick every_color_is_red. *)</seg>
+<seg id="186" kind="pre">     ===&gt;
+       QuickChecking every_color_is_red
+       Green
+       *** Failed after 1 tests and 1 shrinks. (0 discards)</seg>
+<seg id="187" kind="h1">Sized Generators</seg>
+<seg id="188" kind="p">Suppose we want to build an <c1>Arbitrary</c1> instance for trees.</seg>
+<seg id="189" kind="p">We would like to use <c1>genTreeSized'</c1>; however, that generator takes an additional <c2>size</c2> argument.</seg>
+<seg id="190" kind="p">Fortunately, since the <c1>G</c1> monad itself includes a size argument, we can "plumb" this argument into generators like <c2>genTreeSized'</c2>.</seg>
+<seg id="191" kind="p">In other words, we can define an operator <c1>sized</c1> that takes a ] sized generator and produces an unsized one.</seg>
+<code-context>
+Module DefineSized.
+
+Import DefineG.
+
+Definition sized {A : Type} (f : nat → G A) : G A :=
+
+  MkG
+
+      (fun n r ⇒
+
+         match f n with
+
+           MkG g ⇒ g n r
+
+         end).
+
+End DefineSized.
+</code-context>
+<seg id="192" kind="p">To streamline assembling generators, it is convenient to introduce one more typeclass, <c1>GenSized</c1>, whose instances are sized generators.</seg>
+<code-context>
+Module DefineGenSized.
+
+Class GenSized (A : Type) :=
+
+  {
+
+    arbitrarySized : nat → G A
+
+  }.
+</code-context>
+<seg id="193" kind="p">We can then define a generic <c1>Gen</c1> instance for types that have a <c2>GenSized</c2> instance, using <c3>sized</c3>:</seg>
+<code-context>
+#[export] Instance GenOfGenSized {A} `{GenSized A} : Gen A :=
+
+  {
+
+    arbitrary := sized arbitrarySized
+
+  }.
+
+End DefineGenSized.
+</code-context>
+<seg id="194" kind="p">Now we can make a <c1>Gen</c1> instance for trees by providing just an implementation of <c2>arbitrarySized</c2>.</seg>
+<code-context>
+#[export] Instance genTree {A} `{Gen A} : GenSized (Tree A) :=
+
+  {| arbitrarySized n := genTreeSized' n arbitrary |}.
+</code-context>
+<seg id="195" kind="p">Finally, with the <c1>Arbitrary</c1> instance for trees, we can supply just <c2>faultyMirrorP</c2> to the <c3>QuickChick</c3> command.</seg>
+<code-context>
+(* QuickChick faultyMirrorP. *)
+</code-context>
+<seg id="196" kind="comment">(* QuickChick faultyMirrorP. *)</seg>
+<seg id="198" kind="p">Add typeclass instances for <c1>GenSized</c1> and <c2>Shrink</c2> so that you can <c3>QuickChick tern_mirror_path_flip</c3> directly.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(*QuickChick tern_mirror_path_flip. *)
+
+☐
+</code-context>
+<seg id="199" kind="comment">(*QuickChick tern_mirror_path_flip. *)</seg>
+</chunk>

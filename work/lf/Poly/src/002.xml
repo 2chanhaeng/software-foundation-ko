@@ -1,0 +1,302 @@
+<chunk chapter="lf/Poly" n="2" of="4">
+<seg id="42" kind="p">Because <c1>X</c1> is declared as implicit for the <i>entire</i> inductive definition including <c2>list'</c2> itself, we now have to write just <c3>list'</c3> whether we are talking about lists of numbers or booleans or anything else, rather than <c4>list' nat</c4> or <c5>list' bool</c5> or whatever; this is a step too far.</seg>
+<seg id="43" kind="p">Let's finish by re-implementing a few other standard list functions on our new polymorphic lists...</seg>
+<code-context>
+Fixpoint app {X : Type} (l1 l2 : list X) : list X :=
+
+  match l1 with
+
+  | nil      ⇒ l2
+
+  | cons h t ⇒ cons h (app t l2)
+
+  end.
+
+Fixpoint rev {X:Type} (l:list X) : list X :=
+
+  match l with
+
+  | nil      ⇒ nil
+
+  | cons h t ⇒ app (rev t) (cons h nil)
+
+  end.
+
+Fixpoint length {X : Type} (l : list X) : nat :=
+
+  match l with
+
+  | nil ⇒ 0
+
+  | cons _ l' ⇒ S (length l')
+
+  end.
+
+Example test_rev1 :
+
+  rev (cons 1 (cons 2 nil)) = (cons 2 (cons 1 nil)).
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example test_rev2:
+
+  rev (cons true nil) = cons true nil.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example test_length1: length (cons 1 (cons 2 (cons 3 nil))) = 3.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="44" kind="h3">Supplying Type Arguments Explicitly</seg>
+<seg id="45" kind="p">One small problem with declaring arguments to be implicit is that, once in a while, Rocq does not have enough local information to determine a type argument; in such cases, we need to tell Rocq that we want to give the argument explicitly just this time. For example, suppose we write this:</seg>
+<code-context>
+Fail Definition mynil := nil.
+</code-context>
+<seg id="46" kind="p">(The <c1>Fail</c1> qualifier that appears before <c2>Definition</c2> can be used with <i>any</i> command, and is used to ensure that that command indeed fails when executed. If the command does fail, Rocq prints the corresponding error message, but continues processing the rest of the file.)</seg>
+<seg id="47" kind="p">Here, Rocq gives us an error because it doesn't know what type argument to supply to <c1>nil</c1>. We can help it by providing an explicit type declaration (so that Rocq has more information available when it gets to the "application" of <c2>nil</c2>):</seg>
+<code-context>
+Definition mynil : list nat := nil.
+</code-context>
+<seg id="48" kind="p">Alternatively, we can disable the implicit argument to <c1>nil</c1> by prefixing the function name with <c2>@</c2>. This allows us to apply <c3>@nil</c3> <i>explicitly</i> to an appropriate type.</seg>
+<code-context>
+Check @nil : ∀ X : Type, list X.
+
+Definition mynil' := @nil nat.
+</code-context>
+<seg id="49" kind="p">(Note that we cannot just write <c1>nil nat</c1> here, without the <c2>@</c2>: the <c3>Implicit Arguments</c3> declaration above means that <c4>nil nat</c4> is now interpreted by Rocq as <c5>@nil ?X nat</c5>, where <c6>?X</c6> is some unknown type that should be filled in by implicit argument synthesis.)</seg>
+<code-context>
+Fail Check (nil nat).
+</code-context>
+<seg id="50" kind="p">Using argument synthesis and implicit arguments, we can define convenient notation for lists, as before. Since we have made the constructor type arguments implicit, Rocq will know to automatically infer these when we use the notations.</seg>
+<code-context>
+Notation "x :: y" := (cons x y)
+
+                     (at level 60, right associativity).
+
+Notation "[ ]" := nil.
+
+Notation "[ x ; .. ; y ]" := (cons x .. (cons y []) ..).
+
+Notation "x ++ y" := (app x y)
+
+                     (at level 60, right associativity).
+</code-context>
+<seg id="51" kind="p">Now lists can be written just the way we'd hope:</seg>
+<code-context>
+Definition list123''' := [1; 2; 3].
+</code-context>
+<seg id="52" kind="h3">Exercises</seg>
+<seg id="54" kind="p">Here are a few simple exercises, just like ones in the <c1>Lists</c1> chapter, for practice with polymorphism. Complete the proofs below.</seg>
+<code-context>
+Theorem app_nil_r : ∀ (X : Type), ∀ l : list X,
+
+  l ++ [] = l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem app_assoc : ∀ A (l m n : list A),
+
+  l ++ m ++ n = (l ++ m) ++ n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Lemma app_length : ∀ (X : Type) (l1 l2 : list X),
+
+  length (l1 ++ l2) = length l1 + length l2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="56" kind="p">Here are some slightly more interesting ones...</seg>
+<code-context>
+Theorem rev_app_distr: ∀ X (l1 l2 : list X),
+
+  rev (l1 ++ l2) = rev l2 ++ rev l1.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem rev_involutive : ∀ X : Type, ∀ l : list X,
+
+  rev (rev l) = l.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="57" kind="h2">Polymorphic Pairs</seg>
+<seg id="58" kind="p">Following the same pattern, the definition for pairs of numbers that we gave in the last chapter can be generalized to <i>polymorphic pairs</i>, often called <i>products</i>:</seg>
+<code-context>
+Inductive prod (X Y : Type) : Type :=
+
+| pair (x : X) (y : Y).
+
+Arguments pair {X} {Y}.
+</code-context>
+<seg id="59" kind="p">As with lists, we make the type arguments implicit and define the familiar concrete notation.</seg>
+<code-context>
+Notation "( x , y )" := (pair x y).
+</code-context>
+<seg id="60" kind="p">We can also use the <c1>Notation</c1> mechanism to define the standard notation for <i>product types</i> (i.e., the types of pairs):</seg>
+<code-context>
+Notation "X * Y" := (prod X Y) : type_scope.
+</code-context>
+<seg id="61" kind="p">(The annotation <c1>: type_scope</c1> tells Rocq that this abbreviation should only be used when parsing types, not when parsing expressions. This avoids a clash with the multiplication symbol.)</seg>
+<seg id="62" kind="p">It is easy at first to get <c1>(x,y)</c1> and <c2>X×Y</c2> confused. Remember that <c3>(x,y)</c3> is a <i>value</i> built from two other values, while <c4>X×Y</c4> is a <i>type</i> built from two other types. If <c5>x</c5> has type <c6>X</c6> and <c7>y</c7> has type <c8>Y</c8>, then <c9>(x,y)</c9> has type <c10>X×Y</c10>.</seg>
+<seg id="63" kind="p">The first and second projection functions now look pretty much as they would in any functional programming language.</seg>
+<code-context>
+Definition fst {X Y : Type} (p : X × Y) : X :=
+
+  match p with
+
+  | (x, y) ⇒ x
+
+  end.
+
+Definition snd {X Y : Type} (p : X × Y) : Y :=
+
+  match p with
+
+  | (x, y) ⇒ y
+
+  end.
+</code-context>
+<seg id="64" kind="p">The following function takes two lists and combines them into a list of pairs. In other functional languages, it is often called <c1>zip</c1>; we call it <c2>combine</c2> for consistency with Rocq's standard library.</seg>
+<code-context>
+Fixpoint combine {X Y : Type} (lx : list X) (ly : list Y)
+
+           : list (X×Y) :=
+
+  match lx, ly with
+
+  | [], _ ⇒ []
+
+  | _, [] ⇒ []
+
+  | x :: tx, y :: ty ⇒ (x, y) :: (combine tx ty)
+
+  end.
+</code-context>
+<seg id="66" kind="p">Try answering the following questions on paper and checking your answers in Rocq:</seg>
+<seg id="67" kind="p">What is the type of <c1>combine</c1> (i.e., what does <c2>Check @combine</c2> print?)</seg>
+<seg id="68" kind="p">What does <br/> <c1>Compute (combine [1;2] [false;false;true;true]).</c1> print?</seg>
+<seg id="70" kind="p">The function <c1>split</c1> is the right inverse of <c2>combine</c2>: it takes a list of pairs and returns a pair of lists. In many functional languages, it is called <c3>unzip</c3>.</seg>
+<seg id="71" kind="p">Fill in the definition of <c1>split</c1> below. Make sure it passes the given unit test.</seg>
+<code-context>
+Fixpoint split {X Y : Type} (l : list (X×Y)) : (list X) × (list Y)
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_split:
+
+  split [(1,false);(2,false)] = ([1;2],[false;false]).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="73" kind="h2">Polymorphic Options</seg>
+<seg id="74" kind="p">Our last polymorphic type for now is <i>polymorphic options</i>, which generalize <c1>natoption</c1> from the previous chapter. (We put the definition inside a module because the standard library already defines <c2>option</c2> and it's this one that we want to use below.)</seg>
+<code-context>
+Module OptionPlayground.
+
+Inductive option (X:Type) : Type :=
+
+  | Some (x : X)
+
+  | None.
+
+Arguments Some {X}.
+
+Arguments None {X}.
+
+End OptionPlayground.
+</code-context>
+<seg id="75" kind="p">We can now rewrite the <c1>nth_error</c1> function so that it works with any type of lists.</seg>
+<code-context>
+Fixpoint nth_error {X : Type} (l : list X) (n : nat)
+
+                   : option X :=
+
+  match l with
+
+  | nil ⇒ None
+
+  | a :: l' ⇒ match n with
+
+               | O ⇒ Some a
+
+               | S n' ⇒ nth_error l' n'
+
+               end
+
+  end.
+
+Example test_nth_error1 : nth_error [4;5;6;7] 0 = Some 4.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_nth_error2 : nth_error [[1];[2]] 1 = Some [2].
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example test_nth_error3 : nth_error [true] 2 = None.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="77" kind="p">Complete the definition of a polymorphic version of the <c1>hd_error</c1> function from the last chapter. Be sure that it passes the unit tests below.</seg>
+<code-context>
+Definition hd_error {X : Type} (l : list X) : option X
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="78" kind="p">Once again, to force the implicit arguments to be explicit, we can use <c1>@</c1> before the name of the function.</seg>
+<code-context>
+Check @hd_error : ∀ X : Type, list X → option X.
+
+Example test_hd_error1 : hd_error [1;2] = Some 1.
+
+ (* FILL IN HERE *) Admitted.
+
+Example test_hd_error2 : hd_error  [[1];[2]]  = Some [1].
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

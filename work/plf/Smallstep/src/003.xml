@@ -1,0 +1,444 @@
+<chunk chapter="plf/Smallstep" n="3" of="5">
+<seg id="110" kind="p">Suppose we want to add a "short circuit" to the step relation for boolean expressions, so that it can recognize when the <c1>then</c1> and <c2>else</c2> branches of a conditional are the same value (either <c3>tru</c3> or <c4>fls</c4>) and reduce the whole conditional to this value in a single step, even if the guard has not yet been reduced to a value. For example, we would like this proposition to be provable: <br/> <c5>test (test tru tru tru) fls fls --&gt; fls.</c5></seg>
+<seg id="111" kind="p">Write an extra clause for the step relation that achieves this effect and prove <c1>bool_step_prop4</c1>.</seg>
+<code-context>
+Inductive step : tm → tm → Prop :=
+
+  | ST_IfTrue : ∀ t1 t2,
+
+      test tru t1 t2 --&gt; t1
+
+  | ST_IfFalse : ∀ t1 t2,
+
+      test fls t1 t2 --&gt; t2
+
+  | ST_If : ∀ t1 t1' t2 t3,
+
+      t1 --&gt; t1' →
+
+      test t1 t2 t3 --&gt; test t1' t2 t3
+
+  (* FILL IN HERE *)
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+
+Definition bool_step_prop4 :=
+
+         test
+
+            (test tru tru tru)
+
+            fls
+
+            fls
+
+     --&gt;
+
+         fls.
+
+Example bool_step_prop4_holds :
+
+  bool_step_prop4.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="113" kind="p">It can be shown that the determinism and strong progress theorems for the step relation in the lecture notes also hold for the definition of <c1>step</c1> given above.</seg>
+<seg id="114" kind="p">After we add the clause <c1>ST_ShortCircuit</c1>...</seg>
+<seg id="115" kind="p">Is the <c1>step</c1> relation still deterministic? Write yes or no and briefly (1 sentence) explain your answer.</seg>
+<seg id="116" kind="p">Optional: prove your answer correct in Rocq.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="117" kind="p">Does a strong progress theorem hold? Write yes or no and briefly (1 sentence) explain your answer.</seg>
+<seg id="118" kind="p">Optional: prove your answer correct in Rocq.</seg>
+<code-context>
+(* FILL IN HERE *)
+</code-context>
+<seg id="119" kind="p">In general, is there any way we could cause strong progress to fail if we took away one or more constructors from the original step relation? Write yes or no and briefly (1 sentence) explain your answer.</seg>
+<seg id="120" kind="p"><g1>(* FILL IN HERE *)</g1><br/></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_properties_of_altered_step : option (nat×string) := None.
+
+☐
+</code-context>
+<code-context>
+End Temp5.
+
+End Temp4.
+</code-context>
+<seg id="121" kind="h1">Multi-Step Reduction</seg>
+<seg id="122" kind="p">We've been working so far with the <i>single-step reduction</i> relation <c1>--&gt;</c1>, which formalizes the individual steps of an abstract machine for executing programs.</seg>
+<seg id="123" kind="p">We can use the same machine to reduce programs to completion -- to find out what final result they yield. This can be formalized as follows:</seg>
+<seg id="124" kind="p">First, we define a <i>multi-step reduction relation</i> <c1>--&gt;*</c1>, which relates terms <c2>t</c2> and <c3>t'</c3> if <c4>t</c4> can reach <c5>t'</c5> by any number (including zero) of single reduction steps.</seg>
+<seg id="125" kind="p">Then we define a "result" of a term <c1>t</c1> as a normal form that <c2>t</c2> can reach by multi-step reduction.</seg>
+<seg id="126" kind="p">Since we'll want to reuse the idea of multi-step reduction many times with many different single-step relations, let's pause and define the concept generically.</seg>
+<seg id="127" kind="p">Given a relation <c1>R</c1> (e.g., the step relation <c2>--&gt;</c2>), we define a new relation <c3>multi R</c3>, called the <i>multi-step closure of <c4>R</c4></i> as follows.</seg>
+<code-context>
+Inductive multi {X : Type} (R : relation X) : relation X :=
+
+  | multi_refl : ∀ (x : X), multi R x x
+
+  | multi_step : ∀ (x y z : X),
+
+                    R x y →
+
+                    multi R y z →
+
+                    multi R x z.
+</code-context>
+<seg id="128" kind="p">(In the <c1>Rel</c1> chapter of <i>Logical Foundations</i> and in the Rocq standard library, this relation is called <c2>clos_refl_trans_1n</c2>. We give it a shorter name here for the sake of readability.)</seg>
+<seg id="129" kind="p">The effect of this definition is that <c1>multi R</c1> relates two elements <c2>x</c2> and <c3>y</c3> if</seg>
+<seg id="130" kind="p"><c1>x = y</c1>, or</seg>
+<seg id="131" kind="p"><c1>R x y</c1>, or</seg>
+<seg id="132" kind="p">there is some nonempty sequence <c1>z1</c1>, <c2>z2</c2>, ..., <c3>zn</c3> such that <br/> <c4>R x z1 R z1 z2 ... R zn y.</c4></seg>
+<seg id="133" kind="p">Intuitively, if <c1>R</c1> describes a single-step of computation, then <c2>z1</c2> ... <c3>zn</c3> are the intermediate steps of computation that get us from <c4>x</c4> to <c5>y</c5>.</seg>
+<seg id="134" kind="p">We write <c1>--&gt;*</c1> for the <c2>multi step</c2> relation on terms.</seg>
+<code-context>
+Notation " t '--&gt;*' t' " := (multi step t t') (at level 40).
+</code-context>
+<seg id="135" kind="p">The relation <c1>multi R</c1> has several crucial properties.</seg>
+<seg id="136" kind="p">First, it is obviously <i>reflexive</i> (that is, <c1>∀ x, multi R x x</c1>). In the case of the <c2>--&gt;*</c2> (i.e., <c3>multi step</c3>) relation, the intuition is that a term can execute to itself by taking zero steps of reduction.</seg>
+<seg id="137" kind="p">Second, it contains <c1>R</c1> -- that is, single-step reductions are a particular case of multi-step executions. (It is this fact that justifies the word "closure" in the term "multi-step closure of <c2>R</c2>.")</seg>
+<code-context>
+Theorem multi_R : ∀ (X : Type) (R : relation X) (x y : X),
+
+    R x y → (multi R) x y.
+
+
+
+Proof.
+
+  intros X R x y H.
+
+  apply multi_step with y.
+
+  - apply H.
+
+  - apply multi_refl.
+
+Qed.
+</code-context>
+<seg id="138" kind="p">Third, <c1>multi R</c1> is <i>transitive</i>.</seg>
+<code-context>
+Theorem multi_trans :
+
+  ∀ (X : Type) (R : relation X) (x y z : X),
+
+      multi R x y  →
+
+      multi R y z →
+
+      multi R x z.
+
+
+
+Proof.
+
+  intros X R x y z G H.
+
+  induction G.
+
+    - (* multi_refl *) assumption.
+
+    - (* multi_step *)
+
+      apply multi_step with y.
+
+      + assumption.
+
+      + apply IHG. assumption.
+
+Qed.
+</code-context>
+<seg id="139" kind="p">In particular, for the <c1>multi step</c1> relation on terms, if <c2>t1 --&gt;* t2</c2> and <c3>t2 --&gt;* t3</c3>, then <c4>t1 --&gt;* t3</c4>.</seg>
+<seg id="140" kind="h2">Examples</seg>
+<seg id="141" kind="p">Here's a specific instance of the <c1>multi step</c1> relation:</seg>
+<code-context>
+Lemma test_multistep_1:
+
+      P
+
+        (P (C 0) (C 3))
+
+        (P (C 2) (C 4))
+
+   --&gt;*
+
+      C ((0 + 3) + (2 + 4)).
+
+
+
+Proof.
+
+  apply multi_step with
+
+            (P (C (0 + 3))
+
+               (P (C 2) (C 4))).
+
+  { apply ST_P1. apply ST_PCC. }
+
+  apply multi_step with
+
+            (P (C (0 + 3))
+
+               (C (2 + 4))).
+
+  { apply ST_P2.
+
+    - apply v_C.
+
+    - apply ST_PCC. }
+
+  apply multi_R.
+
+  apply ST_PCC.
+
+Qed.
+</code-context>
+<seg id="142" kind="p">Here's an alternate proof of the same fact that uses <c1>eapply</c1> to avoid explicitly constructing all the intermediate terms.</seg>
+<code-context>
+Lemma test_multistep_1':
+
+      P
+
+        (P (C 0) (C 3))
+
+        (P (C 2) (C 4))
+
+  --&gt;*
+
+      C ((0 + 3) + (2 + 4)).
+
+Proof.
+
+  eapply multi_step. { apply ST_P1. apply ST_PCC. }
+
+  eapply multi_step. { apply ST_P2.
+
+                       - apply v_C.
+
+                       - apply ST_PCC. }
+
+  eapply multi_step. { apply ST_PCC. }
+
+  apply multi_refl.
+
+Qed.
+</code-context>
+<code-context>
+Lemma test_multistep_2:
+
+  C 3 --&gt;* C 3.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma test_multistep_3:
+
+      P (C 0) (C 3)
+
+   --&gt;*
+
+      P (C 0) (C 3).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma test_multistep_4:
+
+      P
+
+        (C 0)
+
+        (P
+
+          (C 2)
+
+          (P (C 0) (C 3)))
+
+  --&gt;*
+
+      P
+
+        (C 0)
+
+        (C (2 + (0 + 3))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="146" kind="h2">Normal Forms Again</seg>
+<seg id="147" kind="p">If <c1>t</c1> reduces to <c2>t'</c2> in zero or more steps and <c3>t'</c3> is a normal form, we say that "<c4>t'</c4> is a normal form of <c5>t</c5>."</seg>
+<code-context>
+Definition normal_form_of {X : Type} (R : relation X)  (t t' : X) :=
+
+  ((multi R) t t' ∧ normal_form R t').
+</code-context>
+<seg id="148" kind="p">We have already seen that, for our language, single-step reduction is deterministic -- i.e., a given term can take a single step in at most one way. It follows from this that, if <c1>t</c1> can reach a normal form, then this normal form is unique.</seg>
+<seg id="149" kind="p">In other words, we can actually pronounce <c1>normal_form t t'</c1> as "<c2>t'</c2> is <i>the</i> normal form of <c3>t</c3>."</seg>
+<code-context>
+Theorem normal_forms_unique:
+
+  deterministic (normal_form_of step).
+
+
+
+Proof.
+
+  (* We recommend using this initial setup as-is! *)
+
+  unfold deterministic. unfold normal_form_of.
+
+  intros x y1 y2 P1 P2.
+
+  destruct P1 as [P11 P12].
+
+  destruct P2 as [P21 P22].
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="151" kind="comment">(* We recommend using this initial setup as-is! *)</seg>
+<seg id="152" kind="p">Indeed, something stronger is true for this language (though not for all the languages we will see): the reduction of <i>any</i> term <c1>t</c1> will eventually reach a normal form in a finite number of steps-- i.e., <c2>normal_form_of</c2> is a <i>total</i> function. We say the <c3>step</c3> relation is <i>normalizing</i>.</seg>
+<code-context>
+Definition normalizing {X : Type} (R : relation X) :=
+
+  ∀ t, ∃ t', normal_form_of R t t'.
+</code-context>
+<seg id="153" kind="p">To prove that <c1>step</c1> is normalizing, we need a couple of lemmas. First, we observe that, if <c2>t</c2> reduces to <c3>t'</c3> in many steps, then the same sequence of reduction steps within <c4>t</c4> is also possible when <c5>t</c5> appears as the first argument to <c6>P</c6>, and similarly when <c7>t</c7> appears as the second argument to <c8>P</c8> (and the first argument is a value).</seg>
+<code-context>
+Lemma multistep_congr_1 : ∀ t1 t1' t2,
+
+     t1 --&gt;* t1' →
+
+     P t1 t2 --&gt;* P t1' t2.
+
+
+
+Proof.
+
+  intros t1 t1' t2 H. induction H.
+
+  - (* multi_refl *) apply multi_refl.
+
+  - (* multi_step *) apply multi_step with (P y t2).
+
+    + apply ST_P1. apply H.
+
+    + apply IHmulti.
+
+Qed.
+</code-context>
+<code-context>
+Lemma multistep_congr_2 : ∀ v1 t2 t2',
+
+     value v1 →
+
+     t2 --&gt;* t2' →
+
+     P v1 t2 --&gt;* P v1 t2'.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="155" kind="p">With these lemmas in hand, the main proof is a straightforward induction.</seg>
+<seg id="156" kind="p"><i>Theorem</i>: The <c1>step</c1> function is normalizing -- i.e., for every <c2>t</c2> there exists some <c3>t'</c3> such that <c4>t</c4> reduces to <c5>t'</c5> and <c6>t'</c6> is a normal form.</seg>
+<seg id="157" kind="p"><i>Proof sketch</i>: By induction on terms. There are two cases to consider:</seg>
+<seg id="158" kind="p"><c1>t = C n</c1> for some <c2>n</c2>. Here <c3>t</c3> doesn't take a step, and we have <c4>t' = t</c4>. We can derive the left-hand side by reflexivity and the right-hand side by observing (a) that values are normal forms (by <c5>nf_same_as_value</c5>) and (b) that <c6>t</c6> is a value (by <c7>v_C</c7>).</seg>
+<seg id="159" kind="p"><c1>t = P t1 t2</c1> for some <c2>t1</c2> and <c3>t2</c3>. By the IH, <c4>t1</c4> and <c5>t2</c5> reduce to normal forms <c6>t1'</c6> and <c7>t2'</c7>. Recall that normal forms are values (by <c8>nf_same_as_value</c8>); we therefore know that <c9>t1' = C n1</c9> and <c10>t2' = C n2</c10>, for some <c11>n1</c11> and <c12>n2</c12>. We can combine the <c13>--&gt;*</c13> derivations for <c14>t1</c14> and <c15>t2</c15> using <c16>multi_congr_1</c16> and <c17>multi_congr_2</c17> to prove that <c18>P t1 t2</c18> reduces in many steps to <c19>t' = C (n1 + n2)</c19>.</seg>
+<seg id="160" kind="p">Finally, <c1>C (n1 + n2)</c1> is a value, which is in turn a normal form by <c2>nf_same_as_value</c2>. <c3>☐</c3></seg>
+<code-context>
+Theorem step_normalizing :
+
+  normalizing step.
+
+
+
+Proof.
+
+  unfold normalizing.
+
+  induction t.
+
+  - (* C case *)
+
+    ∃ (C n).
+
+    split.
+
+    + (* l *) apply multi_refl.
+
+    + (* r *)
+
+      (* We can use rewrite with "iff" statements, not
+
+           just equalities: *)
+
+      apply nf_same_as_value. apply v_C.
+
+  - (* P case *)
+
+    destruct IHt1 as [t1' [Hsteps1 Hnormal1] ].
+
+    destruct IHt2 as [t2' [Hsteps2 Hnormal2] ].
+
+    apply nf_same_as_value in Hnormal1.
+
+    apply nf_same_as_value in Hnormal2.
+
+    destruct Hnormal1 as [n1].
+
+    destruct Hnormal2 as [n2].
+
+    ∃ (C (n1 + n2)).
+
+    split.
+
+    + (* l *)
+
+      apply multi_trans with (P (C n1) t2).
+
+      × apply multistep_congr_1. apply Hsteps1.
+
+      × apply multi_trans with (P (C n1) (C n2)).
+
+        { apply multistep_congr_2.
+
+          - apply v_C.
+
+          - apply Hsteps2. }
+
+        apply multi_R. apply ST_PCC.
+
+    + (* r *)
+
+      apply nf_same_as_value. apply v_C.
+
+Qed.
+</code-context>
+<seg id="161" kind="comment">(* We can use rewrite with "iff" statements, not
+
+           just equalities: *)</seg>
+</chunk>

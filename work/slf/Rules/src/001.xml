@@ -1,0 +1,183 @@
+<chunk chapter="slf/Rules" n="1" of="4">
+<seg id="1" kind="subtitle">Reasoning Rules for Term Constructs</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Export LibSepReference.
+
+From SLF Require Basic.
+
+Implicit Types n : int.
+
+Implicit Types t : trm.
+
+Implicit Types r v : val.
+
+Implicit Types p : loc.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">This chapter establishes the remaining reasoning rules of Separation Logic: rules for reasoning about each language construct, and rules for reasoning about primitive operations. All these reasoning rules are expressed using the predicate <c1>triple</c1>, and are proved with respect to the formal semantics captured by the predicate <c2>eval</c2> introduced in the previous chapter (<c3>Triples</c3>). Throughout the chapter, one needs to have in mind the definition of <c4>triple</c4>:</seg>
+<seg id="4" kind="p">After establishing the reasoning rules, we present an example proof of a concrete program, using directly these reasoning rules, as opposed to using high-level "x-tactics" as in the first two chapters. This example proof reveals the proof patterns employed by the x-tactics. It also motivates the introduction of the x-tactics to avoid the tedious, repetitive proof patterns.</seg>
+<seg id="5" kind="h2">Rules for Term Constructors</seg>
+<seg id="6" kind="h3">Sequences</seg>
+<seg id="7" kind="p">The Separation Logic reasoning rule for a sequence <c1>t1;t2</c1> is essentially the same as that from Hoare logic. In the rule shown below, the underscore symbol indicates that the output value produced by <c2>t1</c2> is irrelevant to the semantics, as captured by the rule <c3>eval_seq</c3>.</seg>
+<seg id="8" kind="p">The Rocq statement corresponding to the above rule is:</seg>
+<code-context>
+Lemma triple_seq : ∀ t1 t2 H Q H1,
+
+  triple t1 H (fun _ ⇒ H1) →
+
+  triple t2 H1 Q →
+
+  triple (trm_seq t1 t2) H Q.
+</code-context>
+<seg id="10" kind="p">Prove <c1>triple_seq</c1> by unfolding <c2>triple</c2> and using <c3>eval_seq</c3>.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="12" kind="h3">Let-Bindings</seg>
+<seg id="13" kind="p">Next, we present the reasoning rule for let-bindings. Here again, there is nothing specific to Separation Logic: the rule is exactly the same as in Hoare Logic. The rule for a <c1>let</c1>-binding <c2>let x = t1 in t2</c2> could be stated, informally, in the form:</seg>
+<seg id="14" kind="p">However, this presentation confuses the <c1>x</c1> that denotes a program variable in <c2>let x = t1 in t2</c2>, and the <c3>x</c3> that denotes a universally quantified Rocq value. The correct statement involves a substitution from the variable <c4>x</c4> to a value quantified as <c5>∀ (v:val)</c5>.</seg>
+<seg id="15" kind="p">The corresponding Rocq statement is thus.</seg>
+<code-context>
+Lemma triple_let : ∀ x t1 t2 Q1 H Q,
+
+  triple t1 H Q1 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+
+Proof using. introv M1 M2 Hs. applys* eval_let. Qed.
+</code-context>
+<seg id="16" kind="p">When we carry out proofs in practice, the application of the rule <c1>triple_let</c1> produces a second sub-goal of the form, e.g.: <c2>∀ v1, triple (subst "a" v1 rest_of_the_program) (post1 v1) post2</c2>, where "a" denotes the name of the program variable that was bound by the let-binding in the original source code. At this point, the user would typically type <c3>intros a</c3>, to introduce the Rocq variable <c4>v1</c4> under the same name that it had in the source code. This operations produces: <c5>triple (subst "a" a rest_of_the_program) (post1 a) post2</c5>. At that point, the user may call <c6>simpl</c6> to effectively replace all occurences of the program variable <c7>"a"</c7> with the Rocq variable <c8>a</c8> of type <c9>val</c9>. Doing so produces: <c10>triple rest_of_the_program_updated (post1 a) post2</c10>, where <c11>rest_of_the_program_updated</c11> refers to the Rocq variable <c12>a</c12>. This process will be illustrated in the proof of <c13>triple_incr</c13> further on.</seg>
+<seg id="17" kind="h3">Conditionals</seg>
+<seg id="18" kind="p">The rule for a conditional is, again, exactly like in Hoare logic.</seg>
+<seg id="19" kind="p">The corresponding Rocq statement is:</seg>
+<code-context>
+Lemma triple_if_case : ∀ b t1 t2 H Q,
+
+  (b = true → triple t1 H Q) →
+
+  (b = false → triple t2 H Q) →
+
+  triple (trm_if (val_bool b) t1 t2) H Q.
+</code-context>
+<seg id="21" kind="p">Prove <c1>triple_if_case</c1> by unfolding <c2>triple</c2> and using <c3>eval_if</c3>. Hint: use the tactic <c4>case_if</c4> to perform a case analysis.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="22" kind="p">The two premises of the rule for if-statements may be factorized into a single one using Rocq's conditional construct, as in <c1>eval_if</c1>.</seg>
+<code-context>
+Lemma triple_if : ∀ (b:bool) t1 t2 H Q,
+
+  triple (if b then t1 else t2) H Q →
+
+  triple (trm_if b t1 t2) H Q.
+
+Proof using. introv M Hs. applys* eval_if. Qed.
+</code-context>
+<seg id="23" kind="h3">Values</seg>
+<seg id="24" kind="p">The triple specifying the behavior of a value <c1>v</c1> can be written as a triple with an empty precondition and a postcondition asserting that the result value <c2>r</c2> is equal to <c3>v</c3>, in the empty heap. Formally:</seg>
+<seg id="25" kind="p">In practice, however, it is more convenient to work with a judgment whose conclusion has the form <c1>{H} v {Q}</c1>, for an arbitrary precondition <c2>H</c2> and postcondition <c3>Q</c3>.</seg>
+<seg id="26" kind="p">The Rocq statement of the rule for values is thus as follows.</seg>
+<code-context>
+Lemma triple_val : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  triple (trm_val v) H Q.
+
+Proof using. introv M Hs. applys* eval_val. Qed.
+</code-context>
+<seg id="27" kind="p">It may not be obvious at first sight why <c1>triple_val</c1> is equivalent to the "minimalistic" rule <c2>{\[]} v {fun r ⇒ \[r = v]}</c2>. Let us prove the equivalence.</seg>
+<seg id="29" kind="p">Prove that the first rule for values is derivable from <c1>triple_val</c1>. Hint: use the tactic <c2>xsimpl</c2> to conclude the proof.</seg>
+<code-context>
+Lemma triple_val_minimal : ∀ v,
+
+  triple (trm_val v) \[] (fun r ⇒ \[r = v]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="31" kind="p">More interestingly, prove that <c1>triple_val</c1> is derivable from <c2>triple_val_minimal</c2>. Concretely, your goal is to prove <c3>triple_val'</c3> without unfolding the definition of <c4>triple</c4>. Use <c5>triple_conseq_frame</c5>, <c6>triple_val_minimal</c6>, and <c7>xsimpl</c7>.</seg>
+<code-context>
+Lemma triple_val' : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  triple (trm_val v) H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="33" kind="p">Consider a term of the form <c1>let x = v1 in t2</c1>, that is, where the argument of the let-binding is already a value. State and prove a reasoning rule of the form: <br/> <c2>Lemma triple_let_val : ∀ x v1 t2 H Q, ... → triple (trm_let x v1 t2) H Q.</c2></seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="34" kind="h3">Function Definitions</seg>
+<seg id="35" kind="p">Recall from the previous chapter the distinction between <c1>val_fun x t1</c1>, which denotes a closed value, and <c2>trm_fun x t1</c2>, which corresponds to a term that may contain free variables. By the time the evaluation of a program reaches a <c3>trm_fun</c3>, all its free variables should have been substituted by values. At this point, the rule <c4>eval_fun</c4> reduces the <c5>trm_fun</c5> into a <c6>val_fun</c6>.</seg>
+<seg id="36" kind="p">We need a rule in the program logic to mimic this transition from <c1>trm_fun</c1> to <c2>val_fun</c2>. We have two ways to state this rule, similar to the two ways of stating the rule for reasoning about values. The first possibility is to consider a rule with an empty precondition.</seg>
+<seg id="37" kind="p">The second possibility, which leads to a more practical rule, features a conclusion of the form <c1>{H} (trm_fun x t1) {Q}</c1>, with <c2>H</c2> and <c3>Q</c3> unconstrained. The resulting rule, <c4>triple_fun</c4> is structured similarly to <c5>triple_val</c5>.</seg>
+<code-context>
+Lemma triple_fun : ∀ x t1 H Q,
+
+  H ==&gt; Q (val_fun x t1) →
+
+  triple (trm_fun x t1) H Q.
+
+Proof using. introv M Hs. applys* eval_fun. Qed.
+</code-context>
+<seg id="38" kind="p">This reasoning rules for functions generalizes to recursive functions. A term describing a recursive function is written <c1>trm_fix f x t1</c1>, and the corresponding value is written <c2>val_fix f x t1</c2>.</seg>
+<code-context>
+Lemma triple_fix : ∀ f x t1 H Q,
+
+  H ==&gt; Q (val_fix f x t1) →
+
+  triple (trm_fix f x t1) H Q.
+
+Proof using. introv M Hs. applys* eval_fix. Qed.
+</code-context>
+<seg id="39" kind="h3">Function Calls</seg>
+<seg id="40" kind="p">Last but not least, we need a reasoning rule to reason about function applications. Consider an application <c1>trm_app v1 v2</c1>. Assume <c2>v1</c2> to be a function, that is, to be of the form <c3>val_fun x t1</c3>. Then, according to the beta-reduction rule, the semantics of <c4>trm_app v1 v2</c4> is the same as that of <c5>subst x v2 t1</c5>. This reasoning rule is thus:</seg>
+<seg id="41" kind="p">Observe that this reasoning rule requires <c1>v1</c1> to be a known value. In particular, <c2>v1</c2> cannot be a program variable or an unspecified program value. More precisely:</seg>
+<seg id="42" kind="p">If <c1>v1</c1> was a program variable (that is, a <c2>trm_var</c2>) in the original source code, then this program variable should have been substituted by a Rocq value or variable of type <c3>val</c3> by the time we reach this function call. Otherwise, the variable would correspond to a dangling free variable.</seg>
+<seg id="43" kind="p">If <c1>v1</c1> is a Rocq variable of type <c2>val</c2> but with no assumption of the form <c3>v1 = val_fun x t1</c3>, it is probably the case that we already have established a specification lemma for the function <c4>v1</c4> earlier in the reasoning. It this case, the rule above generally cannot be applied. Instead, one should apply the specification lemma for <c5>v1</c5>, which is expected to have a conclusion of the form <c6>{..} (trm_app v1 ..) {..}</c6>, matching the proof obligation at hand.</seg>
+<seg id="44" kind="p">Let's come back to the case where we are interested in establishing a triple for a concrete function, whose code is known. The reasoning rule stated above translates in Rocq as shown below.</seg>
+<code-context>
+Lemma triple_app_fun : ∀ x v1 v2 t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  triple (subst x v2 t1) H Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using. introv E M Hs. applys* eval_app_fun. Qed.
+</code-context>
+<seg id="45" kind="p">The reasoning rule that corresponds to beta-reduction for a recursive function involves <i>two</i> substitutions: a first substitution for recursive occurrences of the function, followed with a second substitution for the argument provided to the call.</seg>
+<code-context>
+Lemma triple_app_fix : ∀ v1 v2 f x t1 H Q,
+
+  v1 = val_fix f x t1 →
+
+  triple (subst x v2 (subst f v1 t1)) H Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using. introv E M Hs. applys* eval_app_fix. Qed.
+</code-context>
+<seg id="46" kind="p">This concludes the presentation of the reasoning rules for term constructs. Before we can tackle the verification of actual programs, there remains to present the specifications for the primitive operations. We start with arithmetic operations, then consider heap-manipulating operations.</seg>
+</chunk>

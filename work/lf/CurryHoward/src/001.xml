@@ -1,0 +1,324 @@
+<chunk chapter="lf/CurryHoward" n="1" of="5">
+<seg id="1" kind="subtitle">A Formal Development of the Curry-Howard Correspondence</seg>
+<seg id="2" kind="p">In <c1>ProofObjects</c1> we learned that Rocq tactics construct <i>proof objects</i>: programs that manipulate evidence in Rocq's programming language, Gallina. Each tactic step corresponds to building a piece of a program, and the completed proof is a fully constructed term whose type expresses the statement being proved. In this sense, proving a theorem is not just a matter of logical reasoning -- it is also the act of writing a program.</seg>
+<seg id="3" kind="p">This perspective suggests a deeper connection. A proof of a proposition can be understood as a program that transforms evidence for its assumptions into evidence for its conclusion. Likewise, a function transforms inputs into outputs. From this point of view, programs can be seen as proofs, and the types of programs as propositions. This relationship between programs and proofs, and between types and propositions, is the essence of the Curry–Howard correspondence.</seg>
+<seg id="4" kind="p">In this chapter we make that correspondence precise. Rather than relying on Rocq's built-in logic and type system, we define our own <i>proof system</i> for logic and our own <i>type system</i> for programs inside Rocq. We then prove that whenever a program is well-typed, its type can be translated into a proposition that is provable in the corresponding proof system. In other words, typing derivations can be systematically transformed into logical proofs. Conversely, we will also show that whenever a proposition is provable, there exists a well-typed program whose type corresponds to that proposition. Thus, programs and proofs correspond in both directions. The program itself serves as a proof object, just as in Rocq, but now the connection is made explicit and formal.</seg>
+<seg id="5" kind="p">Why is this correspondence so exciting? It shows that logic and programming are not merely analogous; rather, they are fundamentally the same kind of structure viewed from two different perspectives. Logical connectives correspond to programming constructs, and proofs correspond to executable programs. As a result, writing a correct program becomes a form of proving a theorem, and proving a theorem becomes a way of constructing a program. This unification helps explain why systems like Rocq work the way they do, and it forms the foundation for modern ideas in programming languages and formal verification.</seg>
+<seg id="6" kind="p">Historical note: Haskell B. Curry discovered this correspondence in the 1930s in his work on combinatory logic. William A. Howard later adapted it to another logical system, the sequent calculus, in 1969, and extended the analogy to show that computation corresponds to proof simplification. Building on this connection, Per Martin-Löf developed constructive type theory (on which Rocq itself is based) in the 1970s. The presentation in this chapter follows <c1>[Sørensen and Urzyczyn 2006]</c1>.</seg>
+<code-context>
+From Stdlib Require Import List String.
+
+Import ListNotations.
+</code-context>
+<seg id="7" kind="p">We will first develop the correspondence in a setting that focuses on implication. Later we will add conjunction and disjunction.</seg>
+<code-context>
+Module Implicational.
+</code-context>
+<seg id="8" kind="h1">Logic</seg>
+<seg id="9" kind="p">So far we have been doing logic <i>with</i> Rocq -- that is, with its definitions of logical connectives like conjunction and disjunction, and with its rules about how proofs can be formed. But to make the correspondence precise, we need to do logic <i>embedded in</i> Rocq -- that is, to define the syntax of logical propositions with an inductive type, and to define the proof rules with an inductively-defined proposition.</seg>
+<seg id="10" kind="p">The logic formalized here is known as <i>propositional constructive logic</i>. It is propositional because it does not contain quantifiers. It is constructive for the same reasons we studied in <c1>Logic</c1>: it does not include excluded middle (or an equivalent axiom).</seg>
+<seg id="11" kind="h2">Propositions</seg>
+<seg id="12" kind="p">We start by modeling propositions.</seg>
+<seg id="13" kind="p">An <i>atom</i> is an atomic proposition, much like <c1>P</c1> in <c2>P : Prop</c2>, as we are accustomed to in Rocq. Atomic propositions are given names using Rocq <c3>string</c3>s.</seg>
+<seg id="14" kind="p">An implication is the usual <c1>P → Q</c1>.</seg>
+<seg id="15" kind="p">The contradictory proposition is named <c1>false</c1>.</seg>
+<code-context>
+Inductive proposition :=
+
+  | atom (id : string)
+
+  | implies (p q : proposition)
+
+  | false.
+</code-context>
+<seg id="16" kind="p">From that starting point, we can define negation and truth in terms of other propositions.</seg>
+<code-context>
+Definition not (p : proposition) : proposition :=
+
+  implies p false.
+
+Definition true : proposition :=
+
+  implies false false.
+</code-context>
+<seg id="17" kind="p">Here are some examples of propositions.</seg>
+<code-context>
+Definition ex_P :=
+
+  (* P -&gt; P *)
+
+  implies (atom "P") (atom "P").
+
+Definition ex_PQ :=
+
+  (* P -&gt; Q -&gt; P *)
+
+  implies (atom "P") (implies (atom "Q") (atom "P")).
+
+Definition ex_PQR :=
+
+  (* (P -&gt; Q -&gt; R) -&gt; (P -&gt; Q) -&gt; P -&gt; R *)
+
+  implies
+
+    (implies (atom "P") (implies (atom "Q") (atom "R")))
+
+    (implies (implies (atom "P") (atom "Q")) (implies (atom "P") (atom "R"))).
+</code-context>
+<seg id="18" kind="h2">Proofs</seg>
+<seg id="19" kind="p">What is a proof? What makes a proof correct or incorrect? In the study of formal logic, a <i>proof system</i> is a collection of axioms and inference rules that describe how to form correct proofs. Here we present a proof system known as <i>natural deduction</i>. It is based on a <i>provability</i> relation, which characterizes when a proposition is provable from a set of assumptions.</seg>
+<seg id="20" kind="p">The provability relation is written <c1>A ⊢ p</c1>, where <c2>p</c2> is a proposition, <c3>A</c3> is a set of propositions (the assumptions), and the <i>turnstile</i> symbol <c4>⊢</c4> is pronounced "proves". It is defined with these inference rules, in which we write <c5>A, p</c5> to mean the union of <c6>A</c6> and <c7>{p}</c7>:</seg>
+<seg id="21" kind="p">The rules can be interpreted as follows:</seg>
+<seg id="22" kind="p">Axiom: from a set of assumptions that includes <c1>p</c1>, it follows that <c2>p</c2> is provable -- that is, <c3>p</c3> holds "by assumption."</seg>
+<seg id="23" kind="p">Implies introduction: if it is possible to prove <c1>q</c1> from the assumption of <c2>A, p</c2>, then it follows that <c3>p → q</c3> is provable from the assumption of <c4>A</c4>. That is, a proof of <c5>p → q</c5> is a way of transforming the assumption of <c6>p</c6> into a proof of <c7>q</c7>. The name of the rule indicates that the implication connective <c8>→</c8> is <i>introduced</i> in the conclusion; it was not present in the premise.</seg>
+<seg id="24" kind="p">Implies elimination: if it is possible to prove <c1>p → q</c1> as well as <c2>p</c2> from <c3>A</c3>, then it follows that <c4>q</c4> is provable from <c5>A</c5>. That is, since there is a way of transforming an assumption of <c6>p</c6> into a proof of <c7>q</c7>, and since there is a proof of <c8>p</c8>, it is possible to use those together to construct a proof of <c9>q</c9>. The name of the rule indicates that <c10>→</c10> is <i>eliminated</i> in the conclusion; it was present in the premises. This rule is commonly known as "modus ponens".</seg>
+<seg id="25" kind="p">False elimination: if it is possible to prove <c1>false</c1> from <c2>A</c2>, then the set of assumptions is inconsistent, so it follows that it is possible to prove anything from <c3>A</c3> -- including an arbitrary proposition <c4>p</c4>. This is the "ex falso quodlibet" principle. Note that there is no inference rule for false introduction, since we should never be able to prove <c5>false</c5> from a consistent set of assumptions.</seg>
+<seg id="26" kind="p">The natural deduction inference rules are straightforward to formalize in Rocq. It is convenient to represent the set of assumptions as a list, since we already have lots of experience with that type.</seg>
+<code-context>
+Inductive provable : list proposition → proposition → Prop :=
+
+  | axiom : ∀ A p,
+
+      In p A →
+
+      provable A p
+
+  | implies_intro : ∀ A p q,
+
+      provable (p :: A) q →
+
+      provable A (implies p q)
+
+  | implies_elim : ∀ A p q,
+
+      provable A (implies p q) →
+
+      provable A p →
+
+      provable A q
+
+  | false_elim : ∀ A p,
+
+      provable A false →
+
+      provable A p.
+</code-context>
+<seg id="27" kind="p">Here are some examples of using the proof system.</seg>
+<code-context>
+Example ex_P_provable : provable [] ex_P.
+
+(*
+
+         -------------------- (axiom)
+
+                p ⊢ p
+
+         -------------------- (implies intro)
+
+              ⊢ p -&gt; p
+
+*)
+
+Proof.
+
+  unfold ex_P. apply implies_intro.
+
+  apply axiom. simpl. left. reflexivity.
+
+Qed.
+
+Example ex_PQ_provable : provable [] ex_PQ.
+
+(*
+
+      ------------------- (axiom)
+
+           P, Q ⊢ P
+
+      ------------------- (implies intro)
+
+          P ⊢ Q -&gt; P
+
+      ------------------- (implies intro)
+
+        ⊢ P -&gt; Q -&gt; P
+
+*)
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  unfold ex_PQ. apply implies_intro. apply implies_intro.
+
+  apply axiom. simpl. right. left. reflexivity.
+
+Qed.
+
+Example ex_mp : ∀ (P Q : string),
+
+  provable [implies (atom P) (atom Q); (atom P)] (atom Q).
+
+(*
+
+    ------------------- (axiom)     -------------- (axiom)
+
+    P -&gt; Q, P ⊢ P -&gt; Q             P -&gt; Q, P ⊢ P
+
+    ---------------------------------------------- (implies elim)
+
+                   P -&gt; Q, P ⊢ Q
+
+*)
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros P Q. apply implies_elim with (atom P).
+
+  - apply axiom. simpl. left. reflexivity.
+
+  - apply axiom. simpl. right. left. reflexivity.
+
+Qed.
+</code-context>
+<seg id="28" kind="comment">(*
+
+         -------------------- (axiom)
+
+                p ⊢ p
+
+         -------------------- (implies intro)
+
+              ⊢ p -&gt; p
+
+*)</seg>
+<seg id="29" kind="comment">(*
+
+      ------------------- (axiom)
+
+           P, Q ⊢ P
+
+      ------------------- (implies intro)
+
+          P ⊢ Q -&gt; P
+
+      ------------------- (implies intro)
+
+        ⊢ P -&gt; Q -&gt; P
+
+*)</seg>
+<seg id="31" kind="comment">(*
+
+    ------------------- (axiom)     -------------- (axiom)
+
+    P -&gt; Q, P ⊢ P -&gt; Q             P -&gt; Q, P ⊢ P
+
+    ---------------------------------------------- (implies elim)
+
+                   P -&gt; Q, P ⊢ Q
+
+*)</seg>
+<seg id="32" kind="p">The use of the <c1>axiom</c1> rule followed by reasoning about <c2>In</c2> gets tedious. We can automate it with the following little custom tactic. The techniques used in the tactic will be explained in <c3>Auto</c3> (or alternatively <c4>AltAuto</c4>).</seg>
+<code-context>
+Ltac by_assumption :=
+
+  constructor;
+
+  repeat match goal with
+
+  | ⊢ In ?p (?h :: ?t) ⇒ simpl
+
+  | ⊢ (?x = ?y) ∨ ?p ⇒ first [left; reflexivity | right]
+
+  | ⊢ False ⇒ idtac "by_assumption failed: not in assumptions"; fail
+
+  end.
+
+Example in_assumptions : provable [atom "P"] (atom "P").
+
+Proof.
+
+  by_assumption.
+
+Qed.
+
+Example not_in_assumptions : provable [atom "Q"] (atom "P").
+
+Proof.
+
+  by_assumption.
+
+Abort.
+
+Example ex_P_provable' : provable [] ex_P.
+
+Proof.
+
+  unfold ex_P. apply implies_intro.
+
+  by_assumption.
+
+Qed.
+</code-context>
+<seg id="34" kind="p">Show that the third example proposition we originally gave is provable. First, as a warmup, prove an equivalent of it in Rocq.</seg>
+<code-context>
+Theorem ex_PQR_provable_rocq : ∀ (P Q R : Prop),
+
+  (P → Q → R) → (P → Q) → P → R.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="36" kind="p">Second, prove it using natural deduction.</seg>
+<seg id="37" kind="p">Tip: try sketching out the derivation with the inference rules on paper first. The tricky part is finding the correct propositions to instantiate <c1>implies_elim</c1> with each time.</seg>
+<code-context>
+Theorem ex_PQR_provable_nd : provable [] ex_PQR.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="39" kind="p">Prove each of the following propositions.</seg>
+<code-context>
+Theorem implies_trans : ∀ (P Q R : string),
+
+  provable []
+
+  (implies (implies (atom P) (atom Q))
+
+           (implies (implies (atom Q) (atom R))
+
+                    (implies (atom P) (atom R)))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem exfalso_quodlibet : ∀ (P : string),
+
+  provable [] (implies false (atom P)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem contrapositive : ∀ (P Q : string),
+
+  provable []
+
+  (implies (implies (atom P) (atom Q))
+
+           (implies (not (atom Q)) (not (atom P)))).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

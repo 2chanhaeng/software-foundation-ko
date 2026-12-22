@@ -1,0 +1,459 @@
+<chunk chapter="slf/Affine" n="3" of="5">
+<seg id="68" kind="h2">Example Instantiations of <c1>heap_affine</c1></seg>
+<seg id="69" kind="h3">Instantiation of <c1>heap_affine</c1> for a Fully Affine Logic</seg>
+<code-context>
+Module FullyAffineLogic.
+</code-context>
+<seg id="70" kind="p">To set up a fully affine logic, we consider a definition of <c1>heap_affine</c1> that holds of any heap.</seg>
+<code-context>
+Parameter heap_affine_def : ∀ h,
+
+  heap_affine h = True.
+</code-context>
+<seg id="71" kind="p">It is trivial to check that <c1>heap_affine</c1> satisfies the required distribution properties on the empty heap and the union of heaps.</seg>
+<code-context>
+Lemma heap_affine_empty :
+
+  heap_affine Fmap.empty.
+
+Proof using. rewrite* heap_affine_def. Qed.
+
+Lemma heap_affine_union : ∀ h1 h2,
+
+  heap_affine h1 →
+
+  heap_affine h2 →
+
+  Fmap.disjoint h1 h2 →
+
+  heap_affine (Fmap.union h1 h2).
+
+Proof using. intros. rewrite* heap_affine_def. Qed.
+</code-context>
+<seg id="72" kind="p">With that instantiation, <c1>haffine</c1> holds of any heap predicate.</seg>
+<code-context>
+Lemma haffine_equiv : ∀ H,
+
+  (haffine H) ↔ True.
+
+Proof using.
+
+  intros. iff M.
+
+  { auto. }
+
+  { unfold haffine. intros. rewrite* heap_affine_def. }
+
+Qed.
+</code-context>
+<seg id="73" kind="p">Moreover, the affine top predicate <c1>\GC</c1> is equivalent to the top predicate <c2>htop</c2>, defined as <c3>fun h ⇒ True</c3> or equivalently as <c4>\∃ H, H</c4>.</seg>
+<code-context>
+Definition htop : hprop :=
+
+  \∃ H, H.
+
+Lemma hgc_eq_htop : hgc = htop.
+
+Proof using.
+
+  unfold hgc, htop. applys himpl_antisym.
+
+  { xsimpl. }
+
+  { xsimpl. intros. rewrite* haffine_equiv. }
+
+Qed.
+
+End FullyAffineLogic.
+</code-context>
+<seg id="74" kind="h3">Instantiation of <c1>heap_affine</c1> for a Fully Linear Logic</seg>
+<code-context>
+Module FullyLinearLogic.
+</code-context>
+<seg id="75" kind="p">To set up a fully affine logic, we consider a definition of <c1>heap_affine</c1> that holds only of empty heaps.</seg>
+<code-context>
+Parameter heap_affine_def : ∀ h,
+
+  heap_affine h = (h = Fmap.empty).
+</code-context>
+<seg id="76" kind="p">Again, it is not hard to check that <c1>heap_affine</c1> satisfies the required distributivity properties.</seg>
+<code-context>
+Lemma heap_affine_empty :
+
+  heap_affine Fmap.empty.
+
+Proof using. rewrite* heap_affine_def. Qed.
+
+Lemma heap_affine_union : ∀ h1 h2,
+
+  heap_affine h1 →
+
+  heap_affine h2 →
+
+  Fmap.disjoint h1 h2 →
+
+  heap_affine (Fmap.union h1 h2).
+
+Proof using.
+
+  introv K1 K2 D. rewrite heap_affine_def in *.
+
+  subst. rewrite* Fmap.union_empty_r.
+
+Qed.
+</code-context>
+<seg id="77" kind="p">With that instantiation, the predicate <c1>haffine H</c1> is equivalent to <c2>H ==&gt; \[]</c2>, that is, it characterizes heap predicates that hold of the empty heap.</seg>
+<code-context>
+Lemma haffine_equiv : ∀ H,
+
+  haffine H ↔ (H ==&gt; \[]).
+
+Proof using.
+
+  intros. unfold haffine. iff M.
+
+  { intros h K. specializes M K. rewrite heap_affine_def in M.
+
+    subst. applys hempty_intro. }
+
+  { intros h K. specializes M K. rewrite heap_affine_def.
+
+    applys hempty_inv M. }
+
+Qed.
+</code-context>
+<seg id="78" kind="p">Moreover, the affine top predicate <c1>\GC</c1> is equivalent to the empty heap predicate <c2>hempty</c2>.</seg>
+<code-context>
+Lemma hgc_eq_hempty : hgc = hempty.
+
+Proof using.
+
+  unfold hgc. applys himpl_antisym.
+
+  { xpull. introv N. rewrite* haffine_equiv in N. }
+
+  { xsimpl \[]. applys haffine_hempty. }
+
+Qed.
+
+End FullyLinearLogic.
+</code-context>
+<seg id="79" kind="h2">Definition of a Partially Affine Separation Logic</seg>
+<seg id="80" kind="h3">Refined Definition of Triples</seg>
+<code-context>
+Module NewTriples.
+</code-context>
+<seg id="81" kind="p">We now explain how to refine the notion of Separation Logic triple so as to accomodate the discard rule. Recall the previous definition of triples, capturing a linear logic. <br/> <c1>Definition triple (t:trm) (H:hprop) (Q:val→hprop) : Prop := ∀ s, H s → eval s t Q.</c1> The new discard rule <c2>triple_htop_post</c2> asserts that postconditions may be freely extended with the <c3>\GC</c3> predicate. To support this rule, it suffices to modify the definition of <c4>triple</c4> to include the predicate <c5>\GC</c5> in the postcondition of the underlying Hoare triple, as follows.</seg>
+<code-context>
+Definition triple (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ s, H s → eval s t (Q \*+ \GC).
+</code-context>
+<seg id="82" kind="p">Next, for the updated definition of <c1>triple</c1> using <c2>\GC</c2>, we establish:</seg>
+<seg id="83" kind="p">that all the existing reasoning rules of Separation Logic remain sound, and</seg>
+<seg id="84" kind="p">that the new discard rules <c1>triple_htop_post</c1>, <c2>triple_haffine_hpost</c2>, and <c3>triple_haffine_hpre</c3> are provable.</seg>
+<seg id="85" kind="h3">Soundness of the Existing Rules</seg>
+<seg id="86" kind="p">Let us update the soundness proof of the rules of Separation Logic to account for the addition of <c1>\GC</c1> in the definition of <c2>triples</c2>. All the rules are proved using exactly the same proof scripts as before, with <c3>xsimpl</c3> possibly performing extra work for cancelling out occurrences of <c4>\GC</c4> on both sides of an entailment.</seg>
+<code-context>
+Lemma triple_conseq : ∀ t H' Q' H Q,
+
+  triple t H' Q' →
+
+  H ==&gt; H' →
+
+  Q' ===&gt; Q →
+
+  triple t H Q.
+
+Proof using.
+
+  unfolds triple. introv M MH MQ HF. applys* eval_conseq. xsimpl*.
+
+Qed.
+
+Lemma triple_frame : ∀ t H Q H',
+
+  triple t H Q →
+
+  triple t (H \* H') (Q \*+ H').
+
+Proof using.
+
+  introv M HF. lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv (rm HF).
+
+  subst. specializes M M1. applys eval_conseq.
+
+  { applys eval_frame M MD. } { xsimpl. intros h' →. applys M2. }
+
+Qed.
+
+Lemma triple_hpure : ∀ t (P:Prop) H Q,
+
+  (P → triple t H Q) →
+
+  triple t (\[P] \* H) Q.
+
+Proof using.
+
+  introv M. intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (M1&amp;HP).
+
+  lets E: hempty_inv HP. subst. rewrite Fmap.union_empty_l. applys¬M.
+
+Qed.
+
+Lemma triple_hexists : ∀ t (A:Type) (J:A→hprop) Q,
+
+  (∀ (x:A), triple t (J x) Q) →
+
+  triple t (hexists J) Q.
+
+Proof using. introv M (x&amp;K). applys M K. Qed.
+</code-context>
+<seg id="87" kind="p">We also need to update the reasoning rules for terms. We present one representative example: the proof rule for sequences.</seg>
+<code-context>
+Lemma triple_seq : ∀ t1 t2 H Q H1,
+
+  triple t1 H (fun v ⇒ H1) →
+
+  triple t2 H1 Q →
+
+  triple (trm_seq t1 t2) H Q.
+
+Proof using.
+</code-context>
+<seg id="88" kind="p">The proof is structured like in lemma <c1>triple_seq</c1> from chapter <c2>Rules</c2>.</seg>
+<code-context>
+  unfold triple. introv M1 M2. intros s Hs. applys eval_seq.
+
+  { applys M1 Hs. }
+
+  { simpl. intros v1 s2 Hs2. lets (h1&amp;h2&amp;N1&amp;N2&amp;D&amp;-&gt;): hstar_inv (rm Hs2).
+
+    applys eval_conseq. { applys eval_frame D. applys* M2. }
+</code-context>
+<seg id="89" kind="p">The main difference is the need to to invoke the lemma <c1>hstar_hgc_hgc</c1> for merging the left-over that originates from <c2>t1</c2> with the <c3>\GC</c3> that originates from <c4>t2</c4> into a single <c5>\GC</c5>.</seg>
+<code-context>
+    asserts R: ((= h2) ==&gt; \GC). { intros ? →. auto. } xchange (rm R).
+
+    xchange hstar_hgc_hgc. xsimpl. }
+
+Qed.
+</code-context>
+<seg id="90" kind="h3">Soundness of the Discard Rules</seg>
+<seg id="91" kind="p">Let us first establish the soundness of the discard rule <c1>triple_htop_post</c1>.</seg>
+<seg id="93" kind="p">Prove <c1>triple_hgc_post</c1> with respect to the refined definition of <c2>triple</c2> that includes <c3>\GC</c3> in the postcondition. Hint: exploit <c4>hstar_hgc_hgc</c4>, with help from the tactics <c5>xchange</c5> and <c6>xsimpl</c6>.</seg>
+<code-context>
+Lemma triple_hgc_post : ∀ t H Q,
+
+  triple t H (Q \*+ \GC) →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="95" kind="p">Prove that <c1>triple_haffine_post</c1> is derivable from <c2>triple_hgc_post</c2>. Hint: use the property <c3>himpl_hgc_r</c3>, which asserts <c4>H' ==&gt; \GC</c4>.</seg>
+<code-context>
+Lemma triple_haffine_post : ∀ t H H' Q,
+
+  haffine H' →
+
+  triple t H (Q \*+ H') →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="97" kind="p">Conversely, prove that <c1>triple_hgc_post</c1> is derivable from <c2>triple_haffine_post</c2>.</seg>
+<code-context>
+Lemma triple_hgc_post_from_triple_haffine_post : ∀ t H Q,
+
+  triple t H (Q \*+ \GC) →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="99" kind="p">Prove that <c1>triple_haffine_pre</c1> is derivable from <c2>triple_hgc_post</c2>. Hint: exploit the frame rule, and leverage <c3>triple_hgc_post</c3> either directly or by invoking its corollary <c4>triple_haffine_post</c4>.</seg>
+<code-context>
+Lemma triple_haffine_pre : ∀ t H H' Q,
+
+  haffine H' →
+
+  triple t H Q →
+
+  triple t (H \* H') Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="100" kind="h3">Combined Structural Rules</seg>
+<seg id="102" kind="p">Prove the combined structural rule <c1>triple_conseq_frame_hgc</c1>, which extends <c2>triple_conseq_frame</c2> with the discard rule, replacing <c3>Q1 \*+ H2 ===&gt; Q</c3> with <c4>Q1 \*+ H2 ===&gt; Q \*+ \GC</c4>.</seg>
+<code-context>
+Lemma triple_conseq_frame_hgc : ∀ H2 H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q \*+ \GC →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="104" kind="p">Prove the following generalization of the ramified frame rule that includes the discard rule. Hint: take inspiration from the proof of <c1>triple_ramified_frame</c1> presented in the chapter <c2>Wand</c2>.</seg>
+<code-context>
+Lemma triple_ramified_frame_hgc : ∀ H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* (Q1 \−−∗ (Q \*+ \GC)) →
+
+  triple t H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="105" kind="h1">More Details</seg>
+<seg id="106" kind="h2">Discard Rules in WP Style</seg>
+<seg id="107" kind="h3">Definition of WP for a Partially Affine Separation Logic</seg>
+<seg id="108" kind="p">In chapter <c1>WPsem</c1>, we defined <c2>wp t Q s</c2> as <c3>eval s t Q</c3>. To account for affine heaps, we refine the definition to <c4>eval s t (Q \*+ \GC)</c4>.</seg>
+<code-context>
+Definition wp (t:trm) (Q:val→hprop) : hprop :=
+
+  fun s ⇒ eval s t (Q \*+ \GC).
+</code-context>
+<seg id="109" kind="p">The characteristic equivalence of <c1>wp</c1> remains valid, with respect to the definition of <c2>wp</c2> extended with <c3>\GC</c3> and the definition of <c4>triple</c4> extended with <c5>\GC</c5>.</seg>
+<code-context>
+Lemma wp_equiv : ∀ t H Q,
+
+  (H ==&gt; wp t Q) ↔ (triple t H Q).
+
+Proof using. iff M; introv Hs; applys M Hs. Qed.
+</code-context>
+<seg id="110" kind="p">The structural reasoning rules also remain valid.</seg>
+<code-context>
+Lemma wp_conseq : ∀ t Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  wp t Q1 ==&gt; wp t Q2.
+
+Proof using.
+
+  unfold wp. introv M. intros s Hs. applys* eval_conseq. xsimpl*.
+
+Qed.
+
+Lemma wp_frame : ∀ t H Q,
+
+  (wp t Q) \* H ==&gt; wp t (Q \*+ H).
+
+Proof using.
+
+  intros. unfold wp. intros h HF.
+
+  lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv (rm HF).
+
+  subst. applys eval_conseq.
+
+  { applys eval_frame M1 MD. }
+
+  { xsimpl. intros h' →. applys M2. }
+
+Qed.
+</code-context>
+<seg id="111" kind="p">In weakest precondition style, the discard rule <c1>triple_hgc_post</c1> translates into the entailment <c2>wp t (Q \*+ \GC) ==&gt; wp t Q</c2>.</seg>
+<code-context>
+Lemma wp_hgc_post : ∀ t Q,
+
+  wp t (Q \*+ \GC) ==&gt; wp t Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="113" kind="p">The wp-style presentation of the rule <c1>triple_hgc_pre</c1> is captured by the lemma <c2>wp_haffine_pre</c2> shown below.</seg>
+<seg id="115" kind="p">Prove <c1>wp_haffine_pre</c1>. Hint: one possibility is to use <c2>eval_conseq</c2> and <c3>wp_frame</c3>, as well as <c4>himpl_hgc_r</c4> and <c5>hstar_hgc_hgc</c5>. Another possibility is to refine the proof of <c6>wp_frame</c6>.</seg>
+<code-context>
+Lemma wp_haffine_pre : ∀ t H Q,
+
+  haffine H →
+
+  (wp t Q) \* H ==&gt; wp t Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="116" kind="p">The revised presentation of the wp-style ramified frame rule includes an extra <c1>\GC</c1> predicate. This rule captures at once all the structural properties of Separation Logic, including the discard rule.</seg>
+<seg id="118" kind="p">Prove <c1>wp_ramified</c1> with support for <c2>\GC</c2>.</seg>
+<code-context>
+Lemma wp_ramified : ∀ Q1 Q2 t,
+
+  (wp t Q1) \* (Q1 \−−∗ (Q2 \*+ \GC)) ==&gt; (wp t Q2).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="119" kind="h3">Exploiting the Discard Rule in Proofs</seg>
+<seg id="120" kind="p">In a practical verification proof, there are two useful ways to discard heap predicates that are no longer needed:</seg>
+<seg id="121" kind="p">by invoking <c1>triple_haffine_pre</c1> to remove a specific predicate from the current state, i.e., the precondition; or</seg>
+<seg id="122" kind="p">by invoking <c1>triple_htop_post</c1> to add a <c2>\GC</c2> into the current postcondition and allow subsequent removal of any predicate that may be left-over in the final entailment justifying that the final state satisfies the postcondition.</seg>
+<seg id="123" kind="p">Eager removal of predicates from the current state is never necessary: one can always be lazy and postpone the application of the discard rule until the last step of reasoning.</seg>
+<seg id="124" kind="p">It is cumbersome for the user to anticipate, right from the beginning of the proof of a function, the need to discard heap predicates at the last line of the function body. To ease the work of the user, it suffices to systematically apply the rule <c1>triple_htop_post</c1> as very first step of the proof of every function. The effect is to extend the postcondition of the function with a <c2>\GC</c2> predicate. This predicate may be used to absorb any garbage left-over at the end of the proof of the function body. If there is no such garbage, the tactic <c3>xsimpl</c3> automatically discards the <c4>\GC</c4> predicate.</seg>
+<seg id="125" kind="p">We implement this strategy by integrating the rule <c1>triple_htop_post</c1> into the tactic <c2>xwp</c2>, which sets up the verification proof by computing the characteristic formula. To that end, we generalize the lemma <c3>xwp_lemma</c3>, which the tactic <c4>xwp</c4> applies. Its original statement is as follows.</seg>
+<code-context>
+Parameter xwp_lemma : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="126" kind="p">Its generalized form extends the postcondition from <c1>Q</c1> to <c2>Q \*+ \GC</c2>, as shown below.</seg>
+<code-context>
+Lemma xwp_lemma' : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 (Q \*+ \GC) →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using. introv E M. applys triple_hgc_post. applys* xwp_lemma. Qed.
+</code-context>
+<seg id="127" kind="p">We update the tactic <c1>xwp</c1> to exploit the lemma <c2>xwp_lemma'</c2> instead of <c3>xwp_lemma</c3>.</seg>
+<code-context>
+Tactic Notation "xwp" :=
+
+  intros; applys xwp_lemma';
+
+  [ reflexivity | simpl; unfold wpgen_var; simpl ].
+</code-context>
+<seg id="128" kind="h3">Example Proof in an Affine Separation Logic</seg>
+<seg id="129" kind="p">Using the updated version of <c1>xwp</c1>, let us revisite the proof of our motivating example <c2>succ_using_incr</c2> in a fully affine logic where any predicate can be discarded.</seg>
+<code-context>
+Module MotivatingExampleWithUpdatedXwp.
+
+Export MotivatingExample.
+</code-context>
+<seg id="130" kind="p">Assume a fully affine logic.</seg>
+<code-context>
+Parameter haffine_hany : ∀ (H:hprop),
+
+  haffine H.
+</code-context>
+</chunk>

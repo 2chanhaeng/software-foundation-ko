@@ -1,0 +1,500 @@
+<chunk chapter="plf/Equiv" n="4" of="5">
+<seg id="154" kind="h2">Soundness of (0 + n) Elimination, Redux</seg>
+<seg id="156" kind="p">Recall the definition <c1>optimize_0plus</c1> from the <c2>Imp</c2> chapter of <i>Logical Foundations</i>: <br/> <c3>Fixpoint optimize_0plus (a:aexp) : aexp := match a with | ANum n ⇒ ANum n | &lt;{ 0 + a2 }&gt; ⇒ optimize_0plus a2 | &lt;{ a1 + a2 }&gt; ⇒ &lt;{ (optimize_0plus a1) + (optimize_0plus a2) }&gt; | &lt;{ a1 - a2 }&gt; ⇒ &lt;{ (optimize_0plus a1) - (optimize_0plus a2) }&gt; | &lt;{ a1 × a2 }&gt; ⇒ &lt;{ (optimize_0plus a1) × (optimize_0plus a2) }&gt; end.</c3> Note that this function is defined over the old version of <c4>aexp</c4>s, without states.</seg>
+<seg id="157" kind="p">Write a new version of this function that deals with variables (by leaving them alone), plus analogous ones for <c1>bexp</c1>s and commands: <br/> <c2>optimize_0plus_aexp optimize_0plus_bexp optimize_0plus_com</c2></seg>
+<code-context>
+Fixpoint optimize_0plus_aexp (a : aexp) : aexp
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Fixpoint optimize_0plus_bexp (b : bexp) : bexp
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Fixpoint optimize_0plus_com (c : com) : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example test_optimize_0plus:
+
+    optimize_0plus_com
+
+       &lt;{ while X ≠ 0 do X := 0 + X - 1 end }&gt;
+
+  =    &lt;{ while X ≠ 0 do X := X - 1 end }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="158" kind="p">Prove that these three functions are sound, as we did for <c1>fold_constants_×</c1>. Make sure you use the congruence lemmas in the proof of <c2>optimize_0plus_com</c2> -- otherwise it will be <i>long</i>!</seg>
+<code-context>
+Theorem optimize_0plus_aexp_sound:
+
+  atrans_sound optimize_0plus_aexp.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem optimize_0plus_bexp_sound :
+
+  btrans_sound optimize_0plus_bexp.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem optimize_0plus_com_sound :
+
+  ctrans_sound optimize_0plus_com.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="159" kind="p">Finally, let's define a compound optimizer on commands that first folds constants (using <c1>fold_constants_com</c1>) and then eliminates <c2>0 + n</c2> terms (using <c3>optimize_0plus_com</c3>).</seg>
+<code-context>
+Definition optimizer (c : com) := optimize_0plus_com (fold_constants_com c).
+</code-context>
+<seg id="160" kind="p">Prove that this optimizer is sound.</seg>
+<code-context>
+Theorem optimizer_sound :
+
+  ctrans_sound optimizer.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="161" kind="h1">Proving Inequivalence</seg>
+<seg id="162" kind="p">Next, let's look at some programs that are <i>not</i> equivalent.</seg>
+<seg id="163" kind="p">Suppose that <c1>c1</c1> is a command of the form <br/> <c2>X := a1; Y := a2</c2> and <c3>c2</c3> is the command <br/> <c4>X := a1; Y := a2'</c4> where <c5>a2'</c5> is formed by substituting <c6>a1</c6> for all occurrences of <c7>X</c7> in <c8>a2</c8>.</seg>
+<seg id="164" kind="p">For example, <c1>c1</c1> and <c2>c2</c2> might be: <br/> <c3>c1 = (X := 42 + 53; Y := Y + X) c2 = (X := 42 + 53; Y := Y + (42 + 53))</c3> Clearly, this <i>particular</i> <c4>c1</c4> and <c5>c2</c5> are equivalent. Is this true in general?</seg>
+<seg id="165" kind="p">We will see in a moment that it is not, but it is worthwhile to pause, now, and see if you can find a counter-example on your own.</seg>
+<seg id="166" kind="p">More formally, here is the function that substitutes an arithmetic expression <c1>u</c1> for each occurrence of a given variable <c2>x</c2> in another expression <c3>a</c3>:</seg>
+<code-context>
+Fixpoint subst_aexp (x : string) (u : aexp) (a : aexp) : aexp :=
+
+  match a with
+
+  | ANum n       ⇒
+
+      ANum n
+
+  | AId x'       ⇒
+
+      if String.eqb x x' then u else AId x'
+
+  | &lt;{ a1 + a2 }&gt;  ⇒
+
+      &lt;{ (subst_aexp x u a1) + (subst_aexp x u a2) }&gt;
+
+  | &lt;{ a1 - a2 }&gt; ⇒
+
+      &lt;{ (subst_aexp x u a1) - (subst_aexp x u a2) }&gt;
+
+  | &lt;{ a1 × a2 }&gt;  ⇒
+
+      &lt;{ (subst_aexp x u a1) × (subst_aexp x u a2) }&gt;
+
+  end.
+
+Example subst_aexp_ex :
+
+  subst_aexp X &lt;{42 + 53}&gt; &lt;{Y + X}&gt;
+
+  = &lt;{ Y + (42 + 53)}&gt;.
+
+
+
+Proof. simpl. reflexivity. Qed.
+</code-context>
+<seg id="167" kind="p">And here is the property we are interested in, expressing the claim that commands <c1>c1</c1> and <c2>c2</c2> as described above are always equivalent.</seg>
+<code-context>
+Definition subst_equiv_property : Prop := ∀ x1 x2 a1 a2,
+
+  cequiv &lt;{ x1 := a1; x2 := a2 }&gt;
+
+         &lt;{ x1 := a1; x2 := subst_aexp x1 a1 a2 }&gt;.
+</code-context>
+<seg id="168" kind="p">Sadly, the property does <i>not</i> always hold.</seg>
+<seg id="169" kind="p">Here is a counterexample: <br/> <c1>X := X + 1; Y := X</c1> If we perform the substitution, we get <br/> <c2>X := X + 1; Y := X + 1</c2> which clearly isn't equivalent.</seg>
+<code-context>
+Theorem subst_inequiv :
+
+  ¬ subst_equiv_property.
+
+
+
+Proof.
+
+  unfold subst_equiv_property.
+
+  intros Contra.
+
+  (* Here is the counterexample: assuming that subst_equiv_property
+
+     holds allows us to prove that these two programs are
+
+     equivalent... *)
+
+  remember &lt;{ X := X + 1;
+
+              Y := X }&gt;
+
+      as c1.
+
+  remember &lt;{ X := X + 1;
+
+              Y := X + 1 }&gt;
+
+      as c2.
+
+  assert (cequiv c1 c2) by (subst; apply Contra).
+
+  clear Contra.
+
+  (* ... allows us to show that the command c2 can terminate
+
+     in two different final states:
+
+        st1 = (Y !-&gt; 1 ; X !-&gt; 1)
+
+        st2 = (Y !-&gt; 2 ; X !-&gt; 1). *)
+
+  remember (Y !-&gt; 1 ; X !-&gt; 1) as st1.
+
+  remember (Y !-&gt; 2 ; X !-&gt; 1) as st2.
+
+  assert (H1 : empty_st =[ c1 ]=&gt; st1);
+
+  assert (H2 : empty_st =[ c2 ]=&gt; st2);
+
+  try (subst;
+
+       apply E_Seq with (st' := (X !-&gt; 1));
+
+       apply E_Asgn; reflexivity).
+
+  clear Heqc1 Heqc2.
+
+  apply H in H1.
+
+  clear H.
+
+  (* Finally, we use the fact that evaluation is deterministic
+
+     to obtain a contradiction. *)
+
+  assert (Hcontra : st1 = st2)
+
+    by (apply (ceval_deterministic c2 empty_st); assumption).
+
+  clear H1 H2.
+
+  assert (Hcontra' : st1 Y = st2 Y)
+
+… (생략: 코드 68자)
+</code-context>
+<seg id="170" kind="comment">(* Here is the counterexample: assuming that subst_equiv_property
+
+     holds allows us to prove that these two programs are
+
+     equivalent... *)</seg>
+<seg id="171" kind="comment">(* ... allows us to show that the command c2 can terminate
+
+     in two different final states:
+
+        st1 = (Y !-&gt; 1 ; X !-&gt; 1)
+
+        st2 = (Y !-&gt; 2 ; X !-&gt; 1). *)</seg>
+<seg id="172" kind="comment">(* Finally, we use the fact that evaluation is deterministic
+
+     to obtain a contradiction. *)</seg>
+<seg id="174" kind="p">The equivalence we had in mind above was not complete nonsense -- in fact, it was actually almost right. To make it correct, we just need to exclude the case where the variable <c1>X</c1> occurs in the right-hand side of the first assignment statement.</seg>
+<code-context>
+Inductive var_not_used_in_aexp (x : string) : aexp → Prop :=
+
+  | VNUNum : ∀ n, var_not_used_in_aexp x (ANum n)
+
+  | VNUId : ∀ y, x ≠ y → var_not_used_in_aexp x (AId y)
+
+  | VNUPlus : ∀ a1 a2,
+
+      var_not_used_in_aexp x a1 →
+
+      var_not_used_in_aexp x a2 →
+
+      var_not_used_in_aexp x (&lt;{ a1 + a2 }&gt;)
+
+  | VNUMinus : ∀ a1 a2,
+
+      var_not_used_in_aexp x a1 →
+
+      var_not_used_in_aexp x a2 →
+
+      var_not_used_in_aexp x (&lt;{ a1 - a2 }&gt;)
+
+  | VNUMult : ∀ a1 a2,
+
+      var_not_used_in_aexp x a1 →
+
+      var_not_used_in_aexp x a2 →
+
+      var_not_used_in_aexp x (&lt;{ a1 × a2 }&gt;).
+
+Lemma aeval_weakening : ∀ x st a ni,
+
+  var_not_used_in_aexp x a →
+
+  aeval (x !-&gt; ni ; st) a = aeval st a.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="175" kind="p">Using <c1>var_not_used_in_aexp</c1>, formalize and prove a correct version of <c2>subst_equiv_property</c2>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="177" kind="p">Prove that an infinite loop is not equivalent to <c1>skip</c1></seg>
+<code-context>
+Theorem inequiv_exercise:
+
+  ¬ cequiv &lt;{ while true do skip end }&gt; &lt;{ skip }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="178" kind="h1">Extended Exercise: Nondeterministic Imp</seg>
+<seg id="179" kind="p">As we have seen (in theorem <c1>ceval_deterministic</c1> in the <c2>Imp</c2> chapter), Imp's evaluation relation is deterministic. However, <i>non</i>-determinism is an important part of the definition of many real programming languages. For example, in many imperative languages (such as C and its relatives), the order in which function arguments are evaluated is unspecified: the program fragment <br/> <c3>x = 0; f(++x, x)</c3> might call <c4>f</c4> with arguments <c5>(1, 0)</c5> or <c6>(1, 1)</c6>, depending how the compiler chooses to order things. This can be a little confusing for programmers, but it gives compiler writers useful freedom.</seg>
+<seg id="180" kind="p">In this exercise, we will extend Imp with a simple nondeterministic command and study how this change affects program equivalence. The new command has the syntax <c1>HAVOC X</c1>, where <c2>X</c2> is an identifier. The effect of executing <c3>HAVOC X</c3> is to assign an <i>arbitrary</i> number to the variable <c4>X</c4>, nondeterministically. For example, after executing the program: <br/> <c5>HAVOC Y; Z := Y × 2</c5> the value of <c6>Y</c6> can be any number, while the value of <c7>Z</c7> is twice that of <c8>Y</c8> (so <c9>Z</c9> is always even). Note that we are not saying anything about the <i>probabilities</i> of the outcomes -- just that there are (infinitely) many different outcomes that can possibly happen after executing this nondeterministic code.</seg>
+<seg id="181" kind="p">In a sense, a variable on which we do <c1>HAVOC</c1> roughly corresponds to an uninitialized variable in a low-level language like C. After the <c2>HAVOC</c2>, the variable holds a fixed but arbitrary number. Most sources of nondeterminism in language definitions are there precisely because programmers don't care which choice is made (and so it is good to leave it open to the compiler to choose whichever will run faster).</seg>
+<seg id="182" kind="p">We call this new language <i>Himp</i> ("Imp extended with <c1>HAVOC</c1>").</seg>
+<code-context>
+Module Himp.
+</code-context>
+<seg id="183" kind="p">To formalize Himp, we first add a clause to the definition of commands.</seg>
+<code-context>
+Inductive com : Type :=
+
+  | CSkip : com
+
+  | CAsgn : string → aexp → com
+
+  | CSeq : com → com → com
+
+  | CIf : bexp → com → com → com
+
+  | CWhile : bexp → com → com
+
+  | CHavoc : string → com. (* &lt;--- NEW *)
+
+Notation "'havoc' l" := (CHavoc l)
+
+                          (in custom com at level 60, l constr at level 0).
+
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+</code-context>
+<seg id="184" kind="comment">(* &lt;--- NEW *)</seg>
+<seg id="186" kind="p">Now, we must extend the operational semantics. We have provided a template for the <c1>ceval</c1> relation below, specifying the big-step semantics. What rule(s) must be added to the definition of <c2>ceval</c2> to formalize the behavior of the <c3>HAVOC</c3> command?</seg>
+<code-context>
+Inductive ceval : com → state → state → Prop :=
+
+  | E_Skip : ∀ st,
+
+      st =[ skip ]=&gt; st
+
+  | E_Asgn  : ∀ st a n x,
+
+      aeval st a = n →
+
+      st =[ x := a ]=&gt; (x !-&gt; n ; st)
+
+  | E_Seq : ∀ c1 c2 st st' st'',
+
+      st  =[ c1 ]=&gt; st'  →
+
+      st' =[ c2 ]=&gt; st'' →
+
+      st  =[ c1 ; c2 ]=&gt; st''
+
+  | E_IfTrue : ∀ st st' b c1 c2,
+
+      beval st b = true →
+
+      st =[ c1 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end ]=&gt; st'
+
+  | E_IfFalse : ∀ st st' b c1 c2,
+
+      beval st b = false →
+
+      st =[ c2 ]=&gt; st' →
+
+      st =[ if b then c1 else c2 end ]=&gt; st'
+
+  | E_WhileFalse : ∀ b st c,
+
+      beval st b = false →
+
+      st =[ while b do c end ]=&gt; st
+
+  | E_WhileTrue : ∀ st st' st'' b c,
+
+      beval st b = true →
+
+      st  =[ c ]=&gt; st' →
+
+      st' =[ while b do c end ]=&gt; st'' →
+
+      st  =[ while b do c end ]=&gt; st''
+
+(* FILL IN HERE *)
+
+
+
+  where "st =[ c ]=&gt; st'" := (ceval c st st').
+</code-context>
+<seg id="187" kind="p">As a sanity check, the following claims should be provable for your definition:</seg>
+<code-context>
+Example havoc_example1 : empty_st =[ havoc X ]=&gt; (X !-&gt; 0).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Example havoc_example2 :
+
+  empty_st =[ skip; havoc Z ]=&gt; (Z !-&gt; 42).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_Check_rule_for_HAVOC : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="188" kind="p">Finally, we repeat the definition of command equivalence from above:</seg>
+<code-context>
+Definition cequiv (c1 c2 : com) : Prop := ∀ st st' : state,
+
+  st =[ c1 ]=&gt; st' ↔ st =[ c2 ]=&gt; st'.
+</code-context>
+<seg id="189" kind="p">Let's apply this definition to prove some nondeterministic programs equivalent / inequivalent.</seg>
+<seg id="191" kind="p">Are the following two programs equivalent?</seg>
+<code-context>
+Definition pXY :=
+
+  &lt;{ havoc X ; havoc Y }&gt;.
+
+Definition pYX :=
+
+  &lt;{ havoc Y; havoc X }&gt;.
+</code-context>
+<seg id="192" kind="p">If you think they are equivalent, prove it. If you think they are not, prove that.</seg>
+<code-context>
+Theorem pXY_cequiv_pYX :
+
+  cequiv pXY pYX ∨ ¬cequiv pXY pYX.
+
+Proof.
+
+  (* Hint: You may want to use t_update_permute at some point,
+
+     in which case you'll probably be left with X ≠ Y as a
+
+     hypothesis. You can use discriminate to discharge this. *)
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="193" kind="comment">(* Hint: You may want to use t_update_permute at some point,
+
+     in which case you'll probably be left with X ≠ Y as a
+
+     hypothesis. You can use discriminate to discharge this. *)</seg>
+<seg id="195" kind="p">Are the following two programs equivalent?</seg>
+<code-context>
+Definition ptwice :=
+
+  &lt;{ havoc X; havoc Y }&gt;.
+
+Definition pcopy :=
+
+  &lt;{ havoc X; Y := X }&gt;.
+</code-context>
+<seg id="196" kind="p">If you think they are equivalent, then prove it. If you think they are not, then prove that. (Hint: You may find the <c1>assert</c1> tactic useful.)</seg>
+<code-context>
+Theorem ptwice_cequiv_pcopy :
+
+  cequiv ptwice pcopy ∨ ¬cequiv ptwice pcopy.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="197" kind="p">The definition of program equivalence we are using here has some subtle consequences on programs that may loop forever. What <c1>cequiv</c1> says is that the set of possible <i>terminating</i> outcomes of two equivalent programs is the same. However, in a language with nondeterminism, like Himp, some programs always terminate, some programs always diverge, and some programs can nondeterministically terminate in some runs and diverge in others. The final part of the following exercise illustrates this phenomenon.</seg>
+<seg id="199" kind="p">Consider the following commands:</seg>
+<code-context>
+Definition p1 : com :=
+
+  &lt;{ while ¬ (X = 0) do
+
+       havoc Y;
+
+       X := X + 1
+
+     end }&gt;.
+
+Definition p2 : com :=
+
+  &lt;{ while ¬ (X = 0) do
+
+       skip
+
+     end }&gt;.
+</code-context>
+<seg id="200" kind="p">Intuitively, <c1>p1</c1> and <c2>p2</c2> have the same termination behavior: either they loop forever, or they terminate in the same state they started in. We can capture the termination behavior of <c3>p1</c3> and <c4>p2</c4> individually with these lemmas:</seg>
+</chunk>

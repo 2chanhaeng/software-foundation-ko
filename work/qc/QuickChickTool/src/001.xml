@@ -1,0 +1,98 @@
+<chunk chapter="qc/QuickChickTool" n="1" of="3">
+<seg id="1" kind="subtitle">The QuickChick Command-Line Tool</seg>
+<seg id="2" kind="h1">Overview</seg>
+<seg id="3" kind="p">In this chapter we will introduce the QuickChick command-line tool, which supports testing of larger-scale projects than the examples we have seen so far. The command-line tool offers several useful features:</seg>
+<seg id="4" kind="p">Batch processing, compilation and execution of tests</seg>
+<seg id="5" kind="p">Mutation testing</seg>
+<seg id="6" kind="p">Sectioning of tests and mutants</seg>
+<seg id="7" kind="p">This chapter reads a bit differently than most SF chapters, as it deals with a command-line tool. The code that it discusses, a simple compiler from a high-level expression language to a low-level stack machine, can be found in the directory <c1>stack-compiler</c1> of the QuickChick repository (available here: <a2>https://github.com/QuickChick/QuickChick/tree/master/examples/stack-compiler</a2>), broken up into two files: <c3>Exp.v</c3> containing the high-level expression languages and <c4>Stack.v</c4> containing the low-level stack machine and the compiler. The chapter's text assumes you have copied that directory as a subdirectory of <c5>qc</c5>, and will tell you what to type on the command line or where to look in that subdirectory as needed.</seg>
+<seg id="8" kind="p">To get started, let's try the tool out and see it's output! Go to the <c1>stack-compiler</c1> subdirectory and run the following command: <br/> <c2>quickChick -color -top Stack</c2></seg>
+<seg id="9" kind="p">The <c1>-color</c1> flag colors certain lines in the output for easier reading. The <c2>-top</c2> flag controls the namespace for the compilation and should be the same as the <c3>-R</c3> or <c4>-Q</c4> command in your <c5>_CoqProject</c5> file. Running this command should produce quite a bit of output in your terminal.</seg>
+<seg id="10" kind="p">The output consists of four parts, delimited by (colored) headers such as</seg>
+<seg id="11" kind="pre">    Testing base...</seg>
+<seg id="12" kind="p">or</seg>
+<seg id="13" kind="pre">    Testing mutant 2 (./Exp.v: line 20): Plus-copy-paste-error</seg>
+<seg id="14" kind="p">Let's take a closer look at the first one.</seg>
+<seg id="15" kind="pre">    Testing base...
+    make -f Makefile.coq
+    make[1]: Entering directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    COQDEP VFILES
+    COQC Exp.v
+    COQC Stack.v
+    COQC QuickChickTop.v
+    make[1]: Leaving directory '/home/lemonidas/sfdev/qc/_qc_stack-compiler.tmp'
+    Checking Exp.optimize_correct_prop...
+    +++ Passed 10000 tests (0 discards)
+    Checking Stack.compiles_correctly...
+    +++ Passed 10000 tests (0 discards)</seg>
+<seg id="16" kind="p">As we will see later in this chapter, the <c1>QuickChick</c1> command-line tool gathers <c2>QuickChick</c2> tests from the sources and runs them together in one single, efficient extraction. To do that, it copies all the files (here <c3>Exp.v</c3> and <c4>Stack.v</c4>) in a new subdirectory that is a "sibling" of the current one (that is both the directory where you ran <c5>quickChick</c5> and the new directory are subdirectories of the same parent). This new directory is always named <c6>_qc_&lt;DIRNAME&gt;.tmp</c6>. <c7>QuickChick</c7> also produces a new file <c8>QuickChickTop.v</c8> that contains all the tests that will be run and more extraction directives.</seg>
+<seg id="17" kind="p">Following the output of the <c1>QuickChick</c1> command-line tool, all it does is compile everything in <c2>_qc_stack-compiler.tmp</c2>, using the <c3>Makefile</c3> of the original development as is and a <c4>_CoqProject</c4> modified to include the new <c5>QuickChickTop.v</c5> file. This compilation leads to extracting all necessary files in <i>separate</i> OCaml modules, which are in turn compiled using <c6>ocamlbuild</c6>, and then run. The separate extraction into distinct ocaml modules allows us to reuse compilation effort across different mutants as well as different calls to <c7>quickChick</c7>, as we can identify whether newly extracted modules are actually different and recompile them or not accordingly!</seg>
+<seg id="18" kind="p">The rest of the 3 parts of the output are similar, with the main difference being that instead of running all the tests on the unaltered, base development, they run the same tests on <i>mutated</i> code. We will see exactly what mutation testing is later in this chapter.</seg>
+<seg id="19" kind="p">If all is well, the last line should be a reassuring success report:</seg>
+<seg id="20" kind="pre">    All tests produced the expected results</seg>
+<seg id="21" kind="h1">Arithmetic Expressions</seg>
+<seg id="22" kind="p">The code in the <c1>stack-compiler</c1> subdirectory consists of two modules, <c2>Exp</c2> and <c3>Stack</c3>, each containing a number of definitions and properties. After some <c4>Import</c4>s at the top, the <c5>Exp</c5> module begins with a <i>section declaration</i>:</seg>
+<seg id="23" kind="p">We will explain what quickChick sections are and how to use them later in this chapter.</seg>
+<seg id="24" kind="p">It then defines a little arithmetic language, consisting of natural literals, addition, subtraction and multiplication.</seg>
+<code-context>
+Inductive exp : Type :=
+
+  | ANum : nat → exp
+
+  | APlus : exp → exp → exp
+
+  | AMinus : exp → exp → exp
+
+  | AMult : exp → exp → exp.
+</code-context>
+<seg id="25" kind="p">Since <c1>exp</c1> is a simple datatype, QuickChick can derive a generator, a shrinker, and a printer automatically.</seg>
+<code-context>
+QCDerive (Arbitrary, Show) for exp.
+</code-context>
+<seg id="26" kind="p">The <c1>eval</c1> function evaluates an expression to a number.</seg>
+<code-context>
+Fixpoint eval (e : exp) : nat :=
+
+  match e with
+
+  | ANum n ⇒ n
+
+  | APlus e1 e2 ⇒ (eval e1) + (eval e2)
+
+  | AMinus e1 e2  ⇒ (eval e1) - (eval e2)
+
+  | AMult e1 e2 ⇒ (eval e1) × (eval e2)
+
+  end.
+</code-context>
+<seg id="27" kind="p">(The actual definition in the file <c1>Exp.v</c1> contains a few more annotations in comments, defining a <i>mutant</i>. We will discuss these annotations later in this chapter.</seg>
+<seg id="28" kind="p">Now let's write a simple optimization: whenever we see an unnecessary operation (adding/subtracting 0) we optimize it away.</seg>
+<code-context>
+Fixpoint optimize (e : exp) : exp :=
+
+  match e with
+
+  | ANum n ⇒ ANum n
+
+  | APlus e (ANum 0)  ⇒ optimize e
+
+  | APlus (ANum 0) e  ⇒ optimize e
+
+  | APlus e1 e2 ⇒ APlus (optimize e1) (optimize e2)
+
+  | AMinus e (ANum 0) ⇒ optimize e
+
+  | AMinus e1 e2 ⇒ AMinus (optimize e1) (optimize e2)
+
+  | AMult e1 e2 ⇒ AMult (optimize e1) (optimize e2)
+
+  end.
+</code-context>
+<seg id="29" kind="p">Again, the actual definition in <c1>Exp.v</c1> contains again a few more annotations in comments (another section annotation and another mutant).</seg>
+<seg id="30" kind="p">We can now write a simple correctness property for the optimizer, namely that evaluating an optimized expression yields the same number as evaluating the original one.</seg>
+<code-context>
+Definition optimize_correct_prop (e : exp) := eval (optimize e) = eval e?.
+</code-context>
+<seg id="31" kind="pre">    QuickChecking optimize_correct_prop
+    +++ Passed 10000 tests (0 discards)</seg>
+</chunk>

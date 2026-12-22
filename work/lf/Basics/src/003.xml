@@ -1,0 +1,259 @@
+<chunk chapter="lf/Basics" n="3" of="8">
+<seg id="84" kind="h2">Modules</seg>
+<seg id="85" kind="p">Rocq provides a <i>module system</i> to aid in organizing large developments. We won't need most of its features, but one is useful here: If we enclose a collection of declarations between <c1>Module X</c1> and <c2>End X</c2> markers, then, in the remainder of the file after the <c3>End</c3>, these definitions are referred to by names like <c4>X.foo</c4> instead of just <c5>foo</c5>. We will use this feature to limit the scope of definitions, so that we are free to reuse names.</seg>
+<code-context>
+Module Playground.
+
+  Definition foo : rgb := blue.
+
+End Playground.
+
+Definition foo : bool := true.
+
+Check Playground.foo : rgb.
+
+Check foo : bool.
+</code-context>
+<seg id="86" kind="h2">Tuples</seg>
+<code-context>
+Module TuplePlayground.
+</code-context>
+<seg id="87" kind="p">A single constructor with multiple parameters can be used to create a tuple type. As an example, consider representing the four bits in a nybble (half a byte). We first define a datatype <c1>bit</c1> that resembles <c2>bool</c2> (using the constructors <c3>B0</c3> and <c4>B1</c4> for the two possible bit values) and then define the datatype <c5>nybble</c5>, which is essentially a tuple of four bits.</seg>
+<code-context>
+Inductive bit : Type :=
+
+  | B1
+
+  | B0.
+
+Inductive nybble : Type :=
+
+  | bits (b0 b1 b2 b3 : bit).
+
+Check (bits B1 B0 B1 B0)
+
+  : nybble.
+</code-context>
+<seg id="88" kind="p">The <c1>bits</c1> constructor acts as a wrapper for its contents. Unwrapping can be done by pattern-matching, as in the <c2>all_zero</c2> function below, which tests a nybble to see if all its bits are <c3>B0</c3>.</seg>
+<code-context>
+Definition all_zero (nb : nybble) : bool :=
+
+  match nb with
+
+  | (bits B0 B0 B0 B0) ⇒ true
+
+  | (bits _ _ _ _) ⇒ false
+
+  end.
+</code-context>
+<seg id="89" kind="p">(The underscore (_) here is a <i>wildcard pattern</i>, which avoids inventing variable names that will not be used.)</seg>
+<code-context>
+Compute (all_zero (bits B1 B0 B1 B0)).
+
+(* ===&gt; false : bool *)
+
+Compute (all_zero (bits B0 B0 B0 B0)).
+
+(* ===&gt; true : bool *)
+
+End TuplePlayground.
+</code-context>
+<seg id="90" kind="comment">(* ===&gt; false : bool *)</seg>
+<seg id="91" kind="h2">Numbers</seg>
+<seg id="92" kind="p">We put this section in a module so that our own definition of natural numbers does not interfere with the one from the standard library. In the rest of the book, we'll want to use the standard library's.</seg>
+<code-context>
+Module NatPlayground.
+</code-context>
+<seg id="93" kind="p">All the types we have defined so far -- both "enumerated types" such as <c1>day</c1>, <c2>bool</c2>, and <c3>bit</c3> and tuple types such as <c4>nybble</c4> built from them -- are finite. The natural numbers, on the other hand, are an infinite set, so we'll need to use a slightly richer form of type declaration to represent them.</seg>
+<seg id="94" kind="p">There are many representations of numbers to choose from. You are certainly familiar with decimal notation (base 10), using the digits 0 through 9, for example, to form the number 123. You may very likely also have encountered hexadecimal notation (base 16), in which the same number is represented as 7B, or octal (base 8), where it is 173, or binary (base 2), where it is 1111011. Using an enumerated type to represent digits, we could use any of these as our representation natural numbers. Indeed, there are circumstances where each of these choices would be useful.</seg>
+<seg id="95" kind="p">The binary representation is valuable in computer hardware because the digits can be represented with just two distinct voltage levels, resulting in simple circuitry. Analogously, we wish here to choose a representation that makes <i>proofs</i> simpler.</seg>
+<seg id="96" kind="p">In fact, there is a representation of numbers that is even simpler than binary, namely unary (base 1), in which only a single digit is used -- as our forebears might have done to count days by making scratches on the walls of their caves. To represent unary numbers with a Rocq datatype, we use two constructors. The capital-letter <c1>O</c1> constructor represents zero. The <c2>S</c2> constructor can be applied to the representation of the natural number <c3>n</c3>, yielding the representation of <c4>n+1</c4>, where <c5>S</c5> stands for "successor" (or "scratch"). Here is the complete datatype definition:</seg>
+<code-context>
+Inductive nat : Type :=
+
+  | O
+
+  | S (n : nat).
+</code-context>
+<seg id="97" kind="p">With this definition, 0 is represented by <c1>O</c1>, 1 by <c2>S O</c2>, 2 by <c3>S (S O)</c3>, and so on.</seg>
+<seg id="98" kind="p">Informally, the clauses of the definition can be read:</seg>
+<seg id="99" kind="p"><c1>O</c1> is a natural number (remember this is the letter "<c2>O</c2>," not the numeral "<c3>0</c3>").</seg>
+<seg id="100" kind="p"><c1>S</c1> can be put in front of a natural number to yield another one -- i.e., if <c2>n</c2> is a natural number, then <c3>S n</c3> is too.</seg>
+<seg id="101" kind="p">Again, let's look at this a bit more closely. The definition of <c1>nat</c1> says how expressions in the set <c2>nat</c2> can be built:</seg>
+<seg id="102" kind="p">the constructor expression <c1>O</c1> belongs to the set <c2>nat</c2>;</seg>
+<seg id="103" kind="p">if <c1>n</c1> is a constructor expression belonging to the set <c2>nat</c2>, then <c3>S n</c3> is also a constructor expression belonging to the set <c4>nat</c4>; and</seg>
+<seg id="104" kind="p">constructor expressions formed in these two ways are the only ones belonging to the set <c1>nat</c1>.</seg>
+<seg id="105" kind="p">These conditions are the precise force of the <c1>Inductive</c1> declaration that we gave to Rocq. They imply that the constructor expression <c2>O</c2>, the constructor expression <c3>S O</c3>, the constructor expression <c4>S (S O)</c4>, the constructor expression <c5>S (S (S O))</c5>, and so on all belong to the set <c6>nat</c6>, while other constructor expressions like <c7>true</c7>, <c8>andb true false</c8>, <c9>S (S false)</c9>, and <c10>O (O (O S))</c10> do not.</seg>
+<seg id="106" kind="p">A critical point here is that what we've done so far is just to define a <i>representation</i> of numbers: a way of writing them down. The names <c1>O</c1> and <c2>S</c2> are arbitrary, and at this point they have no special meaning -- they are just two different marks that we can use to write down numbers, together with a rule that says any <c3>nat</c3> will be written as some string of <c4>S</c4> marks followed by an <c5>O</c5>. If we like, we can write essentially the same definition this way:</seg>
+<code-context>
+Inductive otherNat : Type :=
+
+  | stop
+
+  | tick (foo : otherNat).
+</code-context>
+<seg id="107" kind="p">The <i>interpretation</i> of these marks arises from how we use them to compute.</seg>
+<seg id="108" kind="p">We can do this by writing functions that pattern match on representations of natural numbers just as we did above with booleans and days -- for example, here is the predecessor function:</seg>
+<code-context>
+Definition pred (n : nat) : nat :=
+
+  match n with
+
+  | O ⇒ O
+
+  | S n' ⇒ n'
+
+  end.
+</code-context>
+<seg id="109" kind="p">The second branch can be read: "if <c1>n</c1> has the form <c2>S n'</c2> for some <c3>n'</c3>, then return <c4>n'</c4>."</seg>
+<seg id="110" kind="p">The following <c1>End</c1> command closes the current module, so <c2>nat</c2> will refer back to the type from the standard library.</seg>
+<code-context>
+End NatPlayground.
+</code-context>
+<seg id="111" kind="p">Because natural numbers are such a pervasive kind of data, Rocq does provide a tiny bit of built-in magic for parsing and printing them: ordinary decimal numerals can be used as an alternative to the "unary" notation defined by the constructors <c1>S</c1> and <c2>O</c2>. Rocq prints numbers in decimal form by default:</seg>
+<code-context>
+Check (S (S (S (S O)))).
+
+(* ===&gt; 4 : nat *)
+
+Definition minustwo (n : nat) : nat :=
+
+  match n with
+
+  | O ⇒ O
+
+  | S O ⇒ O
+
+  | S (S n') ⇒ n'
+
+  end.
+
+Compute (minustwo 4).
+
+(* ===&gt; 2 : nat *)
+</code-context>
+<seg id="112" kind="comment">(* ===&gt; 4 : nat *)</seg>
+<seg id="113" kind="comment">(* ===&gt; 2 : nat *)</seg>
+<seg id="114" kind="p">The constructor <c1>S</c1> has the type <c2>nat → nat</c2>, just like functions such as <c3>pred</c3> and <c4>minustwo</c4>:</seg>
+<code-context>
+Check S        : nat → nat.
+
+Check pred     : nat → nat.
+
+Check minustwo : nat → nat.
+</code-context>
+<seg id="115" kind="p">These are all things that can be applied to a number to yield a number. However, there is a fundamental difference between <c1>S</c1> and the other two: functions like <c2>pred</c2> and <c3>minustwo</c3> are defined by giving <i>computation rules</i> -- e.g., the definition of <c4>pred</c4> says that <c5>pred 2</c5> can be simplified to <c6>1</c6> -- while the definition of <c7>S</c7> has no such behavior attached. Although it is <i>like</i> a function in the sense that it can be applied to an argument, it does not <i>do</i> anything at all! It is just a way of writing down numbers.</seg>
+<seg id="116" kind="p">Think about standard decimal numerals: the numeral <c1>1</c1> is not a computation; it's a piece of data. When we write <c2>111</c2> to mean the number one hundred and eleven, we are using <c3>1</c3>, three times, to write down a concrete representation of a number.</seg>
+<seg id="117" kind="p">Let's go on and define some more functions over numbers.</seg>
+<seg id="118" kind="p">For most interesting computations involving numbers, simple pattern matching is not enough: we also need recursion. For example, to check that a number <c1>n</c1> is even, we may need to recursively check whether <c2>n-2</c2> is even. Such functions are introduced with the keyword <c3>Fixpoint</c3> instead of <c4>Definition</c4>.</seg>
+<code-context>
+Fixpoint even (n:nat) : bool :=
+
+  match n with
+
+  | O        ⇒ true
+
+  | S O      ⇒ false
+
+  | S (S n') ⇒ even n'
+
+  end.
+</code-context>
+<seg id="119" kind="p">We could define <c1>odd</c1> by a similar <c2>Fixpoint</c2> declaration, but here is a simpler way:</seg>
+<code-context>
+Definition odd (n:nat) : bool :=
+
+  negb (even n).
+
+Example test_odd1:    odd 1 = true.
+
+Proof. simpl. reflexivity. Qed.
+
+Example test_odd2:    odd 4 = false.
+
+Proof. simpl. reflexivity. Qed.
+</code-context>
+<seg id="120" kind="p">(You may notice if you step through these proofs that <c1>simpl</c1> actually has no effect on the goal -- all of the work is done by <c2>reflexivity</c2>. We'll discuss why shortly.)</seg>
+<seg id="121" kind="p">Naturally, we can also define multi-argument functions by recursion.</seg>
+<code-context>
+Module NatPlayground2.
+
+Fixpoint plus (n : nat) (m : nat) : nat :=
+
+  match n with
+
+  | O ⇒ m
+
+  | S n' ⇒ S (plus n' m)
+
+  end.
+</code-context>
+<seg id="122" kind="p">Adding three to two gives us five (whew!):</seg>
+<code-context>
+Compute (plus 3 2).
+
+(* ===&gt; 5 : nat *)
+</code-context>
+<seg id="123" kind="comment">(* ===&gt; 5 : nat *)</seg>
+<seg id="124" kind="p">The steps of simplification that Rocq performs here can be visualized as follows:</seg>
+<code-context>
+(*      plus 3 2
+
+   i.e. plus (S (S (S O))) (S (S O))
+
+    ==&gt; S (plus (S (S O)) (S (S O)))
+
+          by the second clause of the match
+
+    ==&gt; S (S (plus (S O) (S (S O))))
+
+          by the second clause of the match
+
+    ==&gt; S (S (S (plus O (S (S O)))))
+
+          by the second clause of the match
+
+    ==&gt; S (S (S (S (S O))))
+
+          by the first clause of the match
+
+   i.e. 5  *)
+</code-context>
+<seg id="125" kind="comment">(*      plus 3 2
+
+   i.e. plus (S (S (S O))) (S (S O))
+
+    ==&gt; S (plus (S (S O)) (S (S O)))
+
+          by the second clause of the match
+
+    ==&gt; S (S (plus (S O) (S (S O))))
+
+          by the second clause of the match
+
+    ==&gt; S (S (S (plus O (S (S O)))))
+
+          by the second clause of the match
+
+    ==&gt; S (S (S (S (S O))))
+
+          by the first clause of the match
+
+   i.e. 5  *)</seg>
+<seg id="126" kind="p">As a notational convenience, if two or more arguments have the same type, they can be grouped together. In the following definition, <c1>(n m : nat)</c1> means just the same as if we had written <c2>(n : nat) (m : nat)</c2>.</seg>
+<code-context>
+Fixpoint mult (n m : nat) : nat :=
+
+  match n with
+
+  | O ⇒ O
+
+  | S n' ⇒ plus m (mult n' m)
+
+  end.
+
+Example test_mult1: (mult 3 3) = 9.
+
+Proof. simpl. reflexivity. Qed.
+</code-context>
+</chunk>

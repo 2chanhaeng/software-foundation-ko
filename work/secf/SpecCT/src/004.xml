@@ -1,0 +1,466 @@
+<chunk chapter="secf/SpecCT" n="4" of="8">
+<seg id="126" kind="p">Finally, prove that your program updates the array <c1>AS</c1> the same way as <c2>cct_insecure_store</c2>, provided <c3>AS</c3> has exactly two elements. This time the store leaves the state unchanged but modifies the memory, so (dually to <c4>cct_fixed_load</c4>) your program is allowed to change the temporaries and to produce different observations, as long as the array <c5>AS</c5> ends up the same.</seg>
+<seg id="127" kind="p">This proof is very similar to the one for <c1>cct_fixed_load_correct</c1> above, so if needed have a look at the hints there.</seg>
+<code-context>
+Lemma cct_fixed_store_correct : ∀ s m a0 a1 s' m' os,
+
+  m AS = [a0; a1] →
+
+  &lt;(s, m)&gt; =[ cct_insecure_store ]=&gt; &lt;(s', m', os)&gt; →
+
+  ∃ s'' m'' os',
+
+    &lt;(s, m)&gt; =[ cct_fixed_store ]=&gt; &lt;(s'', m'', os')&gt; ∧
+
+    m'' AS = m' AS.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="128" kind="p">Storing at a secret index comes up less often in cryptographic code. When it does, the fix from the exercise above would prevent leaking the index, though this is even more expensive than the fix for loads.</seg>
+<seg id="129" kind="h2">Exercise: Adding division (non-constant-time operation)</seg>
+<seg id="130" kind="p">The CCT discipline also prevents passing secrets to operations that are not constant time. For instance, division often takes time that depends on the values of the two operands. Much like long division on paper, the hardware produces the quotient one digit at a time, so a division whose quotient has more digits usually takes longer. In this exercise we will add a new <c1>x := e1 div e2</c1> command for division, add corresponding evaluation and typing rules, and extend the security proofs with the new division case.</seg>
+<code-context>
+Module Div.
+
+Inductive com : Type :=
+
+| Skip
+
+| Asgn (x : string) (e : exp)
+
+| Seq (c1 c2 : com)
+
+| If (be : exp) (c1 c2 : com)
+
+| While (be : exp) (c : com)
+
+| ALoad (x : string) (a : string) (i : exp)
+
+| AStore (a : string) (i : exp) (e : exp)
+
+| Div (x: string) (e1 e2: exp). (* &lt;--- NEW *)
+
+Open Scope com_scope.
+</code-context>
+<seg id="131" kind="p">Notations for the old commands are the same as before:</seg>
+<code-context>
+Notation "'skip'"  :=
+
+  Skip (in custom com at level 0) : com_scope.
+
+Notation "x := y"  :=
+
+  (Asgn x y)
+
+    (in custom com at level 0, x constr at level 0,
+
+      y custom com at level 85, no associativity) : com_scope.
+
+Notation "x ; y" :=
+
+  (Seq x y)
+
+    (in custom com at level 90, right associativity) : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" :=
+
+  (If x y z)
+
+    (in custom com at level 89, x custom com at level 99,
+
+     y at level 99, z at level 99) : com_scope.
+
+Notation "'while' x 'do' y 'end'" :=
+
+  (While x y)
+
+    (in custom com at level 89, x custom com at level 99, y at level 99) : com_scope.
+
+Notation "x '&lt;-' a '[' i ']'" := (ALoad x a i)
+
+     (in custom com at level 0, x constr at level 0,
+
+      a constr at level 0, i custom com at level 85,
+
+      no associativity) : com_scope.
+
+Notation "a '[' i ']'  '&lt;-' e"  := (AStore a i e)
+
+     (in custom com at level 0, a constr at level 0,
+
+      i custom com at level 85, e custom com at level 85,
+
+         no associativity) : com_scope.
+</code-context>
+<seg id="132" kind="p">Notation for division:</seg>
+<code-context>
+Notation "x := y 'div' z" := (* &lt;--- NEW *)
+
+  (Div x y z)
+
+    (in custom com at level 0, x constr at level 0,
+
+        y custom com at level 85, z custom com at level 85,
+
+        no associativity) : com_scope.
+
+Inductive observation : Type :=
+
+| OBranch (b : bool)
+
+| OALoad (a : string) (i : nat)
+
+| OAStore (a : string) (i : nat)
+
+| ODiv (n1 n2: nat). (* &lt;--- NEW *)
+
+Definition obs := list observation.
+</code-context>
+<seg id="133" kind="p">We add a new rule to the big-step operational semantics that produces an <c1>ODiv</c1> observation:</seg>
+<seg id="134" kind="p">Formally this looks as follows, where only the last rule is new:</seg>
+<code-context>
+Reserved Notation
+
+         "'&lt;(' s , m ')&gt;' '=[' c ']=&gt;' '&lt;(' s' , m' , os ')&gt;'"
+
+         (at level 40, c custom com at level 99,
+
+          s constr, m constr, s' constr, m' constr at next level).
+
+Inductive cteval : com → state → mem → state → mem → obs → Prop :=
+
+  | CTE_Skip : ∀ s m,
+
+      &lt;(s , m)&gt; =[ skip ]=&gt; &lt;(s, m, [])&gt;
+
+  | CTE_Asgn  : ∀ s m e n x,
+
+      eval s e = n →
+
+      &lt;(s, m)&gt; =[ x := e ]=&gt; &lt;(x !-&gt; n; s, m, [])&gt;
+
+  | CTE_Seq : ∀ c1 c2 s m s' m' s'' m'' os1 os2,
+
+      &lt;(s, m)&gt; =[ c1 ]=&gt; &lt;(s', m', os1)&gt;  →
+
+      &lt;(s', m')&gt; =[ c2 ]=&gt; &lt;(s'', m'', os2)&gt; →
+
+      &lt;(s, m)&gt;  =[ c1 ; c2 ]=&gt; &lt;(s'', m'', os1++os2)&gt;
+
+  | CTE_If : ∀ s m s' m' be c1 c2 os1,
+
+      let c := if not_zero (eval s be) then c1 else c2 in
+
+      &lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os1)&gt; →
+
+      &lt;(s, m)&gt; =[ if be then c1 else c2 end]=&gt;
+
+      &lt;(s', m', [OBranch (not_zero (eval s be))] ++ os1)&gt;
+
+  | CTE_While : ∀ b s m s' m' os c,
+
+      &lt;(s,m)&gt; =[ if b then (c; while b do c end) else skip end ]=&gt;
+
+        &lt;(s', m', os)&gt; →
+
+      &lt;(s,m)&gt; =[ while b do c end ]=&gt; &lt;(s', m', os)&gt;
+
+  | CTE_ALoad : ∀ s m x a ie i,
+
+      eval s ie = i →
+
+      i &lt; length (m a) →
+
+… (생략: 코드 558자)
+</code-context>
+<seg id="136" kind="p">Add a new typing rule for division to <c1>cct_well_typed</c1> below. Your rule should prevent leaking secret division operands via observations.</seg>
+<code-context>
+Reserved Notation "L ';;' LA '⊢ct-' c" (at level 40).
+
+Inductive cct_well_typed (L LA:label_map) : com → Prop :=
+
+  | CCT_Skip :
+
+      L ;; LA ⊢ct- &lt;{{ skip }}&gt;
+
+  | CCT_Asgn : ∀ X e l,
+
+      L ⊢ e \in l →
+
+      can_flow l (L X) = true →
+
+      L ;; LA ⊢ct- &lt;{{ X := e }}&gt;
+
+  | CCT_Seq : ∀ c1 c2,
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- c2 →
+
+      L ;; LA ⊢ct- &lt;{{ c1 ; c2 }}&gt;
+
+  | CCT_If : ∀ b c1 c2,
+
+      L ⊢ b \in public →
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- c2 →
+
+      L ;; LA ⊢ct- &lt;{{ if b then c1 else c2 end }}&gt;
+
+  | CCT_While : ∀ b c1,
+
+      L ⊢ b \in public →
+
+      L ;; LA ⊢ct- c1 →
+
+      L ;; LA ⊢ct- &lt;{{ while b do c1 end }}&gt;
+
+  | CCT_ALoad : ∀ x a i,
+
+      L ⊢ i \in public →
+
+      can_flow (LA a) (L x) = true →
+
+      L ;; LA ⊢ct- &lt;{{ x &lt;- a[i] }}&gt;
+
+  | CCT_AStore : ∀ a i e l,
+
+      L ⊢ i \in public →
+
+      L ⊢ e \in l →
+
+      can_flow l (LA a) = true →
+
+      L ;; LA ⊢ct- &lt;{{ a[i] &lt;- e }}&gt;
+
+(* FILL IN HERE *)
+
+   (* &lt;--- Add your new typing rule here *)
+
+  where "L ;; LA '⊢ct-' c" := (cct_well_typed L LA c).
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_cct_well_typed_div : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="137" kind="comment">(* &lt;--- Add your new typing rule here *)</seg>
+<code-context>
+Hint Constructors cct_well_typed : core.
+</code-context>
+<seg id="140" kind="p">Extend the typing implies noninterference proof to the <c1>div</c1> case.</seg>
+<code-context>
+Theorem cct_well_typed_div_noninterferent :
+
+  ∀ L LA c s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+  L ;; LA ⊢ct- c →
+
+  pub_equiv L s1 s2 →
+
+  pub_equiv LA m1 m2 →
+
+  &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+  &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+  pub_equiv L s1' s2' ∧ pub_equiv LA m1' m2'.
+
+Proof.
+
+  intros L LA c s1 s2 m1 m2 s1' s2' m1' m2' os1 os2
+
+    Hwt Heq Haeq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2.
+
+  induction Heval1;
+
+    intros os2' m2 Haeq m2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - split; auto.
+
+  - split; auto. destruct l.
+
+    + rewrite (noninterferent_exp Heq H10).
+
+      eapply pub_equiv_update_public; auto.
+
+    + apply can_flow_secret_l in H11.
+
+      eapply pub_equiv_update_secret; auto.
+
+  - edestruct IHHeval1_2; eauto.
+
+    + eapply IHHeval1_1; eauto.
+
+    + eapply IHHeval1_1; eauto.
+
+  - eapply IHHeval1; eauto.
+
+    + subst c. destruct (eval s be); simpl; auto.
+
+    + subst c c4.
+
+      rewrite (noninterferent_exp Heq H11); eauto.
+
+  - eapply IHHeval1; eauto.
+
+  - split; eauto.
+
+    erewrite noninterferent_exp; eauto.
+… (생략: 코드 527자)
+</code-context>
+<seg id="141" kind="p">We need to redefine <c1>cct_secure</c1> for our new command definition</seg>
+<code-context>
+Definition cct_secure L LA c :=
+
+  ∀ s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,
+
+    pub_equiv L s1 s2 →
+
+    pub_equiv LA m1 m2 →
+
+    &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →
+
+    &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →
+
+    os1 = os2.
+</code-context>
+<seg id="143" kind="p">Reprove CCT security of the type system. Hint: If this proof doesn't go through easily, you may need to go back and fix your div rule.</seg>
+<code-context>
+Theorem cct_well_typed_div_secure : ∀ L LA c,
+
+  L ;; LA ⊢ct- c →
+
+  cct_secure L LA c.
+
+Proof.
+
+  unfold cct_secure.
+
+  intros L LA c Hwt s1 s2 m1 m2 s1' s2' m1' m2' os1 os2
+
+    Heq Haeq Heval1 Heval2.
+
+  generalize dependent s2'. generalize dependent s2.
+
+  generalize dependent m2'. generalize dependent m2.
+
+  generalize dependent os2.
+
+  induction Heval1; intros os2' a2 Haeq a2' s2 Heq s2' Heval2;
+
+    inversion Heval2; inversion Hwt; subst.
+
+  - reflexivity.
+
+  - reflexivity.
+
+  - erewrite IHHeval1_2; [erewrite IHHeval1_1 | | | |];
+
+      try reflexivity; try eassumption.
+
+    + eapply cct_well_typed_div_noninterferent with (c:=c1); eauto.
+
+    + eapply cct_well_typed_div_noninterferent with (c:=c1); eauto.
+
+  - rewrite (noninterferent_exp Heq H11).
+
+    f_equal; auto. eapply IHHeval1; eauto.
+
+    + subst c. destruct (eval s be); simpl; auto.
+
+    + subst c c4.
+
+      rewrite (noninterferent_exp Heq H11); eauto.
+
+  - eapply IHHeval1; eauto.
+
+  - f_equal. f_equal. eapply noninterferent_exp; eassumption.
+
+  - f_equal. f_equal. eapply noninterferent_exp; eassumption.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Div.
+</code-context>
+<seg id="144" kind="h1">Speculative constant-time</seg>
+<seg id="145" kind="p">This second part of the chapter is based on the Spectre Declassified paper <c1>[Shivakumar et al 2023a]</c1> in simplified form (e.g., without declassification). Like in this paper, we only look at a class of speculative execution attacks called Spectre v<sub>1</sub> <c2>[Kocher et al 2019]</c2>.</seg>
+<seg id="146" kind="h2">CCT programs can be insecure under speculative execution</seg>
+<seg id="147" kind="p">All variables and arrays mentioned in the code below (<c1>X</c1>, <c2>Y</c2>, <c3>AP</c3>) are <i>public</i>, so this code respects the CCT discipline, yet this code is not secure under speculative execution.</seg>
+<code-context>
+Definition spec_insecure_prog :=
+
+  &lt;{{ if Y &lt; 3 then (* &lt;- this check can misspeculate for Y &gt;= 3! *)
+
+        X &lt;- AP[Y]; (* &lt;- speculative out of bounds access
+
+                          loads _a secret_ to public variable X *)
+
+        if X ≤ 5   (* &lt;- speculatively leak X *)
+
+        then X := 5
+
+        else skip end
+
+      else skip end }}&gt; .
+</code-context>
+<seg id="148" kind="comment">(* &lt;- this check can misspeculate for Y &gt;= 3! *)</seg>
+<seg id="149" kind="comment">(* &lt;- speculative out of bounds access
+
+                          loads _a secret_ to public variable X *)</seg>
+<seg id="150" kind="comment">(* &lt;- speculatively leak X *)</seg>
+<seg id="151" kind="p">The size of public array <c1>AP</c1> is <c2>3</c2> and we check we're in bounds, yet a modern processor can predict that the <c3>Y &lt; 3</c3> check will be true and start executing the then branch even in cases when <c4>Y ≥ 3</c4>. We assume we also have a secret array <c5>AS</c5>, which is not even mentioned in the code, yet its contents can still be leaked under speculative execution.</seg>
+<code-context>
+Example spec_insecure_prog_is_ct_well_typed :
+
+  LXYZpub ;; LAPpub ⊢ct- spec_insecure_prog.
+
+Proof. apply cct_typechecker_sound. reflexivity. Qed.
+</code-context>
+<seg id="152" kind="p">Here is a more realistic version of this example:</seg>
+<code-context>
+Definition spec_insecure_prog_2 :=
+
+  &lt;{{ X := 0;
+
+      Y := 0;
+
+      while Y &lt; 3 do
+
+        Z &lt;- AP[Y];
+
+        X := X + Z;
+
+        Y := Y + 1
+
+      end;
+
+      if X ≤ 5 then X := 5 else skip end }}&gt; .
+
+Example spec_insecure_prog_2_is_ct_well_typed :
+
+  LXYZpub ;; LAPpub ⊢ct- spec_insecure_prog_2.
+
+Proof. apply cct_typechecker_sound. reflexivity. Qed.
+</code-context>
+<seg id="153" kind="p">All variables and arrays mentioned in the program are again public, so also this program respects the CCT discipline, yet it is also not secure under speculative execution.</seg>
+<seg id="154" kind="p">We return to this more realistic program at the end of the chapter and prove it is indeed insecure.</seg>
+</chunk>

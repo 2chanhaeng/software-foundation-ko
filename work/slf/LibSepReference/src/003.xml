@@ -1,0 +1,514 @@
+<chunk chapter="slf/LibSepReference" n="3" of="8">
+<seg id="91" kind="h2">Properties of <c1>haffine</c1></seg>
+<seg id="92" kind="p">The lemma <c1>haffine_any</c1> asserts that <c2>haffine H</c2> holds for any <c3>H</c3>. Nevertheless, let us state corollaries of <c4>haffine_any</c4> for specific heap predicates, to illustrate how the <c5>xaffine</c5> tactic works in chapter <c6>Affine</c6>.</seg>
+<code-context>
+Lemma haffine_hempty :
+
+  haffine \[].
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hpure : ∀ P,
+
+  haffine \[P].
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hstar : ∀ H1 H2,
+
+  haffine H1 →
+
+  haffine H2 →
+
+  haffine (H1 \* H2).
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hexists : ∀ A (J:A→hprop),
+
+  (∀ x, haffine (J x)) →
+
+  haffine (\∃ x, (J x)).
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hforall : ∀ A `{Inhab A} (J:A→hprop),
+
+  (∀ x, haffine (J x)) →
+
+  haffine (\∀ x, (J x)).
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hstar_hpure : ∀ (P:Prop) H,
+
+  (P → haffine H) →
+
+  haffine (\[P] \* H).
+
+Proof using. intros. applys haffine_hany. Qed.
+
+Lemma haffine_hgc :
+
+  haffine \GC.
+
+Proof using. intros. applys haffine_hany. Qed.
+</code-context>
+<seg id="93" kind="p">Using these lemmas, we are able to configure the <c1>xaffine</c1> tactic.</seg>
+<code-context>
+Ltac xaffine_core tt ::=
+
+  repeat match goal with ⊢ haffine ?H ⇒
+
+    match H with
+
+    | (hempty) ⇒ apply haffine_hempty
+
+    | (hpure _) ⇒ apply haffine_hpure
+
+    | (hstar _ _) ⇒ apply haffine_hstar
+
+    | (hexists _) ⇒ apply haffine_hexists
+
+    | (hforall _) ⇒ apply haffine_hforall
+
+    | (hgc) ⇒ apply haffine_hgc
+
+    | _ ⇒ eauto with haffine
+
+    end
+
+  end.
+</code-context>
+<seg id="94" kind="h1">Reasoning Rules</seg>
+<code-context>
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="95" kind="h2">Definition of Separation Logic Triples.</seg>
+<seg id="96" kind="p">The Separation Logic triple <c1>triple t H Q</c1> is defined in terms of the omni-big-step semantics predicate <c2>eval s t Q</c2>.</seg>
+<code-context>
+Definition triple (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ s, H s → eval s t Q.
+</code-context>
+<seg id="97" kind="p">We introduce a handy notation for postconditions of functions that return a pointer: <c1>funloc p ⇒ H</c1> is short for <c2>fun (r:val) ⇒ \∃ (p:loc), \[r = val_loc p] \* H)</c2>.</seg>
+<code-context>
+Notation "'funloc' p '=&gt;' H" :=
+
+  (fun (r:val) ⇒ \∃ p, \[r = val_loc p] \* H)
+
+  (at level 200, p name, format "'funloc'  p  '=&gt;'  H") : hprop_scope.
+</code-context>
+<seg id="98" kind="h2">Soundness of Triples w.r.t. the Small-Step Semantics</seg>
+<seg id="99" kind="p">If one considers the omni-big-step semantics to be the starting point of a development, then the definition of <c1>triple</c1> is obviously sound with respect to that semantics, as it concludes <c2>eval s t Q</c2>. If, however, one considers the small-step semantics to be the starting point, then to establish soundness it is required to prove that <c3>triple t H Q</c3> ensures that all possible evaluations of <c4>t</c4> in a heap satisfy <c5>H</c5> are: (1) terminating, (2) always reaching a value, and (3) this value and the final state obtained satisfy the postconditon <c6>Q</c6>.</seg>
+<seg id="100" kind="p">The judgment <c1>terminates s t</c1> is defined inductively. The execution starting from <c2>(s,t)</c2> terminates if, for any possible step leads to a configuration that terminates. Note that a configuration that has reached a value cannot take a step, hence is considered terminating.</seg>
+<code-context>
+Inductive terminates : heap→trm→Prop :=
+
+  | terminates_step : ∀ s t,
+
+      (∀ s' t', step s t s' t' → terminates s' t') →
+
+      terminates s t.
+</code-context>
+<seg id="101" kind="p">The judgment <c1>safe s t</c1> asserts that no execution may reach a stuck term. In other words, for any configuration <c2>(s',t')</c2> reachable from <c3>(s,t)</c3>, it is the case that the configuration <c4>(s',t')</c4> is either a value or is reducible.</seg>
+<code-context>
+Definition safe (s:heap) (t:trm) : Prop :=
+
+  ∀ s' t', steps s t s' t' → notstuck s' t'.
+</code-context>
+<seg id="102" kind="p">The judgment <c1>correct s t Q</c1> asserts that if the execution of <c2>(s,t)</c2> reaches a final configuration, then this final configuration satisfies <c3>Q</c3>.</seg>
+<code-context>
+Definition correct (s:heap) (t:trm) (Q:val→hprop) : Prop :=
+
+  ∀ s' v, steps s t s' v → Q v s'.
+</code-context>
+<seg id="103" kind="p">The aim is to show that <c1>triple t H Q</c1> entails that, for any <c2>s</c2> satisfying <c3>H</c3>, <c4>terminates s t</c4> and <c5>safe s t</c5> and <c6>correct s t Q</c6> holds.</seg>
+<seg id="104" kind="p">The judgment <c1>seval s t Q</c1> asserts that any execution of <c2>(s,t)</c2> terminates and reaches a configuration satisfying <c3>Q</c3>. In the "base" case, <c4>seval s v Q</c4> holds if the terminal configuration <c5>(s,v)</c5> satisfies <c6>Q</c6>. In the "step" case, <c7>seval s t Q</c7> holds if (1) the configuration <c8>(s,t)</c8> is reducible, and (2) if for any step that <c9>(s,t)</c9> may take to <c10>(s',t')</c10>, the predicate <c11>seval s' t' Q</c11> holds.</seg>
+<code-context>
+Inductive seval : heap→trm-&gt;(val→hprop)-&gt;Prop :=
+
+  | seval_val : ∀ s v Q,
+
+      Q v s →
+
+      seval s v Q
+
+  | seval_step : ∀ s t Q,
+
+      reducible s t → (* (exists s' t', step s t s' t') *)
+
+      (∀ s' t', step s t s' t' → seval s' t' Q) →
+
+      seval s t Q.
+</code-context>
+<seg id="105" kind="comment">(* (exists s' t', step s t s' t') *)</seg>
+<seg id="106" kind="p">The judgment <c1>seval s t Q</c1> satisfies the 3 targeted soundness properties.</seg>
+<code-context>
+Lemma seval_terminates : ∀ s t Q,
+
+  seval s t Q →
+
+  terminates s t.
+
+Proof using.
+
+  introv M. induction M; constructors; introv R.
+
+  { inverts R. }
+
+  { eauto. }
+
+Qed.
+
+Lemma seval_safe : ∀ s t Q,
+
+  seval s t Q →
+
+  safe s t.
+
+Proof using.
+
+  introv M R. gen Q. induction R; intros.
+
+  { inverts M. { left. hnfs*. } { right*. } }
+
+  { rename H into S. inverts M. { inverts S. } { applys* IHR. } }
+
+Qed.
+
+Lemma seval_correct : ∀ s t Q,
+
+  seval s t Q →
+
+  correct s t Q.
+
+Proof using.
+
+  introv M. induction M; introv R.
+
+  { inverts R as. { auto. } { introv S. inverts S. } }
+
+  { rename H1 into IH. inverts R. { lets (?&amp;?&amp;R): H. inverts R. } applys* IH. }
+
+Qed.
+</code-context>
+<seg id="107" kind="p"><c1>false_step</c1> is a handy tactic to get rid of goals with assumptions of the form <c2>step s v s' t'</c2> or <c3>step s (op v) s' t'</c3> for a binary operator <c4>op</c4>.</seg>
+<code-context>
+Ltac false_step :=
+
+  solve [ match goal with
+
+  | K: step _ (trm_app (trm_val (val_prim _)) (trm_val _)) _ _ ⊢ _ ⇒
+
+      inversion K; clear K; subst; false_step
+
+  | K: step _ (trm_val _) _ _ ⊢ _ ⇒
+
+      inversion K; clear K; subst
+
+  | _ ⇒ false
+
+  end ].
+</code-context>
+<seg id="108" kind="p">The proof that <c1>eval s t Q</c1> entails <c2>seval s t Q</c2> begins with a bunch of auxiliary lemmas.</seg>
+<code-context>
+Lemma seval_fun : ∀ s x t1 Q,
+
+  Q (val_fun x t1) s →
+
+  seval s (trm_fun x t1) Q.
+
+Proof using.
+
+  introv M. applys seval_step.
+
+  { do 2 esplit. constructor. }
+
+  { introv R. inverts R. { applys seval_val. applys M. } }
+
+Qed.
+
+Lemma seval_fix : ∀ s f x t1 Q,
+
+  Q (val_fix f x t1) s →
+
+  seval s (trm_fix f x t1) Q.
+
+Proof using.
+
+  introv M. applys seval_step.
+
+  { do 2 esplit. constructor. }
+
+  { introv R. inverts R. { applys seval_val. applys M. } }
+
+Qed.
+
+Lemma seval_app_fun : ∀ s x v1 v2 t1 Q,
+
+  v1 = val_fun x t1 →
+
+  seval s (subst x v2 t1) Q →
+
+  seval s (trm_app v1 v2) Q.
+
+Proof using.
+
+  introv E M. applys seval_step.
+
+  { do 2 esplit. applys* step_app_fun. }
+
+  { introv R. invert R; try solve [intros; false | introv R; inverts R]. introv → → → → → R. inverts E. applys M. }
+
+Qed.
+
+Lemma seval_app_fix : ∀ s f x v1 v2 t1 Q,
+
+  v1 = val_fix f x t1 →
+
+  seval s (subst x v2 (subst f v1 t1)) Q →
+
+  seval s (trm_app v1 v2) Q.
+
+Proof using.
+
+  introv E M. applys seval_step.
+
+  { do 2 esplit. applys* step_app_fix. }
+
+  { introv R. invert R; try solve [intros; false | introv R; inverts R]. introv → → → → → R. inverts E. applys M. }
+
+Qed.
+
+Lemma seval_seq : ∀ s t1 t2 Q1 Q,
+
+… (생략: 코드 3963자)
+</code-context>
+<seg id="109" kind="comment">(* alternative: inverts HE; inverts R; try false_step; applys* seval_val. *)</seg>
+<seg id="110" kind="p">Final soundness theorem with respect to the small-step semantics.</seg>
+<code-context>
+Lemma triple_sound : ∀ t H Q,
+
+  triple t H Q →
+
+  ∀ s, H s → terminates s t ∧ safe s t ∧ correct s t Q.
+
+Proof using.
+
+  introv M Hs. specializes M Hs. lets M': seval_of_eval M. splits.
+
+  { applys* seval_terminates. }
+
+  { applys* seval_safe. }
+
+  { applys* seval_correct. }
+
+Qed.
+</code-context>
+<seg id="111" kind="h2">Structural Properties of the <c1>eval</c1> Predicate</seg>
+<code-context>
+Section EvalProp.
+
+Hint Constructors eval.
+</code-context>
+<seg id="112" kind="p">Covariance property</seg>
+<code-context>
+Lemma eval_conseq : ∀ s t Q1 Q2,
+
+  eval s t Q1 →
+
+  Q1 ===&gt; Q2 →
+
+  eval s t Q2.
+
+Proof using.
+
+  introv M W.
+
+  asserts W': (∀ v h, Q1 v h → Q2 v h). { auto. } clear W.
+
+  induction M; try solve [ constructors* ].
+
+  { applys* eval_unop. unfolds* purepostin. }
+
+  { applys* eval_binop. unfolds* purepostin. }
+
+Qed.
+</code-context>
+<seg id="113" kind="p">Frame property</seg>
+<code-context>
+Lemma eval_frame : ∀ h1 h2 t Q,
+
+  eval h1 t Q →
+
+  Fmap.disjoint h1 h2 →
+
+  eval (h1 \u h2) t (Q \*+ (= h2)).
+
+Proof using.
+
+  introv M HD. gen h2. induction M; intros;
+
+    try solve [ hint hstar_intro; constructors* ].
+
+  { rename M into M1, H into M2, IHM into IH1, H1 into IH2.
+
+    specializes IH1 HD. applys* eval_app_arg1 IH1. introv HK.
+
+    lets (h1'&amp;h2'&amp;K1'&amp;K2'&amp;KD&amp;KU): hstar_inv HK. subst. applys* IH2. }
+
+  { rename M into M1, H into M2, IHM into IH1, H1 into IH2.
+
+    specializes IH1 HD. applys* eval_app_arg2 IH1. introv HK.
+
+    lets (h1'&amp;h2'&amp;K1'&amp;K2'&amp;KD&amp;KU): hstar_inv HK. subst. applys* IH2. }
+
+  { rename M into M1, H into M2, IHM into IH1, H0 into IH2.
+
+    specializes IH1 HD. applys eval_seq IH1. introv HK.
+
+    lets (h1'&amp;h2'&amp;K1'&amp;K2'&amp;KD&amp;KU): hstar_inv HK. subst. applys* IH2. }
+
+  { rename M into M1, H into M2, IHM into IH1, H0 into IH2.
+
+    specializes IH1 HD. applys eval_let IH1. introv HK.
+
+    lets (h1'&amp;h2'&amp;K1'&amp;K2'&amp;KD&amp;KU): hstar_inv HK. subst. applys* IH2. }
+
+  { applys* eval_unop. unfolds* purepostin. introv Hv. applys* hstar_intro. }
+
+  { applys* eval_binop. unfolds* purepostin. introv Hv. applys* hstar_intro. }
+
+… (생략: 코드 772자)
+</code-context>
+<seg id="114" kind="h2">Structural Rules</seg>
+<seg id="115" kind="p">Consequence and frame rule.</seg>
+<code-context>
+Lemma triple_conseq : ∀ t H' Q' H Q,
+
+  triple t H' Q' →
+
+  H ==&gt; H' →
+
+  Q' ===&gt; Q →
+
+  triple t H Q.
+
+Proof using. unfolds triple. introv M MH MQ HF. applys* eval_conseq. Qed.
+
+Lemma triple_frame : ∀ t H Q H',
+
+  triple t H Q →
+
+  triple t (H \* H') (Q \*+ H').
+
+Proof.
+
+  introv M. intros h HF. lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv (rm HF).
+
+  subst. specializes M M1. applys eval_conseq.
+
+  { applys eval_frame M MD. } { xsimpl. intros h' →. applys M2. }
+
+Qed.
+</code-context>
+<seg id="116" kind="p">Extraction Rules</seg>
+<code-context>
+Lemma triple_hpure : ∀ t (P:Prop) H Q,
+
+  (P → triple t H Q) →
+
+  triple t (\[P] \* H) Q.
+
+Proof using.
+
+  introv M. intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (M1&amp;HP).
+
+  lets E: hempty_inv HP. subst. rewrite Fmap.union_empty_l. applys¬M.
+
+Qed.
+
+Lemma triple_hexists : ∀ t (A:Type) (J:A→hprop) Q,
+
+  (∀ (x:A), triple t (J x) Q) →
+
+  triple t (hexists J) Q.
+
+Proof using. introv M. intros h (x&amp;Hh). applys M Hh. Qed.
+
+Lemma triple_hforall : ∀ t (A:Type) (x:A) (J:A→hprop) Q,
+
+  triple t (J x) Q →
+
+  triple t (hforall J) Q.
+
+Proof using. introv M. applys* triple_conseq M. applys hforall_specialize. Qed.
+
+Lemma triple_hwand_hpure_l : ∀ t (P:Prop) H Q,
+
+  P →
+
+  triple t H Q →
+
+  triple t (\[P] \−∗ H) Q.
+
+Proof using. introv HP M. applys* triple_conseq M. rewrite* hwand_hpure_l. Qed.
+</code-context>
+<seg id="117" kind="p">A corollary of <c1>triple_hpure</c1> useful for the course</seg>
+<code-context>
+Parameter triple_hpure' : ∀ t (P:Prop) Q,
+
+  (P → triple t \[] Q) →
+
+  triple t \[P] Q.
+</code-context>
+<seg id="118" kind="p">Heap-naming rule</seg>
+<code-context>
+Lemma triple_named_heap : ∀ t H Q,
+
+  (∀ h, H h → triple t (= h) Q) →
+
+  triple t H Q.
+
+Proof using. introv M Hs. applys M Hs. auto. Qed.
+</code-context>
+<seg id="119" kind="p">Combined and ramified rules.</seg>
+<code-context>
+Lemma triple_conseq_frame : ∀ H2 H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M WH WQ. applys triple_conseq WH WQ. applys triple_frame M.
+
+Qed.
+
+Lemma triple_ramified_frame : ∀ H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* (Q1 \−−∗ Q) →
+
+  triple t H Q.
+
+Proof using.
+
+  introv M W. applys triple_conseq_frame (Q1 \−−∗ Q) M W.
+
+  { rewrite¬&lt;- qwand_equiv. }
+
+Qed.
+</code-context>
+</chunk>

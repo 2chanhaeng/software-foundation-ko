@@ -1,0 +1,215 @@
+<chunk chapter="slf/WPgen" n="5" of="10">
+<seg id="109" kind="comment">(* Read the goal here... *)</seg>
+<seg id="110" kind="p">At the end of the above proof fragment, the goal takes the form <c1>H ==&gt; F Q</c1>, where <c2>H</c2> denotes the precondition, <c3>Q</c3> the postcondition, and <c4>F</c4> is a formula describing the body of the function <c5>incr</c5>. Inside this formula, the reader can spot triples for the primitive operations involved. Observe that the goal is nevertheless somewhat hard to relate to the original program. In what follows, we explain how to remedy the situation by setting up <c6>wpgen</c6> so that its output is human-readable and resembles the original source code.</seg>
+<seg id="111" kind="h3">Consequence and Frame Properties for <c1>wpgen</c1></seg>
+<seg id="113" kind="p">Prove that <c1>wpgen E t</c1> satisfies the same consequence rule as <c2>wp t</c2>. The statement is directly adapted from <c3>wp_conseq</c3>, from <c4>WPsem</c4>. Hint: begin the proof with <c5>intros t. induction t.</c5>.</seg>
+<code-context>
+Lemma wpgen_conseq : ∀ t E Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  wpgen E t Q1 ==&gt; wpgen E t Q2.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="116" kind="p">Prove that <c1>wpgen E t</c1> satisfies the same frame rule as <c2>wp t</c2>. The statement is directly adapted from <c3>wp_frame</c3>, from <c4>WPsem</c4>. The sequence case is not easy.</seg>
+<code-context>
+Lemma wpgen_frame : ∀ t E H Q,
+
+  (wpgen E t Q) \* H ==&gt; wpgen E t (Q \*+ H).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End WpgenExec1.
+</code-context>
+<seg id="117" kind="h2">Optimizing the Readability of <c1>wpgen</c1>'s Output</seg>
+<seg id="118" kind="p">To improve the readability of the formulae produced by <c1>wpgen</c1>, we take the following 3 steps:</seg>
+<seg id="119" kind="p">first, we modify the presentation of <c1>wpgen</c1> so that the <c2>fun (Q:val→hprop) ⇒</c2> appears insides the branches of the <c3>match t with</c3> rather than around it,</seg>
+<seg id="120" kind="p">second, we introduce one auxiliary definition for each branch of the <c1>match t with</c1>, and</seg>
+<seg id="121" kind="p">third, we introduce a Notation for each of these auxiliary definitions.</seg>
+<seg id="122" kind="h3">Reability Step 1: Moving the Function below the Branches.</seg>
+<seg id="123" kind="p">We distribute the <c1>fun Q</c1> into the branches of the <c2>match t</c2>. Concretely, we change from: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x (isubst (rem x E) t1)) ... end.</c3> to the equivalent form: <br/> <c4>Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)-&gt;hprop := match t with | trm_val v ⇒ fun (Q:val→hprop) ⇒ Q v | trm_fun x t1 ⇒ fun (Q:val→hprop) ⇒ Q (val_fun x (isubst (rem x E) t1)) ... end.</c4></seg>
+<seg id="124" kind="p">The result type of <c1>wpgen E t</c1> is <c2>(val→hprop)-&gt;hprop</c2>. Hereafter, we let <c3>formula</c3> be a shorthand for this type. This shorthand will improve readability, especially when defining the <c4>mkstruct</c4> combinator, which has type <c5>formula→formula</c5>.</seg>
+<code-context>
+Definition formula : Type := (val→hprop)-&gt;hprop.
+</code-context>
+<seg id="125" kind="h3">Readability Steps 2 and 3 for the Case of Sequences</seg>
+<seg id="126" kind="p">We next introduce auxiliary definitions to denote the result of each of the branches of the <c1>match t</c1> construct. Concretely, we change from <br/> <c2>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with ... | trm_seq t1 t2 ⇒ fun Q ⇒ (wpgen E t1) (fun v ⇒ wpgen E t2 Q) ... end.</c2> to the equivalent form: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with ... | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2) ... end.</c3> where <c4>wpgen_seq</c4> is defined below.</seg>
+<code-context>
+Definition wpgen_seq (F1 F2:formula) : formula := fun Q ⇒
+
+  F1 (fun v ⇒ F2 Q).
+</code-context>
+<seg id="127" kind="p">Here, <c1>F1</c1> and <c2>F2</c2> denote the results of the recursive calls, <c3>wpgen E t1</c3> and <c4>wpgen E t2</c4>, respectively.</seg>
+<seg id="128" kind="p">With the above definitions, <c1>wgpen E (trm_seq t1 t2)</c1> evaluates to <c2>wp_seq (wpgen E t1) (wpgen E t2)</c2>.</seg>
+<seg id="129" kind="p">Finally, we introduce a piece of notation for each case. For sequence, we set up the notation defined next to so that any formula of the form <c1>wpgen_seq F1 F2</c1> gets displayed as <c2>Seq F1 ; F2</c2>.</seg>
+<code-context>
+Notation "'Seq' F1 ; F2" :=
+
+  ((wpgen_seq F1 F2))
+
+  (at level 68, right associativity,
+
+   format "'[v' 'Seq'  '[' F1 ']'  ';'  '/'  '[' F2 ']' ']'").
+</code-context>
+<seg id="130" kind="p">Thanks to this notation, the <c1>wpgen</c1> of a sequence <c2>t1 ; t2</c2> displays as <c3>Seq F1 ; F2</c3> where <c4>F1</c4> and <c5>F2</c5> denote the <c6>wpgen</c6> of <c7>t1</c7> and <c8>t2</c8>, respectively. The "format" clause in the notation definition is there only to improve the pretty-printing of formulae. The semantics of <c9>'/'</c9> is to encourage a line break. The semantics of square brackets is to delimit blocks. The "v" character next to the leading bracket encourages a vertical alignement of the blocks. Double spaces in the format clause indicate the need to pretty-print a single space, as opposed to an empty spacing.</seg>
+<seg id="131" kind="h3">Readability Step 2: Auxiliary Definitions for other Constructs</seg>
+<seg id="132" kind="p">We generalize the approach illustrated above for sequences to every other term construct...</seg>
+<code-context>
+Definition wpgen_val (v:val) : formula := fun Q ⇒
+
+  Q v.
+
+Definition wpgen_let (F1:formula) (F2of:val→formula) : formula := fun Q ⇒
+
+  F1 (fun v ⇒ F2of v Q).
+
+Definition wpgen_if (t:trm) (F1 F2:formula) : formula := fun Q ⇒
+
+  \∃ (b:bool), \[t = trm_val (val_bool b)] \* (if b then F1 Q else F2 Q).
+
+Definition wpgen_fail : formula := fun Q ⇒
+
+  \[False].
+
+Definition wpgen_var (E:ctx) (x:var) : formula :=
+
+  match lookup x E with
+
+  | None ⇒ wpgen_fail
+
+  | Some v ⇒ wpgen_val v
+
+  end.
+
+Definition wpgen_app (t:trm) : formula := fun Q ⇒
+
+  \∃ H, H \* \[triple t H Q].
+</code-context>
+<seg id="133" kind="p">The new definition of <c1>wpgen</c1> reads as follows:</seg>
+<code-context>
+Module WpgenExec2.
+
+Fixpoint wpgen (E:ctx) (t:trm) : formula :=
+
+  match t with
+
+  | trm_val v ⇒ wpgen_val v
+
+  | trm_var x ⇒ wpgen_var E x
+
+  | trm_fun x t1 ⇒ wpgen_val (val_fun x (isubst (rem x E) t1))
+
+  | trm_fix f x t1 ⇒ wpgen_val (val_fix f x (isubst (rem x (rem f E)) t1))
+
+  | trm_app t1 t2 ⇒ wpgen_app (isubst E t)
+
+  | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2)
+
+  | trm_let x t1 t2 ⇒ wpgen_let (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2)
+
+  | trm_if t0 t1 t2 ⇒ wpgen_if (isubst E t0) (wpgen E t1) (wpgen E t2)
+
+  end.
+
+End WpgenExec2.
+</code-context>
+<seg id="134" kind="h3">Readability Step 3: Notations for Auxiliary Definitions</seg>
+<seg id="135" kind="p">We generalize the notation introduced for sequences to every other term construct. The corresponding notation is defined below. To avoid a conflict with the TLC notation for classical conditionals, we write <c1>If_</c1> in place of <c2>If</c2>.</seg>
+<code-context>
+Declare Scope wpgen_scope.
+
+Notation "'Val' v" :=
+
+  ((wpgen_val v))
+
+  (at level 69) : wpgen_scope.
+
+Notation "'Let' x ':=' F1 'in' F2" :=
+
+  ((wpgen_let F1 (fun x ⇒ F2)))
+
+  (at level 69, x name, right associativity,
+
+  format "'[v' '[' 'Let'  x  ':='  F1  'in' ']'  '/'  '[' F2 ']' ']'")
+
+  : wpgen_scope.
+
+Notation "'If_' b 'Then' F1 'Else' F2" :=
+
+  ((wpgen_if b F1 F2))
+
+  (at level 69) : wpgen_scope.
+
+Notation "'Fail'" :=
+
+  ((wpgen_fail))
+
+  (at level 69) : wpgen_scope.
+</code-context>
+<seg id="136" kind="p">In addition, we introduce a handy notation for the result of <c1>wpgen t</c1> where <c2>t</c2> denotes an application. (We cover here only functions of arity one or two. The file <c3>LibSepReference.v</c3> provides arity-generic definitions.)</seg>
+<code-context>
+Notation "'App' f v1 " :=
+
+  ((wpgen_app (trm_app f v1)))
+
+  (at level 68, f, v1 at level 0) : wpgen_scope.
+
+Notation "'App' f v1 v2 " :=
+
+  ((wpgen_app (trm_app (trm_app f v1) v2)))
+
+  (at level 68, f, v1, v2 at level 0) : wpgen_scope.
+</code-context>
+<seg id="137" kind="h3">Demo of <c1>wpgen</c1> with Notation.</seg>
+<code-context>
+Module WPgenWithNotation.
+
+Import ExamplePrograms WpgenExec2.
+
+Open Scope wpgen_scope.
+</code-context>
+<seg id="138" kind="p">Here again, we temporarily axiomatize the soundness result for the purpose of looking at how that result can be exploited in practice.</seg>
+<code-context>
+Parameter triple_app_fun_from_wpgen : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="139" kind="p">Consider again the example of <c1>incr</c1>.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+
+Proof using.
+
+  intros. applys triple_app_fun_from_wpgen. { reflexivity. }
+
+  simpl. (* Read the goal here... It is of the form H ==&gt; F Q,
+
+            where F vaguely looks like the code of the body of incr. *)
+
+Abort.
+</code-context>
+<seg id="140" kind="comment">(* Read the goal here... It is of the form H ==&gt; F Q,
+
+            where F vaguely looks like the code of the body of incr. *)</seg>
+<seg id="141" kind="p">Up to whitespace, alpha-renaming, removal of parentheses, and removal of quotes after <c1>Let</c1> and <c2>If</c2>), the formula <c3>F</c3> reads as: <br/> <c4>Let n := App val_get p in Let m := App (val_add n) 1 in App (val_set p) m</c4></seg>
+<seg id="142" kind="p">With the introduction of intermediate definitions for <c1>wpgen</c1> and the introduction of associated notations for each term construct, what we have achieved is that the output of <c2>wpgen</c2> is, for any input term <c3>t</c3>, a human- readable formula whose display closely resembles the source code of <c4>t</c4>.</seg>
+<code-context>
+End WPgenWithNotation.
+</code-context>
+</chunk>

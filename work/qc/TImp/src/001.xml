@@ -1,0 +1,169 @@
+<chunk chapter="qc/TImp" n="1" of="6">
+<seg id="1" kind="subtitle">a Typed Imperative Language</seg>
+<seg id="2" kind="p">Having covered the basics of QuickChick in the previous chapter, we are ready to dive into a more realistic case study: a typed variant of Imp, the simple imperative language introduced in <i>Logical Foundations</i>.</seg>
+<seg id="3" kind="p">The version of Imp presented there enforces a syntactic separation between boolean and arithmetic expressions: <c1>bexp</c1> just ranges over boolean expressions, while <c2>aexp</c2> ranges over arithmetic ones. Moreover, variables are only allowed in <c3>aexp</c3> and hence only take numeric values. By contrast, in <i>Typed Imp</i> (TImp) we collapse the expression syntax and allow variables to range over both numbers and booleans. With the unified syntax, we introduce the notion of <i>well-typed</i> Imp expressions and programs (where every variable only ranges over values of a single type throughout the whole program). We then give an operational semantics to TImp in the form of a (partial) evaluation function -- partial since, in the unified syntax, we can write nonsensical expressions such as <c4>0 + True</c4>.</seg>
+<seg id="4" kind="p">A common mantra in functional programming is "well-typed programs cannot go wrong," and TImp is no exception. The <i>soundness</i> property for TImp will state that evaluating well-typed expressions and programs always succeeds.</seg>
+<seg id="5" kind="p">From the point of view of testing, soundness is interesting because it is a <i>conditional</i> property. As we saw in the previous chapter, testing such properties effectively requires custom generators. In this chapter, we show how to scale the techniques for writing generators explained in <c1>QC</c1> to more realistic generators for well-typed expressions and programs. In addition, we dicuss the need for custom shrinkers preserving invariants, a problem dual to that of custom generators.</seg>
+<seg id="6" kind="p">Acknowledgement: We are grateful to Nicolas Koh for important contributions to an early version of this chapter.</seg>
+<seg id="7" kind="h1">Identifiers, Types and Contexts</seg>
+<seg id="8" kind="h2">Identifiers</seg>
+<seg id="9" kind="p">For the type of identifiers of TImp we will use a wrapper around plain natural numbers.</seg>
+<code-context>
+Inductive id :=
+
+|  Id : nat → id.
+</code-context>
+<seg id="10" kind="p">We will need one identifier-specific operation, <c1>fresh</c1>: given any finite set of identifiers, we can produce one that is distinct from all other identifiers in the set.</seg>
+<seg id="11" kind="p">To compute a fresh <c1>id</c1> given a list of <c2>id</c2>s we can just produce the number that is 1 larger than the maximum element:</seg>
+<code-context>
+Fixpoint max_elt (al:list id) : nat :=
+
+  match al with
+
+  | nil ⇒ 0
+
+  | (Id n')::al' ⇒ max n' (max_elt al')
+
+  end.
+
+Definition fresh (al:list id) : id :=
+
+  Id (S (max_elt al)).
+</code-context>
+<seg id="12" kind="p">We will also need a way of testing for equality, which we can derive with the standard <c1>dec_eq</c1> tactic.</seg>
+<code-context>
+#[export] Instance eq_id_dec (x1 x2 : id) : Dec (x1 = x2).
+
+Proof. dec_eq. Defined.
+</code-context>
+<seg id="13" kind="p">One advantage of using natural numbers as identifiers is that we can take advantage of the <c1>Show</c1> instance of <c2>nat</c2> to print them.</seg>
+<code-context>
+#[export] Instance show_id : Show id :=
+
+  { show x := let '(Id n) := x in show n }.
+</code-context>
+<seg id="14" kind="p">To generate identifiers for TImp, we will not just generate arbitrary natural numbers. More often than not, we will need to generate a set of identifiers, or pick an identifier from such a set. If we represent a set as a list, we can do the former with a recursive function that generates <c1>n</c1> fresh <c2>nat</c2>s starting from the empty list. For the latter, we have QuickChick's <c3>elems_</c3> combinator.</seg>
+<code-context>
+Fixpoint get_fresh_ids n l :=
+
+  match n with
+
+  | 0 ⇒ l
+
+  | S n' ⇒ get_fresh_ids n' ((fresh l) :: l)
+
+  end.
+</code-context>
+<seg id="16" kind="p">Write a <c1>Gen</c1> instance for <c2>id</c2> using the <c3>elems_</c3> combinator and <c4>get_fresh_ids</c4>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="18" kind="p">There remains the question of how to <c1>shrink id</c1>s. We will answer that question when <c2>id</c2>s are used later in the chapter. For now, let's leave the <c3>Shrink</c3> instance as a no-op.</seg>
+<code-context>
+#[export] Instance shrinkId : Shrink id :=
+
+  { shrink x := [] }.
+</code-context>
+<seg id="19" kind="h2">Types</seg>
+<seg id="20" kind="p">Here is the type of TImp types:</seg>
+<code-context>
+Inductive ty := TBool | TNat.
+</code-context>
+<seg id="21" kind="p">That is, TImp has two kinds of values: booleans and natural numbers.</seg>
+<seg id="22" kind="p">To use <c1>ty</c1> in testing, we will need <c2>Arbitrary</c2>, <c3>Show</c3>, and <c4>Dec</c4> instances.</seg>
+<seg id="23" kind="p">In QC.v, we saw how to write such generators by hand. We also saw, however, that this process can largely be automated for simple inductive types (like <c1>ty</c1>, <c2>nat</c2>, <c3>list</c3>, <c4>tree</c4>, etc.). QuickChick provides a top-level vernacular command to derive such instances.</seg>
+<code-context>
+QCDerive (Arbitrary, Show) for ty.
+
+(* ==&gt;
+
+    GenSizedty is defined
+
+    Shrinkty is defined
+
+    Showty is defined
+
+*)
+
+Check GenSizedty.
+
+(* ==&gt; GenSizedty : GenSized ty *)
+
+Check Shrinkty.
+
+(* ==&gt; Shrinkty  : Shrink ty   *)
+
+Check Showty.
+
+(* ==&gt; Showty : Show ty     *)
+</code-context>
+<seg id="24" kind="comment">(* ==&gt;
+
+    GenSizedty is defined
+
+    Shrinkty is defined
+
+    Showty is defined
+
+*)</seg>
+<seg id="25" kind="comment">(* ==&gt; GenSizedty : GenSized ty *)</seg>
+<seg id="26" kind="comment">(* ==&gt; Shrinkty  : Shrink ty   *)</seg>
+<seg id="27" kind="comment">(* ==&gt; Showty : Show ty     *)</seg>
+<seg id="28" kind="p">Decidable equality instances are not yet derived fully automatically by QuickChick. However, the boilerplate we have to write is largely straightforward. As we saw in the previous chapters, <c1>Dec</c1> is a typeclass wrapper around ssreflect's <c2>decidable</c2> and we can use the <c3>dec_eq</c3> tactic to automate the process.</seg>
+<code-context>
+#[export] Instance eq_dec_ty (x y : ty) : Dec (x = y).
+
+Proof. dec_eq. Defined.
+</code-context>
+<seg id="29" kind="h2">List-Based Maps</seg>
+<seg id="30" kind="p">To encode typing environments (and, later on, states), we will need maps from identifiers to values. However, the function-based representation in the <i>Software Foundations</i> version of Imp is not well suited for testing: we need to be able to access the domain of the map, fold over it, and test for equality; these are all awkward to define for Rocq functions. Therefore, we introduce a simple list-based map representation that uses <c1>id</c1>s as the keys.</seg>
+<seg id="31" kind="p">The operations we need are:</seg>
+<seg id="32" kind="p"><c1>empty</c1> : To create the empty map.</seg>
+<seg id="33" kind="p"><c1>get</c1> : To look up the binding of an element, if any.</seg>
+<seg id="34" kind="p"><c1>set</c1> : To update the binding of an element.</seg>
+<seg id="35" kind="p"><c1>dom</c1> : To get the list of keys in the map.</seg>
+<seg id="36" kind="p">The implementation of a map is a simple association list. If a list contains multiple tuples with the same key, then the binding of the key in the map is the one that appears first in the list; that is, later bindings can be shadowed.</seg>
+<code-context>
+Definition Map A := list (id × A).
+</code-context>
+<seg id="37" kind="p">The <c1>empty</c1> map is the empty list.</seg>
+<code-context>
+Definition map_empty {A} : Map A := [].
+</code-context>
+<seg id="38" kind="p">To <c1>get</c1> the binding of an identifier <c2>x</c2>, we just need to walk through the list and find the first <c3>cons</c3> cell where the key is equal to <c4>x</c4>, if any.</seg>
+<code-context>
+Fixpoint map_get {A} (m : Map A) x : option A :=
+
+  match m with
+
+  | [] ⇒ None
+
+  | (k, v) :: m' ⇒ if x = k ? then Some v else map_get m' x
+
+  end.
+</code-context>
+<seg id="39" kind="p">To <c1>set</c1> the binding of an identifier, we just need to <c2>cons</c2> it at the front of the list.</seg>
+<code-context>
+Definition map_set {A} (m:Map A) (x:id) (v:A) : Map A := (x, v) :: m.
+</code-context>
+<seg id="40" kind="p">Finally, the domain of a map is just the set of its keys.</seg>
+<code-context>
+Fixpoint map_dom {A} (m:Map A) : list id :=
+
+  match m with
+
+  | [] ⇒ []
+
+  | (k', v) :: m' ⇒ k' :: map_dom m'
+
+  end.
+</code-context>
+<seg id="41" kind="p">We next introduce a simple inductive relation, <c1>bound_to m x a</c1>, that holds precisely when the binding of some identifier <c2>x</c2> is equal to <c3>a</c3> in <c4>m</c4></seg>
+<code-context>
+Inductive bound_to {A} : Map A → id → A → Prop :=
+
+  | Bind : ∀ x m a, map_get m x = Some a → bound_to m x a.
+</code-context>
+</chunk>

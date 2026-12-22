@@ -1,0 +1,211 @@
+<chunk chapter="vc/Verif_hash" n="4" of="4">
+<seg id="140" kind="h1">Proof of the <c1>incr</c1> function</seg>
+<seg id="141" kind="pre">  void incr_list (struct cell **r0, char *s);
+
+  void incr (struct hashtable *table, char *s) {
+    unsigned int h = hash(s);
+    unsigned int b = h % N;
+    incr_list (&amp; table-&gt;buckets[b], s);
+  }</seg>
+<seg id="142" kind="p">The difficult part here is the function-argument, <c1>&amp; table→buckets[b]</c1>. The precondition of the <c2>incr_list</c2> function requires just a single pointer-to-pointer-to-cell, but we have an entire array of 109 pointers-to-cell.</seg>
+<seg id="143" kind="p">We start with <c1>table</c1>, a pointer to a struct containing one field that's an array of 109 elements. For calling <c2>incr_list</c2>, we need to split that into two separate data structures:</seg>
+<seg id="144" kind="p">the single-element array at <c1>table→buckets+b</c1></seg>
+<seg id="145" kind="p">all the rest of the data structure, including the other fields of <c1>struct hashtable</c1> (if there were any) and the elements <c2>0..b-1</c2> and <c3>b+1..108</c3> of the array.</seg>
+<seg id="146" kind="p">The <c1>wand_slice_array</c1> lemma can do this:</seg>
+<code-context>
+Check wand_slice_array.
+
+(*  : forall (lo hi n : Z) (t : type) (sh : Share.t)
+
+             (al : list (reptype t)) (p : val),
+
+       0 &lt;= lo &lt;= hi -&gt;
+
+       hi &lt;= n -&gt;
+
+       Zlength al = n -&gt;
+
+       data_at sh (tarray t n) al p =
+
+       !! field_compatible (tarray t n)  p &amp;&amp;
+
+       data_at sh (tarray t (hi - lo)) (sublist lo hi al)
+
+         (field_address0 (tarray t n) ArraySubsc lo p) *
+
+       array_with_hole sh t lo hi n al p.
+
+*)
+</code-context>
+<seg id="147" kind="comment">(*  : forall (lo hi n : Z) (t : type) (sh : Share.t)
+
+             (al : list (reptype t)) (p : val),
+
+       0 &lt;= lo &lt;= hi -&gt;
+
+       hi &lt;= n -&gt;
+
+       Zlength al = n -&gt;
+
+       data_at sh (tarray t n) al p =
+
+       !! field_compatible (tarray t n)  p &amp;&amp;
+
+       data_at sh (tarray t (hi - lo)) (sublist lo hi al)
+
+         (field_address0 (tarray t n) ArraySubsc lo p) *
+
+       array_with_hole sh t lo hi n al p.
+
+*)</seg>
+<seg id="148" kind="p">Here (array_with_hole sh t lo hi n al p) means</seg>
+<code-context>
+Print array_with_hole.
+
+(*  : !! field_compatible (tarray t n)  p &amp;&amp;
+
+      (ALL cl : list (reptype t) ,
+
+         data_at sh (tarray t (hi - lo)) cl
+
+           (field_address0 (tarray t n) ArraySubsc lo p) −∗
+
+         data_at sh (tarray t n)
+
+           (sublist 0 lo al' ++ cl ++ sublist hi n al') p)
+
+*)
+</code-context>
+<seg id="149" kind="comment">(*  : !! field_compatible (tarray t n)  p &amp;&amp;
+
+      (ALL cl : list (reptype t) ,
+
+         data_at sh (tarray t (hi - lo)) cl
+
+           (field_address0 (tarray t n) ArraySubsc lo p) −∗
+
+         data_at sh (tarray t n)
+
+           (sublist 0 lo al' ++ cl ++ sublist hi n al') p)
+
+*)</seg>
+<seg id="150" kind="p">This says that <c1>data_at sh (tarray t n) al p</c1> can be split up into two pieces:</seg>
+<seg id="151" kind="p">1. the slice from index <c1>lo</c1> to index <c2>hi-1</c2>,</seg>
+<seg id="152" kind="p">2. everything else.</seg>
+<seg id="153" kind="p">Later in the proof of <c1>body_incr</c1>, you need to handle the function-argument, <c2>&amp; (table→buckets[b])</c2>, where variable <c3>_b</c3> has the value <c4>h</c4>. CompCert will calculate this as <c5>table + (sizeof int)*h</c5>, which is to say, <br/> <c6>offset_val (sizeof (tptr tcell) × h) table</c6> But we want to express that as <c7>[ field_address0 (tarray (tptr tcell) N) [ArraySubsc h] (field_address thashtable [StructField _buckets] table). ]</c7> As discussed above in the <c8>field_compatible</c8> section, to prove a field_address one must know that the address <c9>table</c9> is field-compatible with <c10>thashtable</c10>, and that the address <c11>table→buckets</c11> is field-compatible with the <c12>ArraySubsc h</c12> field. That's all proved in the following lemma:</seg>
+<code-context>
+Lemma body_incr_field_address_lemma:
+
+  ∀ (table: val) (h : Z),
+
+  0 ≤ h &lt; N →
+
+  field_compatible (tarray (tptr tcell) N) []
+
+    (field_address thashtable [StructField _buckets] table) →
+
+  field_compatible (tptr tcell) []
+
+    (field_address0 (tarray (tptr tcell) N) 
+
+       [ArraySubsc h]
+
+       (field_address thashtable [StructField _buckets] table)) →
+
+  offset_val (sizeof (tptr tcell) × h) table =
+
+  field_address0 (tarray (tptr tcell) N) [ArraySubsc h]
+
+    (field_address thashtable [StructField _buckets] table).
+
+Proof.
+
+  intros.
+</code-context>
+<seg id="154" kind="p">The Hint database allows <c1>auto with field_compatible</c1> to make use of the <c2>field_compatible</c2> facts above the line.</seg>
+<code-context>
+  rewrite field_address0_offset by auto with field_compatible.
+
+  rewrite field_address_offset by auto with field_compatible.
+
+  autorewrite with norm. auto.
+
+Qed.
+</code-context>
+<seg id="155" kind="p">Hint: Examine this lemma, and how it's proved, and think about what it means.</seg>
+<code-context>
+Lemma data_at_thashtable_tarray:
+
+ ∀ al table,
+
+    data_at Ews thashtable al table
+
+    |-- data_at Ews (tarray (tptr tcell) N) al
+
+           (field_address thashtable [StructField _buckets] table).
+
+Proof.
+
+intros.
+
+unfold_data_at (data_at _ _ _ table).
+
+rewrite field_at_data_at.
+
+simpl.
+
+apply derives_refl.
+
+Qed.
+</code-context>
+<code-context>
+Lemma body_incr: semax_body Vprog Gprog f_incr incr_spec.
+
+Proof.
+
+start_function.
+
+rename p into table.
+
+rename H into Hmax.
+
+assert_PROP (isptr table) as Htable by entailer!.
+</code-context>
+<seg id="157" kind="p">The next two lines would not be part of an ordinary Verifiable C proof; they are here only to guide you through the bigger proof.</seg>
+<code-context>
+subst MORE_COMMANDS; unfold abbreviate; match goal with ⊢ semax _ _ (Ssequence ?c1 (Ssequence ?c2 ?c3)) _ ⇒ apply (semax_unfold_seq (Ssequence (Ssequence c1 c2) c3)); [ reflexivity | ] end.
+
+pose (j := EX cts: list (list (list byte × Z) × val), PROP (contents = map fst cts; 0 ≤ hashfun sigma mod N &lt; N; Zlength cts = N) LOCAL (temp _b (Vint (Int.repr (hashfun sigma mod N))); temp _h (Vint (Int.repr (hashfun sigma))); temp _table table; temp _s s; gvars gv) SEP (cstring Ews sigma s; malloc_token Ews thashtable table; data_at Ews (tarray (tptr tcell) N) (map snd cts) (field_address thashtable [StructField _buckets] table); iter_sepcon (uncurry listrep) cts; mem_mgr gv)); apply semax_seq' with j; subst j; abbreviate_semax.
+
+{
+
+ (* FILL IN HERE *) admit.
+
+ }
+
+
+
+Intros cts.
+
+subst contents.
+
+unfold hashtable_get in Hmax.
+
+rewrite Zlength_map, H1 in Hmax.
+
+set (h := hashfun sigma mod N) in ×.
+
+erewrite (wand_slice_array h (h+1) N _ (tptr tcell))
+
+  by first [rep_lia | list_solve ].
+</code-context>
+<seg id="158" kind="p">For the remainder of the proof, here are some useful lemmas: <c1>sublist_len_1</c1>, <c2>sublist_same</c2>, <c3>sublist_map</c3>, <c4>data_at_singleton_array_eq</c4>, <c5>iter_sepcon_split3</c5>, <c6>iter_sepcon_app</c6>, <c7>sublist_split</c7>, <c8>field_at_data_at</c8>, <c9>wand_slice_array_tptr_tcell</c9></seg>
+<code-context>
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

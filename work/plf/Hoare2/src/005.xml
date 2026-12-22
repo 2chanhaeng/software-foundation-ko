@@ -1,0 +1,241 @@
+<chunk chapter="plf/Hoare2" n="5" of="7">
+<seg id="148" kind="p">To do better, we need to generalize (7) to some statement that is equivalent to (8) when <c1>X</c1> is <c2>0</c2>, since this will be the case when the loop terminates, and that "fills the gap" in some appropriate way when <c3>X</c3> is nonzero. Looking at how the loop works, we can observe that <c4>X</c4> and <c5>Y</c5> are decremented together until <c6>X</c6> reaches <c7>0</c7>. So, if <c8>X = 2</c8> and <c9>Y = 5</c9> initially, after one iteration of the loop we obtain <c10>X = 1</c10> and <c11>Y = 4</c11>; after two iterations <c12>X = 0</c12> and <c13>Y = 3</c13>; and then the loop stops. Notice that the difference between <c14>Y</c14> and <c15>X</c15> stays constant between iterations: initially, <c16>Y = n</c16> and <c17>X = m</c17>, and the difference is always <c18>n - m</c18>. So let's try instantiating <c19>Inv</c19> in the skeleton above with <c20>Y - X = n - m</c20>. <br/> <c21>(1) {{ X = m ∧ Y = n }} -&gt;&gt; (a - OK) (2) {{ Y - X = n - m }} while X ≠ 0 do (3) {{ Y - X = n - m ∧ X ≠ 0 }} -&gt;&gt; (c - OK) (4) {{ (Y - 1) - (X - 1) = n - m }} Y := Y - 1; (5) {{ Y - (X - 1) = n - m }} X := X - 1 (6) {{ Y - X = n - m }} end (7) {{ Y - X = n - m ∧ ~(X ≠ 0) }} -&gt;&gt; (b - OK) (8) {{ Y = n - m }}</c21> Success! Conditions (a), (b) and (c) all hold now. (To verify (c), we need to check that, under the assumption that <c22>X ≠ 0</c22>, we have <c23>Y - X = (Y - 1) - (X - 1)</c23>; this holds for all natural numbers <c24>X</c24> and <c25>Y</c25>.)</seg>
+<seg id="149" kind="p">Here is the final version of the decorated program:</seg>
+<code-context>
+Example subtract_slowly_dec (m : nat) (n : nat) : decorated :=
+
+  &lt;{
+
+  {{ X = m ∧  Y = n }} -&gt;&gt;
+
+  {{ Y - X = n - m }}
+
+    while X ≠ 0 do
+
+                  {{ Y - X = n - m ∧ X  ≠  0 }} -&gt;&gt;
+
+                  {{ (Y - 1) - (X - 1) = n - m }}
+
+       Y := Y - 1
+
+                  {{ Y - (X - 1) = n - m }} ;
+
+       X := X - 1
+
+                  {{ Y - X = n - m }}
+
+    end
+
+  {{ Y - X = n - m ∧ X = 0 }} -&gt;&gt;
+
+  {{ Y = n - m }} }&gt;.
+
+Theorem subtract_slowly_outer_triple_valid : ∀ m n,
+
+  outer_triple_valid (subtract_slowly_dec m n).
+
+Proof.
+
+  verify. (* this grinds for a bit! *)
+
+Qed.
+</code-context>
+<seg id="150" kind="comment">(* this grinds for a bit! *)</seg>
+<seg id="151" kind="h2">Exercise: Slow Assignment</seg>
+<seg id="153" kind="p">A roundabout way of assigning a number currently stored in <c1>X</c1> to the variable <c2>Y</c2> is to start <c3>Y</c3> at <c4>0</c4>, then decrement <c5>X</c5> until it hits <c6>0</c6>, incrementing <c7>Y</c7> at each step. Here is a program that implements this idea. Fill in decorations and prove the decorated program correct. (The proof should be very simple.)</seg>
+<code-context>
+Example slow_assignment_dec (m : nat) : decorated :=
+
+  &lt;{
+
+    {{ X = m }}
+
+      Y := 0
+
+                    {{ FILL_IN_HERE }} -&gt;&gt;
+
+                    {{ FILL_IN_HERE }} ;
+
+      while X ≠ 0 do
+
+                    {{ FILL_IN_HERE }} -&gt;&gt;
+
+                    {{ FILL_IN_HERE }}
+
+         X := X - 1
+
+                    {{ FILL_IN_HERE }} ;
+
+         Y := Y + 1
+
+                    {{ FILL_IN_HERE }}
+
+      end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Y = m }}
+
+  }&gt;.
+
+Theorem slow_assignment : ∀ m,
+
+  outer_triple_valid (slow_assignment_dec m).
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="154" kind="h2">Example: Parity</seg>
+<seg id="155" kind="p">Here is a cute way of computing the parity of a value initially stored in <c1>X</c1>, due to Daniel Cristofani. <br/> <c2>{{ X = m }} while 2 ≤ X do X := X - 2 end {{ X = parity m }}</c2> The <c3>parity</c3> function used in the specification is defined in Rocq as follows:</seg>
+<code-context>
+Fixpoint parity x :=
+
+  match x with
+
+  | 0 ⇒ 0
+
+  | 1 ⇒ 1
+
+  | S (S x') ⇒ parity x'
+
+  end.
+</code-context>
+<seg id="156" kind="p">The postcondition does not hold at the beginning of the loop, since <c1>m = parity m</c1> does not hold for an arbitrary <c2>m</c2>, so we cannot hope to use that as a loop invariant. To find a loop invariant that works, let's think a bit about what this loop does. On each iteration it decrements <c3>X</c3> by <c4>2</c4>, which preserves the parity of <c5>X</c5>. So the parity of <c6>X</c6> does not change, i.e., it is invariant. The initial value of <c7>X</c7> is <c8>m</c8>, so the parity of <c9>X</c9> is always equal to the parity of <c10>m</c10>. Using <c11>parity X = parity m</c11> as an invariant we obtain the following decorated program: <br/> <c12>{{ X = m }} -&gt;&gt; (a - OK) {{ parity X = parity m }} while 2 ≤ X do {{ parity X = parity m ∧ 2 ≤ X }} -&gt;&gt; (c - OK) {{ parity (X-2) = parity m }} X := X - 2 {{ parity X = parity m }} end {{ parity X = parity m ∧ ~(2 ≤ X) }} -&gt;&gt; (b - OK) {{ X = parity m }}</c12> With this loop invariant, conditions (a), (b), and (c) are all satisfied. For verifying (b), we observe that, when <c13>X &lt; 2</c13>, we have <c14>parity X = X</c14> (we can easily see this in the definition of <c15>parity</c15>). For verifying (c), we observe that, when <c16>2 ≤ X</c16>, we have <c17>parity X = parity (X-2)</c17>.</seg>
+<seg id="158" kind="p">Translate the above informal decorated program into a formal one and prove it correct.</seg>
+<seg id="159" kind="p">Hint: There are actually several possible loop invariants that all lead to good proofs; one that leads to a particularly simple proof is <c1>parity X = parity m</c1> -- or more formally, using the <c2>#</c2> syntax to lift the application of the <c3>parity</c3> function into the syntax of assertions, <c4>{{ #parity X = #parity m }}</c4>.</seg>
+<code-context>
+Definition parity_dec (m:nat) : decorated :=
+
+  &lt;{
+
+  {{ X = m }} -&gt;&gt;
+
+  {{ FILL_IN_HERE }}
+
+    while 2 ≤ X do
+
+                  {{ FILL_IN_HERE }} -&gt;&gt;
+
+                  {{ FILL_IN_HERE }}
+
+      X := X - 2
+
+                  {{ FILL_IN_HERE }}
+
+    end
+
+  {{ FILL_IN_HERE }} -&gt;&gt;
+
+  {{ X = #parity m }} }&gt;.
+</code-context>
+<seg id="160" kind="p">If you use the suggested loop invariant, you may find the following lemmas helpful (as well as <c1>leb_complete</c1> and <c2>leb_correct</c2>).</seg>
+<code-context>
+Lemma parity_ge_2 : ∀ x,
+
+  2 ≤ x →
+
+  parity (x - 2) = parity x.
+
+
+
+Proof.
+
+  destruct x; intros; simpl.
+
+  - reflexivity.
+
+  - destruct x; simpl.
+
+    + lia.
+
+    + rewrite sub_0_r. reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma parity_lt_2 : ∀ x,
+
+  ¬ 2 ≤ x →
+
+  parity x = x.
+
+
+
+Proof.
+
+  induction x; intros; simpl.
+
+  - reflexivity.
+
+  - destruct x.
+
+    + reflexivity.
+
+    + lia.
+
+Qed.
+
+
+
+
+
+Theorem parity_outer_triple_valid : ∀ m,
+
+  outer_triple_valid (parity_dec m).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="161" kind="h2">Example: Finding Square Roots</seg>
+<seg id="162" kind="p">The following program computes the integer square root of <c1>X</c1> by naive iteration: <br/> <c2>{{ X=m }} Z := 0; while (Z+1)*(Z+1) ≤ X do Z := Z+1 end {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) }}</c2></seg>
+<seg id="163" kind="p">As we did before, we can try to use the postcondition as a candidate loop invariant, obtaining the following decorated program: <br/> <c1>(1) {{ X=m }} -&gt;&gt; (a - second conjunct of (2) WRONG!) (2) {{ 0*0 ≤ m ∧ m&lt;(0+1)*(0+1) }} Z := 0 (3) {{ Z×Z ≤ m ∧ m&lt;(Z+1)*(Z+1) }}; while (Z+1)*(Z+1) ≤ X do (4) {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) ∧ (Z+1)*(Z+1)&lt;=X }} -&gt;&gt; (c - WRONG!) (5) {{ (Z+1)*(Z+1)&lt;=m ∧ m&lt;((Z+1)+1)*((Z+1)+1) }} Z := Z+1 (6) {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) }} end (7) {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) ∧ ~((Z+1)*(Z+1)&lt;=X) }} -&gt;&gt; (b - OK) (8) {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) }}</c1> This didn't work very well: conditions (a) and (c) both failed. Looking at condition (c), we see that the second conjunct of (4) is almost the same as the first conjunct of (5), except that (4) mentions <c2>X</c2> while (5) mentions <c3>m</c3>. But note that <c4>X</c4> is never assigned in this program, so we should always have <c5>X=m</c5>. We didn't propagate this information from (1) into the loop invariant, but we could!</seg>
+<seg id="164" kind="p">Also, we don't need the second conjunct of (8), since we can obtain it from the negation of the guard -- the third conjunct in (7) -- again under the assumption that <c1>X=m</c1>. This allows us to simplify a bit.</seg>
+<seg id="165" kind="p">So we now try <c1>X=m ∧ Z×Z ≤ m</c1> as the loop invariant: <br/> <c2>{{ X=m }} -&gt;&gt; (a - OK) {{ X=m ∧ 0*0 ≤ m }} Z := 0 {{ X=m ∧ Z×Z ≤ m }}; while (Z+1)*(Z+1) ≤ X do {{ X=m ∧ Z×Z≤m ∧ (Z+1)*(Z+1)&lt;=X }} -&gt;&gt; (c - OK) {{ X=m ∧ (Z+1)*(Z+1)&lt;=m }} Z := Z + 1 {{ X=m ∧ Z×Z≤m }} end {{ X=m ∧ Z×Z≤m ∧ ~((Z+1)*(Z+1)&lt;=X) }} -&gt;&gt; (b - OK) {{ Z×Z≤m ∧ m&lt;(Z+1)*(Z+1) }}</c2> This works, since conditions (a), (b), and (c) are now all rather trivially satisfied.</seg>
+<seg id="166" kind="p">Very often, when a variable is used in a loop in a read-only fashion (i.e., it is referred to by the program or by the specification, and it is not changed by the loop), it is necessary to record the <i>fact</i> that it doesn't change in the loop invariant.</seg>
+<seg id="168" kind="p">Translate the above informal decorated program into a formal one and prove it correct.</seg>
+<seg id="169" kind="p">Hint: The loop invariant here must ensure that Z*Z is consistently less than or equal to X.</seg>
+<code-context>
+Definition sqrt_dec (m:nat) : decorated :=
+
+  &lt;{
+
+    {{ X = m }} -&gt;&gt;
+
+    {{ FILL_IN_HERE }}
+
+      Z := 0
+
+                   {{ FILL_IN_HERE }};
+
+      while ((Z+1)×(Z+1) ≤ X) do
+
+                   {{ FILL_IN_HERE }} -&gt;&gt;
+
+                   {{ FILL_IN_HERE }}
+
+        Z := Z + 1
+
+                   {{ FILL_IN_HERE }}
+
+      end
+
+    {{ FILL_IN_HERE }} -&gt;&gt;
+
+    {{ Z×Z≤m ∧ m&lt;(Z+1)×(Z+1) }}
+
+  }&gt;.
+
+Theorem sqrt_correct : ∀ m,
+
+  outer_triple_valid (sqrt_dec m).
+
+Proof. (* FILL IN HERE *) Admitted.
+</code-context>
+</chunk>

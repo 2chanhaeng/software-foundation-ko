@@ -1,0 +1,250 @@
+<chunk chapter="lf/Logic" n="1" of="7">
+<seg id="1" kind="subtitle">Logic in Rocq</seg>
+<seg id="2" kind="p">We have now seen many examples of mathematical statements (i.e., <i>propositions</i>) and ways of presenting evidence of their truth (<i>proofs</i>). In particular, we have worked extensively with equality propositions (<c1>e1 = e2</c1>), implications (<c2>P → Q</c2>), and quantified propositions (<c3>∀ x, P</c3>). In this chapter, we will see how Rocq can be used to carry out other familiar forms of logical reasoning.</seg>
+<seg id="3" kind="p">Before diving into details, we should talk a bit about the status of mathematical statements in Rocq. Rocq is a <i>typed</i> language, which means that every sensible expression has an associated type. Logical claims are no exception: any statement we might try to prove in Rocq has a type, namely <c1>Prop</c1>, the type of <i>propositions</i>. We can see this with the <c2>Check</c2> command:</seg>
+<code-context>
+Check (∀ n m : nat, n + m = m + n) : Prop.
+</code-context>
+<seg id="4" kind="p">Note that <i>all</i> syntactically well-formed propositions have type <c1>Prop</c1> in Rocq, regardless of whether they are true or not.</seg>
+<seg id="5" kind="p">Simply <i>being</i> a proposition is one thing; being <i>provable</i> is a different thing!</seg>
+<code-context>
+Check 2 = 2 : Prop.
+
+Check 3 = 2 : Prop.
+
+Check ∀ n : nat, n = 2 : Prop.
+</code-context>
+<seg id="6" kind="p">Indeed, propositions don't just have types -- they are <i>first-class</i> entities that can be manipulated in all the same ways as any of the other things in Rocq's world.</seg>
+<seg id="7" kind="p">So far, we've seen one primary place where propositions can appear: in <c1>Theorem</c1> (and <c2>Lemma</c2> and <c3>Example</c3>) declarations.</seg>
+<code-context>
+Theorem plus_2_2_is_4 :
+
+  2 + 2 = 4.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="8" kind="p">But propositions can be used in other ways. For example, we can give a name to a proposition using a <c1>Definition</c1>, just as we give names to other kinds of expressions.</seg>
+<code-context>
+Definition plus_claim : Prop := 2 + 2 = 4.
+
+Check plus_claim : Prop.
+</code-context>
+<seg id="9" kind="p">We can later use this name in any situation where a proposition is expected -- for example, as the claim in a <c1>Theorem</c1> declaration.</seg>
+<code-context>
+Theorem plus_claim_is_true :
+
+  plus_claim.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="10" kind="p">We can also write <i>parameterized</i> propositions -- that is, functions that take arguments of some type and return a proposition.</seg>
+<seg id="11" kind="p">For instance, the following function takes a number and returns a proposition asserting that this number is equal to three:</seg>
+<code-context>
+Definition is_three (n : nat) : Prop :=
+
+  n = 3.
+
+Check is_three : nat → Prop.
+</code-context>
+<seg id="12" kind="p">In Rocq, functions that return propositions are said to define <i>properties</i> of their arguments.</seg>
+<seg id="13" kind="p">For instance, here's a (polymorphic) property defining the familiar notion of an <i>injective function</i>.</seg>
+<code-context>
+Definition injective {A B} (f : A → B) : Prop :=
+
+  ∀ x y : A, f x = f y → x = y.
+
+Lemma succ_inj : injective S.
+
+Proof.
+
+  intros x y H. injection H as H1. apply H1.
+
+Qed.
+</code-context>
+<seg id="14" kind="p">The familiar equality operator <c1>=</c1> is a (binary) function that returns a <c2>Prop</c2>.</seg>
+<seg id="15" kind="p">The expression <c1>n = m</c1> is syntactic sugar for <c2>eq n m</c2> (defined in Rocq's standard library using the <c3>Notation</c3> mechanism).</seg>
+<seg id="16" kind="p">Because <c1>eq</c1> can be used with elements of any type, it is also polymorphic:</seg>
+<code-context>
+Check @eq : ∀ A : Type, A → A → Prop.
+</code-context>
+<seg id="17" kind="p">(Notice that we wrote <c1>@eq</c1> instead of <c2>eq</c2>: The type argument <c3>A</c3> to <c4>eq</c4> is declared as implicit, and we need to turn off the inference of this implicit argument to see the full type of <c5>eq</c5>.)</seg>
+<seg id="18" kind="h1">Logical Connectives</seg>
+<seg id="19" kind="h2">Conjunction</seg>
+<seg id="20" kind="p">The <i>conjunction</i>, or <i>logical and</i>, of propositions <c1>A</c1> and <c2>B</c2> is written <c3>A ∧ B</c3>; it represents the claim that both <c4>A</c4> and <c5>B</c5> are true.</seg>
+<code-context>
+Example and_example : 3 + 4 = 7 ∧ 2 × 2 = 4.
+</code-context>
+<seg id="21" kind="p">To prove a conjunction, start with the <c1>split</c1> tactic. This will generate two subgoals, one for each part of the statement:</seg>
+<code-context>
+Proof.
+
+  split.
+
+  - (* 3 + 4 = 7 *) reflexivity.
+
+  - (* 2 * 2 = 4 *) reflexivity.
+
+Qed.
+</code-context>
+<seg id="22" kind="p">For any propositions <c1>A</c1> and <c2>B</c2>, if we assume that <c3>A</c3> and <c4>B</c4> are each true individually, we can conclude that <c5>A ∧ B</c5> is also true. The Rocq library provides a function <c6>conj</c6> that does this.</seg>
+<code-context>
+Check @conj : ∀ A B : Prop, A → B → A ∧ B.
+</code-context>
+<seg id="23" kind="p">Since applying a theorem with hypotheses to some goal has the effect of generating as many subgoals as there are hypotheses for that theorem, we can apply <c1>conj</c1> to achieve the same effect as <c2>split</c2>.</seg>
+<code-context>
+Example and_example' : 3 + 4 = 7 ∧ 2 × 2 = 4.
+
+Proof.
+
+  apply conj.
+
+  - (* 3 + 4 = 7 *) reflexivity.
+
+  - (* 2 + 2 = 4 *) reflexivity.
+
+Qed.
+</code-context>
+<code-context>
+Example plus_is_O :
+
+  ∀ n m : nat, n + m = 0 → n = 0 ∧ m = 0.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="26" kind="p">So much for proving conjunctive statements. To go in the other direction -- i.e., to <i>use</i> a conjunctive hypothesis to help prove something else -- we can use our good old <c1>destruct</c1> tactic.</seg>
+<seg id="27" kind="p">When the current proof context contains a hypothesis <c1>H</c1> of the form <c2>A ∧ B</c2>, writing <c3>destruct H as [HA HB]</c3> will remove <c4>H</c4> from the context and replace it with two new hypotheses: <c5>HA</c5>, stating that <c6>A</c6> is true, and <c7>HB</c7>, stating that <c8>B</c8> is true.</seg>
+<code-context>
+Lemma and_example2 :
+
+  ∀ n m : nat, n = 0 ∧ m = 0 → n + m = 0.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros n m H.
+
+  destruct H as [Hn Hm].
+
+  rewrite Hn. rewrite Hm.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="29" kind="p">As usual, we can also destruct <c1>H</c1> right at the point where we introduce it, instead of introducing and then destructing it:</seg>
+<code-context>
+Lemma and_example2' :
+
+  ∀ n m : nat, n = 0 ∧ m = 0 → n + m = 0.
+
+Proof.
+
+  intros n m [Hn Hm].
+
+  rewrite Hn. rewrite Hm.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="30" kind="p">You may wonder why we bothered packing the two hypotheses <c1>n = 0</c1> and <c2>m = 0</c2> into a single conjunction, since we could also have stated the theorem with two separate premises:</seg>
+<code-context>
+Lemma and_example2'' :
+
+  ∀ n m : nat, n = 0 → m = 0 → n + m = 0.
+
+Proof.
+
+  intros n m Hn Hm.
+
+  rewrite Hn. rewrite Hm.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="31" kind="p">For this specific theorem, both formulations are fine. But it's important to understand how to work with conjunctive hypotheses because conjunctions often arise from intermediate steps in proofs, especially in larger developments. Here's a simple example:</seg>
+<code-context>
+Lemma and_example3 :
+
+  ∀ n m : nat, n + m = 0 → n × m = 0.
+
+Proof.
+
+  intros n m H.
+
+  apply plus_is_O in H.
+
+  destruct H as [Hn Hm].
+
+  rewrite Hn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="32" kind="p">Another common situation is that we know <c1>A ∧ B</c1> but in some context we need just <c2>A</c2> or just <c3>B</c3>. In such cases we can do a <c4>destruct</c4> (possibly implicitly, as part of an <c5>intros</c5>) and use an underscore pattern <c6>_</c6> to indicate that the unneeded conjunct should just be thrown away.</seg>
+<code-context>
+Lemma proj1 : ∀ P Q : Prop,
+
+  P ∧ Q → P.
+
+Proof.
+
+  intros P Q HPQ.
+
+  destruct HPQ as [HP _].
+
+  apply HP. Qed.
+</code-context>
+<code-context>
+Lemma proj2 : ∀ P Q : Prop,
+
+  P ∧ Q → Q.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="34" kind="p">Finally, we sometimes need to rearrange the order of conjunctions and/or the grouping of multi-way conjunctions. We can see this at work in the proofs of the following commutativity and associativity theorems</seg>
+<code-context>
+Theorem and_commut : ∀ P Q : Prop,
+
+  P ∧ Q → Q ∧ P.
+
+Proof.
+
+  intros P Q [HP HQ].
+
+  split.
+
+    - (* left *) apply HQ.
+
+    - (* right *) apply HP. Qed.
+</code-context>
+<seg id="35" kind="comment">(* left *)</seg>
+<seg id="36" kind="comment">(* right *)</seg>
+<seg id="38" kind="p">In the following proof of associativity, notice how the <i>nested</i> <c1>intros</c1> pattern breaks the hypothesis <c2>H : P ∧ (Q ∧ R)</c2> down into <c3>HP : P</c3>, <c4>HQ : Q</c4>, and <c5>HR : R</c5>. Finish the proof.</seg>
+<code-context>
+Theorem and_assoc : ∀ P Q R : Prop,
+
+  P ∧ (Q ∧ R) → (P ∧ Q) ∧ R.
+
+Proof.
+
+  intros P Q R [HP [HQ HR]].
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="39" kind="p">The infix notation <c1>∧</c1> is actually just syntactic sugar for <c2>and A B</c2>. That is, <c3>and</c3> is a Rocq operator that takes two propositions as arguments and yields a proposition.</seg>
+<code-context>
+Check and : Prop → Prop → Prop.
+</code-context>
+</chunk>

@@ -1,0 +1,552 @@
+<chunk chapter="vfa/Redblack" n="1" of="3">
+<seg id="1" kind="subtitle">Red-Black Trees</seg>
+<seg id="2" kind="p">Red-black trees are a kind of <i>balanced</i> binary search tree (BST). Keeping the tree balanced ensures that the worst-case running time of operations is logarithmic rather than linear.</seg>
+<seg id="3" kind="p">This chapter uses Okasaki's algorithms for red-black trees. If you don't recall those or haven't seem them in a while, read one of the following:</seg>
+<seg id="4" kind="p">Red-Black Trees in a Functional Setting, by Chris Okasaki. <i>Journal of Functional Programming</i>, 9(4):471-477, July 1999. Available from <a1>https://doi.org/10.1017/S0956796899003494</a1>. Archived at <a2>https://web.archive.org/web/20070926220746/http://www.eecs.usma.edu/webs/people/okasaki/jfp99.ps</a2>.</seg>
+<seg id="5" kind="p"><i>Purely Functional Data Structures</i>, by Chris Okasaki. Section 3.3. Cambridge University Press, 1998.</seg>
+<seg id="6" kind="p">You can also consult Wikipedia or other standard textbooks, though they are likely to use different, imperative implementations.</seg>
+<seg id="7" kind="p">This chapter is based on the Coq standard library module <c1>MSetRBT</c1>, which can be found at <c2>https://coq.inria.fr/distrib/current/stdlib/Coq.MSets.MSetRBT.html</c2>. The design decisions for that module are described in the following paper:</seg>
+<seg id="8" kind="p">Efficient Verified Red-Black Trees, by Andrew W. Appel, September 2011. Available from <a1>http://www.cs.princeton.edu/~appel/papers/redblack.pdf</a1>.</seg>
+<seg id="9" kind="h1">Implementation</seg>
+<seg id="10" kind="p">We use the <c1>int</c1> type axiomatized in <c2>Extract</c2> as the key type.</seg>
+<code-context>
+Definition key := int.
+
+Inductive color := Red | Black.
+
+Inductive tree (V : Type) : Type :=
+
+| E : tree V
+
+| T : color → tree V → key → V → tree V → tree V.
+
+Arguments E {V}.
+
+Arguments T {V}.
+
+Definition empty_tree (V : Type) : tree V :=
+
+  E.
+</code-context>
+<seg id="11" kind="p">The <c1>lookup</c1> implementation for red-black trees is exactly the same as the <c2>lookup</c2> for BSTs, except that the <c3>T</c3> constructor carries a <c4>color</c4> component that is ignored.</seg>
+<code-context>
+Fixpoint lookup {V : Type} (d : V) (x: key) (t : tree V) : V :=
+
+  match t with
+
+  | E ⇒ d
+
+  | T _ tl k v tr ⇒ if ltb x k then lookup d x tl
+
+                    else if ltb k x then lookup d x tr
+
+                         else v
+
+  end.
+</code-context>
+<seg id="12" kind="p">We won't explain the <c1>insert</c1> algorithm here; read Okasaki's work if you want to understand it. In fact, you'll need very little understanding of it to follow along with the verification below. It uses <c2>balance</c2> and <c3>ins</c3> as helpers:</seg>
+<seg id="13" kind="p"><c1>ins</c1> recurses down the tree to find where to insert, and is mostly the same as the BST <c2>insert</c2> algorithm.</seg>
+<seg id="14" kind="p"><c1>balance</c1> takes care of rebalancing the tree on the way back up.</seg>
+<code-context>
+Definition balance
+
+           {V : Type} (c : color) (t1 : tree V) (k : key) (vk : V)
+
+           (t2 : tree V) : tree V :=
+
+  match c with
+
+  | Red ⇒ T Red t1 k vk t2
+
+  | _ ⇒ match t1 with
+
+        | T Red (T Red a x vx b) y vy c ⇒
+
+            T Red (T Black a x vx b) y vy (T Black c k vk t2)
+
+        | T Red a x vx (T Red b y vy c) ⇒
+
+            T Red (T Black a x vx b) y vy (T Black c k vk t2)
+
+        | _ ⇒ match t2 with
+
+              | T Red (T Red b y vy c) z vz d ⇒
+
+                  T Red (T Black t1 k vk b) y vy (T Black c z vz d)
+
+              | T Red b y vy (T Red c z vz d)  ⇒
+
+                  T Red (T Black t1 k vk b) y vy (T Black c z vz d)
+
+              | _ ⇒ T Black t1 k vk t2
+
+              end
+
+        end
+
+  end.
+
+Fixpoint ins {V : Type} (x : key) (vx : V) (t : tree V) : tree V :=
+
+  match t with
+
+  | E ⇒ T Red E x vx E
+
+  | T c a y vy b ⇒ if ltb x y then balance c (ins x vx a) y vy b
+
+                   else if ltb y x then balance c a y vy (ins x vx b)
+
+                        else T c a x vx b
+
+  end.
+
+Definition make_black {V : Type} (t : tree V) : tree V :=
+
+  match t with
+
+  | E ⇒ E
+
+  | T _ a x vx b ⇒ T Black a x vx b
+
+  end.
+
+… (생략: 코드 92자)
+</code-context>
+<seg id="15" kind="p">The <c1>elements</c1> implementation is the same as for BSTs, except that it ignores colors.</seg>
+<code-context>
+Fixpoint elements_aux {V : Type} (t : tree V) (acc: list (key × V))
+
+  : list (key × V) :=
+
+  match t with
+
+  | E ⇒ acc
+
+  | T _ l k v r ⇒ elements_aux l ((k, v) :: elements_aux r acc)
+
+  end.
+
+Definition elements {V : Type} (t : tree V) : list (key × V) :=
+
+  elements_aux t [].
+</code-context>
+<seg id="16" kind="p">Sedgewick has proposed <i>left-leaning red-black trees</i>, which have a simpler <c1>balance</c1> function but a more complicated representation invariant. He does this in order to make the proof of correctness easier: there are fewer cases in the <c2>balance</c2> function, and therefore fewer cases in the case-analysis of the proof of correctness of <c3>balance</c3>. But as you will see, our proofs about <c4>balance</c4> will have automated case analyses, so we don't care how many cases there are!</seg>
+<seg id="17" kind="h1">Case-Analysis Automation</seg>
+<seg id="18" kind="p">Before verifying the correctness of our red-black tree implementation, let's warm up by proving that the result of any <c1>insert</c1> is a nonempty tree.</seg>
+<code-context>
+Lemma ins_not_E : ∀ (V : Type) (x : key) (vx : V) (t : tree V),
+
+    ins x vx t ≠ E.
+
+Proof.
+
+  intros. destruct t; simpl.
+
+  discriminate.
+
+  (* Let's destruct on the topmost case, ltb x k. We can use
+
+     destruct instead of bdestruct because we don't need to know
+
+     whether x &lt; k or x ≥ k. *)
+
+  destruct (ltb x k).
+
+  unfold balance.
+
+  (* A huge goal!  The proof of this goal begins by matching
+
+     against a color. *)
+
+  destruct c.
+
+  discriminate.
+
+  (* Another match, this time against a tree. *)
+
+  destruct (ins x vx t1).
+
+  (* Another match against a tree. *)
+
+  destruct t2.
+
+  discriminate.
+
+  (* Yet another match. This pattern deserves automation.  The
+
+     following tactic applies destruct whenever the current goal is
+
+     a match against a color or a tree. *)
+
+
+
+
+  match goal with
+
+  | ⊢ match ?c with Red ⇒ _ | Black ⇒ _  end ≠ _ ⇒ destruct c
+
+  | ⊢ match ?t with E ⇒ _ | T _ _ _ _ _ ⇒ _ end  ≠ _⇒ destruct t
+
+  end.
+
+  (* Let's apply that tactic repeatedly. *)
+
+  repeat
+
+    match goal with
+
+    | ⊢ match ?c with Red ⇒ _ | Black ⇒ _  end ≠ _ ⇒ destruct c
+
+    | ⊢ match ?t with E ⇒ _ | T _ _ _ _ _ ⇒ _ end  ≠ _⇒ destruct t
+
+    end.
+
+… (생략: 코드 706자)
+</code-context>
+<seg id="19" kind="comment">(* Let's destruct on the topmost case, ltb x k. We can use
+
+     destruct instead of bdestruct because we don't need to know
+
+     whether x &lt; k or x ≥ k. *)</seg>
+<seg id="20" kind="comment">(* A huge goal!  The proof of this goal begins by matching
+
+     against a color. *)</seg>
+<seg id="21" kind="comment">(* Another match, this time against a tree. *)</seg>
+<seg id="22" kind="comment">(* Another match against a tree. *)</seg>
+<seg id="23" kind="comment">(* Yet another match. This pattern deserves automation.  The
+
+     following tactic applies destruct whenever the current goal is
+
+     a match against a color or a tree. *)</seg>
+<seg id="24" kind="comment">(* Let's apply that tactic repeatedly. *)</seg>
+<seg id="25" kind="comment">(* Now we're down to a base case. *)</seg>
+<seg id="26" kind="comment">(* And another base case. We could match against those, too. *)</seg>
+<seg id="27" kind="comment">(* Let's restart the proof to incorporate this automation. *)</seg>
+<seg id="28" kind="p">This automation of case analysis will be quite useful in the rest of our development.</seg>
+<seg id="29" kind="h1">The BST Invariant</seg>
+<seg id="30" kind="p">The BST invariant is mostly the same for red-black trees as it was for ordinary BSTs as defined in <c1>SearchTree</c1>. We adapt it by ignoring the color of each node, and changing from <c2>nat</c2> keys to <c3>int</c3>.</seg>
+<seg id="31" kind="p"><c1>ForallT P t</c1> holds if <c2>P k v</c2> holds for every <c3>(k, v)</c3> node of tree <c4>t</c4>.</seg>
+<code-context>
+Fixpoint ForallT {V : Type} (P: int → V → Prop) (t : tree V) : Prop :=
+
+  match t with
+
+  | E ⇒ True
+
+  | T c l k v r ⇒ P k v ∧ ForallT P l ∧ ForallT P r
+
+  end.
+
+Inductive BST {V : Type} : tree V → Prop :=
+
+| ST_E : BST E
+
+| ST_T : ∀ (c : color) (l : tree V) (k : key) (v : V) (r : tree V),
+
+    ForallT (fun k' _ ⇒ (Abs k') &lt; (Abs k)) l →
+
+    ForallT (fun k' _ ⇒ (Abs k') &gt; (Abs k)) r →
+
+    BST l →
+
+    BST r →
+
+    BST (T c l k v r).
+
+Lemma empty_tree_BST : ∀ (V : Type), BST (@empty_tree V).
+
+Proof.
+
+  unfold empty_tree. constructor.
+
+Qed.
+</code-context>
+<seg id="32" kind="p">Let's show that <c1>insert</c1> preserves the BST invariant, that is:</seg>
+<code-context>
+Theorem insert_BST : ∀ (V : Type) (t : tree V) (v : V) (k : key),
+
+    BST t →
+
+    BST (insert k v t).
+
+Abort.
+</code-context>
+<seg id="33" kind="p">It will take quite a bit of work, but automation will help.</seg>
+<seg id="34" kind="p">First, we show that if a non-empty tree would be a BST, then the balanced version of it is also a BST:</seg>
+<code-context>
+Lemma balance_BST: ∀ (V : Type) (c : color) (l : tree V) (k : key)
+
+                     (v : V) (r : tree V),
+
+    ForallT (fun k' _ ⇒ (Abs k') &lt; (Abs k)) l →
+
+    ForallT (fun k' _ ⇒ (Abs k') &gt; (Abs k)) r →
+
+    BST l →
+
+    BST r →
+
+    BST (balance c l k v r).
+
+Proof.
+
+  intros V c l k v r PL PR BL BR. unfold balance.
+
+  repeat
+
+    match goal with
+
+    | ⊢ BST (match ?c with Red ⇒ _ | Black ⇒ _ end)  ⇒ destruct c
+
+    | ⊢ BST (match ?t with E ⇒ _ | T _ _ _ _ _ ⇒ _ end)  ⇒ destruct t
+
+    end.
+
+  (* 58 cases remaining. *)
+
+  - constructor. assumption. assumption. assumption. assumption.
+
+  - constructor; auto.
+
+  - constructor; auto.
+
+  - (* Now the tree gets bigger, and the proof gets more complicated. *)
+
+    constructor; auto.
+
+    + simpl in ×. repeat split.
+
+      (* The intro pattern ? means to let Coq choose the name. *)
+
+      destruct PR as [? _]. lia.
+
+    + simpl in ×. repeat split.
+
+      × inv BR. simpl in ×. destruct H5 as [? _]. lia.
+
+      × inv BR. simpl in ×. destruct H5 as [_ [? _]]. auto.
+
+      × inv BR. simpl in ×. destruct H5 as [_ [_ ?]]. auto.
+
+    + constructor; auto.
+
+    + inv BR. inv H7. constructor; auto.
+
+  - constructor; auto.
+
+… (생략: 코드 69자)
+</code-context>
+<seg id="35" kind="comment">(* 58 cases remaining. *)</seg>
+<seg id="36" kind="comment">(* Now the tree gets bigger, and the proof gets more complicated. *)</seg>
+<seg id="37" kind="comment">(* The intro pattern ? means to let Coq choose the name. *)</seg>
+<seg id="38" kind="comment">(* 53 cases remain. This could go on for a while... *)</seg>
+<seg id="39" kind="p">Let's use some of what we discovered above to automate. Whenever we have a subgoal of the form <br/> <c1>ForallT _ (T _ _ _ _ _)</c1> we can split it. Whenever we have a hypothesis of the form <br/> <c2>BST (T _ _ _ _ _)</c2> we can invert it. And with a hypothesis <br/> <c3>ForallT _ (T _ _ _ _ _)</c3> we can simplify then destruct it. Actually, the simplification is optional -- Coq will do the destruct without needing the simplification. Anything else seems able to be finished with <c4>constructor</c4>, <c5>auto</c5>, and <c6>lia</c6>. Let's see how far that can take us...</seg>
+<code-context>
+Lemma balance_BST: ∀ (V : Type) (c : color) (l : tree V) (k : key)
+
+                     (v : V) (r : tree V),
+
+    ForallT (fun k' _ ⇒ (Abs k') &lt; (Abs k)) l →
+
+    ForallT (fun k' _ ⇒ (Abs k') &gt; (Abs k)) r →
+
+    BST l →
+
+    BST r →
+
+    BST (balance c l k v r).
+
+Proof.
+
+  intros. unfold balance.
+
+  repeat
+
+    match goal with
+
+    |  H: ForallT _ (T _ _ _ _ _) ⊢ _ ⇒ destruct H as [? [? ?] ]
+
+    |  H: BST (T _ _ _ _ _) ⊢ _ ⇒ inv H
+
+    |  ⊢ BST (T _ _ _ _ _) ⇒ constructor
+
+    |  ⊢ BST (match ?c with Red ⇒ _ | Black ⇒ _ end)  ⇒ destruct c
+
+    |  ⊢ BST (match ?t with E ⇒ _ | T _ _ _ _ _ ⇒ _ end)  ⇒ destruct t
+
+    |  ⊢ ForallT _ (T _ _ _ _ _) ⇒ repeat split
+
+    end;
+
+    auto; try lia.
+</code-context>
+<seg id="40" kind="p">41 cases remain. It's a little disappointing that we didn't clear more of them. Let's look at why are we stuck.</seg>
+<seg id="41" kind="p">All the remaining subgoals appear to be about proving an inequality over all the nodes of a subtree. For example, the first subgoal follows from the hypotheses:</seg>
+<seg id="42" kind="p"><br/> <c1>ForallT (fun (k' : int) (_ : V) ⇒ Abs k' &gt; Abs k0) r2 Abs k1 &lt; Abs k0</c1> The other goals look similar.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="43" kind="p">To make progress, we can set up some helper lemmas.</seg>
+<code-context>
+Lemma ForallT_imp : ∀ (V : Type) (P Q : int → V → Prop) t,
+
+    ForallT P t →
+
+    (∀ k v, P k v → Q k v) →
+
+    ForallT Q t.
+
+Proof.
+
+  induction t; intros.
+
+  - auto.
+
+  - destruct H as [? [? ?]]. repeat split; auto.
+
+Qed.
+
+Lemma ForallT_greater : ∀ (V : Type) (t : tree V) (k k0 : key),
+
+    ForallT (fun k' _ ⇒ Abs k' &gt; Abs k) t  →
+
+    Abs k &gt; Abs k0 →
+
+    ForallT (fun k' _ ⇒ Abs k' &gt; Abs k0) t.
+
+Proof.
+
+  intros. eapply ForallT_imp; eauto.
+
+  intros. simpl in H1. lia.
+
+Qed.
+
+Lemma ForallT_less : ∀ (V : Type) (t : tree V) (k k0 : key),
+
+    ForallT (fun k' _ ⇒ Abs k' &lt; Abs k) t  →
+
+    Abs k &lt; Abs k0 →
+
+    ForallT (fun k' _ ⇒ Abs k' &lt; Abs k0) t.
+
+Proof.
+
+  intros; eapply ForallT_imp; eauto.
+
+  intros. simpl in H1. lia.
+
+Qed.
+</code-context>
+<seg id="44" kind="p">Now we can return to automating the proof.</seg>
+<code-context>
+Lemma balance_BST: ∀ (V : Type) (c : color) (l : tree V) (k : key)
+
+                     (v : V) (r : tree V),
+
+    ForallT (fun k' _ ⇒ (Abs k') &lt; (Abs k)) l →
+
+    ForallT (fun k' _ ⇒ (Abs k') &gt; (Abs k)) r →
+
+    BST l →
+
+    BST r →
+
+    BST (balance c l k v r).
+
+Proof.
+
+  intros. unfold balance.
+
+  repeat
+
+    match goal with
+
+    |  H: ForallT _ (T _ _ _ _ _) ⊢ _ ⇒ destruct H as [? [? ?] ]
+
+    |  H: BST (T _ _ _ _ _) ⊢ _ ⇒ inv H
+
+    |  ⊢ BST (T _ _ _ _ _) ⇒ constructor
+
+    |  ⊢ BST (match ?c with Red ⇒ _ | Black ⇒ _ end)  ⇒ destruct c
+
+    |  ⊢ BST (match ?t with E ⇒ _ | T _ _ _ _ _ ⇒ _ end)  ⇒ destruct t
+
+    |  ⊢ ForallT _ (T _ _ _ _ _) ⇒ repeat split
+
+    end;
+
+    auto; try lia.
+
+  (* all: t applies t to every subgoal. *)
+
+  all: try eapply ForallT_greater; try eapply ForallT_less; eauto; try lia.
+
+Qed.
+</code-context>
+<seg id="45" kind="comment">(* all: t applies t to every subgoal. *)</seg>
+<seg id="47" kind="p">Prove that <c1>balance</c1> preserves <c2>ForallT P</c2>. Use proof automation with <c3>match goal</c3> and/or <c4>all:</c4>.</seg>
+<code-context>
+Lemma balanceP : ∀ (V : Type) (P : key → V → Prop) (c : color) (l r : tree V)
+
+                   (k : key) (v : V),
+
+    ForallT P l →
+
+    ForallT P r →
+
+    P k v →
+
+    ForallT P (balance c l k v r).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="50" kind="p">Prove that <c1>ins</c1> preserves <c2>ForallT P</c2>. Hint: proceed by induction on <c3>t</c3>. Use the previous lemma. There's no need for automated case analysis.</seg>
+<code-context>
+Lemma insP : ∀ (V : Type) (P : key → V → Prop) (t : tree V) (k : key) (v : V),
+
+    ForallT P t →
+
+    P k v →
+
+    ForallT P (ins k v t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="52" kind="p">Prove that <c1>ins</c1> maintains <c2>BST</c2>. Proceed by induction on <c3>t</c3>. You don't need any automated case analysis.</seg>
+<code-context>
+Lemma ins_BST : ∀ (V : Type) (t : tree V) (k : key) (v : V),
+
+    BST t →
+
+    BST (ins k v t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="54" kind="p">Prove the main theorem: <c1>insert</c1> preserves <c2>BST</c2>. You do not need induction.</seg>
+<code-context>
+Theorem insert_BST : ∀ (V : Type) (t : tree V) (v : V) (k : key),
+
+    BST t →
+
+    BST (insert k v t).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

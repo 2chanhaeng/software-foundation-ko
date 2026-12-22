@@ -1,0 +1,214 @@
+<chunk chapter="vfa/SearchTree" n="4" of="4">
+<seg id="159" kind="p">Functional partial maps lack a way to extract or iterate over their elements, so we cannot give an analogous abstract operation for <c1>elements</c1>. Instead, we can prove this trivial little lemma.</seg>
+<code-context>
+Lemma elements_relate : ∀ (V : Type) (t : tree V),
+
+  BST t →
+
+  map_of_list (elements t) = Abs t.
+
+Proof.
+
+  unfold Abs. intros. reflexivity.
+
+Qed.
+</code-context>
+<seg id="160" kind="h1">An Alternative Abstraction Relation (Optional, Advanced)</seg>
+<seg id="161" kind="p">There is often more than one way to specify a suitable abstraction relation between given concrete and abstract datatypes. The following exercises explore another way to relate search trees to functional partial maps without using <c1>elements</c1> as an intermediate step.</seg>
+<seg id="162" kind="p">We extend our definition of functional partial maps by adding a new primitive for combining two partial maps, which we call <c1>union</c1>. Our intention is that it only be used to combine maps with disjoint key sets; to keep the operation symmetric, we make the result be undefined on any key they have in common.</seg>
+<code-context>
+Definition union {X} (m1 m2: partial_map X) : partial_map X :=
+
+  fun k ⇒
+
+    match (m1 k, m2 k) with
+
+    | (None, None) ⇒ None
+
+    | (None, Some v) ⇒ Some v
+
+    | (Some v, None) ⇒ Some v
+
+    | (Some _, Some _) ⇒ None
+
+    end.
+</code-context>
+<seg id="163" kind="p">We can prove some simple properties of lookup and update on unions, which will prove useful later.</seg>
+<code-context>
+Lemma union_left : ∀ {X} (m1 m2: partial_map X) k,
+
+    m2 k = None → union m1 m2 k = m1 k.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma union_right : ∀ {X} (m1 m2: partial_map X) k,
+
+    m1 k = None →
+
+    union m1 m2 k = m2 k.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma union_both : ∀ {X} (m1 m2 : partial_map X) k v1 v2,
+
+    m1 k = Some v1 →
+
+    m2 k = Some v2 →
+
+    union m1 m2 k = None.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma union_update_right : ∀ {X} (m1 m2: partial_map X) k v,
+
+    m1 k = None →
+
+    update (union m1 m2) k v = union m1 (update m2 k v).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma union_update_left : ∀ {X} (m1 m2: partial_map X) k v,
+
+    m2 k = None →
+
+    update (union m1 m2) k v = union (update m1 k v) m2.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="166" kind="p">We can now write a direct conversion function from trees to maps based on the structure of the tree, and prove a basic property preservation result.</seg>
+<code-context>
+Fixpoint map_of_tree {V : Type} (t: tree V) : partial_map V :=
+
+  match t with
+
+  | E ⇒ empty
+
+  | T l k v r ⇒ update (union (map_of_tree l) (map_of_tree r)) k v
+
+  end.
+</code-context>
+<code-context>
+Lemma map_of_tree_prop : ∀ (V : Type) (P : key → V → Prop) (t : tree V),
+
+    ForallT P t →
+
+    ∀ k v, (map_of_tree t) k = Some v →
+
+           P k v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="168" kind="p">Finally, we define our new abstraction function, and prove the same lemmas as before.</seg>
+<code-context>
+Definition Abs' {V : Type} (t: tree V) : partial_map V :=
+
+  map_of_tree t.
+
+Lemma empty_relate' : ∀ (V : Type),
+
+    @Abs' V empty_tree = empty.
+
+Proof.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<code-context>
+Theorem bound_relate' : ∀ (V : Type) (t : tree V) (k : key),
+
+    BST t →
+
+    map_bound k (Abs' t) = bound k t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma lookup_relate' : ∀ (V : Type) (d : V) (t : tree V) (k : key),
+
+    BST t → find d k (Abs' t) = lookup d k t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma insert_relate' : ∀ (V : Type) (k : key) (v : V) (t : tree V),
+
+   BST t → Abs' (insert k v t) = update (Abs' t) k v.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="172" kind="p">The <c1>elements_relate</c1> lemma, which was trivial for our previous <c2>Abs</c2> function, is considerably harder this time. We suggest starting with an auxiliary lemma.</seg>
+<code-context>
+Lemma map_of_list_app : ∀ (V : Type) (el1 el2: list (key × V)),
+
+   disjoint (map fst el1) (map fst el2) →
+
+   map_of_list (el1 ++ el2) = union (map_of_list el1) (map_of_list el2).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma elements_relate' : ∀ (V : Type) (t : tree V),
+
+  BST t →
+
+  map_of_list (elements t) = Abs' t.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="175" kind="h1">Efficiency of Search Trees</seg>
+<seg id="176" kind="p">All the theory we've developed so far has been about correctness. But the reason we use binary search trees is that they are efficient. That is, if there are <c1>N</c1> elements in a (reasonably well balanced) BST, each insertion or lookup takes about <c2>log N</c2> time.</seg>
+<seg id="177" kind="p">What could go wrong?</seg>
+<seg id="178" kind="p">1. The search tree might not be balanced. In that case, each insertion or lookup will take as much as linear time.</seg>
+<seg id="179" kind="p">SOLUTION: use an algorithm that ensures the trees stay balanced. We'll do that in <c1>Redblack</c1>.</seg>
+<seg id="180" kind="p">2. Our keys are natural numbers, and Coq's <c1>nat</c1> type takes linear time per comparison. That is, computing (j &lt;? k) takes time proportional to the value of <c2>k-j</c2>.</seg>
+<seg id="181" kind="p">SOLUTION: represent keys by a data type that has a more efficient comparison operator. We used <c1>nat</c1> in this chapter because it's something easy to work with.</seg>
+<seg id="182" kind="p">3. There's no notion of running time in Coq. That is, we can't say what it means that a Coq function "takes N steps to evaluate." Therefore, we can't prove that binary search trees are efficient.</seg>
+<seg id="183" kind="p">SOLUTION 1: Don't prove (in Coq) that they're efficient; just prove that they are correct. Prove things about their efficiency the old-fashioned way, on pencil and paper.</seg>
+<seg id="184" kind="p">SOLUTION 2: Prove in Coq some facts about the height of the trees, which have direct bearing on their efficiency. We'll explore that in <c1>Redblack</c1>.</seg>
+<seg id="185" kind="p">SOLUTION 3: Apply bleeding-edge frameworks for reasoning about run-time of programs represented in Coq.</seg>
+<seg id="186" kind="p">4. Our functions in Coq are models of implementations in "real" programming languages. What if the real implementations differ from the Coq models?</seg>
+<seg id="187" kind="p">SOLUTION: Use Coq's <c1>extraction</c1> feature to derive the real implementation (in Ocaml or Haskell) automatically from the Coq function. Or, use Coq's <c2>Compute</c2> or <c3>Eval native_compute</c3> feature to compile and run the programs efficiently inside Coq. We'll explore <c4>extraction</c4> in <c5>Extract</c5>.</seg>
+<code-context>
+(* 2026-08-24 09:43 *)
+</code-context>
+</chunk>

@@ -1,0 +1,48 @@
+<seg id="38">귀납적 술어를 만족하는 데이터를 위한 생성기</seg>
+<seg id="39">QuickChick 은 타입 <c3>A</c3>의 생성기를 위해 <c1>GenSized</c1>와 <c2>Gen</c2> 타입클래스를 제공하는 것처럼, 생성된 모든 값에 대해 <c5>P : A → Prop</c5>가 성립하는 타입 <c4>A</c4>의 생성기를 위한 제약된 변형도 제공합니다. 그런 <c6>A</c6> 값이 존재한다는 보장이 없으므로 이 생성기들은 부분적입니다. <br/> <c7>Class GenSizedSuchThat (A : Type) (P : A → Prop) := { arbitrarySizeST : nat → G (option A) }. Class GenSuchThat (A : Type) (P : A → Prop) := { arbitraryST : G (option A) }.</c7></seg>
+<seg id="40">예를 들어 어떤 언어에 대한 타이핑 관계 <c1>has_type : exp → type → Prop</c1>이 있다면, 어떤 타입 <c2>T</c2>를 입력으로 받아 타입 <c4>T</c4>를 가진 식을 만들어 내는 <c3>GenSizedSuchThat (fun e ⇒ has_type e T)</c3>의 인스턴스를 직접 작성할 수 있습니다(나중에 보겠지만 자동으로 유도할 수도 있습니다).</seg>
+<seg id="41">이런 인스턴스를 통해 <c1>arbitraryST</c1>를 호출하려면 다음과 같이 <c2>@arbitraryST</c2>를 명시적으로 적용해야 합니다. <br/> <c3>@arbitraryST _ (fun e ⇒ has_type e T) _</c3> 여기서 첫째 자리표시자는 식의 타입 <c4>exp</c4>이고, 둘째 자리표시자는 추론될 실제 인스턴스입니다.</seg>
+<seg id="42">이런 번거로움을 피할 수 있도록 QuickChick 은 생성을 제약하는 술어 <c1>P</c1>만 주고 호출할 수 있는 편리한 표기법도 제공합니다. 타입클래스 제약은 추론됩니다.</seg>
+<seg id="43">(*
+
+Notation "'genST' x" := (@arbitraryST _ x _) (at level 70).
+
+ *)</seg>
+<seg id="44">축소</seg>
+<seg id="45"><c1>Shrink</c1> 타입클래스</seg>
+<seg id="46"><c1>Shrink</c1>는 큰 원소를 더 작은 원소들로 축소하는 연산을 가진 인스턴스들의 타입클래스입니다. 이 덕분에 QuickChick 은 오류가 생겼을 때 최소 반례를 찾을 수 있습니다. <br/> <c2>Class Shrink (A : Type) := { shrink : A → list A }.</c2></seg>
+<seg id="47">몇 가지 기본 데이터 타입에 대한 기본 축소기는 다음과 같습니다.</seg>
+<seg id="48"><c1>Arbitrary</c1> 타입클래스</seg>
+<seg id="49"><c1>Arbitrary</c1> 타입클래스는 생성과 축소를 하나로 묶습니다. <br/> <c2>Class Arbitrary (A : Type) `{Gen A} `{Shrink A}.</c2></seg>
+<seg id="50">생성기 타입클래스 계층</seg>
+<seg id="51">어떤 타입에 <c1>Gen</c1> 인스턴스와 <c2>Shrink</c2> 인스턴스가 있으면 <c3>Arbitrary</c3> 인스턴스도 자동으로 생깁니다.</seg>
+<seg id="52">검사기</seg>
+<seg id="53">기본 정의</seg>
+<seg id="54"><c1>Checker</c1>는 QuickChick 속성의 불투명한 타입입니다.</seg>
+<seg id="55"><c1>Checkable</c1> 클래스는 타입 A 를 검사할 수 있음을 나타냅니다. <br/> <c2>Class Checkable (A : Type) : Type := { checker : A → Checker }.</c2></seg>
+<seg id="56">불리언 검사기는 항상 통과하거나 항상 실패합니다.</seg>
+<seg id="57">unit 검사기는 항상 폐기됩니다(즉, 쓸모없는 테스트를 나타냅니다). 예를 들어 "함의 <c1>Checker</c1>" 조합자 <c2>==&gt;</c2>를 구현할 때 쓰입니다.</seg>
+<seg id="58">출력 가능한 <c1>A</c1> 값들의 생성기가 주어지면 <c2>Checker</c2>를 만듭니다.</seg>
+<seg id="59">생성된 값이 생성기의 의미론에 속한다는 증거를 함께 제공하는 <c1>forAll</c1>의 변형입니다. (이런 증거는 범위가 제한된 정수처럼 의존 타입을 가진 데이터를 만들 때 유용할 수 있습니다.)</seg>
+<seg id="60">출력 가능한 <c1>A</c1> 값들의 생성기와 축소기가 주어지면 <c2>Checker</c2>를 만듭니다.</seg>
+<seg id="61"><c4>A</c4>에 대한 (<c1>Show</c1>, <c2>Gen</c2>, <c3>Shrink</c3>) 인스턴스를 함수 <c6>A -&gt;</c6> prop 에 대한 <c5>Checker</c5>로 끌어올립니다. 이 덕분에 (예컨대 <c7>foo := fun x ⇒ x &gt;? 0</c7> 같은 예시 속성에 대해) <c9>QuickChick (forAllShrink arbitrary shrink foo)</c9> 대신 <c8>QuickChick foo</c8>라고 쓸 수 있습니다.</seg>
+<seg id="62">곱도 같은 방식으로 끌어올립니다.</seg>
+<seg id="63">다형적 함수는 'nat' 으로 인스턴스화해서 끌어올립니다. :-)</seg>
+<seg id="64">검사기 조합자</seg>
+<seg id="65">속성이 실패하면 지정한 문자열을 출력합니다.</seg>
+<seg id="66">속성이 실패해야 한다는 기대를 기록합니다. 즉, 모든 테스트가 성공하면 이 속성은 실패합니다.</seg>
+<seg id="67">모든 테스트에 걸친 통계를 수집합니다.</seg>
+<seg id="68">실패 이유를 설정합니다. 축소 결과는 이 태그를 보존할 때만 유효한 것으로 칩니다.</seg>
+<seg id="69">검사기 리스트의 논리곱 / 논리합을 만듭니다.</seg>
+<seg id="70">조건부 속성에 대한 검사기를 정의합니다. 유효하지 않은 생성 입력(전건이 실패하는 입력)은 폐기됩니다.</seg>
+<seg id="71">함의를 위한 표기법입니다. 다른 라이브러리의 여러 표기법과 충돌하므로 별도의 모듈에 들어 있습니다. 모듈 두 개를 가져올 필요가 없도록, 이 모듈에는 위에서 본 생성기 조합자용 표기법도 포함되어 있다는 점에 유의하세요.</seg>
+<seg id="72">결정 가능성</seg>
+<seg id="73"><c1>Dec</c1> 타입클래스</seg>
+<seg id="74">ssreflect 의 'decidable' 을 이용한 결정 가능성 타입클래스입니다. <br/> <c1>Class Dec (P : Prop) : Type := { dec : decidable P }.</c1></seg>
+<seg id="75">결정 가능한 속성은 Checkable 입니다.</seg>
+<seg id="76">논리 조합자 인스턴스입니다.</seg>
+<seg id="77">결정 가능한 명제를 <c1>bool</c1>로 강제 변환하는 편리한 표기법입니다.</seg>
+<seg id="78"><c1>Dec_Eq</c1> 타입클래스</seg>
+<seg id="79">Dec 를 위한 자동화와 변환입니다.</seg>
+<seg id="80">동등성 판정은 테스트에서 매우 흔히 필요하므로, QuickChick 은 <c1>Dec (x = y)</c1> 꼴의 인스턴스를 정의할 수 있는 택틱을 제공합니다. <br/> <c2>Ltac dec_eq.</c2></seg>
+<seg id="81">QuickChick 은 흔히 쓰는 결정 가능 인스턴스들도 <c1>Dec</c1> 타입클래스로 끌어올립니다.</seg>

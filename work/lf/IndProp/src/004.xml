@@ -1,0 +1,548 @@
+<chunk chapter="lf/IndProp" n="4" of="10">
+<seg id="132" kind="h2">Induction on Evidence</seg>
+<seg id="133" kind="p">If this story feels familiar, it is no coincidence: We encountered similar problems in the <c1>Induction</c1> chapter, when trying to use case analysis to prove results that required induction. And once again the solution is... induction!</seg>
+<seg id="134" kind="p">The behavior of <c1>induction</c1> on evidence is the same as its behavior on data: It causes Rocq to generate one subgoal for each constructor that could have been used to build that evidence, while providing an induction hypothesis for each recursive occurrence of the property in question.</seg>
+<seg id="135" kind="p">To prove that a property of <c1>n</c1> holds for all even numbers (i.e., those for which <c2>ev n</c2> holds), we can use induction on <c3>ev n</c3>. This requires us to prove two things, corresponding to the two ways in which <c4>ev n</c4> could have been constructed. If it was constructed by <c5>ev_0</c5>, then <c6>n=0</c6> and the property must hold of <c7>0</c7>. If it was constructed by <c8>ev_SS</c8>, then the evidence of <c9>ev n</c9> is of the form <c10>ev_SS n' E'</c10>, where <c11>n = S (S n')</c11> and <c12>E'</c12> is evidence for <c13>ev n'</c13>. In this case, the inductive hypothesis says that the property we are trying to prove holds for <c14>n'</c14>.</seg>
+<seg id="136" kind="p">Let's try proving that lemma again:</seg>
+<code-context>
+Lemma ev_Even : ∀ n,
+
+  ev n → Even n.
+
+Proof.
+
+  unfold Even. intros n E. ∃ (div2 n).
+
+  induction E as [|n' E' IH].
+
+  - (* E = ev_0 *)
+
+    reflexivity.
+
+  - (* E = ev_SS n' E',  with IH : n' = double (div2 n') *)
+
+    simpl. f_equal. f_equal. apply IH.
+
+Qed.
+</code-context>
+<seg id="137" kind="comment">(* E = ev_SS n' E',  with IH : n' = double (div2 n') *)</seg>
+<seg id="138" kind="p">Here, we can see that Rocq produced an <c1>IH</c1> that corresponds to <c2>E'</c2>, the single recursive occurrence of <c3>ev</c3> in its own definition. Since <c4>E'</c4> mentions <c5>n'</c5>, the induction hypothesis talks about <c6>n'</c6>, as opposed to <c7>n</c7> or some other number.</seg>
+<seg id="139" kind="p">The equivalence between the second and third definitions of evenness now follows.</seg>
+<code-context>
+Theorem ev_Even_iff : ∀ n,
+
+  ev n ↔ Even n.
+
+Proof.
+
+  intros n. split.
+
+  - (* -&gt; *) apply ev_Even.
+
+  - (* &lt;- *) unfold Even. intros [k Hk]. rewrite Hk. apply ev_double.
+
+Qed.
+</code-context>
+<seg id="140" kind="p">As we will see in later chapters, induction on evidence is a recurring technique across many areas -- in particular for formalizing the semantics of programming languages.</seg>
+<seg id="141" kind="p">The following exercises provide simpler examples of this technique, to help you familiarize yourself with it.</seg>
+<code-context>
+Theorem ev_sum : ∀ n m, ev n → ev m → ev (n + m).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem ev_ev__ev : ∀ n m,
+
+  ev (n+m) → ev n → ev m.
+
+  (* Hint: There are two pieces of evidence you could attempt to induct upon
+
+      here. If one doesn't work, try the other. *)
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="144" kind="comment">(* Hint: There are two pieces of evidence you could attempt to induct upon
+
+      here. If one doesn't work, try the other. *)</seg>
+<seg id="146" kind="p">This exercise can be completed without induction or case analysis. But, you will need a clever assertion and some tedious rewriting. Hint: Is <c1>(n+m) + (n+p)</c1> even?</seg>
+<code-context>
+Theorem ev_plus_plus : ∀ n m p,
+
+  ev (n+m) → ev (n+p) → ev (m+p).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="147" kind="h2">Multiple Induction Hypotheses</seg>
+<seg id="148" kind="p">Recall the definition of the reflexive, transitive, closure of a relation:</seg>
+<code-context>
+Inductive clos_refl_trans {X: Type} (R: X→X→Prop) : X→X→Prop :=
+
+  | rt_step (x y : X) :
+
+      R x y →
+
+      clos_refl_trans R x y
+
+  | rt_refl (x : X) :
+
+      clos_refl_trans R x x
+
+  | rt_trans (x y z : X) :
+
+      clos_refl_trans R x y →
+
+      clos_refl_trans R y z →
+
+      clos_refl_trans R x z.
+</code-context>
+<seg id="149" kind="p">Let's say that a relation on a type <c1>X</c1> is <i>diagonal</i> if it refines the identity relation -- i.e., if <c2>R x y</c2> implies <c3>x = y</c3>.</seg>
+<code-context>
+Definition isDiagonal {X : Type} (R: X → X → Prop) :=
+
+  ∀ x y, R x y → x = y.
+</code-context>
+<seg id="150" kind="p">Now consider the following lemma about diagonal relations:</seg>
+<code-context>
+Lemma closure_of_diagonal_is_diagonal: ∀ X (R: X → X → Prop),
+
+  isDiagonal R →
+
+  isDiagonal (clos_refl_trans R).
+
+Proof.
+
+  intros X R IsDiag x y H.
+
+  induction H as [ x y H | x | x y z H IH H' IH' ].
+
+  (* The two first cases go as you'd expect... *)
+
+  - specialize (IsDiag x y H). rewrite → IsDiag. reflexivity.
+
+  - reflexivity.
+
+  - (* ...  but something interesting happens here: there are two
+
+       induction hypotheses, IH and IH'! If you think about it, it
+
+       is not that weird: we are in the case srt_trans, which has
+
+       two recursive components, H, relating x to y and H',
+
+       relating y to z. Hence we may want (and will actually need)
+
+       an induction hypothesis for H and one for H' -- they are
+
+       called IH and IH' here. In general, Rocq will always
+
+       generate one induction hypothesis per recursive constructor of
+
+       the type being inducted over. *)
+
+   rewrite → IH, &lt;- IH'. reflexivity.
+
+Qed.
+</code-context>
+<seg id="151" kind="comment">(* The two first cases go as you'd expect... *)</seg>
+<seg id="152" kind="comment">(* ...  but something interesting happens here: there are two
+
+       induction hypotheses, IH and IH'! If you think about it, it
+
+       is not that weird: we are in the case srt_trans, which has
+
+       two recursive components, H, relating x to y and H',
+
+       relating y to z. Hence we may want (and will actually need)
+
+       an induction hypothesis for H and one for H' -- they are
+
+       called IH and IH' here. In general, Rocq will always
+
+       generate one induction hypothesis per recursive constructor of
+
+       the type being inducted over. *)</seg>
+<seg id="154" kind="p">In general, there may be multiple ways of defining a property inductively. For example, here's a (slightly contrived) alternative definition for <c1>ev</c1>:</seg>
+<code-context>
+Inductive ev' : nat → Prop :=
+
+  | ev'_0 : ev' 0
+
+  | ev'_2 : ev' 2
+
+  | ev'_sum n m (Hn : ev' n) (Hm : ev' m) : ev' (n + m).
+</code-context>
+<seg id="155" kind="p">Prove that this definition is logically equivalent to the old one. To streamline the proof, use the technique (from the <c1>Logic</c1> chapter) of applying theorems to arguments, and note that the same technique works with constructors of inductively defined propositions.</seg>
+<code-context>
+Theorem ev'_ev : ∀ n, ev' n ↔ ev n.
+
+Proof.
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="156" kind="p">We can do similar inductive proofs on the <c1>Perm3</c1> relation, which we defined earlier as follows:</seg>
+<code-context>
+Module Perm3Reminder.
+
+Inductive Perm3 {X : Type} : list X → list X → Prop :=
+
+  | perm3_swap12 (a b c : X) :
+
+      Perm3 [a;b;c] [b;a;c]
+
+  | perm3_swap23 (a b c : X) :
+
+      Perm3 [a;b;c] [a;c;b]
+
+  | perm3_trans (l1 l2 l3 : list X) :
+
+      Perm3 l1 l2 → Perm3 l2 l3 → Perm3 l1 l3.
+
+End Perm3Reminder.
+
+Lemma Perm3_symm : ∀ (X : Type) (l1 l2 : list X),
+
+  Perm3 l1 l2 → Perm3 l2 l1.
+
+Proof.
+
+  intros X l1 l2 E.
+
+  induction E as [a b c | a b c | l1 l2 l3 E12 IH12 E23 IH23].
+
+  - apply perm3_swap12.
+
+  - apply perm3_swap23.
+
+  - apply (perm3_trans _ l2 _).
+
+    × apply IH23.
+
+    × apply IH12.
+
+Qed.
+</code-context>
+<code-context>
+Lemma Perm3_In : ∀ (X : Type) (x : X) (l1 l2 : list X),
+
+    Perm3 l1 l2 → In x l1 → In x l2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma Perm3_NotIn : ∀ (X : Type) (x : X) (l1 l2 : list X),
+
+    Perm3 l1 l2 → ¬In x l1 → ¬In x l2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="160" kind="p">Proving that something is NOT a permutation is quite tricky. Some of the lemmas above, like <c1>Perm3_In</c1> can be useful for this.</seg>
+<code-context>
+Example Perm3_example2 : ¬ Perm3 [1;2;3] [1;2;4].
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="161" kind="h1">Exercising with Inductive Relations</seg>
+<seg id="162" kind="p">A proposition parameterized by a number (such as <c1>ev</c1>) can be thought of as a <i>property</i> -- i.e., it defines a subset of <c2>nat</c2>, namely those numbers for which the proposition is provable. In the same way, a two-argument proposition can be thought of as a <i>relation</i> -- i.e., it defines a set of pairs for which the proposition is provable.</seg>
+<code-context>
+Module Playground.
+</code-context>
+<seg id="163" kind="p">Just like properties, relations can be defined inductively. One useful example is the "less than or equal to" relation on numbers that we briefly saw above.</seg>
+<code-context>
+Inductive le : nat → nat → Prop :=
+
+  | le_n (n : nat)                : le n n
+
+  | le_S (n m : nat) (H : le n m) : le n (S m).
+
+Notation "n &lt;= m" := (le n m).
+</code-context>
+<seg id="164" kind="p">(We've written the definition a bit differently this time, giving explicit names to the arguments to the constructors and moving them to the left of the colons.)</seg>
+<seg id="165" kind="p">Proofs of facts about <c1>≤</c1> using the constructors <c2>le_n</c2> and <c3>le_S</c3> follow the same patterns as proofs about properties, like <c4>ev</c4> above. We can <c5>apply</c5> the constructors to prove <c6>≤</c6> goals (e.g., to show that <c7>3&lt;=3</c7> or <c8>3&lt;=6</c8>), and we can use tactics like <c9>inversion</c9> to extract information from <c10>≤</c10> hypotheses in the context (e.g., to prove that <c11>(2 ≤ 1) → 2+2=5</c11>.)</seg>
+<seg id="166" kind="p">Here are some sanity checks on the definition. (Notice that, although these are the same kind of simple "unit tests" as we gave for the testing functions we wrote in the first few lectures, we must construct their proofs explicitly -- <c1>simpl</c1> and <c2>reflexivity</c2> don't do the job, because the proofs aren't just a matter of simplifying computations.)</seg>
+<code-context>
+Theorem test_le1 :
+
+  3 ≤ 3.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  apply le_n. Qed.
+
+Theorem test_le2 :
+
+  3 ≤ 6.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  apply le_S. apply le_S. apply le_S. apply le_n. Qed.
+
+Theorem test_le3 :
+
+  (2 ≤ 1) → 2 + 2 = 5.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros H. inversion H. inversion H2. Qed.
+</code-context>
+<seg id="167" kind="p">The "strictly less than" relation <c1>n &lt; m</c1> can now be defined in terms of <c2>le</c2>.</seg>
+<code-context>
+Definition lt (n m : nat) := le (S n) m.
+
+Notation "n &lt; m" := (lt n m).
+</code-context>
+<seg id="168" kind="p">The <c1>≥</c1> operation is defined in terms of <c2>≤</c2>.</seg>
+<code-context>
+Definition ge (m n : nat) : Prop := le n m.
+
+Notation "m &gt;= n" := (ge m n).
+
+End Playground.
+</code-context>
+<seg id="169" kind="p">From the definition of <c1>le</c1>, we can sketch the behaviors of <c2>destruct</c2>, <c3>inversion</c3>, and <c4>induction</c4> on a hypothesis <c5>H</c5> providing evidence of the form <c6>le e1 e2</c6>. Doing <c7>destruct H</c7> will generate two cases. In the first case, <c8>e1 = e2</c8>, and it will replace instances of <c9>e2</c9> with <c10>e1</c10> in the goal and context. In the second case, <c11>e2 = S n'</c11> for some <c12>n'</c12> for which <c13>le e1 n'</c13> holds, and it will replace instances of <c14>e2</c14> with <c15>S n'</c15>. Doing <c16>inversion H</c16> will remove impossible cases and add generated equalities to the context for further use. Doing <c17>induction H</c17> will, in the second case, add the induction hypothesis that the goal holds when <c18>e2</c18> is replaced with <c19>n'</c19>.</seg>
+<seg id="170" kind="p">Here are a number of facts about the <c1>≤</c1> and <c2>&lt;</c2> relations that we are going to need later in the course. The proofs make good practice exercises.</seg>
+<code-context>
+Lemma le_trans : ∀ m n o, m ≤ n → n ≤ o → m ≤ o.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem O_le_n : ∀ n,
+
+  0 ≤ n.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem n_le_m__Sn_le_Sm : ∀ n m,
+
+  n ≤ m → S n ≤ S m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem Sn_le_Sm__n_le_m : ∀ n m,
+
+  S n ≤ S m → n ≤ m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem le_plus_l : ∀ a b,
+
+  a ≤ a + b.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem plus_le : ∀ n1 n2 m,
+
+  n1 + n2 ≤ m →
+
+  n1 ≤ m ∧ n2 ≤ m.
+
+Proof.
+
+ (* FILL IN HERE *) Admitted.
+
+Theorem plus_le_cases : ∀ n m p q,
+
+  n + m ≤ p + q → n ≤ p ∨ m ≤ q.
+</code-context>
+<seg id="173" kind="p">Hint: May be easiest to prove by induction on <c1>n</c1>.</seg>
+<code-context>
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem plus_le_compat_l : ∀ n m p,
+
+  n ≤ m →
+
+  p + n ≤ p + m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem plus_le_compat_r : ∀ n m p,
+
+  n ≤ m →
+
+  n + p ≤ m + p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem le_plus_trans : ∀ n m p,
+
+  n ≤ m →
+
+  n ≤ m + p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem lt_ge_cases : ∀ n m,
+
+  n &lt; m ∨ n ≥ m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem n_lt_m__n_le_m : ∀ n m,
+
+  n &lt; m →
+
+  n ≤ m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem plus_lt : ∀ n1 n2 m,
+
+  n1 + n2 &lt; m →
+
+  n1 &lt; m ∧ n2 &lt; m.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem leb_sound : ∀ n m,
+
+  n &lt;=? m = true → n ≤ m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem leb_complete : ∀ n m,
+
+  n ≤ m →
+
+  n &lt;=? m = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="177" kind="p">Hint: The next two can easily be proved without using <c1>induction</c1>.</seg>
+<code-context>
+Theorem leb_iff : ∀ n m,
+
+  n &lt;=? m = true ↔ n ≤ m.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Theorem leb_true_trans : ∀ n m o,
+
+  n &lt;=? m = true → m &lt;=? o = true → n &lt;=? o = true.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Module R.
+</code-context>
+<seg id="179" kind="p">We can define three-place relations, four-place relations, etc., in just the same way as binary relations. For example, consider the following three-place relation on numbers:</seg>
+<code-context>
+Inductive R : nat → nat → nat → Prop :=
+
+  | c1                                     : R 0     0     0
+
+  | c2 m n o (H : R m     n     o        ) : R (S m) n     (S o)
+
+  | c3 m n o (H : R m     n     o        ) : R m     (S n) (S o)
+
+  | c4 m n o (H : R (S m) (S n) (S (S o))) : R m     n     o
+
+  | c5 m n o (H : R m     n     o        ) : R n     m     o.
+</code-context>
+<seg id="180" kind="p">Which of the following propositions are provable?</seg>
+<seg id="181" kind="p">If we dropped constructor <c1>c5</c1> from the definition of <c2>R</c2>, would the set of provable propositions change? Briefly (1 sentence) explain your answer.</seg>
+<seg id="182" kind="p">If we dropped constructor <c1>c4</c1> from the definition of <c2>R</c2>, would the set of provable propositions change? Briefly (1 sentence) explain your answer.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_R_provability : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="185" kind="p">The relation <c1>R</c1> above actually encodes a familiar function. Figure out which function; then state and prove this equivalence in Rocq.</seg>
+<code-context>
+Definition fR : nat → nat → nat
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Theorem R_equiv_fR : ∀ m n o, R m n o ↔ fR m n = o.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End R.
+</code-context>
+</chunk>

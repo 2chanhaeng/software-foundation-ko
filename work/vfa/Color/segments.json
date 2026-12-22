@@ -1,0 +1,873 @@
+{
+ "volume": "vfa",
+ "chapter": "Color",
+ "title_name": "Color",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Graph Coloring",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "Required reading: <a1>Kempe's graph-coloring algorithm</a1>, by Andrew W. Appel, 2016.",
+   "table": {
+    "a1": [
+     "a",
+     {
+      "class": "citation",
+      "href": "https://www.cs.princeton.edu/~appel/Color.pdf"
+     }
+    ]
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "Suggested reading: <a1>Formal Verification of Coalescing Graph-Coloring Register Allocation</a1>, by Sandrine Blazy, Benoit Robillard, and Andrew W. Appel. ESOP 2010: 19th European Symposium on Programming, pp. 145-164, March 2010.",
+   "table": {
+    "a1": [
+     "a",
+     {
+      "class": "citation",
+      "href": "https://www.cs.princeton.edu/~appel/papers/regalloc.pdf"
+     }
+    ]
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "<i>Coloring</i> an undirected graph means, assigning a color to each node, so that any two nodes directly connected by an edge have different colors. The <i>chromatic number</i> of a graph is the minimum number of colors needed to color the graph. Graph coloring is NP-complete, so there is no polynomial-time algorithm; but we need to do it anyway, for applications such as register allocation in compilers. So therefore we often use incomplete algorithms: ones that work only on certain classes of graphs, or ones that color <i>most</i> but not all of the nodes. Those algorithms are often good enough for important applications.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "In this chapter we will study Kempe's algorithm for K-coloring a graph. It was invented by Alfred Kempe in 1879, for use in his attempt to prove the four-color theorem (that every planar graph is 4-colorable). His 4-color proof had a bug; but his algorithm continues to be useful: a (major) variation of it was used in the successful 1976 proof of the 4-color theorem, and in 1979 Kempe's algorithm was adapted by Gregory Chaitin for application to register allocation. It is the Kempe-Chaitin algorithm that we'll prove here.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "We implement a program to K-color an undirected graph, perhaps leaving some nodes uncolored. In a register-allocation problem, the graph nodes correspond to variables in a program, the colors correspond to registers, and the graph edges are interference constraints: two nodes connected by an edge cannot be assigned the same color. Nodes left uncolored are \"spilled,\" that is, a register allocator would implement such nodes in memory locations instead of in registers. We desire to have as few uncolored nodes as possible, but this desire is not formally specified.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "In this exercise we show a simple and unsophisticated algorithm; the program described by Blazy et al. (cited above) is more sophisticated in several ways, such as the use of \"register coalescing\" to get better results and the use of worklists to make it run faster.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "Our algorithm does, at least, make use of efficient data structures for representing undirected graphs, adjacency sets, and so on.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "h1",
+   "src": "Preliminaries: Representing Graphs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "In the <c1>Trie</c1> chapter we saw how to represent efficient maps (lookup tables) where the keys are <c2>positive</c2> numbers in Coq. Those tries are implemented in the Coq standard library as <c3>FMaps</c3>, functional maps, and we will use them directly from the standard library. <c4>FMaps</c4> represent <i>partial functions</i>, that is, mapping keys to <c5>option(t)</c5> for whatever <c6>t</c6>.",
+   "table": {
+    "c1": "<a href=\"Trie.html\"><span class=\"inlineref\">Trie</span></a>",
+    "c2": "<span class=\"inlinecode\">positive</span>",
+    "c3": "<span class=\"inlinecode\">FMaps</span>",
+    "c4": "<span class=\"inlinecode\">FMaps</span>",
+    "c5": "<span class=\"inlinecode\">option(t)</span>",
+    "c6": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "We will also use <c1>FSets</c1>, efficient sets of keys; you can <i>think</i> of those as FMaps from keys to <c2>unit</c2>, where <c3>None</c3> means absent and <c4>Some tt</c4> means present; but their implementation is a bit more efficient.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">FSets</span>",
+    "c2": "<span class=\"inlinecode\">unit</span>",
+    "c3": "<span class=\"inlinecode\">None</span>",
+    "c4": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">tt</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "comment",
+   "src": "(* Generalized rewriting *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "comment",
+   "src": "(* Efficient functional sets *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "comment",
+   "src": "(* Efficient functional maps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "comment",
+   "src": "(* Positives *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "comment",
+   "src": "(* to use &lt;? notation and bdestruct tactic *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "The nodes in our graph will be named by positive numbers. <c1>FSets</c1> and <c2>FMaps</c2> are interfaces for sets and maps over an element type. One instance is when the element type is <c3>positive</c3>, with a particular comparison operator corresponding to easy lookup in tries. The Coq module for this element type (with its total order) is <c4>PositiveOrderedTypeBits</c4>. We'll use <c5>E</c5> as an abbreviation for this module name.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">FSets</span>",
+    "c2": "<span class=\"inlinecode\">FMaps</span>",
+    "c3": "<span class=\"inlinecode\">positive</span>",
+    "c4": "<span class=\"inlinecode\">PositiveOrderedTypeBits</span>",
+    "c5": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "The <c1>Module Type FSetInterface.S</c1> gives the API of \"functional sets.\" One instance of this, <c2>PositiveSet</c2>, has keys = positive numbers. We abbreviate this as <c3>Module S</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Module</span> <span class=\"inlinecode\">Type</span> <span class=\"inlinecode\">FSetInterface.S</span>",
+    "c2": "<span class=\"inlinecode\">PositiveSet</span>",
+    "c3": "<span class=\"inlinecode\">Module</span> <span class=\"inlinecode\">S</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "And similarly for functional maps over positives",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "h1",
+   "src": "Lemmas About Sets and Maps",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "In order to reason about a graph coloring algorithm, we need to prove lemmas such as, \"if you remove an element (one domain<c1>-&gt;</c1>range binding) from a finite map, then the result is a new finite map whose domain has fewer elements.\" (Duh!) But to prove this, we need to build up some definitions and lemmas. We start by importing some modules that have some already-proved properties of FMaps.",
+   "table": {
+    "c1": "<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "comment",
+   "src": "(* Library of useful lemmas about maps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "comment",
+   "src": "(* More useful stuff about maps *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "comment",
+   "src": "(*   : positive -&gt; positive -&gt; Prop *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "<c1>E.lt</c1> is a comparison predicate on <c2>positive</c2> numbers. It is <i>not</i> the usual less-than operator; it is a different ordering that is more compatible with the order that a Positive Trie arranges its keys. In the application of certain lemmas about maps and sets, we will need the facts that <c3>E.lt</c3> is a <c4>StrictOrder</c4> (irreflexive and transitive) and respects a congruence over equality (is <c5>Proper</c5> for <c6>eq ==&gt; eq ==&gt; iff</c6>). As shown here, we just have to dig up these facts from a submodule of a submodule of a submodule of <c7>M</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E.lt</span>",
+    "c2": "<span class=\"inlinecode\">positive</span>",
+    "c3": "<span class=\"inlinecode\">E.lt</span>",
+    "c4": "<span class=\"inlinecode\">StrictOrder</span>",
+    "c5": "<span class=\"inlinecode\">Proper</span>",
+    "c6": "<span class=\"inlinecode\">eq</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">eq</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">iff</span>",
+    "c7": "<span class=\"inlinecode\">M</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The domain of a map is the set of elements that map to <c1>Some(_)</c1>. To calculate the domain, we can use <c2>M.fold</c2>, an operation that comes with the <c3>FMaps</c3> abstract data type. It takes a map <c4>m</c4>, function <c5>f</c5> and base value <c6>b</c6>, and calculates <c7>f x1 y1 (f x2 y2 (f x3 y3 (... (f xn yn b)...)))</c7>, where <c8>(xi,yi)</c8> are the individual elements of <c9>m</c9>. That is, <c10>M.find xi m = Some yi</c10>, for each <c11>i</c11>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Some(_)</span>",
+    "c2": "<span class=\"inlinecode\">M.fold</span>",
+    "c3": "<span class=\"inlinecode\">FMaps</span>",
+    "c4": "<span class=\"inlinecode\">m</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">b</span>",
+    "c7": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x<sub>1</sub></span> <span class=\"inlinecode\">y<sub>1</sub></span> <span class=\"inlinecode\">(f</span> <span class=\"inlinecode\">x<sub>2</sub></span> <span class=\"inlinecode\">y<sub>2</sub></span> <span class=\"inlinecode\">(f</span> <span class=\"inlinecode\">x<sub>3</sub></span> <span class=\"inlinecode\">y<sub>3</sub></span> <span class=\"inlinecode\">(...</span> <span class=\"inlinecode\">(f</span> <span class=\"inlinecode\">xn</span> <span class=\"inlinecode\">yn</span> <span class=\"inlinecode\">b)...)))</span>",
+    "c8": "<span class=\"inlinecode\">(xi,yi)</span>",
+    "c9": "<span class=\"inlinecode\">m</span>",
+    "c10": "<span class=\"inlinecode\">M.find</span> <span class=\"inlinecode\">xi</span> <span class=\"inlinecode\">m</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">yi</span>",
+    "c11": "<span class=\"inlinecode\">i</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "So, to compute the domain, we just use an <c1>f</c1> function that adds <c2>xi</c2> to a set; mapping this over all the nodes will add all the keys in <c3>m</c3> to the set <c4>S.empty</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">xi</span>",
+    "c3": "<span class=\"inlinecode\">m</span>",
+    "c4": "<span class=\"inlinecode\">S.empty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Example: Make a map from <i>node</i> (represented as <c1>positive</c1>) to <i>set of node</i> (represented as <c2>S.t</c2>), in which nodes <c3>3,9,2</c3> each map to the empty set, and no other nodes map to anything.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">positive</span>",
+    "c2": "<span class=\"inlinecode\">S.t</span>",
+    "c3": "<span class=\"inlinecode\">3,9,2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "h2",
+   "src": "equivlistA",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(*\n\n   fun {A : Type} (eqA : A -&gt; A -&gt; Prop) (l l' : list A) =&gt;\n\n            forall x : A, InA eqA x l &lt;-&gt; InA eqA x l'\n\n   : forall {A:Type}, (A-&gt;A-&gt;Prop) -&gt; list A -&gt; list A -&gt; Prop *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "Suppose two lists <c1>al,bl</c1> both contain the same elements, not necessarily in the same order. That is, <c2>∀ x:A, In x al ↔ In x bl</c2>. In fact from this definition you can see that <c3>al</c3> or <c4>bl</c4> might even have different numbers of repetitions of certain elements. Then we say the lists are \"equivalent.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">al,bl</span>",
+    "c2": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">x:A,</span> <span class=\"inlinecode\">In</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">al</span> <span class=\"inlinecode\">↔</span> <span class=\"inlinecode\">In</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">bl</span>",
+    "c3": "<span class=\"inlinecode\">al</span>",
+    "c4": "<span class=\"inlinecode\">bl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "We can generalize this. Suppose instead of <c1>In x al</c1>, which says that the value <c2>x</c2> is in the list <c3>al</c3>, we use a different equivalence relation on that <c4>A</c4>. That is, <c5>InA eqA x al</c5> says that some element of <c6>al</c6> is <i>equivalent</i> to <c7>x</c7>, using the equivalence relation <c8>eqA</c8>. For example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">In</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">al</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">al</span>",
+    "c4": "<span class=\"inlinecode\">A</span>",
+    "c5": "<span class=\"inlinecode\">InA</span> <span class=\"inlinecode\">eqA</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">al</span>",
+    "c6": "<span class=\"inlinecode\">al</span>",
+    "c7": "<span class=\"inlinecode\">x</span>",
+    "c8": "<span class=\"inlinecode\">eqA</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "The predicate <c1>equivlistA eqA al bl</c1> says that lists <c2>al</c2> and <c3>bl</c3> have equivalent sets of elements, using the equivalence relation <c4>eqA</c4>. For example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">equivlistA</span> <span class=\"inlinecode\">eqA</span> <span class=\"inlinecode\">al</span> <span class=\"inlinecode\">bl</span>",
+    "c2": "<span class=\"inlinecode\">al</span>",
+    "c3": "<span class=\"inlinecode\">bl</span>",
+    "c4": "<span class=\"inlinecode\">eqA</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "h2",
+   "src": "SortA_equivlistA_eqlistA",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "Suppose two lists <c1>al,bl</c1> are \"equivalent:\" they contain the same set of elements (modulo an equivalence relation <c2>eqA</c2> on elements, perhaps in different orders, and perhaps with different numbers of repetitions). That is, suppose <c3>equivlistA eqA al bl</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">al,bl</span>",
+    "c2": "<span class=\"inlinecode\">eqA</span>",
+    "c3": "<span class=\"inlinecode\">equivlistA</span> <span class=\"inlinecode\">eqA</span> <span class=\"inlinecode\">al</span> <span class=\"inlinecode\">bl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "And suppose list <c1>al</c1> is sorted, in some strict total order (respecting the same equivalence relation <c2>eqA</c2>). And suppose list <c3>bl</c3> is sorted. Then the lists must be <i>equal</i> (modulo <c4>eqA</c4>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">al</span>",
+    "c2": "<span class=\"inlinecode\">eqA</span>",
+    "c3": "<span class=\"inlinecode\">bl</span>",
+    "c4": "<span class=\"inlinecode\">eqA</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Just to make this easier to think about, suppose <c1>eqA</c1> is just ordinary equality. Then if <c2>al</c2> and <c3>bl</c3> contain the same set of elements (perhaps reordered), and each list is sorted (by <i>less-than</i>, not by <i>less-or-equal</i>), then they must be equal. Obviously.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eqA</span>",
+    "c2": "<span class=\"inlinecode\">al</span>",
+    "c3": "<span class=\"inlinecode\">bl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "That's what the theorem <c1>SortA_equivlistA_eqlistA</c1> says, in the Coq library:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SortA_equivlistA_eqlistA</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "comment",
+   "src": "(*\n\n     : forall (A : Type) (eqA : A -&gt; A -&gt; Prop),\n\n       Equivalence eqA -&gt;\n\n       forall ltA : A -&gt; A -&gt; Prop,\n\n       StrictOrder ltA -&gt;\n\n       Proper (eqA ==&gt; eqA ==&gt; iff) ltA -&gt;\n\n       forall l l' : list A,\n\n       Sorted ltA l -&gt;\n\n       Sorted ltA l' -&gt; equivlistA eqA l l' -&gt; eqlistA eqA l l'  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "That is, suppose <c1>eqA</c1> is an equivalence relation on type <c2>A</c2>, that is, <c3>eqA</c3> is reflexive, symmetric, and transitive. And suppose <c4>ltA</c4> is a strict order, that is, irreflexive and transitive. And suppose <c5>ltA</c5> respects the equivalence relation, that is, if <c6>eqA x x'</c6> and <c7>eqA y y'</c7>, then <c8>ltA x y ↔ ltA x' y'</c8>. THEN, if <c9>l</c9> is sorted (using the comparison <c10>ltA</c10>), and l' is sorted, and <c11>l,l'</c11> contain equivalent sets of elements, then <c12>l,l'</c12> must be equal lists, modulo the equivalence relation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eqA</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">eqA</span>",
+    "c4": "<span class=\"inlinecode\">ltA</span>",
+    "c5": "<span class=\"inlinecode\">ltA</span>",
+    "c6": "<span class=\"inlinecode\">eqA</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">x'</span>",
+    "c7": "<span class=\"inlinecode\">eqA</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">y'</span>",
+    "c8": "<span class=\"inlinecode\">ltA</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">↔</span> <span class=\"inlinecode\">ltA</span> <span class=\"inlinecode\">x'</span> <span class=\"inlinecode\">y'</span>",
+    "c9": "<span class=\"inlinecode\">l</span>",
+    "c10": "<span class=\"inlinecode\">ltA</span>",
+    "c11": "<span class=\"inlinecode\">l,l'</span>",
+    "c12": "<span class=\"inlinecode\">l,l'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "To make this easier to think about, let's use ordinary equality for eqA. We will be making sets and maps over the \"node\" type, <c1>E.t</c1>, but that's just type <c2>positive</c2>. Therefore, the equivalence <c3>E.eq: E.t → E.t → Prop</c3> is just the same as <c4>eq</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E.t</span>",
+    "c2": "<span class=\"inlinecode\">positive</span>",
+    "c3": "<span class=\"inlinecode\">E.eq:</span> <span class=\"inlinecode\">E.t</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">E.t</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Prop</span>",
+    "c4": "<span class=\"inlinecode\">eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "And therefore, <c1>eqlistA E.eq al bl</c1> means the same as <c2>al=bl</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eqlistA</span> <span class=\"inlinecode\">E.eq</span> <span class=\"inlinecode\">al</span> <span class=\"inlinecode\">bl</span>",
+    "c2": "<span class=\"inlinecode\">al=bl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "So now, the theorem: if <c1>al</c1> and <c2>bl</c2> are sorted, and contain \"the same\" elements, then they are equal:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">al</span>",
+    "c2": "<span class=\"inlinecode\">bl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "If list <c1>l</c1> is sorted, and you apply <c2>List.filter</c2> to remove the elements on which <c3>f</c3> is <c4>false</c4>, then the result is still sorted. Obviously.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>",
+    "c2": "<span class=\"inlinecode\">List.filter</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h2",
+   "src": "S.remove and S.elements",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "The <c1>FSets</c1> interface (and therefore our <c2>Module S</c2>) provides these two functions:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">FSets</span>",
+    "c2": "<span class=\"inlinecode\">Module</span> <span class=\"inlinecode\">S</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "comment",
+   "src": "(* : S.elt -&gt; S.t -&gt; S.t *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "comment",
+   "src": "(* : S.t -&gt; list S.elt *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "In module <c1>S</c1>, of course, <c2>S.elt=positive</c2>, as these are sets of positive numbers.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">S</span>",
+    "c2": "<span class=\"inlinecode\">S.elt=positive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "Now, this relationship between <c1>S.remove</c1> and <c2>S.elements</c2> will soon be useful:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">S.remove</span>",
+    "c2": "<span class=\"inlinecode\">S.elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "comment",
+   "src": "(* Before we prove that, there is some preliminary work to do. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "That is, if <c1>i</c1> is in the set <c2>s</c2>, then the elements of <c3>S.remove i s</c3> is the list that you get by filtering <c4>i</c4> out of <c5>S.elements s</c5>. Go ahead and prove it!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">i</span>",
+    "c2": "<span class=\"inlinecode\">s</span>",
+    "c3": "<span class=\"inlinecode\">S.remove</span> <span class=\"inlinecode\">i</span> <span class=\"inlinecode\">s</span>",
+    "c4": "<span class=\"inlinecode\">i</span>",
+    "c5": "<span class=\"inlinecode\">S.elements</span> <span class=\"inlinecode\">s</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (Sremove_elements)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (Sremove_elements)"
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(* To prove this one, Search S.elements *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "comment",
+   "src": "(* Use filter_sortE to prove this one *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "comment",
+   "src": "(* To prove this one, you'll need  S.remove_1, S.remove_2, S.remove_3,\n\n    S.elements_1, S.elements_2. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "h2",
+   "src": "Lists of (key,value) Pairs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "The elements of a finite map from positives to type A (that is, the <c1>M.elements</c1> of a <c2>M.t A</c2>) is a list of pairs <c3>(positive×A)</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">M.elements</span>",
+    "c2": "<span class=\"inlinecode\">M.t</span> <span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">(positive×A)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "comment",
+   "src": "(*  : forall A : Type, M.t A -&gt; list (positive * A) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Let's start with a little lemma about lists of pairs: Suppose <c1>l: list (positive×A)</c1>. Then <c2>j</c2> is in <c3>map fst l</c3> iff there is some e such that (j,e) is in l.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l:</span> <span class=\"inlinecode\">list</span> <span class=\"inlinecode\">(positive×A)</span>",
+    "c2": "<span class=\"inlinecode\">j</span>",
+    "c3": "<span class=\"inlinecode\">map</span> <span class=\"inlinecode\">fst</span> <span class=\"inlinecode\">l</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (InA_map_fst_key)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (InA_map_fst_key)"
+  },
+  {
+   "id": 63,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (Sorted_lt_key)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (Sorted_lt_key)"
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "The function <c1>M.lt_key</c1> compares two elements of an <c2>M.elements</c2> list, that is, two pairs of type <c3>positive×A</c3>, by just comparing their first elements using <c4>E.lt</c4>. Therefore, an elements list (of type <c5>list(positive×A)</c5> is <c6>Sorted</c6> by <c7>M.lt_key</c7> iff its list-of-first-elements is <c8>Sorted</c8> by <c9>E.lt</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">M.lt_key</span>",
+    "c2": "<span class=\"inlinecode\">M.elements</span>",
+    "c3": "<span class=\"inlinecode\">positive×A</span>",
+    "c4": "<span class=\"inlinecode\">E.lt</span>",
+    "c5": "<span class=\"inlinecode\">list(positive×A)</span>",
+    "c6": "<span class=\"inlinecode\">Sorted</span>",
+    "c7": "<span class=\"inlinecode\">M.lt_key</span>",
+    "c8": "<span class=\"inlinecode\">Sorted</span>",
+    "c9": "<span class=\"inlinecode\">E.lt</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "h2",
+   "src": "Cardinality",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "The <i>cardinality</i> of a set is the number of distinct elements. The cardinality of a finite map is, essentially, the cardinality of its domain set.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (cardinal_map)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (cardinal_map)"
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "Hint: To prove this theorem, I used these lemmas. You might find a different way.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (Sremove_cardinal_less)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (Sremove_cardinal_less)"
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "We have a lemma <c1>SortA_equivlistA_eqlistA</c1> that talks about arbitrary equivalence relations and arbitrary total-order relations (as long as they are compatible. Here is a specialization to a particular equivalence (<c2>M.eq_key_elt</c2>) and order (<c3>M.lt_key</c3>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">SortA_equivlistA_eqlistA</span>",
+    "c2": "<span class=\"inlinecode\">M.eq_key_elt</span>",
+    "c3": "<span class=\"inlinecode\">M.lt_key</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (Mremove_elements)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (Mremove_elements)"
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(* Hints: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (Mremove_cardinal_less)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (Mremove_cardinal_less)"
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "Look at the proof of <c1>Sremove_cardinal_less</c1>, if you succeeded in that, for an idea of how to do this one.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Sremove_cardinal_less</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (two_little_lemmas)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (two_little_lemmas)"
+  },
+  {
+   "id": 76,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (Sin_domain)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (Sin_domain)"
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "To reason about <c1>M.fold</c1>, used in the definition of <c2>Mdomain</c2>, a useful theorem is <c3>WP.fold_rec_bis</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">M.fold</span>",
+    "c2": "<span class=\"inlinecode\">Mdomain</span>",
+    "c3": "<span class=\"inlinecode\">WP.fold_rec_bis</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "h1",
+   "src": "Now Begins the Graph Coloring Program",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "A node has \"low degree\" if the cardinality of its adjacency set is less than <c1>K</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">K</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h2",
+   "src": "Some Proofs in Support of Termination",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "We need to prove some lemmas related to the termination of the algorithm before we can actually define the <c1>Function</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Function</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (subset_nodes_sub)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (subset_nodes_sub)"
+  },
+  {
+   "id": 83,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (select_terminates)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (select_terminates)"
+  },
+  {
+   "id": 84,
+   "kind": "h2",
+   "src": "The Rest of the Algorithm",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "comment",
+   "src": "(* Must import this to use the Function feature *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "comment",
+   "src": "(* Do not use Qed on a Function, otherwise it won't Compute! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "h1",
+   "src": "Proof of Correctness of the Algorithm.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "We want to show that any coloring produced by the <c1>color</c1> function actually respects the interference constraints. This property is called <c2>coloring_ok</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">color</span>",
+    "c2": "<span class=\"inlinecode\">coloring_ok</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (adj_ext)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (adj_ext)"
+  },
+  {
+   "id": 90,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (in_colors_of_1)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (in_colors_of_1)"
+  },
+  {
+   "id": 91,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (color_correct)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (color_correct)"
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "That concludes the proof that the algorithm is correct.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h1",
+   "src": "Trying Out the Algorithm on an Actual Test Case",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "comment",
+   "src": "(* now 1,2,3, etc. are notation for positive numbers. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "comment",
+   "src": "(* Let's use only three colors *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "That is our graph coloring: Node <c1>4</c1> is colored with color <c2>1</c2>, node <c3>2</c3> with color <c4>3</c4>, nodes <c5>6</c5> and <c6>1</c6> with <c7>2</c7>, and node <c8>5</c8> with color <c9>1</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">4</span>",
+    "c2": "<span class=\"inlinecode\">1</span>",
+    "c3": "<span class=\"inlinecode\">2</span>",
+    "c4": "<span class=\"inlinecode\">3</span>",
+    "c5": "<span class=\"inlinecode\">6</span>",
+    "c6": "<span class=\"inlinecode\">1</span>",
+    "c7": "<span class=\"inlinecode\">2</span>",
+    "c8": "<span class=\"inlinecode\">5</span>",
+    "c9": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  }
+ ]
+}

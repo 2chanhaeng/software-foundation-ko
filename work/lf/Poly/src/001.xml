@@ -1,0 +1,200 @@
+<chunk chapter="lf/Poly" n="1" of="4">
+<seg id="1" kind="subtitle">Polymorphism and Higher-Order Functions</seg>
+<code-context>
+From LF Require Export Lists.
+</code-context>
+<seg id="2" kind="h1">Polymorphism</seg>
+<seg id="3" kind="p">In this chapter we continue our development of basic concepts of functional programming. The critical new ideas are <i>polymorphism</i> (abstracting functions over the types of the data they manipulate) and <i>higher-order functions</i> (treating functions as data). We begin with polymorphism.</seg>
+<seg id="4" kind="h2">Polymorphic Lists</seg>
+<seg id="5" kind="p">In the last chapter, we worked with lists containing just numbers. Obviously, interesting programs also need to be able to manipulate lists with elements from other types -- lists of booleans, lists of lists, etc. We <i>could</i> just define a new inductive datatype for each of these, for example...</seg>
+<code-context>
+Inductive boollist : Type :=
+
+  | bool_nil
+
+  | bool_cons (b : bool) (l : boollist).
+</code-context>
+<seg id="6" kind="p">... but this would quickly become tedious: not only would we have to make up different constructor names for each datatype, but -- even worse -- we would also need to define new versions of all the list manipulating functions (<c1>length</c1>, <c2>app</c2>, <c3>rev</c3>, etc.) and all their properties (<c4>rev_length</c4>, <c5>app_assoc</c5>, etc.) for each new definition.</seg>
+<seg id="7" kind="p">To avoid all this repetition, Rocq supports <i>polymorphic</i> inductive type definitions. For example, here is a <i>polymorphic list</i> datatype.</seg>
+<code-context>
+Inductive list (X:Type) : Type :=
+
+  | nil
+
+  | cons (x : X) (l : list X).
+</code-context>
+<seg id="8" kind="p">This is exactly like the definition of <c1>natlist</c1> from the previous chapter, except that the <c2>nat</c2> argument to the <c3>cons</c3> constructor has been replaced by an arbitrary type <c4>X</c4>, a binding for <c5>X</c5> has been added to the function header on the first line, and the occurrences of <c6>natlist</c6> in the types of the constructors have been replaced by <c7>list X</c7>. We can now write <c8>list nat</c8> instead of <c9>natlist</c9>.</seg>
+<seg id="9" kind="p">What sort of thing is <c1>list</c1> itself? A good way to think about it is that the definition of <c2>list</c2> is a <i>function</i> from <c3>Type</c3>s to <c4>Inductive</c4> definitions; or, to put it more concisely, <c5>list</c5> is a function from <c6>Type</c6>s to <c7>Type</c7>s. For any particular type <c8>X</c8>, the type <c9>list X</c9> is the <c10>Inductive</c10>ly defined set of lists whose elements are of type <c11>X</c11>.</seg>
+<code-context>
+Check list : Type → Type.
+</code-context>
+<seg id="10" kind="p">The <c1>X</c1> in the definition of <c2>list</c2> automatically becomes a parameter to the constructors <c3>nil</c3> and <c4>cons</c4> -- that is, <c5>nil</c5> and <c6>cons</c6> are now polymorphic constructors; when we use them, we must provide, as a first argument, the type of the list they are building. For example, <c7>nil nat</c7> is the empty list of type <c8>nat</c8>.</seg>
+<code-context>
+Check (nil nat) : list nat.
+</code-context>
+<seg id="11" kind="p">Similarly, <c1>cons nat</c1> adds an element of type <c2>nat</c2> to a list of type <c3>list nat</c3>. Here is an example of forming a list containing just the natural number 3.</seg>
+<code-context>
+Check (cons nat 3 (nil nat)) : list nat.
+</code-context>
+<seg id="12" kind="p">What might the type of <c1>nil</c1> be? We can read off the type <c2>list X</c2> from the definition, but this omits the binding for <c3>X</c3> which is the parameter to <c4>list</c4>. <c5>Type → list X</c5> does not explain the meaning of <c6>X</c6>. <c7>(X : Type) → list X</c7> comes closer. Rocq's notation for this situation is <c8>∀ X : Type, list X</c8>.</seg>
+<code-context>
+Check nil : ∀ X : Type, list X.
+</code-context>
+<seg id="13" kind="p">Similarly, the type of <c1>cons</c1> from the definition looks like <c2>X → list X → list X</c2>, but using this convention to explain the meaning of <c3>X</c3> results in the type <c4>∀ X, X → list X → list X</c4>.</seg>
+<code-context>
+Check cons : ∀ X : Type, X → list X → list X.
+</code-context>
+<seg id="14" kind="p">(A side note on notations: In .v files, the "forall" quantifier is spelled out in letters. In the corresponding HTML files (and in the way some IDEs show .v files, depending on the settings of their display controls), <c1>∀</c1> is usually typeset as the standard mathematical "upside down A," though you'll still see the spelled-out "forall" in a few places. This is just a quirk of typesetting -- there is no difference in meaning.)</seg>
+<seg id="15" kind="p">Having to supply a type argument for every single use of a list constructor would be rather burdensome; we will soon see ways of reducing this annotation burden.</seg>
+<code-context>
+Check (cons nat 2 (cons nat 1 (nil nat)))
+
+      : list nat.
+</code-context>
+<seg id="16" kind="p">We can now go back and make polymorphic versions of all the list-processing functions that we wrote before. Here is <c1>repeat</c1>, for example:</seg>
+<code-context>
+Fixpoint repeat (X : Type) (x : X) (count : nat) : list X :=
+
+  match count with
+
+  | 0 ⇒ nil X
+
+  | S count' ⇒ cons X x (repeat X x count')
+
+  end.
+</code-context>
+<seg id="17" kind="p">As with <c1>nil</c1> and <c2>cons</c2>, we can use <c3>repeat</c3> by applying it first to a type and then to an element of this type (and a number):</seg>
+<code-context>
+Example test_repeat1 :
+
+  repeat nat 4 2 = cons nat 4 (cons nat 4 (nil nat)).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="18" kind="p">To use <c1>repeat</c1> to build other kinds of lists, we simply instantiate it with an appropriate type parameter:</seg>
+<code-context>
+Example test_repeat2 :
+
+  repeat bool false 1 = cons bool false (nil bool).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="20" kind="p">Consider the following two inductively defined types.</seg>
+<code-context>
+Module MumbleGrumble.
+
+Inductive mumble : Type :=
+
+  | a
+
+  | b (x : mumble) (y : nat)
+
+  | c.
+
+Inductive grumble (X:Type) : Type :=
+
+  | d (m : mumble)
+
+  | e (x : X).
+</code-context>
+<seg id="21" kind="p">Which of the following are well-typed elements of <c1>grumble X</c1> for some type <c2>X</c2>? (Add YES or NO to each line.)</seg>
+<code-context>
+(* FILL IN HERE *)
+
+End MumbleGrumble.
+
+☐
+</code-context>
+<seg id="23" kind="h3">Type Annotation Inference</seg>
+<seg id="24" kind="p">Let's write the definition of <c1>repeat</c1> again, but this time we won't specify the types of any of the arguments. Will Rocq still accept it?</seg>
+<code-context>
+Fixpoint repeat' X x count : list X :=
+
+  match count with
+
+  | 0        ⇒ nil X
+
+  | S count' ⇒ cons X x (repeat' X x count')
+
+  end.
+</code-context>
+<seg id="25" kind="p">Indeed it will. Let's see what type Rocq has assigned to <c1>repeat'</c1>...</seg>
+<code-context>
+Check repeat'
+
+  : ∀ X : Type, X → nat → list X.
+
+Check repeat
+
+  : ∀ X : Type, X → nat → list X.
+</code-context>
+<seg id="26" kind="p">It has exactly the same type as <c1>repeat</c1>. Rocq was able to use <i>type inference</i> to deduce what the types of <c2>X</c2>, <c3>x</c3>, and <c4>count</c4> must be, based on how they are used. For example, since <c5>X</c5> is used as an argument to <c6>cons</c6>, it must be a <c7>Type</c7>, since <c8>cons</c8> expects a <c9>Type</c9> as its first argument; matching <c10>count</c10> with <c11>0</c11> and <c12>S</c12> means it must be a <c13>nat</c13>; and so on.</seg>
+<seg id="27" kind="p">This powerful facility means we don't always have to write explicit type annotations everywhere, although explicit type annotations can still be quite useful as documentation and sanity checks, so we will continue to use them much of the time.</seg>
+<seg id="28" kind="h3">Type Argument Synthesis</seg>
+<seg id="29" kind="p">To use a polymorphic function, we need to pass it one or more types in addition to its other arguments. For example, the recursive call in the body of the <c1>repeat</c1> function above must pass along the type <c2>X</c2>. But since the second argument to <c3>repeat</c3> is an element of <c4>X</c4>, it seems entirely obvious that the first argument can only be <c5>X</c5> -- why should we have to write it explicitly?</seg>
+<seg id="30" kind="p">Fortunately, Rocq permits us to avoid this kind of redundancy. In place of any type argument we can write a "hole" <c1>_</c1>, which can be read as "Please try to figure out for yourself what belongs here." More precisely, when Rocq encounters a <c2>_</c2>, it will attempt to <i>unify</i> all locally available information -- the type of the function being applied, the types of the other arguments, and the type expected by the context in which the application appears -- to determine what concrete type should replace the <c3>_</c3>.</seg>
+<seg id="31" kind="p">This may sound similar to type annotation inference -- and, indeed, the two procedures rely on the same underlying mechanisms. Instead of simply omitting the types of some arguments to a function, like <br/> <c1>repeat' X x count : list X :=</c1> we can also replace the types with holes <br/> <c2>repeat' (X : _) (x : _) (count : _) : list X :=</c2> to tell Rocq to attempt to infer the missing information.</seg>
+<seg id="32" kind="p">Using holes, the <c1>repeat</c1> function can be written like this:</seg>
+<code-context>
+Fixpoint repeat'' X x count : list X :=
+
+  match count with
+
+  | 0        ⇒ nil _
+
+  | S count' ⇒ cons _ x (repeat'' _ x count')
+
+  end.
+</code-context>
+<seg id="33" kind="p">In this instance, we don't save much by writing <c1>_</c1> instead of <c2>X</c2>. But in many cases the difference in both keystrokes and readability is nontrivial. For example, suppose we want to write down a list containing the numbers <c3>1</c3>, <c4>2</c4>, and <c5>3</c5>. Instead of this...</seg>
+<code-context>
+Definition list123 :=
+
+  cons nat 1 (cons nat 2 (cons nat 3 (nil nat))).
+</code-context>
+<seg id="34" kind="p">...we can use holes to write this:</seg>
+<code-context>
+Definition list123' :=
+
+  cons _ 1 (cons _ 2 (cons _ 3 (nil _))).
+</code-context>
+<seg id="35" kind="h3">Implicit Arguments</seg>
+<seg id="36" kind="p">In fact, we can go further and even avoid writing <c1>_</c1>'s in most cases by telling Rocq <i>always</i> to infer the type argument(s) of a given function.</seg>
+<seg id="37" kind="p">The <c1>Arguments</c1> directive specifies the name of the function (or constructor) and then lists the (leading) argument names to be treated as implicit, each surrounded by curly braces.</seg>
+<code-context>
+Arguments nil {X}.
+
+Arguments cons {X}.
+
+Arguments repeat {X}.
+</code-context>
+<seg id="38" kind="p">Now we don't have to supply any type arguments at all in the example:</seg>
+<code-context>
+Definition list123'' := cons 1 (cons 2 (cons 3 nil)).
+</code-context>
+<seg id="39" kind="p">Alternatively, we can declare an argument to be implicit when defining the function itself, by surrounding it in curly braces instead of parens. For example:</seg>
+<code-context>
+Fixpoint repeat''' {X : Type} (x : X) (count : nat) : list X :=
+
+  match count with
+
+  | 0        ⇒ nil
+
+  | S count' ⇒ cons x (repeat''' x count')
+
+  end.
+</code-context>
+<seg id="40" kind="p">(Note that we didn't even have to provide a type argument to the recursive call to <c1>repeat'''</c1>. Indeed, it would be invalid to provide one, because Rocq is not expecting it.)</seg>
+<seg id="41" kind="p">We will use the latter style whenever possible, but we will continue to use explicit <c1>Argument</c1> declarations for <c2>Inductive</c2> constructors. The reason for this is that marking the parameter of an inductive type as implicit causes it to become implicit for the type itself, not just for its constructors. For instance, consider the following alternative definition of the <c3>list</c3> type:</seg>
+<code-context>
+Inductive list' {X:Type} : Type :=
+
+  | nil'
+
+  | cons' (x : X) (l : list').
+</code-context>
+</chunk>

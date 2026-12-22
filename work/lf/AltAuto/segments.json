@@ -1,0 +1,2132 @@
+{
+ "volume": "lf",
+ "chapter": "AltAuto",
+ "title_name": "AltAuto",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "A Streamlined Treatment of Automation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "So far, we've been doing all our proofs using just a small handful of Rocq's tactics and completely ignoring its powerful facilities for constructing parts of proofs automatically. Getting used to them will take some work -- Rocq's automation is a power tool -- but it will allow us to scale up our efforts to more complex definitions and more interesting properties without becoming overwhelmed by boring, repetitive, low-level details.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "In this chapter, we'll learn about",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "<i>tacticals</i>, which allow tactics to be combined;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "new tactics that make dealing with hypothesis names less fussy and more maintainable;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "<i>automatic solvers</i> that can prove limited classes of theorems without any human assistance;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "<i>proof search</i> with the <c1>auto</c1> tactic; and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "the <i>Ltac</i> language for writing tactics.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "These features enable startlingly short proofs. Used properly, they can also make proofs more maintainable and robust to changes in underlying definitions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "This chapter is an alternative to the combination of <c1>Imp</c1> and <c2>Auto</c2>, which cover roughly the same material about automation, but in the context of programming language metatheory. A deeper treatment of <c3>auto</c3> can be found in the <c4>UseAuto</c4> chapter in <i>Programming Language Foundations</i>.",
+   "table": {
+    "c1": "<a href=\"Imp.html\"><span class=\"inlineref\">Imp</span></a>",
+    "c2": "<a href=\"Auto.html\"><span class=\"inlineref\">Auto</span></a>",
+    "c3": "<span class=\"inlinecode\">auto</span>",
+    "c4": "<a href=\"https://softwarefoundations.cis.upenn.edu/plf-current/UseAuto.html\"><span class=\"inlineref\">UseAuto</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "As a simple illustration of the benefits of automation, let's consider another problem on regular expressions, which we formalized in <c1>IndProp</c1>. A given set of strings can be denoted by many different regular expressions. For example, <c2>App EmptyString re</c2> matches exactly the same strings as <c3>re</c3>. We can write a function that \"optimizes\" any regular expression into a potentially simpler one by applying this fact throughout the r.e. (Note that, for simplicity, the function does not optimize expressions that arise as the result of other optimizations.)",
+   "table": {
+    "c1": "<a href=\"IndProp.html\"><span class=\"inlineref\">IndProp</span></a>",
+    "c2": "<span class=\"inlinecode\">App</span> <span class=\"inlinecode\">EmptyString</span> <span class=\"inlinecode\">re</span>",
+    "c3": "<span class=\"inlinecode\">re</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "We would like to show the equivalence of re's with their \"optimized\" form. One direction of this equivalence looks like this (the other is similar).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "comment",
+   "src": "(* MEmpty *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "comment",
+   "src": "(* MChar *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "comment",
+   "src": "(* MApp *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "comment",
+   "src": "(* MUnionL *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "comment",
+   "src": "(* MUnionR *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "comment",
+   "src": "(* MStar0 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "comment",
+   "src": "(* MStarApp *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "The amount of repetition in that proof is annoying. And if we wanted to extend the optimization function to handle other, similar, rewriting opportunities, it would start to be a real problem. We can streamline the proof with <i>tacticals</i>, which we turn to, next.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "h1",
+   "src": "Tacticals",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "<i>Tacticals</i> are tactics that take other tactics as arguments -- \"higher-order tactics,\" if you will.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "h2",
+   "src": "The <c1>try</c1> Tactical",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "If <c1>T</c1> is a tactic, then <c2>try T</c2> is a tactic that is just like <c3>T</c3> except that, if <c4>T</c4> fails, <c5>try T</c5> <i>successfully</i> does nothing at all instead of failing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">try</span> <span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">try</span> <span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "comment",
+   "src": "(* this just does reflexivity *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* proof state is unchanged *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "There is no real reason to use <c1>try</c1> in completely manual proofs like these, but it is very useful for doing automated proofs in conjunction with the <c2>;</c2> tactical, which we show next.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>",
+    "c2": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "h2",
+   "src": "The Sequence Tactical <c1>;</c1> (Simple Form)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "In its most common form, the sequence tactical, written with semicolon <c1>;</c1>, takes two tactics as arguments. The compound tactic <c2>T; T'</c2> first performs <c3>T</c3> and then performs <c4>T'</c4> on <i>each subgoal</i> generated by <c5>T</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>",
+    "c2": "<span class=\"inlinecode\">T;</span> <span class=\"inlinecode\">T'</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T'</span>",
+    "c5": "<span class=\"inlinecode\">T</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "For example, consider the following trivial lemma:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "comment",
+   "src": "(* Leaves two subgoals, which are discharged identically...  *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "comment",
+   "src": "(* n=Sn' *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "We can simplify this proof using the <c1>;</c1> tactical:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "comment",
+   "src": "(* destruct the current goal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "comment",
+   "src": "(* then simpl each resulting subgoal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "comment",
+   "src": "(* and do reflexivity on each resulting subgoal *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Or even more tersely, <c1>destruct</c1> can do the <c2>intro</c2>, and <c3>simpl</c3> can be omitted:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">destruct</span>",
+    "c2": "<span class=\"inlinecode\">intro</span>",
+    "c3": "<span class=\"inlinecode\">simpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (try_sequence)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (try_sequence)"
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Prove the following theorems using <c1>try</c1> and <c2>;</c2>. Like <c3>simple_semi''</c3> above, each proof script should be a sequence <c4>t1; ...; tn.</c4> of tactics, and there should be only one period in between <c5>Proof.</c5> and <c6>Qed.</c6>. Let's call that a \"one shot\" proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>",
+    "c2": "<span class=\"inlinecode\">;</span>",
+    "c3": "<span class=\"inlinecode\">simple_semi''</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub>;</span> <span class=\"inlinecode\">...;</span> <span class=\"inlinecode\">tn.</span>",
+    "c5": "<span class=\"inlinecode\">Proof.</span>",
+    "c6": "<span class=\"inlinecode\">Qed.</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Using <c1>try</c1> and <c2>;</c2> together, we can improve the proof about regular expression optimization.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>",
+    "c2": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "comment",
+   "src": "(* Do the simpl for every case here: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "comment",
+   "src": "(* Most cases follow by the same formula.  Notice that apply\n       MApp gives two subgoals: try apply IH1 is run on _both_ of\n\n       them and succeeds on the first but not the second; apply IH2\n\n       is then run on this remaining goal. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "comment",
+   "src": "(* The interesting case, on which try... does nothing, is when\n\n       re1 = EmptyStr. In this case, we have to appeal to the fact\n\n       that re1 matches only the empty string: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h2",
+   "src": "The Sequence Tactical <c1>;</c1> (Local Form)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "The sequence tactical <c1>;</c1> also has a more general form than the simple <c2>T; T'</c2> we saw above. If <c3>T</c3>, <c4>T1</c4>, ..., <c5>Tn</c5> are tactics, then",
+   "table": {
+    "c1": "<span class=\"inlinecode\">;</span>",
+    "c2": "<span class=\"inlinecode\">T;</span> <span class=\"inlinecode\">T'</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">Tn</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "is a tactic that first performs <c1>T</c1> and then locally performs <c2>T1</c2> on the first subgoal generated by <c3>T</c3>, locally performs <c4>T2</c4> on the second subgoal, etc. So <c5>T; T'</c5> is equivalent to locally performing <c6>T'</c6> on all the subgoals:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">T;</span> <span class=\"inlinecode\">T'</span>",
+    "c6": "<span class=\"inlinecode\">T'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "For example, the following proof makes it clear which tactics are used to solve the base case vs. the inductive case.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "The identity tactic <c1>idtac</c1> always succeeds without changing the proof state. We can use it to factor out <c2>reflexivity</c2> in the previous proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">idtac</span>",
+    "c2": "<span class=\"inlinecode\">reflexivity</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (notry_sequence)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (notry_sequence)"
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "Prove the following theorem with a one-shot proof, but this time, do not use <c1>try</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">try</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "We can use the local form of the sequence tactical to give a slightly neater version of our optimization proof. Two lines change, as shown below with <c1>&lt;===</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;===</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "The local form can also be used with a <c1>..</c1> in the middle of the list of tactics:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "That causes <c1>T1</c1> to be applied to the first goal, <c2>Tn</c2> to be applied to the last goal, and <c3>T1</c3> also to be applied to all the goals between the first and last.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">Tn</span>",
+    "c3": "<span class=\"inlinecode\">T<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "Note that there is no bar between <c1>T1</c1> and <c2>..</c2>. The bar can be supplied, though:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "Then no tactic is applied to the goals between the first and the last.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Other tactics can appear in the list before or after the <c1>..</c1>, or can be omitted:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "Of course only one <c1>..</c1> can appear in the list, becuase otherwise it would be ambiguous how many times to repeat the tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "As an example, here is a lemma we proved in <c1>IndProp</c1>:",
+   "table": {
+    "c1": "<a href=\"IndProp.html\"><span class=\"inlineref\">IndProp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "Using <c1>..</c1>, we can shorten it as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">..</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "h2",
+   "src": "The <c1>repeat</c1> Tactical",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "The <c1>repeat</c1> tactical takes another tactic and keeps applying this tactic until it fails or stops making progress. Here is an example showing that <c2>10</c2> is in a long list:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>",
+    "c2": "<span class=\"inlinecode\">10</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "The tactic <c1>repeat T</c1> never fails: if the tactic <c2>T</c2> doesn't apply to the original goal, then <c3>repeat</c3> still succeeds without changing the original goal (i.e., it repeats zero times).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "The tactic <c1>repeat T</c1> also does not have any upper bound on the number of times it applies <c2>T</c2>. If <c3>T</c3> is a tactic that always succeeds, then repeat <c4>T</c4> will loop forever (e.g., <c5>repeat simpl</c5> loops, since <c6>simpl</c6> always succeeds). Evaluation in Rocq's term language, Gallina, is guaranteed to terminate, but tactic evaluation is not. This does not affect Rocq's logical consistency, however, since the job of <c7>repeat</c7> and other tactics is to guide Rocq in constructing proofs. If the construction process diverges, it simply means that we have failed to construct a proof, not that we have constructed an incorrect proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span> <span class=\"inlinecode\">T</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">T</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">repeat</span> <span class=\"inlinecode\">simpl</span>",
+    "c6": "<span class=\"inlinecode\">simpl</span>",
+    "c7": "<span class=\"inlinecode\">repeat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (ev100)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (ev100)"
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "Prove that 100 is even. Your proof script should be quite short.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "h2",
+   "src": "An Optimization Exercise",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (re_opt)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (re_opt)"
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Consider this more powerful version of the regular expression optimizer.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "comment",
+   "src": "(* Here is an incredibly tedious manual proof of (one direction of)\n\n   its correctness: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "comment",
+   "src": "(* Use the tacticals described so far to shorten the proof. The proof\n\n   above is about 200 lines. Reduce it to 50 or fewer lines of similar\n\n   density. Solve each of the seven top-level bullets with a one-shot\n\n   proof.\n\n\n\n   Hint: use a bottom-up approach. First copy-paste the entire proof\n\n   below. Then automate the innermost bullets first, proceeding\n\n   outwards. Frequently double-check that the entire proof still\n\n   compiles. If it doesn't, undo the most recent changes you made\n\n   until you get back to a compiling proof. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 73,
+   "kind": "h1",
+   "src": "Tactics that Make Mentioning Names Unnecessary",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "So far we have been dependent on knowing the names of hypotheses. For example, to prove the following simple theorem, we hardcode the name <c1>HP</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">HP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "We took the trouble to invent a name for <c1>HP</c1>, then we had to remember that name. If we later change the name in one place, we have to change it everywhere. Likewise, if we were to add new arguments to the theorem, we would have to adjust the <c2>intros</c2> list. That makes it challenging to maintain large proofs. So, Rocq provides several tactics that make it possible to write proof scripts that do not hardcode names.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">HP</span>",
+    "c2": "<span class=\"inlinecode\">intros</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "h2",
+   "src": "The <c1>assumption</c1> tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assumption</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "The <c1>assumption</c1> tactic is useful to streamline the proof above. It looks through the hypotheses and, if it finds the goal as one them, it uses that to finish the proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">assumption</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "Some might argue to the contrary that hypothesis names improve self-documention of proof scripts. Maybe they do, sometimes. But in the case of the two proofs above, the first mentions unnecessary detail, whereas the second could be paraphrased simply as \"the conclusion follows from the assumptions.\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "Anyway, unlike informal (good) mathematical proofs, Rocq proof scripts are generally not that illuminating to readers. Worries about rich, self-documenting names for hypotheses might be misplaced.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h2",
+   "src": "The <c1>contradiction</c1> tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">contradiction</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "The <c1>contradiction</c1> tactic handles some ad hoc situations where a hypothesis contains <c2>False</c2>, or two hypotheses derive <c3>False</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">contradiction</span>",
+    "c2": "<span class=\"inlinecode\">False</span>",
+    "c3": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "h2",
+   "src": "The <c1>subst</c1> tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "The <c1>subst</c1> tactic substitutes away an identifier, replacing it everywhere and eliminating it from the context. That helps us to avoid naming hypotheses in <c2>rewrite</c2>s.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span>",
+    "c2": "<span class=\"inlinecode\">rewrite</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "Actually there are two forms of this tactic.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "<c1>subst x</c1> finds an assumption <c2>x = e</c2> or <c3>e = x</c3> in the context, replaces <c4>x</c4> with <c5>e</c5> throughout the context and current goal, and removes the assumption from the context.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "<c1>subst</c1> substitutes away <i>all</i> assumptions of the form <c2>x = e</c2> or <c3>e = x</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span>",
+    "c2": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "h2",
+   "src": "The <c1>constructor</c1> tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">constructor</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "The <c1>constructor</c1> tactic tries to find a constructor <c2>c</c2> (from the appropriate <c3>Inductive</c3> definition in the current environment) that can be applied to solve the current goal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">constructor</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "comment",
+   "src": "(* applies ev_0 *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "comment",
+   "src": "(* applies ev_SS *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "Warning: if more than one constructor can apply, <c1>constructor</c1> picks the first one, in the order in which they were defined in the <c2>Inductive</c2> definition. That might not be the one you want.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">constructor</span>",
+    "c2": "<span class=\"inlinecode\">Inductive</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "h1",
+   "src": "Automatic Solvers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "Rocq has several special-purpose tactics that can solve certain kinds of goals in a completely automated way. These tactics are based on sophisticated algorithms developed for verification in specific mathematical or logical domains.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "Some automatic solvers are <i>decision procedures</i>, which are algorithms that always terminate, and always give a correct answer. Here, that means that they always find a correct proof, or correctly determine that the goal is invalid. Other automatic solvers are <i>incomplete</i>: they might fail to find a proof of a valid goal.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "h2",
+   "src": "Linear Integer Arithmetic: The <c1>lia</c1> Tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "The <c1>lia</c1> tactic implements a decision procedure for integer linear arithmetic, a subset of propositional logic and arithmetic. As input it accepts goals constructed as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "variables and constants of type <c1>nat</c1>, <c2>Z</c2>, and other integer types;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">Z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "arithmetic operators <c1>+</c1>, <c2>-</c2>, <c3>×</c3>, and <c4>^</c4>;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">+</span>",
+    "c2": "<span class=\"inlinecode\">-</span>",
+    "c3": "<span class=\"inlinecode\">×</span>",
+    "c4": "<span class=\"inlinecode\">^</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "equality <c1>=</c1> and ordering <c2>&lt;</c2>, <c3>&gt;</c3>, <c4>≤</c4>, <c5>≥</c5>; and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">=</span>",
+    "c2": "<span class=\"inlinecode\">&lt;</span>",
+    "c3": "<span class=\"inlinecode\">&gt;</span>",
+    "c4": "<span class=\"inlinecode\">≤</span>",
+    "c5": "<span class=\"inlinecode\">≥</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "the logical connectives <c1>∧</c1>, <c2>∨</c2>, <c3>¬</c3>, <c4>→</c4>, and <c5>↔</c5>; and constants <c6>True</c6> and <c7>False</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∧</span>",
+    "c2": "<span class=\"inlinecode\">∨</span>",
+    "c3": "<span class=\"inlinecode\">¬</span>",
+    "c4": "<span class=\"inlinecode\">→</span>",
+    "c5": "<span class=\"inlinecode\">↔</span>",
+    "c6": "<span class=\"inlinecode\">True</span>",
+    "c7": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "<i>Linear</i> goals involve (in)equalities over expressions of the form <c1>c1 × x1 + ... + cn × xn</c1>, where <c2>ci</c2> are constants and <c3>xi</c3> are variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">c<sub>1</sub></span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">x<sub>1</sub></span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">cn</span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">xn</span>",
+    "c2": "<span class=\"inlinecode\">ci</span>",
+    "c3": "<span class=\"inlinecode\">xi</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "For linear goals, <c1>lia</c1> will either solve the goal or fail, meaning that the goal is actually invalid.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "For non-linear goals, <c1>lia</c1> will also either solve the goal or fail. But in this case, the failure does not necessarily mean that the goal is invalid -- it might just be beyond <c2>lia</c2>'s reach to prove because of non-linearity.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "Also, <c1>lia</c1> will do <c2>intros</c2> as necessary.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>",
+    "c2": "<span class=\"inlinecode\">intros</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "comment",
+   "src": "(* solvable though non-linear *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "comment",
+   "src": "(* goal is invalid *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "comment",
+   "src": "(*goal is non-linear, valid, but unsolvable by lia *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "There are other tactics that can solve arithmetic goals. The <c1>ring</c1> and <c2>field</c2> tactics, for example, can solve equations over the algebraic structures of <i>rings</i> and <i>fields</i>, from which the tactics get their names. These tactics do not do <c3>intros</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ring</span>",
+    "c2": "<span class=\"inlinecode\">field</span>",
+    "c3": "<span class=\"inlinecode\">intros</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "h2",
+   "src": "Equalities: The <c1>congruence</c1> Tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">congruence</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "The <c1>lia</c1> tactic makes use of facts about addition and multiplication to prove equalities. A more basic way of treating such formulas is to regard every function appearing in them as a black box: nothing is known about the function's behavior. Based on the properties of equality itself, it is still possible to prove some formulas. For example, <c2>y = f x → g y = g (f x)</c2>, even if we know nothing about <c3>f</c3> or <c4>g</c4>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lia</span>",
+    "c2": "<span class=\"inlinecode\">y</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">g</span> <span class=\"inlinecode\">y</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">g</span> <span class=\"inlinecode\">(f</span> <span class=\"inlinecode\">x)</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">g</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "The essential properties of equality are that it is:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "reflexive",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "symmetric",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "transitive",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "a <i>congruence</i>: it respects function and predicate application.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "It is that congruence property that we're using when we <c1>rewrite</c1> in the proof above: if <c2>a = b</c2> then <c3>f a = f b</c3>. (The <c4>ProofObjects</c4> chapter explores this idea further under the name \"Leibniz equality\".)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rewrite</span>",
+    "c2": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">b</span>",
+    "c3": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">a</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">b</span>",
+    "c4": "<a href=\"ProofObjects.html\"><span class=\"inlineref\">ProofObjects</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "The <c1>congruence</c1> tactic is a decision procedure for equality with uninterpreted functions and other symbols.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">congruence</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "The <c1>congruence</c1> tactic is able to work with constructors, even taking advantage of their injectivity and distinctness.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">congruence</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "h2",
+   "src": "Propositions: The <c1>intuition</c1> Tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intuition</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "A <i>tautology</i> is a logical formula that is always provable. A formula is <i>propositional</i> if it does not use quantifiers -- or at least, if quantifiers do not have to be instantiated to carry out the proof. The <c1>intuition</c1> tactic implements a decision procedure for propositional tautologies in Rocq's constructive (that is, intuitionistic) logic. Even if a goal is not a propositional tautology, <c2>intuition</c2> will still attempt to reduce it to simpler subgoals.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intuition</span>",
+    "c2": "<span class=\"inlinecode\">intuition</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "comment",
+   "src": "(* not a constructively valid formula *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "comment",
+   "src": "(* the propositions stump it *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "comment",
+   "src": "(* the = stumps it, but it simplifies the propositions *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "In the previous example, neither <c1>congruence</c1> nor <c2>intuition</c2> alone can solve the goal. But after <c3>intuition</c3> simplifies the propositions involved in the goal, <c4>congruence</c4> can succeed. For situations like this, <c5>intuition</c5> takes an optional argument, which is a tactic to apply to all the unsolved goals that <c6>intuition</c6> generated. Using that we can offer a shorter proof:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">congruence</span>",
+    "c2": "<span class=\"inlinecode\">intuition</span>",
+    "c3": "<span class=\"inlinecode\">intuition</span>",
+    "c4": "<span class=\"inlinecode\">congruence</span>",
+    "c5": "<span class=\"inlinecode\">intuition</span>",
+    "c6": "<span class=\"inlinecode\">intuition</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "h2",
+   "src": "Exercises with Automatic Solvers",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (automatic_solvers)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (automatic_solvers)"
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "The exercises below are gleaned from previous chapters, where they were proved with (relatively) long proof scripts. Each should now be provable with just a single invocation of an automatic solver.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "h1",
+   "src": "Search Tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "The automated solvers we just discussed are capable of finding proofs in specific domains. Some of them might pay attention to local hypotheses, but overall they don't make use of any custom lemmas we've proved, or that are provided by libraries that we load.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Another kind of automation that Rocq provides does just that: the <c1>auto</c1> tactic and its variants search for proofs that can be assembled out of hypotheses and lemmas.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "h2",
+   "src": "The <c1>auto</c1> Tactic",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "Until this chapter, our proof scripts mostly applied relevant hypotheses or lemmas by name, and one at a time.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "The <c1>auto</c1> tactic frees us from this drudgery by <i>searching</i> for a sequence of applications that will prove the goal:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "The <c1>auto</c1> tactic solves goals that are solvable by any combination of",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "<c1>intros</c1> and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intros</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "<c1>apply</c1> (of hypotheses from the local context, by default).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">apply</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "Using <c1>auto</c1> is always \"safe\" in the sense that it will never fail and will never change the proof state: either it completely solves the current goal, or it does nothing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "p",
+   "src": "Here is a more interesting example showing <c1>auto</c1>'s power:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "Proof search could, in principle, take an arbitrarily long time, so there are limits to how far <c1>auto</c1> will search by default.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "comment",
+   "src": "(* When it cannot solve the goal, auto does nothing *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "comment",
+   "src": "(* Optional argument says how deep to search (default is 5) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "The <c1>auto</c1> tactic considers the hypotheses in the current context together with a <i>hint database</i> of other lemmas and constructors. Some common facts about equality and logical operators are installed in the hint database by default.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "If we want to see which facts <c1>auto</c1> is using, we can use <c2>info_auto</c2> instead.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">info_auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "comment",
+   "src": "(* auto subsumes reflexivity because eq_refl is in the hint\n\n     database. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "We can extend the hint database with theorem <c1>t</c1> just for the purposes of one application of <c2>auto</c2> by writing <c3>auto using t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">auto</span>",
+    "c3": "<span class=\"inlinecode\">auto</span> <span class=\"inlinecode\">using</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "Of course, in any given development there will probably be some specific constructors and lemmas that are used very often in proofs. We can add these to a hint database named <c1>db</c1> by writing <br/> <c2>Create HintDb db.</c2> to create the database, then <br/> <c3>Hint Resolve T : db.</c3> to add <c4>T</c4> to the database, where <c5>T</c5> is a top-level theorem or a constructor of an inductively defined proposition (i.e., anything whose type is an implication). We tell <c6>auto</c6> to use that database by writing <c7>auto with db</c7>. Technically creation of the database is optional; Rocq will create it automatically the first time we use <c8>Hint</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">db</span>",
+    "c2": "<span class=\"inlinecode\">      Create HintDb db.\n</span>",
+    "c3": "<span class=\"inlinecode\">      Hint Resolve T : db.\n</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">T</span>",
+    "c6": "<span class=\"inlinecode\">auto</span>",
+    "c7": "<span class=\"inlinecode\">auto</span> <span class=\"inlinecode\">with</span> <span class=\"inlinecode\">db</span>",
+    "c8": "<span class=\"inlinecode\">Hint</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "As a shorthand, we can write <br/> <c1>Hint Constructors c : db.</c1> to tell Rocq to do a <c2>Hint Resolve</c2> for <i>all</i> of the constructors from the inductive definition of <c3>c</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      Hint Constructors c : db.\n</span>",
+    "c2": "<span class=\"inlinecode\">Hint</span> <span class=\"inlinecode\">Resolve</span>",
+    "c3": "<span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "It is also sometimes necessary to add <br/> <c1>Hint Unfold d : db.</c1> where <c2>d</c2> is a defined symbol, so that <c3>auto</c3> knows to expand uses of <c4>d</c4>, thus enabling further possibilities for applying lemmas that it knows about.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      Hint Unfold d : db.\n</span>",
+    "c2": "<span class=\"inlinecode\">d</span>",
+    "c3": "<span class=\"inlinecode\">auto</span>",
+    "c4": "<span class=\"inlinecode\">d</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "comment",
+   "src": "(* does nothing *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "The \"global\" database that <c1>auto</c1> always uses is named <c2>core</c2>. You can add your own hints to it, but the Rocq manual discourages that, preferring instead to have specialized databases for specific developments. Many of the important libraries have their own hint databases that you can tag in: <c3>arith</c3>, <c4>bool</c4>, <c5>datatypes</c5> (including lists), etc.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">core</span>",
+    "c3": "<span class=\"inlinecode\">arith</span>",
+    "c4": "<span class=\"inlinecode\">bool</span>",
+    "c5": "<span class=\"inlinecode\">datatypes</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "comment",
+   "src": "(* no progress *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "comment",
+   "src": "(* uses Nat.add_comm *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (re_opt_match_auto)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (re_opt_match_auto)"
+  },
+  {
+   "id": 154,
+   "kind": "p",
+   "src": "Use <c1>auto</c1> to shorten your proof of <c2>re_opt_match</c2> even more. Eliminate all uses of <c3>apply</c3>, thus removing the need to name specific constructors and lemmas about regular expressions. The number of lines of proof script won't decrease that much, because <c4>auto</c4> won't be able to find <c5>induction</c5>, <c6>destruct</c6>, or <c7>inversion</c7> opportunities by itself.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">re_opt_match</span>",
+    "c3": "<span class=\"inlinecode\">apply</span>",
+    "c4": "<span class=\"inlinecode\">auto</span>",
+    "c5": "<span class=\"inlinecode\">induction</span>",
+    "c6": "<span class=\"inlinecode\">destruct</span>",
+    "c7": "<span class=\"inlinecode\">inversion</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "Hint: again, use a bottom-up approach. Always keep the proof compiling. You might find it easier to return to the original, very long proof, and shorten it, rather than starting with <c1>re_opt_match'</c1>; but, either way can work.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">re_opt_match'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (pumping_redux)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (pumping_redux)"
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "Use <c1>auto</c1>, <c2>lia</c2>, and any other useful tactics from this chapter to shorten your proof (or the \"official\" solution proof) of the weak Pumping Lemma exercise from <c3>IndProp</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>",
+    "c3": "<a href=\"IndProp.html\"><span class=\"inlineref\">IndProp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (pumping_redux_strong)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (pumping_redux_strong)"
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "Use <c1>auto</c1>, <c2>lia</c2>, and any other useful tactics from this chapter to shorten your proof (or the \"official\" solution proof) of the stronger Pumping Lemma exercise from <c3>IndProp</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>",
+    "c3": "<a href=\"IndProp.html\"><span class=\"inlineref\">IndProp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "h2",
+   "src": "The <c1>eauto</c1> variant",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eauto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "There is a variant of <c1>auto</c1> (and other tactics, such as <c2>apply</c2>) that makes it possible to delay instantiation of quantifiers. To motivate this feature, consider again this simple example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">auto</span>",
+    "c2": "<span class=\"inlinecode\">apply</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "comment",
+   "src": "(* ^ We must supply the intermediate value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "In the first step of the proof, we had to explicitly provide a longish expression to help Rocq instantiate a \"hidden\" argument to the <c1>le_trans</c1> constructor. This was needed because the definition of <c2>le_trans</c2>... <br/> <c3>le_trans : ∀ m n o : nat, m ≤ n → n ≤ o → m ≤ o</c3> is quantified over a variable, <c4>n</c4>, that does not appear in its conclusion, so unifying its conclusion with the goal state doesn't help Rocq find a suitable value for this variable. If we leave out the <c5>with</c5>, this step fails (\"Error: Unable to find an instance for the variable <c6>n</c6>\").",
+   "table": {
+    "c1": "<span class=\"inlinecode\">le_trans</span>",
+    "c2": "<span class=\"inlinecode\">le_trans</span>",
+    "c3": "<span class=\"inlinecode\">    le_trans : ∀ m n o : nat, m ≤ n → n ≤ o → m ≤ o\n</span>",
+    "c4": "<span class=\"inlinecode\">n</span>",
+    "c5": "<span class=\"inlinecode\">with</span>",
+    "c6": "<span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "We already know one way to avoid an explicit <c1>with</c1> clause, namely to provide <c2>H1</c2> as the (first) explicit argument to <c3>le_trans</c3>. But here's another way, using the <c4>eapply tactic</c4>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">with</span>",
+    "c2": "<span class=\"inlinecode\">H<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">le_trans</span>",
+    "c4": "<span class=\"inlinecode\">eapply</span> <span class=\"inlinecode\">tactic</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "The <c1>eapply H</c1> tactic behaves just like <c2>apply H</c2> except that, after it finishes unifying the goal state with the conclusion of <c3>H</c3>, it does not bother to check whether all the variables that were introduced in the process have been given concrete values during unification.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eapply</span> <span class=\"inlinecode\">H</span>",
+    "c2": "<span class=\"inlinecode\">apply</span> <span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "If you step through the proof above, you'll see that the goal state at position <c1>1</c1> mentions the <i>existential variable</i> <c2>?n</c2> in both of the generated subgoals. The next step (which gets us to position <c3>2</c3>) replaces <c4>?n</c4> with a concrete value. When we start working on the second subgoal (position <c5>3</c5>), we observe that the occurrence of <c6>?n</c6> in this subgoal has been replaced by the value that it was given during the first subgoal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">1</span>",
+    "c2": "<span class=\"inlinecode\">?n</span>",
+    "c3": "<span class=\"inlinecode\">2</span>",
+    "c4": "<span class=\"inlinecode\">?n</span>",
+    "c5": "<span class=\"inlinecode\">3</span>",
+    "c6": "<span class=\"inlinecode\">?n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "Several of the tactics that we've seen so far, including <c1>∃</c1>, <c2>constructor</c2>, and <c3>auto</c3>, have <c4>e...</c4> variants. For example, here's a proof using <c5>eauto</c5>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∃</span>",
+    "c2": "<span class=\"inlinecode\">constructor</span>",
+    "c3": "<span class=\"inlinecode\">auto</span>",
+    "c4": "<span class=\"inlinecode\">e...</span>",
+    "c5": "<span class=\"inlinecode\">eauto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "The <c1>eauto</c1> tactic works just like <c2>auto</c2>, except that it uses <c3>eapply</c3> instead of <c4>apply</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eauto</span>",
+    "c2": "<span class=\"inlinecode\">auto</span>",
+    "c3": "<span class=\"inlinecode\">eapply</span>",
+    "c4": "<span class=\"inlinecode\">apply</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "Pro tip: One might think that, since <c1>eapply</c1> and <c2>eauto</c2> are more powerful than <c3>apply</c3> and <c4>auto</c4>, it would be a good idea to use them all the time. Unfortunately, they are also significantly slower -- especially <c5>eauto</c5>. Rocq experts tend to use <c6>apply</c6> and <c7>auto</c7> most of the time, only switching to the <c8>e</c8> variants when the ordinary variants don't do the job.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">eapply</span>",
+    "c2": "<span class=\"inlinecode\">eauto</span>",
+    "c3": "<span class=\"inlinecode\">apply</span>",
+    "c4": "<span class=\"inlinecode\">auto</span>",
+    "c5": "<span class=\"inlinecode\">eauto</span>",
+    "c6": "<span class=\"inlinecode\">apply</span>",
+    "c7": "<span class=\"inlinecode\">auto</span>",
+    "c8": "<span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "h1",
+   "src": "Ltac: The Tactic Language",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "Most of the tactics we have been using are implemented in OCaml, where they are able to use an API to access Rocq's internal structures at a low level. But this is seldom worth the trouble for ordinary Rocq users.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "Rocq has a high-level language called Ltac for programming new tactics in Rocq itself, without having to escape to OCaml. Actually we've been using Ltac all along -- anytime we are in proof mode, we've been writing Ltac programs. At their most basic, those programs are just invocations of built-in tactics. The tactical constructs we learned at the beginning of this chapter are also part of Ltac.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "p",
+   "src": "What we turn to, next, is ways to use Ltac to reduce the amount of proof script we have to write ourselves.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "h2",
+   "src": "Ltac Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "p",
+   "src": "Here is a simple <c1>Ltac</c1> example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Ltac</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "This defines a new tactic called <c1>simpl_and_try</c1> that takes one tactic <c2>tac</c2> as an argument and is defined to be equivalent to <c3>simpl; try tac</c3>. Now writing \"<c4>simpl_and_try reflexivity.</c4>\" in a proof will be the same as writing \"<c5>simpl; try reflexivity.</c5>\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">simpl_and_try</span>",
+    "c2": "<span class=\"inlinecode\">tac</span>",
+    "c3": "<span class=\"inlinecode\">simpl;</span> <span class=\"inlinecode\">try</span> <span class=\"inlinecode\">tac</span>",
+    "c4": "<span class=\"inlinecode\">simpl_and_try</span> <span class=\"inlinecode\">reflexivity.</span>",
+    "c5": "<span class=\"inlinecode\">simpl;</span> <span class=\"inlinecode\">try</span> <span class=\"inlinecode\">reflexivity.</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "Of course, that little tactic is not so useful. But it demonstrates that we can parameterize Ltac-defined tactics, and that their bodies are themselves tactics that will be run in the context of a proof. So Ltac can be used to create functions on tactics.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "For a more useful tactic, consider these three proofs from <c1>Basics</c1>, and how structurally similar they all are:",
+   "table": {
+    "c1": "<a href=\"Basics.html\"><span class=\"inlineref\">Basics</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "We can factor out the common structure:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "Do a destruct.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "For each branch, finish with <c1>reflexivity</c1> -- if possible.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">reflexivity</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (andb3_exchange)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (andb3_exchange)"
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "Re-prove the following theorem from <c1>Basics</c1>, using only <c2>intros</c2> and <c3>destructpf</c3>. You should have a one-shot proof.",
+   "table": {
+    "c1": "<a href=\"Basics.html\"><span class=\"inlineref\">Basics</span></a>",
+    "c2": "<span class=\"inlinecode\">intros</span>",
+    "c3": "<span class=\"inlinecode\">destructpf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (andb_true_elim2)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (andb_true_elim2)"
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "The following theorem from <c1>Basics</c1> can't be proved with <c2>destructpf</c2>.",
+   "table": {
+    "c1": "<a href=\"Basics.html\"><span class=\"inlineref\">Basics</span></a>",
+    "c2": "<span class=\"inlinecode\">destructpf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "Uncomment the definition of <c1>destructpf'</c1>, below, and define your own, improved version of <c2>destructpf</c2>. Use it to prove the theorem.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">destructpf'</span>",
+    "c2": "<span class=\"inlinecode\">destructpf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "comment",
+   "src": "(*\n\nLtac destructpf' x := ...\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "Your one-shot proof should need only <c1>intros</c1> and <c2>destructpf'</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intros</span>",
+    "c2": "<span class=\"inlinecode\">destructpf'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "Double-check that <c1>intros</c1> and your new <c2>destructpf'</c2> still suffice to prove this earlier theorem -- i.e., that your improved tactic is general enough to still prove it in one shot:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intros</span>",
+    "c2": "<span class=\"inlinecode\">destructpf'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "h2",
+   "src": "Ltac Pattern Matching",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "Here is another common proof pattern that we have seen in many simple proofs by induction:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "At the point we <c1>rewrite</c1>, we can't substitute away <c2>t</c2>: it is present on both sides of the equality in the inductive hypothesis <c3>IHt : t ++ [] = t</c3>. How can we pick out which hypothesis to rewrite in an Ltac tactic?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rewrite</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">IHt</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">++</span> <span class=\"inlinecode\">[]</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "p",
+   "src": "To solve this and other problems, Ltac contains a pattern-matching tactic <c1>match goal</c1>. It allows us to match against the <i>proof state</i> rather than against a program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "p",
+   "src": "The syntax is similar to a <c1>match</c1> in Gallina (Rocq's term language), but has some new features:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "p",
+   "src": "The word <c1>goal</c1> here is a keyword, rather than an expression being matched. It means to match against the proof state, rather than a program term.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "The square brackets around the pattern can often be omitted, but they do make it easier to visually distinguish which part of the code is the pattern.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "p",
+   "src": "The turnstile <c1>⊢</c1> separates the hypothesis patterns (if any) from the conclusion pattern. It represents the big horizontal line shown by your IDE in the proof state: the hypotheses are to the left of it, the conclusion is to the right.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">⊢</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "The hypotheses in the pattern need not completely describe all the hypotheses present in the proof state. It is fine for there to be additional hypotheses in the proof state that do not match any of the patterns. The point is for <c1>match goal</c1> to pick out particular hypotheses of interest, rather than fully specify the proof state.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "p",
+   "src": "The right-hand side of a branch is a tactic to run, rather than a program term.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "p",
+   "src": "The single branch above therefore specifies to match a goal whose conclusion is the term <c1>True</c1> and whose hypotheses may be anything. If such a match occurs, it will run <c2>apply I</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">True</span>",
+    "c2": "<span class=\"inlinecode\">apply</span> <span class=\"inlinecode\">I</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "p",
+   "src": "There may be multiple branches, which are tried in order.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "p",
+   "src": "To see what branches are being tried, it can help to insert calls to the identity tactic <c1>idtac</c1>. It optionally accepts an argument to print out as debugging information.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">idtac</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "p",
+   "src": "Only the second branch was tried. The first one did not match the goal.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "p",
+   "src": "The semantics of the tactic <c1>match goal</c1> have a big difference with the semantics of the term <c2>match</c2>. With the latter, the first matching pattern is chosen, and later branches are never considered. In fact, an error is produced if later branches are known to be redundant.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>",
+    "c2": "<span class=\"inlinecode\">match</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "p",
+   "src": "But with <c1>match goal</c1>, if the tactic for the branch fails, pattern matching continues with the next branch, until a branch succeeds, or all branches have failed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "p",
+   "src": "The first branch was tried but failed, then the second branch was tried and succeeded. If all the branches fail, the <c1>match goal</c1> fails.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "p",
+   "src": "Next, let's try matching against hypotheses. We can bind a hypothesis name, as with <c1>H</c1> below, and use that name on the right-hand side of the branch.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "p",
+   "src": "The actual name of the hypothesis is of course <c1>HP</c1>, but the pattern binds it as <c2>H</c2>. Using <c3>idtac</c3>, we can even observe the actual name: stepping through the following proof causes \"HP\" to be printed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">HP</span>",
+    "c2": "<span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">idtac</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "p",
+   "src": "We'll keep using <c1>idtac</c1> for awhile to observe the behavior of <c2>match goal</c2>, but, note that it isn't necessary for the successful proof of any of the following examples.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">idtac</span>",
+    "c2": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "p",
+   "src": "If there are multiple hypotheses that match, which one does Ltac choose? Here is a big difference with regular <c1>match</c1> against terms: Ltac will try all possible matches until one succeeds (or all have failed).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "That example prints \"HQ\" followed by \"HP\". Ltac first matched against the most recently introduced hypothesis <c1>HQ</c1> and tried applying it. That did not solve the goal. So Ltac <i>backtracks</i> and tries the next most-recent matching hypothesis, which is <c2>HP</c2>. Applying that does succeed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">HQ</span>",
+    "c2": "<span class=\"inlinecode\">HP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "p",
+   "src": "But if there were no successful hypotheses, the entire match would fail:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "p",
+   "src": "So far we haven't been very demanding in how to match hypotheses. The <i>wildcard</i> (aka <i>joker</i>) pattern we've used matches everything. We could be more specific by using <i>metavariables</i>:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "p",
+   "src": "Note that this time, the only hypothesis printed by <c1>idtac</c1> is <c2>HP</c2>. The <c3>HQ</c3> hypothesis is ruled out, because it does not have the form <c4>?X ⊢ ?X</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">idtac</span>",
+    "c2": "<span class=\"inlinecode\">HP</span>",
+    "c3": "<span class=\"inlinecode\">HQ</span>",
+    "c4": "<span class=\"inlinecode\">?X</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">?X</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "p",
+   "src": "The occurrences of <c1>?X</c1> in that pattern are as <i>metavariables</i> that stand for the same term appearing both as the type of hypothesis <c2>H</c2> and as the conclusion of the goal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">?X</span>",
+    "c2": "<span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "p",
+   "src": "(The syntax of <c1>match goal</c1> requires that <c2>?</c2> to distinguish metavariables from other identifiers that might be in scope. However, the <c3>?</c3> is used only in the pattern. On the right-hand side of the branch, it's actually required to drop the <c4>?</c4>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>",
+    "c2": "<span class=\"inlinecode\">?</span>",
+    "c3": "<span class=\"inlinecode\">?</span>",
+    "c4": "<span class=\"inlinecode\">?</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "p",
+   "src": "Now we have seen yet another difference between <c1>match goal</c1> and regular <c2>match</c2> against terms: <c3>match goal</c3> allows a metavariable to be used multiple times in a pattern, each time standing for the same term. The regular <c4>match</c4> does not allow that:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>",
+    "c2": "<span class=\"inlinecode\">match</span>",
+    "c3": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>",
+    "c4": "<span class=\"inlinecode\">match</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "p",
+   "src": "The technical term for this is <i>linearity</i>: regular <c1>match</c1> requires pattern variables to be <i>linear</i>, meaning that they are used only once. Tactic <c2>match goal</c2> permits <i>non-linear</i> metavariables, meaning that they can be used multiple times in a pattern and must bind the same term each time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span>",
+    "c2": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "p",
+   "src": "Now that we've learned a bit about <c1>match goal</c1>, let's return to the proof pattern of some simple inductions:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "p",
+   "src": "With <c1>match goal</c1>, we can automate that proof pattern:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "p",
+   "src": "That works great! Here are two other proofs that follow the same pattern.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "h2",
+   "src": "Using <c1>match goal</c1> to Prove Tautologies",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "p",
+   "src": "The Ltac source code of <c1>intuition</c1> can be found in the GitHub repo for Rocq in <c2>theories/Init/Tauto.v</c2>. At heart, it is a big loop that runs <c3>match goal</c3> to find propositions it can <c4>apply</c4> and <c5>destruct</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intuition</span>",
+    "c2": "<span class=\"inlinecode\">theories/Init/Tauto.v</span>",
+    "c3": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>",
+    "c4": "<span class=\"inlinecode\">apply</span>",
+    "c5": "<span class=\"inlinecode\">destruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "Let's build our own simplified \"knock off\" of <c1>intuition</c1>. Here's a start on implication:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intuition</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "That tactic repeatedly matches against the goal until the match fails to make progress. At each step, the <c1>match goal</c1> does one of three things:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "p",
+   "src": "Finds that the conclusion is already in the hypotheses, in which case the goal is finished.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "Finds that the conclusion is a quantification, in which case it is introduced. Since implication <c1>P → Q</c1> is itself a quantification <c2>∀ (_ : P), Q</c2>, this case handles introduction of implications, too.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">(_</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">P),</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "p",
+   "src": "Finds that two formulas of the form <c1>?P → ?Q</c1> and <c2>?P</c2> are in the hypotheses. This is the first time we've seen an example of matching against two hypotheses simultaneously. Note that the metavariable <c3>?P</c3> is once more non-linear: the same formula must occur in two different hypotheses. In this case, the tactic uses forward reasoning to change hypothesis <c4>H2</c4> into <c5>?Q</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">?P</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">?Q</span>",
+    "c2": "<span class=\"inlinecode\">?P</span>",
+    "c3": "<span class=\"inlinecode\">?P</span>",
+    "c4": "<span class=\"inlinecode\">H<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">?Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "p",
+   "src": "Already we can prove many theorems with this tactic:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "p",
+   "src": "Suppose we were to add a new logical connective: <c1>nor</c1>, the \"not or\" connective.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nor</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 231,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (nor_intuition)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (nor_intuition)"
+  },
+  {
+   "id": 232,
+   "kind": "p",
+   "src": "Create your own tactic <c1>nor_intuition</c1>. It should be able to prove the three theorems above -- <c2>nor_not_and</c2>, <c3>nor_comm</c3>, and <c4>nor_not</c4> -- fully automatically. You may not use <c5>intuition</c5> or any other automated solvers in your solution.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nor_intuition</span>",
+    "c2": "<span class=\"inlinecode\">nor_not_and</span>",
+    "c3": "<span class=\"inlinecode\">nor_comm</span>",
+    "c4": "<span class=\"inlinecode\">nor_not</span>",
+    "c5": "<span class=\"inlinecode\">intuition</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "p",
+   "src": "Begin by copying the code from <c1>imp_intuition</c1>. You will then need to expand it to handle conjunctions, negations, bi-implications, and <c2>nor</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">imp_intuition</span>",
+    "c2": "<span class=\"inlinecode\">nor</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "comment",
+   "src": "(* Ltac nor_intuition := ... *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "Each of the three theorems below, and many others involving these logical connectives, should be provable with just <c1>Proof. nor_intuition. Qed.</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Proof.</span> <span class=\"inlinecode\">nor_intuition.</span> <span class=\"inlinecode\">Qed.</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "h1",
+   "src": "Review",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "p",
+   "src": "We've learned a lot of new features and tactics in this chapter:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "p",
+   "src": "Ltac functions and <c1>match goal</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">goal</span>"
+   },
+   "auto": null
+  }
+ ]
+}

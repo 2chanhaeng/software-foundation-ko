@@ -1,0 +1,331 @@
+<chunk chapter="secf/StaticIFC" n="6" of="8">
+<seg id="196" kind="h1">Program partitioning (optional)</seg>
+<seg id="197" kind="p">In <c1>Noninterference</c1> we proved that every noninterferent function can be split into a public part, which computes the public outputs using only the public inputs, and a secret part (see <c2>noninterferent_splittable</c2>). Secure multi-execution exploited this dynamically, by running the unchanged program twice, once on dummy secret inputs. <i>Program partitioning</i> achieves a similar split syntactically: it produces a program for the public part that never even mentions the secrets. This idea has been studied for distributed programs, where the public part can then run on an untrusted host <c3>[Zdancewic et al 2002] [Fournet et al 2009]</c3>. Here we formalize a much simpler variant of this idea for Imp, showing that for <c4>ni_well_typed</c4> programs a naive syntactic slice already does the job. In fact it does more: partitioning will give us a <i>fully transparent</i> enforcement mechanism for all <c5>ni_well_typed</c5> programs, while for SME full transparency required the program to satisfy the stronger TSNI property (<c6>tsni_transparent_sme_com</c6>).</seg>
+<seg id="198" kind="p">The public slice keeps only the parts of the program whose labels can flow to <c1>public</c1>, and replaces everything else, including whole conditionals and loops with secret guards, by <c2>skip</c2>:</seg>
+<code-context>
+Fixpoint pub_slice (L:label_map) (c:com) : com :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ &lt;{ skip }&gt;
+
+  | &lt;{ x := a }&gt; ⇒
+
+      if can_flow (L x) public then &lt;{ x := a }&gt; else &lt;{ skip }&gt;
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ &lt;{ pub_slice L c1 ; pub_slice L c2 }&gt;
+
+  | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+      if can_flow (label_of_bexp L b) public
+
+      then &lt;{ if b then pub_slice L c1 else pub_slice L c2 end }&gt;
+
+      else &lt;{ skip }&gt;
+
+  | &lt;{ while b do c1 end }&gt; ⇒
+
+      if can_flow (label_of_bexp L b) public
+
+      then &lt;{ while b do pub_slice L c1 end }&gt;
+
+      else &lt;{ skip }&gt;
+
+  end.
+</code-context>
+<seg id="199" kind="p">In <c1>pub_slice</c1> we test <c2>can_flow (L x) public</c2> instead of directly comparing labels for equality, since this is the formulation that generalizes to richer label lattices: the slice at level <c3>l</c3> would keep the parts of the program whose labels can flow to <c4>l</c4>, as in the distributed program partitioning works cited above. With only two labels, flowing to <c5>public</c5> simply means being <c6>public</c6>, as the following lemma records:</seg>
+<code-context>
+Lemma can_flow_public : ∀ {l},
+
+  can_flow l public = true → l = public.
+
+Proof. destruct l; [reflexivity | discriminate]. Qed.
+</code-context>
+<seg id="200" kind="p">Let us look at what <c1>pub_slice</c1> produces for some of our earlier example programs, using the label map <c2>LXP</c2> in which only <c3>X</c3> is public. Our old <c4>termination_leak</c4> example is <c5>ni_well_typed</c5>, which we can show using the type-checker:</seg>
+<code-context>
+Print termination_leak.
+
+(* = &lt;{ if Y = 0
+
+        then while true do skip end
+
+        else skip end }&gt; *)
+
+Example termination_leak_ni_well_typed :
+
+  LXP ;; public ⊢ni- termination_leak.
+
+Proof. apply ni_type_checker_sound. reflexivity. Qed.
+</code-context>
+<seg id="201" kind="comment">(* = &lt;{ if Y = 0
+
+        then while true do skip end
+
+        else skip end }&gt; *)</seg>
+<seg id="202" kind="p">Its public slice drops the program entirely: the guard is secret, so the whole conditional -- including the loop it contains -- is replaced by <c1>skip</c1>:</seg>
+<code-context>
+Definition pub_slice_termination_leak : com :=
+
+  &lt;{ skip }&gt;.
+
+Lemma pub_slice_termination_leak_check :
+
+  pub_slice LXP termination_leak = pub_slice_termination_leak.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="203" kind="p">For a program that also does something public, only the secret-guarded part is dropped. Recall <c1>secure_com3</c1>, which branches on a secret and is nevertheless <c2>ni_well_typed</c2> (see <c3>secure_com3_ni_well_typed</c3>): its whole conditional is replaced by <c4>skip</c4>, while the public assignment survives:</seg>
+<code-context>
+Print secure_com3.
+
+(* = &lt;{ if Y=0 then Z := 0 else skip end; X := 42 }&gt; *)
+
+Definition pub_slice_secure_com3 : com :=
+
+  &lt;{ skip; X := 42 }&gt;.
+
+Lemma pub_slice_secure_com3_check :
+
+  pub_slice LXP secure_com3 = pub_slice_secure_com3.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="204" kind="comment">(* = &lt;{ if Y=0 then Z := 0 else skip end; X := 42 }&gt; *)</seg>
+<seg id="206" kind="p">Write down explicitly the program that <c1>pub_slice</c1> produces for the <c2>secure_com</c2> example from <c3>Noninterference</c3>, and check your answer using the transformation:</seg>
+<code-context>
+Print secure_com.
+
+(* = &lt;{ X := X+1; Y := (X-1)+Y*2 }&gt; *)
+</code-context>
+<seg id="207" kind="p">This example is also <c1>ni_well_typed</c1>:</seg>
+<code-context>
+Example secure_com_ni_well_typed :
+
+  LXP ;; public ⊢ni- secure_com.
+
+Proof. apply ni_type_checker_sound. reflexivity. Qed.
+
+Definition pub_slice_secure_com : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Lemma pub_slice_secure_com_check :
+
+  pub_slice LXP secure_com = pub_slice_secure_com.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="209" kind="p">Dropping secret-guarded conditionals and loops wholesale is justified for <c1>ni_well_typed</c1> programs: their pc discipline ensures that under a secret guard only secret variables are assigned, which is exactly the confinement property we proved as <c2>secret_run</c2>. This gives the following correctness result, in which the slice runs from any state <c3>t</c3> that agrees with the original initial state <c4>s</c4> on the public variables -- making explicit that the slice only needs the public inputs. Viewing <c5>pub_slice</c5> as a compiler from a program to its public slice, this is a <i>forward compiler correctness</i> result, up to public equivalence: every run of the original program is matched by a run of the compiled one:</seg>
+<code-context>
+Theorem pub_slice_fwd_correct : ∀ L c s s' t,
+
+  L ;; public ⊢ni- c →
+
+  s =[ c ]=&gt; s' →
+
+  pub_equiv L s t →
+
+  ∃ t', t =[ pub_slice L c ]=&gt; t' ∧ pub_equiv L s' t'.
+
+
+
+Proof.
+
+  intros L c s s' t Hwt0 Heval.
+
+  generalize dependent t. generalize dependent Hwt0.
+
+  induction Heval
+
+    as [ s | s a n x Hae
+
+       | c1 c2 s s1 s2 Hev1 IH1 Hev2 IH2
+
+       | s s' b c1 c2 Hbv Hev IH
+
+       | s s' b c1 c2 Hbv Hev IH
+
+       | b s c1 Hbv
+
+       | s s1 s2 b c1 Hbv Hev1 IH1 Hev2 IH2 ];
+
+    intros Hwt t Ht;
+
+    inversion Hwt
+
+      as [ pc | pc X a' la Ha Hflow
+
+         | pc c1' c2' Hc1 Hc2
+
+         | pc b' l c1' c2' Hb Hc1 Hc2
+
+         | pc b' l c1' Hb Hc1 ]; subst; simpl.
+
+  - (* E_Skip *) ∃ t. split; [constructor | assumption].
+
+  - (* E_Asgn *)
+
+    destruct (L x) eqn:HLx; simpl.
+
+    + (* L x = public *)
+
+      simpl in Hflow. apply can_flow_public in Hflow. subst la.
+
+      ∃ (x !-&gt; aeval t a; t). split.
+
+      × apply E_Asgn. reflexivity.
+
+      × rewrite (noninterferent_aexp Ht Ha).
+
+        apply pub_equiv_update_same. assumption.
+
+    + (* L x = secret *)
+
+      ∃ t. split; [constructor |].
+
+      apply pub_equiv_update_secret_l; assumption.
+
+  - (* E_Seq *)
+
+… (생략: 코드 2406자)
+</code-context>
+<seg id="210" kind="comment">(* L x = public *)</seg>
+<seg id="211" kind="comment">(* L x = secret *)</seg>
+<seg id="212" kind="comment">(* public guard *)</seg>
+<seg id="213" kind="comment">(* secret guard *)</seg>
+<seg id="214" kind="p">The generality of running the slice from any publicly equivalent state <c1>t</c1> is precisely the security content of <c2>pub_slice_fwd_correct</c2>: since <c3>t</c3> can differ arbitrarily from <c4>s</c4> on the secret variables, the slice computes the right public outputs even when run on a state from which the secrets are simply absent. This is what makes partitioning meaningful: the public part can run on a host that never receives the secrets. Concretely, we can zero out all secret variables using <c5>split_state</c5> from <c6>Noninterference</c6>, which preserves public equivalence, as we already proved there in <c7>pub_equiv_split_state</c7>.</seg>
+<seg id="216" kind="p">Show that the slice still computes the same public outputs as the original program when it is run on the state with the secrets zeroed out, by instantiating <c1>pub_slice_fwd_correct</c1>:</seg>
+<code-context>
+Corollary pub_slice_fwd_correct_split : ∀ L c s s',
+
+  L ;; public ⊢ni- c →
+
+  s =[ c ]=&gt; s' →
+
+  ∃ t',
+
+    split_state s L public =[ pub_slice L c ]=&gt; t' ∧
+
+    pub_equiv L s' t'.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="217" kind="p">The <c1>ni_well_typed</c1> hypothesis of <c2>pub_slice_fwd_correct</c2> cannot be dropped -- and it cannot even be weakened to semantic noninterference. Recall <c3>secure_com2</c3> from the beginning of this chapter, which is noninterferent (see <c4>noninterference_secure_com2</c4>) but not <c5>ni_well_typed</c5>, since it assigns to the public variable <c6>X</c6> under a secret guard:</seg>
+<code-context>
+Print secure_com2.
+
+(* = &lt;{ if Y = 0 then X := Y else X := 0 end }&gt; *)
+</code-context>
+<seg id="218" kind="comment">(* = &lt;{ if Y = 0 then X := Y else X := 0 end }&gt; *)</seg>
+<seg id="219" kind="p">Its public slice drops the whole secret-guarded conditional:</seg>
+<code-context>
+Lemma pub_slice_secure_com2 :
+
+  pub_slice LXP secure_com2 = &lt;{ skip }&gt;.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="220" kind="p">This slice is not correct though: <c1>secure_com2</c1> always ends with <c2>X = 0</c2> (we proved this as <c3>secure_com2_leaves_X_eq_0</c3>), while the <c4>skip</c4> slice leaves <c5>X</c5> unchanged, so starting from a state with <c6>X = 1</c6> the two final states are not publicly equivalent:</seg>
+<code-context>
+Lemma pub_slice_secure_com2_incorrect :
+
+  ¬ (∀ s s' t',
+
+       s =[ secure_com2 ]=&gt; s' →
+
+       s =[ pub_slice LXP secure_com2 ]=&gt; t' →
+
+       pub_equiv LXP s' t').
+
+
+
+Proof.
+
+  intros H.
+
+  assert (Hc : (X !-&gt; 1) =[ secure_com2 ]=&gt; (X !-&gt; 0; X !-&gt; 1)).
+
+  { apply E_IfTrue; [reflexivity |]. apply E_Asgn. reflexivity. }
+
+  assert (Hs : (X !-&gt; 1) =[ pub_slice LXP secure_com2 ]=&gt; (X !-&gt; 1)).
+
+  { rewrite pub_slice_secure_com2. constructor. }
+
+  specialize (H _ _ _ Hc Hs X Logic.eq_refl).
+
+  discriminate H.
+
+Qed.
+</code-context>
+<seg id="221" kind="p">Interestingly, the culprit is not security: <c1>secure_com2</c1> is noninterferent, and---since it has no loops---it can even be viewed as a function on states, which is then semantically splittable in the sense of <c2>Noninterference</c2>. The culprit is rather the simple <i>syntactic</i> slice, which cannot see that the two branches happen to compute the same public result: a partitioning that could see this would simply use <c3>X := 0</c3> as the public part, which computes the correct public output without mentioning any secrets. Discovering such semantic coincidences is beyond a syntactic transformation though, so the correctness of <c4>pub_slice</c4> has to rely on the type system, which conservatively rejects programs like this one.</seg>
+<seg id="222" kind="p">We can also reassemble the original behavior from the two parts: merging the public variables of the slice's final state with the secret variables of the original run's final state recovers the original final state exactly -- which is what makes program partitioning not just secure, but also useful. This is the program-level analogue of the equation <c1>f pi si = (pf pi, sf pi si)</c1> from <c2>noninterferent_splittable</c2>: the final state decomposes into a public half, computed by the slice from the public inputs alone (the slice can run from any state <c3>t</c3> that agrees with <c4>s</c4> on the public variables, say on an untrusted host where the secret variables hold arbitrary unrelated values), and a secret half, taken here from the original run. In the proof below we also use that Imp evaluation is deterministic, to relate the given run of the slice to the one produced by <c5>pub_slice_fwd_correct</c5>.</seg>
+<code-context>
+Corollary pub_slice_merge : ∀ L c s s' t t',
+
+  L ;; public ⊢ni- c →
+
+  s =[ c ]=&gt; s' →
+
+  pub_equiv L s t →
+
+  t =[ pub_slice L c ]=&gt; t' →
+
+  merge_states t' s' L = s'.
+
+
+
+Proof.
+
+  intros L c s s' t t' Hwt Hev Hpe Hevp.
+
+  destruct (pub_slice_fwd_correct L c s s' t Hwt Hev Hpe)
+
+    as [t'' [Hevp' Hq]].
+
+  assert (t' = t''). { eapply ceval_deterministic; eauto. }
+
+  subst t'.
+
+  apply merge_state_pub_equiv. apply pub_equiv_sym. assumption.
+
+Qed.
+</code-context>
+<seg id="223" kind="p">Instantiating <c1>t</c1> with the state with the secrets zeroed out gives exactly the recipe of <c2>sme_com</c2> from <c3>Noninterference</c3>: run one copy of the code on the state with the secrets zeroed out and keep its public results, run another copy on the full state and keep its secret results, then merge. The only difference is that here the first copy runs just the public slice, instead of the whole program. The corollary below corresponds to the key step in the proof of SME's transparency result <c4>somewhat_transparent_sme_com</c4>: the merge recovers the original final state exactly:</seg>
+<code-context>
+Corollary pub_slice_split_merge : ∀ L c s ss ps,
+
+  L ;; public ⊢ni- c →
+
+  s =[ c ]=&gt; ss →
+
+  split_state s L public =[ pub_slice L c ]=&gt; ps →
+
+  merge_states ps ss L = ss.
+
+
+
+Proof.
+
+  intros L c s ss ps Hwt Hev Hevp.
+
+  assert (Hpe : pub_equiv L s (split_state s L public)).
+
+  { apply pub_equiv_sym. apply pub_equiv_split_state. }
+
+  apply (pub_slice_merge L c s ss (split_state s L public) ps
+
+           Hwt Hev Hpe Hevp).
+
+Qed.
+</code-context>
+</chunk>

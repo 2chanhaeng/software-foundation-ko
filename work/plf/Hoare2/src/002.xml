@@ -1,0 +1,164 @@
+<chunk chapter="plf/Hoare2" n="2" of="7">
+<seg id="22" kind="h2">Example: Reduce to Zero</seg>
+<seg id="23" kind="p">Here is a <c1>while</c1> loop that is so simple that <c2>True</c2> suffices as a loop invariant. <br/> <c3>(1) {{ True }} while X ≠ 0 do (2) {{ True ∧ X ≠ 0 }} -&gt;&gt; (3) {{ True }} X := X - 1 (4) {{ True }} end (5) {{ True ∧ ~(X ≠ 0) }} -&gt;&gt; (6) {{ X = 0 }}</c3> The decorations can be constructed as follows:</seg>
+<seg id="24" kind="p">Start with the outer precondition (1) and postcondition (6).</seg>
+<seg id="25" kind="p">Following the format dictated by the <c1>hoare_while</c1> rule, we copy (1) to (4). We conjoin (1) with the guard to obtain (2). We also conjoin (1) with the negation of the guard to obtain (5).</seg>
+<seg id="26" kind="p">Because the final postcondition (6) does not syntactically match (5), we add an implication between them.</seg>
+<seg id="27" kind="p">Using the assignment rule with assertion (4), we trivially substitute and obtain assertion (3).</seg>
+<seg id="28" kind="p">We add the implication between (2) and (3).</seg>
+<seg id="29" kind="p">Finally we check that the implications do hold; both are trivial.</seg>
+<seg id="30" kind="h2">Example: Division</seg>
+<seg id="31" kind="p">Let's do one more example of simple reasoning about a loop.</seg>
+<seg id="32" kind="p">The following Imp program calculates the integer quotient and remainder of parameters <c1>m</c1> and <c2>n</c2>. <br/> <c3>X := m; Y := 0; while n ≤ X do X := X - n; Y := Y + 1 end;</c3> If we replace <c4>m</c4> and <c5>n</c5> by concrete numbers and execute the program, it will terminate with the variable <c6>X</c6> set to the remainder when <c7>m</c7> is divided by <c8>n</c8> and <c9>Y</c9> set to the quotient.</seg>
+<seg id="33" kind="p">In order to give a specification to this program we need to remember that dividing <c1>m</c1> by <c2>n</c2> produces a remainder <c3>X</c3> and a quotient <c4>Y</c4> such that <c5>n × Y + X = m ∧ X &lt; n</c5>.</seg>
+<seg id="34" kind="p">It turns out that we get lucky with this program and don't have to think very hard about the loop invariant: the loop invariant is just the first conjunct, <c1>n × Y + X = m</c1>, and we can use this to decorate the program. <br/> <c2>(1) {{ True }} -&gt;&gt; (2) {{ n × 0 + m = m }} X := m; (3) {{ n × 0 + X = m }} Y := 0; (4) {{ n × Y + X = m }} while n ≤ X do (5) {{ n × Y + X = m ∧ n ≤ X }} -&gt;&gt; (6) {{ n × (Y + 1) + (X - n) = m }} X := X - n; (7) {{ n × (Y + 1) + X = m }} Y := Y + 1 (8) {{ n × Y + X = m }} end (9) {{ n × Y + X = m ∧ ¬ (n ≤ X) }} -&gt;&gt; (10) {{ n × Y + X = m ∧ X &lt; n }}</c2> Assertions (4), (5), (8), and (9) are derived mechanically from the loop invariant and the loop's guard. Assertions (8), (7), and (6) are derived using the assignment rule going backwards from (8) to (6). Assertions (4), (3), and (2) are again backwards applications of the assignment rule.</seg>
+<seg id="35" kind="p">Now that we've decorated the program it only remains to check that the uses of the consequence rule are correct -- i.e., that (1) implies (2), that (5) implies (6), and that (9) implies (10). This is indeed the case:</seg>
+<seg id="36" kind="p">(1) <c1>-&gt;&gt;</c1> (2): trivial, by algebra.</seg>
+<seg id="37" kind="p">(5) <c1>-&gt;&gt;</c1> (6): because <c2>n ≤ X</c2>, we are guaranteed that the subtraction in (6) does not get zero-truncated. We can therefore rewrite (6) as <c3>n × Y + n + X - n</c3> and cancel the <c4>n</c4>s, which results in the left conjunct of (5).</seg>
+<seg id="38" kind="p">(9) <c1>-&gt;&gt;</c1> (10): if <c2>¬ (n ≤ X)</c2> then <c3>X &lt; n</c3>. That's straightforward from high-school algebra.</seg>
+<seg id="39" kind="p">So, we have a valid decorated program.</seg>
+<seg id="40" kind="h2">From Decorated Programs to Formal Proofs</seg>
+<seg id="41" kind="p">From an informal proof in the form of a decorated program, it is "easy in principle" to read off a formal proof using the Rocq theorems corresponding to the Hoare Logic rules, but these proofs can be a bit long and fiddly.</seg>
+<seg id="42" kind="p">Note that we do <i>not</i> unfold the definition of <c1>valid_hoare_triple</c1> anywhere in this proof: the point of the game we're playing now is to use the Hoare rules as a self-contained logic for reasoning about programs.</seg>
+<seg id="43" kind="p">For example...</seg>
+<code-context>
+Definition reduce_to_zero : com :=
+
+  &lt;{ while X ≠ 0 do
+
+       X := X - 1
+
+     end }&gt;.
+
+Theorem reduce_to_zero_correct' :
+
+  {{True}}
+
+    reduce_to_zero
+
+  {{X = 0}}.
+
+Proof.
+
+  unfold reduce_to_zero.
+
+  (* First we need to transform the postcondition so
+
+     that hoare_while will apply. *)
+
+  eapply hoare_consequence_post.
+
+  - apply hoare_while.
+
+    + (* Loop body preserves loop invariant *)
+
+      (* Massage precondition so hoare_asgn applies *)
+
+      eapply hoare_consequence_pre.
+
+      × apply hoare_asgn.
+
+      × (* Proving trivial implication (2) -&gt;&gt; (3) *)
+
+        unfold assertion_sub, "-&gt;&gt;". simpl. intros.
+
+        exact I.
+
+  - (* Loop invariant and negated guard imply post *)
+
+    intros st [Inv GuardFalse].
+
+    simpl in ×.
+
+    destruct (eqb_spec (st X) 0); lia.
+
+Qed.
+</code-context>
+<seg id="44" kind="comment">(* First we need to transform the postcondition so
+
+     that hoare_while will apply. *)</seg>
+<seg id="45" kind="comment">(* Loop body preserves loop invariant *)</seg>
+<seg id="46" kind="comment">(* Massage precondition so hoare_asgn applies *)</seg>
+<seg id="47" kind="comment">(* Proving trivial implication (2) -&gt;&gt; (3) *)</seg>
+<seg id="48" kind="comment">(* Loop invariant and negated guard imply post *)</seg>
+<seg id="49" kind="p">In <c1>Hoare</c1> we introduced a series of tactics named <c2>assertion_auto</c2> to automate proofs involving assertions.</seg>
+<seg id="50" kind="p">The following declaration introduces a more sophisticated tactic that will help with proving assertions throughout the rest of this chapter. You don't need to understand the details, but briefly: it uses <c1>split</c1> repeatedly to turn all the conjunctions into separate subgoals, tries to use several theorems about booleans and (in)equalities, then uses <c2>eauto</c2> and <c3>lia</c3> to finish off as many subgoals as possible. What's left after <c4>verify_assertion</c4> does its thing should be just the "interesting parts" of the proof (which, if we're lucky, might be nothing at all!).</seg>
+<code-context>
+Ltac verify_assertion :=
+
+  repeat split;
+
+  simpl;
+
+  unfold assert_implies;
+
+  unfold bassertion in *; unfold beval in *; unfold aeval in *;
+
+  unfold assertion_sub; intros;
+
+  repeat (simpl in *;
+
+          rewrite t_update_eq ||
+
+          (try rewrite t_update_neq;
+
+          [| (intro X; inversion X; fail)]));
+
+  simpl in *;
+
+  repeat match goal with [H : _ ∧ _ ⊢ _] ⇒
+
+                         destruct H end;
+
+  repeat match goal with
+
+  | ⊢ context [ ?X =? ?Y] ⇒ destruct (eqb_spec X Y)
+
+  | ⊢ context [ ?X &lt;? ?Y] ⇒ destruct (ltb_spec0 X Y)
+
+  | ⊢ context [ ?X &lt;=? ?Y] ⇒ destruct (leb_spec0 X Y)
+
+  | H: context [ ?X =? ?Y] ⊢ _ ⇒ destruct (eqb_spec X Y)
+
+  | H: context [ ?X &lt;? ?Y] ⊢ _ ⇒ destruct (ltb_spec0 X Y)
+
+  | H: context [ ?X &lt;=? ?Y] ⊢ _ ⇒ destruct (leb_spec0 X Y)
+
+    end;
+
+  subst;
+
+  try eauto;
+
+  try lia.
+</code-context>
+<seg id="51" kind="p">This makes it pretty easy to verify <c1>reduce_to_zero</c1>:</seg>
+<code-context>
+Theorem reduce_to_zero_correct''' :
+
+  {{True}}
+
+    reduce_to_zero
+
+  {{X = 0}}.
+
+Proof.
+
+  unfold reduce_to_zero.
+
+  eapply hoare_consequence_post.
+
+  - apply hoare_while.
+
+    + eapply hoare_consequence_pre.
+
+      × apply hoare_asgn.
+
+      × verify_assertion.
+
+  - verify_assertion.
+
+Qed.
+</code-context>
+<seg id="52" kind="p">This example shows that it is conceptually straightforward to read off the main elements of a formal proof from a decorated program. Indeed, the process is so straightforward that it can be automated, as we will see next.</seg>
+</chunk>

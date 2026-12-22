@@ -1,0 +1,85 @@
+<chunk chapter="slf/WPsem" n="1" of="4">
+<seg id="1" kind="subtitle">Semantics of Weakest Preconditions</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Export Rules.
+
+Implicit Types f : var.
+
+Implicit Types b : bool.
+
+Implicit Types v w : val.
+
+Implicit Types p : loc.
+
+Implicit Types h : heap.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">In this chapter, we introduce the notion of "weakest precondition" for Separation Logic triples, written <c1>wp t Q</c1>.</seg>
+<seg id="4" kind="p">The intention is for <c1>wp t Q</c1> to be a heap predicate (of type <c2>hprop</c2>) such that <c3>H ==&gt; wp t Q</c3> iff <c4>triple t H Q</c4>.</seg>
+<seg id="5" kind="p">The benefits of introducing weakest preconditions are twofold.</seg>
+<seg id="6" kind="p">The use of <c1>wp</c1> greatly reduces the number of structural rules required, thus reducing the number of tactics required for carrying out proofs in practice;</seg>
+<seg id="7" kind="p">The predicate <c1>wp</c1> will serve as guidelines for setting up (in the next chapter) a "characteristic formula generator", which is the key ingredient at the heart of the CFML tool.</seg>
+<seg id="8" kind="p">The high-level picture is:</seg>
+<seg id="9" kind="p">(1) wp and triples are equivalent presentations of the same thing.</seg>
+<seg id="10" kind="p">(2) wp has practical benefits, reducing the number of reasoning rules and tactics that are needed, by a fair amount.</seg>
+<seg id="11" kind="p">(3) specifications of functions remain more intuitive to read with triples.</seg>
+<seg id="12" kind="p">The chapter presents:</seg>
+<seg id="13" kind="p">the notion of weakest precondition, as captured by <c1>wp</c1>,</seg>
+<seg id="14" kind="p">the reformulation of structural rules in <c1>wp</c1>-style, and</seg>
+<seg id="15" kind="p">the reformulation of reasoning rules in <c1>wp</c1>-style.</seg>
+<seg id="16" kind="p">Throughout the chapter, we aim to establish reasoning rules in <c1>wp</c1>-style directly with respect to the semantics defined by <c2>eval</c2>, as opposed to deriving <c3>wp</c3>-style rules from the reasoning rules on triples proved in the previous chapters. The interest is to present the proofs involved in the most direct construction of a program verification framework based on <c4>wp</c4>.</seg>
+<seg id="17" kind="p">The "optional material" section presents several equivalent definitions for <c1>wp</c1>, alternative proofs for deriving <c2>wp</c2>-style reasoning rules, as well as a presentation of "Texan triples", which reformulate function specifications using magic wands instead of triples.</seg>
+<seg id="18" kind="h2">Definition of Weakest Preconditions</seg>
+<seg id="19" kind="p">Consider a term <c1>t</c1> and a postcondition <c2>Q</c2>.</seg>
+<seg id="20" kind="p">The expression <c1>wp t Q</c1> is called the "weakest precondition" of the term <c2>t</c2> with respect to the postcondition <c3>Q</c3>.</seg>
+<seg id="21" kind="p">It is a heap predicate such that, for any heap predicate <c1>H</c1>, the entailment <c2>H ==&gt; wp t Q</c2> holds if and only if <c3>triple t H Q</c3> does.</seg>
+<seg id="22" kind="p">The concept of <c1>wp</c1> might seem a bit mysterious at this point. Hopefully it will become clearer in the rest of this chapter.</seg>
+<seg id="23" kind="p">The first critical observation is that <c1>wp</c1> is in fact nothing but a reformulation of the predicate <c2>eval</c2>. To see why, recall the definition of <c3>triple t H Q</c3>. <br/> <c4>Definition triple (t:trm) (H:hprop) (Q:val→hprop) : Prop := ∀ s, H s → eval s t Q.</c4> By definition, the predicate <c5>wp</c5> should be such that <c6>H ==&gt; wp t Q</c6> is equivalent to <c7>triple t H Q</c7>. But <c8>H ==&gt; wp t Q</c8> unfolds to <c9>∀ s, H s → wp t Q s</c9>. If we compare <c10>∀ s, H s → eval s t Q</c10> with <c11>∀ s, H s → wp t Q s</c11>, we see that <c12>wp t Q s</c12> should match <c13>eval s t Q</c13>. In other words, <c14>wp t Q</c14> should correspond to <c15>fun s ⇒ eval s t Q</c15>.</seg>
+<code-context>
+Definition wp (t : trm) (Q : val→hprop) : hprop :=
+
+  fun s ⇒ eval s t Q.
+</code-context>
+<seg id="24" kind="p">Remark: the reader may wonder why <c1>wp</c1> is not just defined to *be* <c2>eval</c2>, by simply modifying our earlier definition of <c3>eval</c3> to take its arguments in a different order. Certainly, it could be done. However, the benefits of identifying <c4>wp</c4> and <c5>eval</c5> are limited, and there are two orthogonal motivations for not following that route.</seg>
+<seg id="25" kind="p">Firstly, the omni-big-step predicate <c1>eval s t Q</c1> is devised as an immediate generalization of the big-step predicate <c2>eval s t s' v</c2>, by generalizing from out final configuration <c3>(s',v)</c3> to a set <c4>Q</c4> of final configurations. From the perspective of a semantics, we view the configuration <c5>(s,t)</c5> as an input and the set <c6>Q</c6> as an output, thus it would be fairly awckward to write <c7>eval t Q s</c7>, with the input state <c8>s</c8> taken as last argument.</seg>
+<seg id="26" kind="p">Secondly, we are looking here at a simple Separation Logic where heap predicates are predicates over the physical state. They have type <c1>heap→Prop</c1>, where <c2>heap</c2> corresponds exactly to the type of of a state <c3>s</c3>. More advanced Separation Logic feature something known as "ghost state" (used, e.g., to represent invariants associated with locks). In such logics, heap predicates are predicates over both the physical and the ghost state. In other words, the type <c4>heap</c4> in general may consist of more than just a state <c5>s</c5>. The point of this discussion is that, for more advanced Separation Logics, <c6>wp</c6> is more than just <c7>eval</c7>. Thus, there is no reason to attempt to identify the two.</seg>
+<seg id="27" kind="p">As intended, the entailment <c1>H ==&gt; wp t Q</c1> holds if and only if <c2>triple t H Q</c2> does.</seg>
+<code-context>
+Lemma wp_equiv : ∀ t H Q,
+
+  (H ==&gt; wp t Q) ↔ (triple t H Q).
+
+Proof using.
+
+  iff M. { introv Hs. applys M Hs. } { introv Hs. applys M Hs. }
+
+Qed.
+</code-context>
+<seg id="28" kind="p">There are several other ways of defining <c1>wp</c1>. As we show near the end of this chapter, they are all equivalent. The definition above is the one that leads to the simplest proofs for the reasoning rules. Indeed, reasoning rules must be proved correct with respect to the semantics, and the semantics is captured by the predicate <c2>eval</c2>.</seg>
+<seg id="29" kind="p">Let us now explain why <c1>wp</c1> is called a "weakest precondition". First, <c2>wp t Q</c2> is always a <i>valid</i> precondition for <c3>t</c3> with respect to the postcondition <c4>Q</c4>.</seg>
+<code-context>
+Lemma wp_pre : ∀ t Q,
+
+  triple t (wp t Q) Q.
+
+Proof using. intros. rewrite &lt;- wp_equiv. applys himpl_refl. Qed.
+</code-context>
+<seg id="30" kind="p">Second, <c1>wp t Q</c1> is the "weakest" of all valid preconditions for <c2>t</c2> and <c3>Q</c3>, in the sense that, for any other valid precondition <c4>H</c4> (i.e., such that <c5>triple t H Q</c5> holds), it is the case that <c6>H</c6> entails <c7>wp t Q</c7>.</seg>
+<code-context>
+Lemma wp_weakest : ∀ t H Q,
+
+  triple t H Q →
+
+  H ==&gt; wp t Q.
+
+Proof using. introv M. rewrite wp_equiv. applys M. Qed.
+</code-context>
+</chunk>

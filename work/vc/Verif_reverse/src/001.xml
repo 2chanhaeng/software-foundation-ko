@@ -1,0 +1,262 @@
+<chunk chapter="vc/Verif_reverse" n="1" of="3">
+<seg id="1" kind="subtitle">Linked lists in Verifiable C</seg>
+<seg id="2" kind="p">This chapter demonstrates some more features of Verifiable C. There are no exercises in this chapter.</seg>
+<seg id="3" kind="h2">Running Example</seg>
+<seg id="4" kind="p">Here is a little C program, <c1>reverse.c</c1>:</seg>
+<seg id="5" kind="pre">    #include &lt;stddef.h&gt;
+
+    struct list {unsigned head; struct list *tail;};
+
+    struct list *reverse (struct list *p) {
+      struct list *w, *t, *v;
+      w = NULL;
+      v = p;
+      while (v) {
+        t = v-&gt;tail;
+        v-&gt;tail = w;
+        w = v;
+        v = t;
+      }
+      return w;
+    }</seg>
+<seg id="6" kind="p">This program reverses the linked list <c1>p</c1>, by updating all the <c2>tail</c2> pointers without touching any of the <c3>head</c3> values. You can "see it run" by flipping through the slides of Reverse-Slides.pdf, distributed with this chapter. Let's prove this program correct!</seg>
+<seg id="7" kind="p">SEE ALSO VC.pdf Chapter 50 (<i>Proof of the reverse program</i>)</seg>
+<seg id="8" kind="p">As usual, we import the Verifiable C system <c1>VST.floyd.proofauto</c1>, then the program to be verified, in this case <c2>reverse</c2>. Then we give the standard boilerplate definitions of <c3>CompSpecs</c3> and <c4>Vprog</c4>.</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+
+Require Import VST.floyd.proofauto.
+
+Require Import VC.reverse.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+
+Definition Vprog : varspecs. mk_varspecs prog. Defined.
+</code-context>
+<seg id="9" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="10" kind="h2">Inductive definition of linked lists</seg>
+<seg id="11" kind="p"><c1>Tstruct _list noattr</c1> is the AST (abstract syntax tree) description of the C-language type <c2>struct list</c2>. We will be using this a lot, so we make an abbreviation for it, t_list:</seg>
+<code-context>
+Definition t_list := Tstruct _list noattr.
+</code-context>
+<seg id="12" kind="p">We will define a separation-logic predicate, <c1>listrep sigma p</c1>, to describe the concept that the address <c2>p</c2> in memory is a linked list that represents the mathematical sequence <c3>sigma</c3>. Here, <c4>sigma</c4> is a list of <c5>val</c5>, which is C's "value" type: integers, pointers, floats, etc.</seg>
+<code-context>
+Fixpoint listrep (sigma: list val) (p: val) : mpred :=
+
+ match sigma with
+
+ | h::hs ⇒
+
+    EX y:val, data_at Tsh t_list (h,y) p  ×  listrep hs y
+
+ | nil ⇒
+
+    !! (p = nullval) &amp;&amp; emp
+
+ end.
+</code-context>
+<seg id="13" kind="p">This says, if <c1>sigma</c1> has head <c2>h</c2> and tail <c3>hs</c3>, then there is a cons cell at address <c4>p</c4> with components <c5>(h,y)</c5>. This cons cell is described by <c6>data_at Tsh t_list (h,y) p</c6>. Separate from that, at address <c7>y</c7>, there is the representation of the rest of the list, <c8>listrep hs y</c8>. The memory footprint for <c9>listrep (h::hs) p</c9> contains the first cons cell at address <c10>p</c10>, and the rest of the cons cells in the list starting at address <c11>y</c11>.</seg>
+<seg id="14" kind="p">But if <c1>sigma</c1> is <c2>nil</c2>, then <c3>p</c3> is the null pointer, and the memory footprint is empty (<c4>emp</c4>). The fact <c5>p=nullval</c5> is a pure proposition (Rocq <c6>Prop</c6>); we inject this into the assertion language (Rocq <c7>mpred</c7>) using the <c8>!!</c8> operator.</seg>
+<seg id="15" kind="p">Because <c1>!!P</c1> (for a proposition <c2>P</c2>) does not specify any footprint (whether empty or otherwise), we do not use the separating conjunction <c3>×</c3> to combine it with <c4>emp</c4>; <c5>!!P</c5> has no <i>spatial</i> specification to separate from. Instead, we use the ordinary conjunction <c6>&amp;&amp;</c6>.</seg>
+<seg id="16" kind="p">Now, we want to prevent the <c1>simpl</c1> tactic from automatically unfolding <c2>listrep</c2>. This is a design choice that you might make differently, in which case, leave out the <c3>Arguments</c3> command.</seg>
+<code-context>
+Arguments listrep sigma p : simpl never.
+</code-context>
+<seg id="17" kind="h2">Hint databases for spatial operators</seg>
+<seg id="18" kind="p">Whenever you define a new spatial operator--a definition of type <c1>mpred</c1> such as <c2>listrep</c2>--it's useful to populate two hint databases.</seg>
+<seg id="19" kind="p">The <c1>saturate_local</c1> hint is a lemma that extracts pure propositional facts from a spatial fact.</seg>
+<seg id="20" kind="p">The <c1>valid_pointer</c1> hint is a lemma that extracts a valid-pointer fact from a spatial lemma.</seg>
+<seg id="21" kind="p">Consider this proof goal:</seg>
+<code-context>
+Lemma data_at_isptr_example1:
+
+  ∀ (h y p : val) ,
+
+   data_at Tsh t_list (h,y) p |-- !! isptr p.
+
+Proof.
+
+intros.
+</code-context>
+<seg id="22" kind="p"><c1>isptr p</c1> means <c2>p</c2> is a non-null pointer, not NULL or Vundef or a floating-point number:</seg>
+<code-context>
+Print isptr.
+
+  (* = fun v : val =&gt; match v with Vptr _ _ =&gt; True | _ =&gt; False end *)
+</code-context>
+<seg id="23" kind="comment">(* = fun v : val =&gt; match v with Vptr _ _ =&gt; True | _ =&gt; False end *)</seg>
+<seg id="24" kind="p">The goal solves automatically, using <c1>entailer!</c1></seg>
+<code-context>
+entailer!.
+
+Qed.
+
+Lemma data_at_isptr_example2:
+
+  ∀ (h y p : val) ,
+
+   data_at Tsh t_list (h,y) p |-- !! isptr p.
+
+Proof.
+
+intros.
+</code-context>
+<seg id="25" kind="p">Let's look more closely at how <c1>entailer!</c1> solves this goal. First, it finds all the pure propositions <c2>Prop</c2> that it can deduce from the <c3>mpred</c3> conjuncts on the left-hand side, and puts them above the line.</seg>
+<code-context>
+saturate_local.
+</code-context>
+<seg id="26" kind="p">The <c1>saturate_local</c1> tactic uses a Hint database (also called <c2>saturate_local</c2>) to look up the individual conjuncts on the left-hand side (this particular entailment has just one conjunct).</seg>
+<code-context>
+Print HintDb saturate_local.
+</code-context>
+<seg id="27" kind="p">In this case, the new propositions above the line are labeled <c1>H</c1> and <c2>H0</c2>. Next, if the proof goal has just a proposition <c3>!!P</c3> on the right, <c4>entailer!</c4> throws away the left-hand-side and tries to prove <c5>P</c5>. (This is rather aggressive, and can sometimes lose information, that is, sometimes <c6>entailer!</c6> will turn a provable goal into an unprovable goal.)</seg>
+<code-context>
+apply prop_right.
+</code-context>
+<seg id="28" kind="p">It happens that <c1>field_compatible _ _ p</c1> implies <c2>isptr p</c2>,</seg>
+<code-context>
+Check field_compatible_isptr.
+
+   (* : forall (t : type) (path : list gfield) (p : val),
+
+       field_compatible t path p -&gt; isptr p *)
+</code-context>
+<seg id="29" kind="comment">(* : forall (t : type) (path : list gfield) (p : val),
+
+       field_compatible t path p -&gt; isptr p *)</seg>
+<seg id="30" kind="p">So therefore, <c1>field_compatible_isptr</c1> solves the goal.</seg>
+<code-context>
+eapply field_compatible_isptr; eauto.
+</code-context>
+<seg id="31" kind="p">Now you have some insight into how <c1>entailer!</c1> works.</seg>
+<code-context>
+Qed.
+</code-context>
+<seg id="32" kind="p">But when you define a new spatial predicate <c1>mpred</c1> such as <c2>listrep</c2>, the <c3>saturate_local</c3> tactic does not know how to deduce <c4>Prop</c4> facts from the <c5>listrep</c5> conjunct:</seg>
+<code-context>
+Lemma listrep_facts_example:
+
+ ∀ sigma p,
+
+   listrep sigma p |-- !! (isptr p ∨ p=nullval).
+
+Proof.
+
+intros.
+
+entailer!.
+</code-context>
+<seg id="33" kind="p">Here, <c1>entailer!</c1> threw away the left-hand-side and left an unprovable goal. Let's see why.</seg>
+<code-context>
+Abort.
+
+Lemma listrep_facts_example:
+
+ ∀ sigma p,
+
+   listrep sigma p |-- !! (isptr p ∨ p=nullval).
+
+Proof.
+
+intros.
+</code-context>
+<seg id="34" kind="p">First <c1>entailer!</c1> would use <c2>saturate_local</c2> to see (from the Hint database) what can be deduced from <c3>listrep sigma p</c3>.</seg>
+<code-context>
+saturate_local.
+</code-context>
+<seg id="35" kind="p">But <c1>saturate_local</c1> did not add anything above the line. That's because there's no Hint in the Hint database for <c2>listrep</c2>. Therefore we must add one. The conventional name for such a lemma is <c3>f_local_facts</c3>, if your new predicate is named <c4>f</c4>.</seg>
+<code-context>
+Abort.
+
+Lemma listrep_local_facts:
+
+  ∀ sigma p,
+
+   listrep sigma p |--
+
+   !! (is_pointer_or_null p ∧ (p=nullval ↔ sigma=nil)).
+</code-context>
+<seg id="36" kind="p">For each spatial predicate <c1>Definition f(_): mpred</c1>, there should be <i>one</i> "local fact", a lemma of the form <c2>f(_) |-- !! _</c2>. On the right hand side, put all the propositions you can derive from <c3>f(_)</c3>. In this case, we know:</seg>
+<seg id="37" kind="p"><c1>p</c1> is either a pointer or null (it's never <c2>Vundef</c2>, or <c3>Vfloat</c3>, or a nonzero <c4>Vint</c4>).</seg>
+<seg id="38" kind="p"><c1>p</c1> is null, if and only if <c2>sigma</c2> is nil.</seg>
+<code-context>
+Proof.
+
+intros.
+</code-context>
+<seg id="39" kind="p">We will prove this entailment by induction on sigma</seg>
+<code-context>
+revert p; induction sigma; intros p.
+
+- 
+</code-context>
+<seg id="40" kind="p">In the base case, <c1>sigma</c1> is nil. We can unfold the definition of <c2>listrep</c2> to see what that means.</seg>
+<code-context>
+ unfold listrep.
+</code-context>
+<seg id="41" kind="p">Now we have an entailment with a proposition <c1>p=nullval</c1> on the left. To move that proposition above the line, we could do <c2>Intros</c2>, but it's easier just to call on <c3>entailer!</c3> to see how it can simplify (and perhaps partially solve) this entailment goal:</seg>
+<code-context>
+  entailer!.
+
+ (* The entailer! has left an ordinary proposition, which is easy to solve. *)
+
+  split; auto.
+
+- 
+</code-context>
+<seg id="42" kind="comment">(* The entailer! has left an ordinary proposition, which is easy to solve. *)</seg>
+<seg id="43" kind="p">In the inductive case, we can again unfold the definition of <c1>listrep (a::sigma)</c1>; but then it's good to fold <c2>listrep sigma</c2>. Replace the semicolon <c3>;</c3> with a period in the next line, to see why.</seg>
+<code-context>
+ unfold listrep; fold listrep.
+</code-context>
+<seg id="44" kind="p">Warning! Sometimes <c1>entailer!</c1> is too aggressive. If we use it here, it will throw away the left-hand side because it doesn't understand how to look inside an EXistential quantitier. The exclamation point <c2>!</c2> is a warning that <c3>entailer!</c3> can turn a provable goal into an unprovable goal. Uncomment the next line and see what happens. Then put the comment marks back.</seg>
+<code-context>
+ (* entailer!. *)
+</code-context>
+<seg id="45" kind="comment">(* entailer!. *)</seg>
+<seg id="46" kind="p">The preferred way to handle <c1>EX y:t</c1> on the left-hand-side of an entailment is to use <c2>Intros y.</c2> Uncomment this to try it out, then put the comment marks back.</seg>
+<code-context>
+ (* Intros y. *)
+</code-context>
+<seg id="47" kind="comment">(* Intros y. *)</seg>
+<seg id="48" kind="p">A less agressive entailment-reducer is <c1>entailer</c1> without the exclamation point. This one never turns a provable goal into an unprovable goal. Here it will Intro the EX-bound variable y.</seg>
+<code-context>
+ entailer.
+</code-context>
+<seg id="49" kind="p">Should you use <c1>entailer!</c1> or <c2>entailer</c2> in ordinary proofs? Usually <c3>entailer!</c3> is best: it's faster, and it does more work for you. Only if you find that <c4>entailer!</c4> has gone into a dead end, should you use <c5>entailer</c5> instead.</seg>
+<seg id="50" kind="p">Here it is safe to use <c1>entailer!</c1></seg>
+<code-context>
+ entailer!.
+</code-context>
+<seg id="51" kind="p">Notice that entailer! has put several facts above the line: <c1>field_compatible t_list [] p</c1> and <c2>value_fits t_list (a,y)</c2> come from the <c3>saturate_local</c3> hint database, from the <c4>data_at</c4> conjunct; and <c5>is_pointer_or_null y</c5> and <c6>y=nullval ↔ sigma=[]</c6> come from the the <c7>listrep</c7> conjunct, using the induction hypothesis <c8>IHsigma</c8>.</seg>
+<seg id="52" kind="p">Now, let's split the goal and take the two cases separately.</seg>
+<code-context>
+ split; intro.
+
+ +
+
+  clear - H H2.
+
+  subst p.
+</code-context>
+<seg id="53" kind="p">It happens that <c1>field_compatible _ _ p</c1> implies <c2>isptr p</c2>,</seg>
+<code-context>
+Check field_compatible_isptr.
+
+   (* : forall (t : type) (path : list gfield) (p : val),
+
+       field_compatible t path p -&gt; isptr p *)
+</code-context>
+<seg id="54" kind="p">The predicate isptr excludes the null pointer,</seg>
+<code-context>
+Print isptr.
+
+  (* = fun v : val =&gt; match v with Vptr _ _ =&gt; True | _ =&gt; False end *)
+
+Print nullval.
+
+  (* = if Archi.ptr64 then Vlong Int64.zero else Vint Int.zero *)
+</code-context>
+<seg id="55" kind="comment">(* = if Archi.ptr64 then Vlong Int64.zero else Vint Int.zero *)</seg>
+<seg id="56" kind="p">Therefore <c1>H</c1> is a contradiction. We can proceed with,</seg>
+</chunk>

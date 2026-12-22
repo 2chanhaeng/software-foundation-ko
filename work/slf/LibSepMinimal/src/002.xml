@@ -1,0 +1,313 @@
+<chunk chapter="slf/LibSepMinimal" n="2" of="2">
+<seg id="48" kind="h1">Separation Logic</seg>
+<seg id="49" kind="h2">Definition of Separation Logic triples</seg>
+<code-context>
+Definition triple (t:trm) (H:hprop) (Q:val→hprop) : Prop :=
+
+  ∀ s, H s → eval s t Q.
+</code-context>
+<seg id="50" kind="h2">Key Properties of Omni-Big-Step Semantics</seg>
+<code-context>
+Lemma eval_conseq : ∀ s t Q1 Q2,
+
+  eval s t Q1 →
+
+  Q1 ===&gt; Q2 →
+
+  eval s t Q2.
+
+Proof using.
+
+  introv M W.
+
+  asserts W': (∀ v h, Q1 v h → Q2 v h). { auto. } clear W.
+
+  induction M; try solve [ constructors* ].
+
+Qed.
+
+Lemma eval_frame : ∀ h1 h2 t Q,
+
+  eval h1 t Q →
+
+  Fmap.disjoint h1 h2 →
+
+  eval (Fmap.union h1 h2) t (Q \*+ (= h2)).
+
+Proof using.
+
+  introv M HD. gen h2. induction M; intros;
+
+    try solve [ hint hstar_intro; constructors* ].
+
+  { rename M into M1, H into M2, IHM into IH1, H0 into IH2.
+
+    specializes IH1 HD. applys eval_let IH1. introv HK.
+
+    lets (h1'&amp;h2'&amp;K1'&amp;K2'&amp;KD&amp;KU): HK. subst. applys* IH2. }
+
+  { rename H into M. applys eval_ref. intros p Hp.
+
+    rewrite Fmap.indom_union_eq in Hp. rew_logic in Hp.
+
+    destruct Hp as [Hp1 Hp2].
+
+    rewrite* Fmap.update_union_not_r. applys hstar_intro.
+
+    { applys* M. } { auto. } { applys* Fmap.disjoint_update_not_r. } }
+
+  { applys eval_get. { rewrite* Fmap.indom_union_eq. }
+
+    { rewrite* Fmap.read_union_l. applys* hstar_intro. } }
+
+  { applys eval_set. { rewrite* Fmap.indom_union_eq. }
+
+    { rewrite* Fmap.update_union_l. applys hstar_intro.
+
+      { auto. } { auto. } { applys* Fmap.disjoint_update_l. } } }
+
+… (생략: 코드 195자)
+</code-context>
+<seg id="51" kind="h2">Structural Rules</seg>
+<code-context>
+Lemma triple_conseq : ∀ t H' Q' H Q,
+
+  triple t H' Q' →
+
+  H ==&gt; H' →
+
+  Q' ===&gt; Q →
+
+  triple t H Q.
+
+Proof using. unfolds triple. introv M MH MQ HF. applys* eval_conseq. Qed.
+
+Lemma triple_frame : ∀ t H Q H',
+
+  triple t H Q →
+
+  triple t (H \* H') (Q \*+ H').
+
+Proof.
+
+  introv M. intros h HF. lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): (rm HF).
+
+  subst. specializes M M1. applys eval_conseq.
+
+  { applys eval_frame M MD. } { xsimpl. intros h' →. applys M2. }
+
+Qed.
+
+Lemma triple_hexists : ∀ t (A:Type) (J:A→hprop) Q,
+
+  (∀ (x:A), triple t (J x) Q) →
+
+  triple t (hexists J) Q.
+
+Proof using. introv M. intros h (x&amp;Hh). applys M Hh. Qed.
+
+Lemma triple_hpure : ∀ t (P:Prop) H Q,
+
+  (P → triple t H Q) →
+
+  triple t (\[P] \* H) Q.
+
+Proof using.
+
+  introv M. intros h (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (M1&amp;HP).
+
+  inverts HP. subst. rewrite Fmap.union_empty_l. applys¬M.
+
+Qed.
+</code-context>
+<seg id="52" kind="h2">Reasoning Rules for Terms</seg>
+<code-context>
+Lemma triple_val : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  triple (trm_val v) H Q.
+
+Proof using. introv M Hs. applys* eval_val. Qed.
+
+Lemma triple_fix : ∀ f x t1 H Q,
+
+  H ==&gt; Q (val_fix f x t1) →
+
+  triple (trm_fix f x t1) H Q.
+
+Proof using. introv M Hs. applys* eval_fix. Qed.
+
+Lemma triple_if : ∀ (b:bool) t1 t2 H Q,
+
+  triple (if b then t1 else t2) H Q →
+
+  triple (trm_if b t1 t2) H Q.
+
+Proof using. introv M Hs. applys* eval_if. Qed.
+
+Lemma triple_app_fix : ∀ v1 v2 f x t1 H Q,
+
+  v1 = val_fix f x t1 →
+
+  triple (subst x v2 (subst f v1 t1)) H Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using. introv E M Hs. applys* eval_app_fix. Qed.
+
+Lemma triple_let : ∀ x t1 t2 Q1 H Q,
+
+  triple t1 H Q1 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+
+Proof using. introv M1 M2 Hs. applys* eval_let. Qed.
+</code-context>
+<seg id="53" kind="h2">Specification of Primitive Operations</seg>
+<code-context>
+Lemma triple_add : ∀ n1 n2,
+
+  triple (val_add n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (n1 + n2)]).
+
+Proof using.
+
+  introv Hs. applys* eval_add. inverts Hs. ∃*. hnfs*.
+
+Qed.
+
+Lemma triple_div : ∀ n1 n2,
+
+  n2 ≠ 0 →
+
+  triple (val_div n1 n2)
+
+    \[]
+
+    (fun r ⇒ \[r = val_int (Z.quot n1 n2)]).
+
+Proof using.
+
+  introv Hn2 Hs. applys* eval_div. inverts Hs. ∃*. hnfs*.
+
+Qed.
+
+Lemma triple_rand : ∀ n,
+
+  n &gt; 0 →
+
+  triple (val_rand n)
+
+    \[]
+
+    (fun r ⇒ \[∃ n1, r = val_int n1 ∧ 0 ≤ n1 &lt; n]).
+
+Proof using.
+
+  introv Hn2 Hs. applys* eval_rand. inverts Hs.
+
+  intros n1 Hn1. hnfs. ∃*. hnfs*.
+
+Qed.
+
+Lemma triple_ref : ∀ v,
+
+  triple (val_ref v)
+
+    \[]
+
+    (fun r ⇒ \∃ p, \[r = val_loc p] \* p ~~&gt; v).
+
+Proof using.
+
+  intros. intros s1 K. applys eval_ref. intros p D.
+
+  inverts K. rewrite Fmap.update_empty. ∃ p.
+
+  rewrite hstar_hpure_l. split*. hnfs*.
+
+Qed.
+
+Lemma triple_get : ∀ v p,
+
+  triple (val_get p)
+
+    (p ~~&gt; v)
+
+    (fun r ⇒ \[r = v] \* (p ~~&gt; v)).
+
+Proof using.
+
+  intros. intros s K. inverts K. applys eval_get.
+
+  { applys* Fmap.indom_single. }
+
+  { rewrite hstar_hpure_l. split*. rewrite* Fmap.read_single. hnfs*. }
+
+Qed.
+
+Lemma triple_set : ∀ w p v,
+
+… (생략: 코드 468자)
+</code-context>
+<seg id="54" kind="h1">Bonus: Example Proof</seg>
+<seg id="55" kind="p">See chapter <c1>Rules</c1> for comments on this proof.</seg>
+<seg id="56" kind="p">Definition of the function <c1>incr</c1>, using low-level syntax.</seg>
+<code-context>
+Open Scope string_scope.
+
+Definition incr : val :=
+
+  val_fix "f" "p" (
+
+    trm_let "n" (trm_app val_get (trm_var "p")) (
+
+    trm_let "m" (trm_app (trm_app val_add
+
+                             (trm_var "n")) (val_int 1)) (
+
+    trm_app (trm_app val_set (trm_var "p")) (trm_var "m")))).
+</code-context>
+<seg id="57" kind="p">Specification of the function <c1>incr</c1>.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+</code-context>
+<seg id="58" kind="p">Verification of <c1>incr</c1>, applying the reasoning rules by hand.</seg>
+<code-context>
+Proof using.
+
+  intros. applys triple_app_fix. { reflexivity. } simpl.
+
+  applys triple_let. { apply triple_get. }
+
+  intros n'. simpl. apply triple_hpure. intros →.
+
+  applys triple_let. { applys triple_conseq.
+
+    { applys triple_frame. applys triple_add. }
+
+    { xsimpl. }
+
+    { xsimpl. } }
+
+  intros m'. simpl. apply triple_hpure. intros →.
+
+  { apply triple_set. }
+
+Qed.
+
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

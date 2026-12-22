@@ -1,0 +1,565 @@
+<chunk chapter="plf/References" n="6" of="7">
+<seg id="175" kind="h2">Extending Store Typings</seg>
+<seg id="176" kind="p">Evidently, since the store can increase in size during reduction, we need to allow the store <i>typing</i> to grow during reduction as well. This motivates the following definition. We say that the store type <c1>ST'</c1> <i>extends</i> <c2>ST</c2> if <c3>ST'</c3> is just <c4>ST</c4> with some new types added to the end.</seg>
+<code-context>
+Inductive extends : store_ty → store_ty → Prop :=
+
+  | extends_nil  : ∀ ST',
+
+      extends ST' nil
+
+  | extends_cons : ∀ x ST' ST,
+
+      extends ST' ST →
+
+      extends (x::ST') (x::ST).
+</code-context>
+<seg id="177" kind="p">For example, the store typing <c1>[Nat]</c1> with a single location of type <c2>Nat</c2> extends the empty store typing.</seg>
+<code-context>
+Hint Constructors extends : core.
+</code-context>
+<seg id="178" kind="p">We'll need a few technical lemmas about extended contexts.</seg>
+<seg id="179" kind="p">First, looking up a type in an extended store typing yields the same result as in the original:</seg>
+<code-context>
+Lemma extends_lookup : ∀ l ST ST',
+
+  l &lt; length ST →
+
+  extends ST' ST →
+
+  store_Tlookup l ST' = store_Tlookup l ST.
+
+
+
+Proof with auto.
+
+  intros l ST.
+
+  generalize dependent l.
+
+  induction ST as [|a ST2]; intros l ST' Hlen HST'.
+
+  - (* nil *) inversion Hlen.
+
+  - (* cons *) unfold store_Tlookup in ×.
+
+    destruct ST'.
+
+    + (* ST' = nil *) inversion HST'.
+
+    + (* ST' = a' :: ST'2 *)
+
+      inversion HST'; subst.
+
+      destruct l as [|l'].
+
+      × (* l = 0 *) auto.
+
+      × (* l = S l' *) simpl. apply IHST2...
+
+        simpl in Hlen; lia.
+
+Qed.
+</code-context>
+<seg id="180" kind="comment">(* nil *)</seg>
+<seg id="181" kind="comment">(* cons *)</seg>
+<seg id="182" kind="comment">(* ST' = nil *)</seg>
+<seg id="183" kind="comment">(* ST' = a' :: ST'2 *)</seg>
+<seg id="184" kind="p">Next, if <c1>ST'</c1> extends <c2>ST</c2>, the length of <c3>ST'</c3> is at least that of <c4>ST</c4>.</seg>
+<code-context>
+Lemma length_extends : ∀ l ST ST',
+
+  l &lt; length ST →
+
+  extends ST' ST →
+
+  l &lt; length ST'.
+
+
+
+Proof with eauto.
+
+  intros. generalize dependent l. induction H0; intros l Hlen.
+
+    - inversion Hlen.
+
+    - simpl in ×.
+
+      destruct l; try lia.
+
+        apply →Nat.succ_lt_mono. apply IHextends. lia.
+
+Qed.
+</code-context>
+<seg id="185" kind="p">Finally, <c1>ST ++ T</c1> extends <c2>ST</c2>, and <c3>extends</c3> is reflexive.</seg>
+<code-context>
+Lemma extends_app : ∀ ST T,
+
+  extends (ST ++ T) ST.
+
+
+
+Proof.
+
+  induction ST; intros T.
+
+  auto.
+
+  simpl. auto.
+
+Qed.
+
+
+
+
+
+Lemma extends_refl : ∀ ST,
+
+  extends ST ST.
+
+
+
+Proof.
+
+  induction ST; auto.
+
+Qed.
+</code-context>
+<seg id="186" kind="h2">Preservation, Finally</seg>
+<seg id="187" kind="p">We can now give the final, correct statement of the type preservation property:</seg>
+<code-context>
+Definition preservation_theorem := ∀ ST t t' T st st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  t / st --&gt; t' / st' →
+
+  ∃ ST',
+
+     extends ST' ST ∧
+
+     &lt;{ empty / ST' |-- t' \in T }&gt; ∧
+
+     store_well_typed ST' st'.
+</code-context>
+<seg id="188" kind="p">Note that the preservation theorem merely asserts that there is <i>some</i> store typing <c1>ST'</c1> extending <c2>ST</c2> (i.e., agreeing with <c3>ST</c3> on the values of all the old locations) such that the new term <c4>t'</c4> is well typed with respect to <c5>ST'</c5>; it does not tell us exactly what <c6>ST'</c6> is. It is intuitively clear, of course, that <c7>ST'</c7> is either <c8>ST</c8> or else exactly <c9>ST ++ T1::nil</c9>, where <c10>T1</c10> is the type of the value <c11>v1</c11> in the extended store <c12>st ++ v1::nil</c12>, but stating this explicitly would complicate the statement of the theorem without making it any more useful: the weaker version above is already in the right form (because its conclusion implies its hypothesis) to "turn the crank" repeatedly and conclude that every <i>sequence</i> of reduction steps preserves well-typedness. Combining this with the progress property, we obtain the usual guarantee that "well-typed programs never go wrong."</seg>
+<seg id="189" kind="p">In order to prove this, we'll need a few lemmas, as usual.</seg>
+<seg id="190" kind="h2">Substitution Lemma</seg>
+<seg id="191" kind="p">First, we need an easy extension of the standard substitution lemma, along with the same machinery about context invariance that we used in the proof of the substitution lemma for the STLC.</seg>
+<code-context>
+Lemma weakening : ∀ Gamma Gamma' ST t T,
+
+     includedin Gamma Gamma' →
+
+     &lt;{ Gamma / ST |-- t \in T }&gt; →
+
+     &lt;{ Gamma' / ST |-- t \in T }&gt;.
+
+Proof.
+
+  intros Gamma Gamma' ST t T H Ht.
+
+  generalize dependent Gamma'.
+
+  induction Ht; eauto using includedin_update.
+
+Qed.
+
+Lemma weakening_empty : ∀ Gamma ST t T,
+
+     &lt;{ empty / ST |-- t \in T }&gt; →
+
+     &lt;{ Gamma / ST |-- t \in T }&gt;.
+
+Proof.
+
+  intros Gamma ST t T.
+
+  eapply weakening.
+
+  discriminate.
+
+Qed.
+
+Lemma substitution_preserves_typing : ∀ Gamma ST x U t v T,
+
+  &lt;{ x ⊢&gt; U; Gamma / ST |-- t \in T }&gt; →
+
+  &lt;{ empty / ST |-- v \in U }&gt;  →
+
+  &lt;{ Gamma / ST |-- [x:=v]t \in T }&gt;.
+
+
+
+Proof.
+
+  intros Gamma ST x U t v T Ht Hv.
+
+  generalize dependent Gamma. generalize dependent T.
+
+  induction t; intros T Gamma H;
+
+  (* in each case, we'll want to get at the derivation of H *)
+
+    inversion H; clear H; subst; simpl; eauto.
+
+  - (* var *)
+
+    rename s into y. destruct (String.eqb_spec x y); subst.
+
+    + (* x=y *)
+
+      rewrite update_eq in H2.
+
+      injection H2 as H2; subst.
+
+      apply weakening_empty. assumption.
+
+    + (* x&lt;&gt;y *)
+
+      apply T_Var. rewrite update_neq in H2; auto.
+
+  - (* abs *)
+
+    rename s into y.
+
+… (생략: 코드 200자)
+</code-context>
+<seg id="192" kind="comment">(* in each case, we'll want to get at the derivation of H *)</seg>
+<seg id="193" kind="comment">(* var *)</seg>
+<seg id="194" kind="comment">(* abs *)</seg>
+<seg id="195" kind="h2">Assignment Preserves Store Typing</seg>
+<seg id="196" kind="p">Next, we must show that replacing the contents of a cell in the store with a new value of appropriate type does not change the overall type of the store. (This is needed for the <c1>ST_Assign</c1> rule.)</seg>
+<code-context>
+Lemma assign_pres_store_typing : ∀ ST st l t,
+
+  l &lt; length st →
+
+  store_well_typed ST st →
+
+  &lt;{ empty / ST |-- t \in $(store_Tlookup l ST) }&gt; →
+
+  store_well_typed ST (replace l t st).
+
+
+
+Proof with auto.
+
+  intros ST st l t Hlen HST Ht.
+
+  inversion HST; subst.
+
+  split. rewrite length_replace...
+
+  intros l' Hl'.
+
+  destruct (l' =? l) eqn: Heqll'.
+
+  - (* l' = l *)
+
+    apply eqb_eq in Heqll'; subst.
+
+    rewrite lookup_replace_eq...
+
+  - (* l' &lt;&gt; l *)
+
+    apply eqb_neq in Heqll'.
+
+    rewrite lookup_replace_neq...
+
+    rewrite length_replace in Hl'.
+
+    apply H0...
+
+Qed.
+</code-context>
+<seg id="197" kind="h2">Weakening for Stores</seg>
+<seg id="198" kind="p">Finally, we need a lemma on store typings, stating that, if a store typing is extended with a new location, the extended one still allows us to assign the same types to the same terms as the original.</seg>
+<code-context>
+Lemma store_weakening : ∀ Gamma ST ST' t T,
+
+  extends ST' ST →
+
+  &lt;{ Gamma / ST |-- t \in T }&gt; →
+
+  &lt;{ Gamma / ST' |-- t \in T }&gt;.
+
+
+
+Proof with eauto.
+
+  intros. induction H0; eauto.
+
+  - (* T_Loc *)
+
+    rewrite &lt;- (extends_lookup _ _ ST')...
+
+    apply T_Loc.
+
+    eapply length_extends...
+
+Qed.
+</code-context>
+<seg id="199" kind="p">We can use the <c1>store_weakening</c1> lemma to prove that if a store is well typed with respect to a store typing, then the store extended with a new term <c2>t</c2> will still be well typed with respect to the store typing extended with <c3>t</c3>'s type.</seg>
+<code-context>
+Lemma store_well_typed_app : ∀ ST st t1 T1,
+
+  store_well_typed ST st →
+
+  &lt;{ empty / ST |-- t1 \in T1 }&gt; →
+
+  store_well_typed (ST ++ T1::nil) (st ++ t1::nil).
+
+
+
+Proof with auto.
+
+  intros.
+
+  unfold store_well_typed in ×.
+
+  destruct H as [Hlen Hmatch].
+
+  rewrite app_length, add_comm. simpl.
+
+  rewrite app_length, add_comm. simpl.
+
+  split...
+
+  - (* types match. *)
+
+    intros l Hl.
+
+    unfold store_lookup, store_Tlookup.
+
+    apply le_lt_eq_dec in Hl; destruct Hl as [Hlt | Heq].
+
+    + (* l &lt; length st *)
+
+      apply &lt;-Nat.succ_lt_mono in Hlt.
+
+      rewrite !app_nth1...
+
+      × apply store_weakening with ST. apply extends_app.
+
+        apply Hmatch...
+
+      × rewrite Hlen...
+
+    + (* l = length st *)
+
+      injection Heq as Heq; subst.
+
+      rewrite app_nth2; try lia.
+
+      rewrite &lt;- Hlen.
+
+      rewrite sub_diag. simpl.
+
+      apply store_weakening with ST...
+
+      { apply extends_app. }
+
+      rewrite app_nth2; [|lia].
+
+      rewrite sub_diag. simpl. assumption.
+
+Qed.
+</code-context>
+<seg id="200" kind="comment">(* types match. *)</seg>
+<seg id="201" kind="comment">(* l &lt; length st *)</seg>
+<seg id="202" kind="comment">(* l = length st *)</seg>
+<seg id="203" kind="h2">Preservation!</seg>
+<seg id="204" kind="p">Now that we've got everything set up right, the proof of preservation is actually quite straightforward.</seg>
+<seg id="205" kind="p">Begin with one technical lemma:</seg>
+<code-context>
+Lemma nth_eq_last : ∀ A (l:list A) x d,
+
+  nth (length l) (l ++ x::nil) d = x.
+
+
+
+Proof.
+
+  induction l; intros; [ auto | simpl; rewrite IHl; auto ].
+
+Qed.
+</code-context>
+<seg id="206" kind="p">And here, at last, is the preservation theorem:</seg>
+<code-context>
+Theorem preservation : ∀ ST t t' T st st',
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  t / st --&gt; t' / st' →
+
+  ∃ ST',
+
+     extends ST' ST ∧
+
+     &lt;{ empty / ST' |-- t' \in T }&gt; ∧
+
+     store_well_typed ST' st'.
+
+
+
+Proof with eauto using store_weakening, extends_refl.
+
+  remember empty as Gamma.
+
+  intros ST t t' T st st' Ht.
+
+  generalize dependent t'.
+
+  induction Ht; intros t' HST Hstep;
+
+    subst; try solve_by_invert; inversion Hstep; subst;
+
+    try (eauto using store_weakening, extends_refl).
+
+  (* T_App *)
+
+  - (* ST_AppAbs *) ∃ ST.
+
+    inversion Ht1; subst.
+
+    split; try split... eapply substitution_preserves_typing...
+
+  - (* ST_App1 *)
+
+    eapply IHHt1 in H0...
+
+    destruct H0 as [ST' [Hext [Hty Hsty]]].
+
+    ∃ ST'...
+
+  - (* ST_App2 *)
+
+    eapply IHHt2 in H5...
+
+    destruct H5 as [ST' [Hext [Hty Hsty]]].
+
+    ∃ ST'...
+
+  - (* T_Succ *)
+
+    + (* ST_Succ *)
+
+      eapply IHHt in H0...
+
+      destruct H0 as [ST' [Hext [Hty Hsty]]].
+
+      ∃ ST'...
+
+  - (* T_Pred *)
+
+    + (* ST_Pred *)
+
+      eapply IHHt in H0...
+
+      destruct H0 as [ST' [Hext [Hty Hsty]]].
+
+      ∃ ST'...
+
+  (* T_Mult *)
+
+  - (* ST_Mult1 *)
+
+    eapply IHHt1 in H0...
+
+… (생략: 코드 1526자)
+</code-context>
+<seg id="208" kind="p">Write a careful informal proof of the preservation theorem, concentrating on the <c1>T_App</c1>, <c2>T_Deref</c2>, <c3>T_Assign</c3>, and <c4>T_Ref</c4> cases.</seg>
+<seg id="209" kind="p"><g1>(* FILL IN HERE *)</g1><br/></seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_preservation_informal : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="210" kind="h2">Progress</seg>
+<seg id="211" kind="p">As we've said, progress for this system is pretty easy to prove; the proof is very similar to the proof of progress for the STLC, with a few new cases for the new syntactic constructs.</seg>
+<code-context>
+Theorem progress : ∀ ST t T st,
+
+  &lt;{ empty / ST |-- t \in T }&gt; →
+
+  store_well_typed ST st →
+
+  (value t ∨ ∃ t' st', t / st --&gt; t' / st').
+
+
+
+Proof with eauto.
+
+  intros ST t T st Ht HST. remember empty as Gamma.
+
+  induction Ht; subst; try solve_by_invert...
+
+  - (* T_App *)
+
+    right. destruct IHHt1 as [Ht1p | Ht1p]...
+
+    + (* t1 is a value *)
+
+      inversion Ht1p; subst; try solve_by_invert.
+
+      destruct IHHt2 as [Ht2p | Ht2p]...
+
+      × (* t2 steps *)
+
+        destruct Ht2p as [t2' [st' Hstep]].
+
+        ∃ &lt;{ (\ x0 : T0, t0) t2' }&gt;, st'...
+
+    + (* t1 steps *)
+
+      destruct Ht1p as [t1' [st' Hstep]].
+
+      ∃ &lt;{ t1' t2 }&gt;, st'...
+
+  - (* T_Succ *)
+
+    right. destruct IHHt as [Ht1p | Ht1p]...
+
+    + (* t1 is a value *)
+
+      inversion Ht1p; subst; try solve [ inversion Ht ].
+
+      × (* t1 is a const *)
+
+        ∃ &lt;{ $(S n) }&gt;, st...
+
+    + (* t1 steps *)
+
+      destruct Ht1p as [t1' [st' Hstep]].
+
+      ∃ &lt;{ succ t1' }&gt;, st'...
+
+  - (* T_Pred *)
+
+    right. destruct IHHt as [Ht1p | Ht1p]...
+
+    + (* t1 is a value *)
+
+      inversion Ht1p; subst; try solve [inversion Ht ].
+
+      × (* t1 is a const *)
+
+        ∃ &lt;{ $(n - 1) }&gt;, st...
+
+    + (* t1 steps *)
+
+… (생략: 코드 1996자)
+</code-context>
+<seg id="212" kind="comment">(* t1 is a value *)</seg>
+<seg id="213" kind="comment">(* t2 steps *)</seg>
+<seg id="214" kind="comment">(* t1 steps *)</seg>
+<seg id="215" kind="comment">(* t1 is a const *)</seg>
+<seg id="216" kind="comment">(* t2 is a value *)</seg>
+</chunk>

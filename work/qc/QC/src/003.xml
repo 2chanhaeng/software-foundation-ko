@@ -1,0 +1,332 @@
+<chunk chapter="qc/QC" n="3" of="6">
+<seg id="111" kind="p">Since we can generate elements of <c1>color</c1> and we have a <c2>Checkable</c2> instance for <c3>bool</c3>, we can apply <c4>forAll</c4> to <c5>isRed</c5> and sample from the resulting <c6>Checker</c6> to run some tests.</seg>
+<code-context>
+(* Sample (CheckerPlayground3.forAll genColor isRed). *)
+</code-context>
+<seg id="112" kind="comment">(* Sample (CheckerPlayground3.forAll genColor isRed). *)</seg>
+<seg id="113" kind="pre">     ===&gt;
+      [Success, Failure, Failure, Failure, Success, Failure,
+       Failure, Success, Failure, Failure, Success]</seg>
+<seg id="114" kind="p">Looks like not all colors are <c1>Red</c1>.</seg>
+<seg id="115" kind="p">Good to know.</seg>
+<seg id="116" kind="p">Now back to a more realistic example. What about <c1>mirrorP</c1>?</seg>
+<code-context>
+(*
+
+Sample (CheckerPlayground3.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          mirrorP).
+
+*)
+</code-context>
+<seg id="117" kind="comment">(*
+
+Sample (CheckerPlayground3.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          mirrorP).
+
+*)</seg>
+<seg id="118" kind="pre">     ===&gt;
+      [Success, Success, Success, Success, Success, Success, Success,
+       Success, Success, Success, Success]</seg>
+<seg id="119" kind="p">Excellent: It looks like many tests are succeeding -- maybe the property is true.</seg>
+<seg id="120" kind="p">Let's instead try defining a bad property and see if we can detect that it's bad...</seg>
+<code-context>
+Definition faultyMirrorP (t : Tree nat) := (mirror t) = t ?.
+
+(*
+
+Sample (CheckerPlayground3.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          faultyMirrorP).
+
+*)
+</code-context>
+<seg id="121" kind="comment">(*
+
+Sample (CheckerPlayground3.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          faultyMirrorP).
+
+*)</seg>
+<seg id="122" kind="pre">     ===&gt;
+      [Failure, Success, Failure, Success, Success, Success, Failure,
+       Success, Failure, Failure, Success]</seg>
+<seg id="123" kind="p">Great -- looks like a good number of tests are failing now, as expected.</seg>
+<seg id="124" kind="p">There's only one little issue: What <i>are</i> the tests that are failing? We can tell by looking at the samples that the property is bad, but we can't see the counterexamples!</seg>
+<seg id="125" kind="p">We can fix this by going back to the beginning and enriching the <c1>Result</c1> type to keep track of failing counterexamples.</seg>
+<code-context>
+Module CheckerPlayground4.
+
+Inductive Result :=
+
+  | Success : Result
+
+  | Failure : ∀ {A} `{Show A}, A → Result.
+
+#[export] Instance showResult : Show Result :=
+
+  {
+
+    show r := match r with
+
+                Success ⇒ "Success"
+
+              | Failure a ⇒ "Failure: " ++ show a
+
+              end
+
+  }.
+
+Definition Checker := G Result.
+
+Class Checkable A :=
+
+  {
+
+    checker : A → Checker
+
+  }.
+
+#[export] Instance showUnit : Show unit :=
+
+  {
+
+    show u := "tt"
+
+  }.
+</code-context>
+<seg id="126" kind="p">The failure cases in the <c1>bool</c1> and <c2>Dec</c2> checkers don't need to record anything except the <c3>Failure</c3>, so we put <c4>tt</c4> (the sole value of type <c5>unit</c5>) as the "failure reason."</seg>
+<code-context>
+#[export] Instance checkableBool : Checkable bool :=
+
+  {
+
+    checker b := if b then ret Success else ret (Failure tt)
+
+  }.
+
+#[export] Instance checkableDec `{P : Prop} `{Dec P} : Checkable P :=
+
+  {
+
+    checker p := if P? then ret Success else ret (Failure tt)
+
+  }.
+</code-context>
+<seg id="127" kind="p">The interesting case is the <c1>forAll</c1> combinator. Here, we <i>do</i> have some useful information to record in the failure case -- namely, the argument that caused the failure.</seg>
+<code-context>
+Definition forAll {A B : Type} `{Show A} `{Checkable B}
+
+                  (g : G A) (f : A → B)
+
+                : Checker :=
+
+  a &lt;- g ;;
+
+  r &lt;- checker (f a) ;;
+
+  match r with
+
+    Success ⇒ ret Success
+
+  | Failure b ⇒ ret (Failure (a,b))
+
+  end.
+</code-context>
+<seg id="128" kind="p">Note that, rather than just returning <c1>Failure a</c1>, we package up <c2>a</c2> together with <c3>b</c3>, which explains the reason for the failure of <c4>f a</c4>. This allows us to write several <c5>forAll</c5>s in sequence and capture all of their results in a nested tuple.</seg>
+<code-context>
+End CheckerPlayground4.
+
+(*
+
+Sample (CheckerPlayground4.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          faultyMirrorP).
+
+*)
+</code-context>
+<seg id="129" kind="comment">(*
+
+Sample (CheckerPlayground4.forAll
+
+          (genTreeSized' 3 (choose(0,3)))
+
+          faultyMirrorP).
+
+*)</seg>
+<seg id="130" kind="pre">     ===&gt;
+      [Failure: (Node (2) (Node (3) (Node (2) (Leaf) (Leaf)) (Leaf))
+                          (Node (0) (Node (2) (Leaf) (Leaf)) (Leaf)), tt),
+      Success,
+      Failure: (Node (2) (Node (3) (Node (3) (Leaf) (Leaf)) (Leaf)) (Leaf), tt),
+      Success, Success, Success,
+      Failure: (Node (1) (Node (2) (Leaf) (Node (3) (Leaf) (Leaf)))
+                         (Node (0) (Leaf) (Node (1) (Leaf) (Leaf))), tt),
+      Success,
+      Failure: (Node (3) (Node (0) (Node (0) (Leaf) (Leaf)) (Leaf))
+                         (Node (0) (Leaf) (Node (2) (Leaf) (Leaf))), tt),
+      Failure: (Node (2) (Node (2) (Node (0) (Leaf) (Leaf)) (Leaf))
+                         (Node (1) (Leaf) (Node (2) (Leaf) (Leaf))), tt),
+      Success]</seg>
+<seg id="131" kind="p">The bug is found several times and actual counterexamples are reported: nice!</seg>
+<seg id="132" kind="p">Sampling repeatedly from a generator is just what the <c1>QuickChick</c1> command does, except that, instead of running a fixed number of tests and returning their results in a list, it runs tests only until the first counterexample is found.</seg>
+<code-context>
+(*
+
+QuickChick
+
+  (forAll
+
+     (genTreeSized' 3 (choose(0,3)))
+
+     faultyMirrorP).
+
+*)
+</code-context>
+<seg id="133" kind="comment">(*
+
+QuickChick
+
+  (forAll
+
+     (genTreeSized' 3 (choose(0,3)))
+
+     faultyMirrorP).
+
+*)</seg>
+<seg id="134" kind="pre">     ===&gt;
+     QuickChecking (forAll (genTreeSized' 3 (choose (0, 3))) faultyMirrorP)
+
+     Node (0) (Node (0) (Node (2) (Leaf) (Leaf))
+                        (Node (1) (Leaf) (Leaf)))
+              (Node (1) (Node (0) (Leaf) (Leaf)) (Leaf))
+
+     *** Failed after 1 tests and 0 shrinks. (0 discards)</seg>
+<seg id="135" kind="p">However, these counterexamples themselves still leave something to be desired: they are all <i>much</i> larger than is really needed to illustrate the bad behavior of <c1>faultyMirrorP</c1>.</seg>
+<seg id="136" kind="p">This is where <i>shrinking</i> comes in.</seg>
+<seg id="137" kind="h1">Shrinking</seg>
+<seg id="138" kind="p">Shrinking (sometimes known as "delta debugging") is a process that, given a counterexample to some property, searches (greedily) for smaller counterexamples.</seg>
+<seg id="139" kind="p">Given a shrinking function <c1>s</c1> of type <c2>A → list A</c2> and a value <c3>x</c3> of type <c4>A</c4> that is known to falsify some property <c5>P</c5>, QuickChick tries <c6>P</c6> on all members of <c7>s x</c7> until it finds another counterexample. It repeats this process, starting from the new counterexample, until it reaches a point where <c8>x</c8> fails property <c9>P</c9> but every element of <c10>s x</c10> succeeds. This <c11>x</c11> is a "locally minimal" counterexample.</seg>
+<seg id="140" kind="p">Clearly, this greedy algorithm only work if all elements of <c1>s x</c1> are strictly "smaller" than <c2>x</c2> for all <c3>x</c3> -- that is, there should be some total order on the type of <c4>x</c4> such that <c5>s</c5> is strictly decreasing in this order. This is the basic correctness requirement for a shrinker. It is guaranteed by all the shrinkers that QuickChick derives automatically, but ifyou roll your own shrinkers you need to be careful to maintain it.</seg>
+<seg id="141" kind="p">Here is a shrinker for <c1>color</c1>s.</seg>
+<code-context>
+#[export] Instance shrinkColor : Shrink color :=
+
+  {
+
+    shrink c :=
+
+      match c with
+
+      | Red ⇒ [ ]
+
+      | Green ⇒ [ Red ]
+
+      | Blue ⇒ [ Red; Green ]
+
+      | Yellow ⇒ [ Red; Green; Blue ]
+
+      end
+
+  }.
+</code-context>
+<seg id="142" kind="p">Most of the time, shrinking functions should try to return elements that are "just one step" smaller than the one they are given. For example, consider the default shrinking function for lists provided by QuickChick.</seg>
+<code-context>
+Print shrinkList.
+</code-context>
+<seg id="143" kind="pre">     ===&gt;
+       shrinkList =
+         fun (A : Type) (H : Shrink A) =&gt;
+            {| shrink := shrinkListAux shrink |}
+       : forall A : Type, Shrink A -&gt; Shrink (list A)</seg>
+<code-context>
+Print shrinkListAux.
+</code-context>
+<seg id="144" kind="pre">     ===&gt;
+       shrinkListAux =
+         fix shrinkListAux (A : Type) (shr : A -&gt; list A) (l : list A) :
+           list (list A) :=
+           match l with
+           | [] =&gt; []
+           | x :: xs =&gt;
+               ((xs :: map (fun xs' : list A =&gt; x :: xs')
+                           (shrinkListAux A shr xs)) ++
+                map (fun x' : A =&gt; x' :: xs) (shr x))
+           end
+       : forall A : Type, (A -&gt; list A) -&gt; list A -&gt; list (list A)</seg>
+<seg id="145" kind="p">An empty list cannot be shrunk, as there is no smaller list. A cons cell can be shrunk in three ways: by returning the tail of the list, by shrinking the tail of the list and keeping the same head, or by shrinking the head and keeping the same tail. By induction, this process can generate all smaller lists.</seg>
+<seg id="146" kind="p">(Pro tip: One refinement to the advice that shrinkers should return "one step smaller" values is that, for potentially large data structures, it can sometimes greatly improve performance if a shrinker returns not only all the "slightly smaller" structures but also one or two "much smaller" structures. E.g. for a number <c1>x</c1> greater than <c2>2</c2>, we might shrink to <c3>0; x div 2; pred x</c3>.)</seg>
+<seg id="147" kind="p">Writing a shrinking instance for trees is equally straightforward: we don't shrink <c1>Leaf</c1>s, while for <c2>Node</c2>s we can either return the left or right subtree, or shrink the payload, or shrink one of the subtrees.</seg>
+<code-context>
+Open Scope list.
+
+Fixpoint shrinkTreeAux {A}
+
+              (s : A → list A) (t : Tree A)
+
+            : list (Tree A) :=
+
+  match t with
+
+    | Leaf ⇒ []
+
+    | Node x l r ⇒ [l] ++ [r] ++
+
+                    map (fun x' ⇒ Node x' l r) (s x) ++
+
+                    map (fun l' ⇒ Node x l' r) (shrinkTreeAux s l) ++
+
+                    map (fun r' ⇒ Node x l r') (shrinkTreeAux s r)
+
+  end.
+
+#[export] Instance shrinkTree {A} `{Shrink A} : Shrink (Tree A) :=
+
+  {| shrink x := shrinkTreeAux shrink x |}.
+</code-context>
+<seg id="148" kind="p">With <c1>shrinkTree</c1> in hand, we can use the <c2>forAllShrink</c2> property combinator, a variant of <c3>forAll</c3> that takes a shrinker as an additional argument, to test properties like <c4>faultyMirrorP</c4>.</seg>
+<code-context>
+(*
+
+  QuickChick
+
+       (forAllShrink
+
+          (genTreeSized' 5 (choose (0,5)))
+
+          shrink
+
+          faultyMirrorP).
+
+*)
+</code-context>
+<seg id="149" kind="comment">(*
+
+  QuickChick
+
+       (forAllShrink
+
+          (genTreeSized' 5 (choose (0,5)))
+
+          shrink
+
+          faultyMirrorP).
+
+*)</seg>
+<seg id="150" kind="pre">     ===&gt;
+       Node (0) (Leaf) (Node (0) (Leaf) (Leaf))
+
+       *** Failed! After 1 tests and 8 shrinks</seg>
+<seg id="151" kind="p">We now get a quite simple counterexample (in fact, one of two truly minimal ones), from which it is easy to see that the bad behavior occurs when the subtrees of a <c1>Node</c1> are different.</seg>
+</chunk>

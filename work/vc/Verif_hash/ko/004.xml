@@ -1,0 +1,56 @@
+<seg id="140"><c1>incr</c1> 함수의 증명</seg>
+<seg id="141">  void incr_list (struct cell **r0, char *s);
+
+  void incr (struct hashtable *table, char *s) {
+    unsigned int h = hash(s);
+    unsigned int b = h % N;
+    incr_list (&amp; table-&gt;buckets[b], s);
+  }</seg>
+<seg id="142">여기서 어려운 부분은 함수 인자 <c1>&amp; table→buckets[b]</c1>입니다. <c2>incr_list</c2> 함수의 사전 조건은 셀을 가리키는 포인터를 가리키는 포인터 하나만 요구하는데, 우리에게는 셀을 가리키는 포인터 109개로 이루어진 배열 전체가 있습니다.</seg>
+<seg id="143">우리는 원소 109개짜리 배열인 필드 하나를 담은 구조체를 가리키는 포인터 <c1>table</c1>에서 시작합니다. <c2>incr_list</c2>를 호출하려면 이것을 두 개의 별도 자료 구조로 쪼개야 합니다.</seg>
+<seg id="144"><c1>table→buckets+b</c1>에 있는 원소 하나짜리 배열</seg>
+<seg id="145">나머지 자료 구조 전부. 여기에는 (있다면) <c1>struct hashtable</c1>의 다른 필드들과 배열의 원소 <c2>0..b-1</c2> 및 <c3>b+1..108</c3>이 포함됩니다.</seg>
+<seg id="146"><c1>wand_slice_array</c1> 보조정리로 이렇게 할 수 있습니다.</seg>
+<seg id="147">(*  : forall (lo hi n : Z) (t : type) (sh : Share.t)
+
+             (al : list (reptype t)) (p : val),
+
+       0 &lt;= lo &lt;= hi -&gt;
+
+       hi &lt;= n -&gt;
+
+       Zlength al = n -&gt;
+
+       data_at sh (tarray t n) al p =
+
+       !! field_compatible (tarray t n)  p &amp;&amp;
+
+       data_at sh (tarray t (hi - lo)) (sublist lo hi al)
+
+         (field_address0 (tarray t n) ArraySubsc lo p) *
+
+       array_with_hole sh t lo hi n al p.
+
+*)</seg>
+<seg id="148">여기서 (array_with_hole sh t lo hi n al p)의 뜻은 다음과 같습니다.</seg>
+<seg id="149">(*  : !! field_compatible (tarray t n)  p &amp;&amp;
+
+      (ALL cl : list (reptype t) ,
+
+         data_at sh (tarray t (hi - lo)) cl
+
+           (field_address0 (tarray t n) ArraySubsc lo p) −∗
+
+         data_at sh (tarray t n)
+
+           (sublist 0 lo al' ++ cl ++ sublist hi n al') p)
+
+*)</seg>
+<seg id="150">이것은 <c1>data_at sh (tarray t n) al p</c1>를 다음 두 조각으로 쪼갤 수 있다는 뜻입니다.</seg>
+<seg id="151">1. 인덱스 <c1>lo</c1>부터 인덱스 <c2>hi-1</c2>까지의 조각</seg>
+<seg id="152">2. 그 밖의 모든 것</seg>
+<seg id="153"><c1>body_incr</c1> 증명의 뒷부분에서는 함수 인자 <c2>&amp; (table→buckets[b])</c2>를 다뤄야 하는데, 이때 변수 <c3>_b</c3>의 값은 <c4>h</c4>입니다. CompCert는 이것을 <c5>table + (sizeof int)*h</c5>로 계산합니다. 즉 <br/> <c6>offset_val (sizeof (tptr tcell) × h) table</c6> 입니다. 하지만 우리는 이것을 <c7>[ field_address0 (tarray (tptr tcell) N) [ArraySubsc h] (field_address thashtable [StructField _buckets] table). ]</c7>로 표현하고 싶습니다. 앞의 <c8>field_compatible</c8> 절에서 논의했듯이, field_address를 증명하려면 주소 <c9>table</c9>이 <c10>thashtable</c10>과 필드 호환된다는 것과 주소 <c11>table→buckets</c11>가 <c12>ArraySubsc h</c12> 필드와 필드 호환된다는 것을 알아야 합니다. 이 모든 것은 다음 보조정리에서 증명됩니다.</seg>
+<seg id="154">이 힌트 데이터베이스 덕분에 <c1>auto with field_compatible</c1>이 줄 위의 <c2>field_compatible</c2> 사실들을 활용할 수 있습니다.</seg>
+<seg id="155">힌트: 이 보조정리와 그 증명 방식을 살펴보고, 그것이 무엇을 뜻하는지 생각해 보세요.</seg>
+<seg id="157">다음 두 줄은 보통의 Verifiable C 증명에는 들어가지 않는 것으로, 더 큰 증명을 진행하도록 여러분을 안내하려고 여기에 넣었을 뿐입니다.</seg>
+<seg id="158">증명의 나머지 부분에 유용한 보조정리는 다음과 같습니다: <c1>sublist_len_1</c1>, <c2>sublist_same</c2>, <c3>sublist_map</c3>, <c4>data_at_singleton_array_eq</c4>, <c5>iter_sepcon_split3</c5>, <c6>iter_sepcon_app</c6>, <c7>sublist_split</c7>, <c8>field_at_data_at</c8>, <c9>wand_slice_array_tptr_tcell</c9></seg>

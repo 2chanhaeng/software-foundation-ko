@@ -1,0 +1,2506 @@
+{
+ "volume": "secf",
+ "chapter": "SpecCT",
+ "title_name": "SpecCT",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Cryptographic Constant-Time and Speculative Constant-Time",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "This chapter starts by presenting the cryptographic constant-time (CCT) discipline, which we statically enforce using a simple type system. This static discipline is, however, not enough to protect cryptographic programs against speculative execution attacks, like Spectre <c1>[Kocher et al 2019]</c1>. To secure CCT programs against this more powerful attacker model we additionally use a program transformation called <i>Speculative Load Hardening</i> (SLH). We prove formally that CCT programs protected by SLH achieve speculative constant-time security.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Kocher-et al 2019\"><span class=\"inlineref\">[Kocher et al 2019]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "h1",
+   "src": "Cryptographic constant-time",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "Cryptographic constant-time (CCT) is a software countermeasure against timing side-channel attacks that is widely deployed for cryptographic implementations, for instance to prevent leakage of crypto keys <c1>[Barthe et al 2019]</c1>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Barthe-et al 2019\"><span class=\"inlineref\">[Barthe et al 2019]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "In the CCT discipline, each program input has to be identified as public or secret, and intuitively the execution time of the program should not depend on secret inputs, even on processors with instruction and data caches.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "We, however, do not want to explicitly model execution time or caches, since",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "it would be very hard to do right, and",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "it would bring in too many extremely low-level details of the concrete compiler (Clang/LLVM 20.1.6) and hardware microarchitecture (Intel Core i<sub>7</sub>-8650U).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "Instead CCT works with a <i>more abstract leakage model</i>, which simply assumes that:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "<i>all branches the program takes are leaked</i>;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "since the path the program takes can greatly influence how long execution takes",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "this is exactly like in the Control Flow (CF) security model from <c1>StaticIFC</c1>",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "<i>all accessed memory addresses are leaked</i>;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "since timing attacks can also exploit the latency difference between hits and misses in the data cache",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "<i>the operands that influence the timing of variable-time operations are leaked</i>;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "as an exercise we will add a division operation that leaks both operands.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "To ensure security against this leakage model, the CCT programming discipline requires that:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "<i>the control flow of the program does not depend on secrets</i>;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "intuitively this prevents the execution time of different program paths from directly depending on secrets: <br/> <c1>if Wsecret then ... slow computation ... else skip</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">        if Wsecret then ... slow computation ... else skip\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "<i>the accessed memory addresses do not depend on secrets</i>;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "intuitively this prevents secret addresses from leaking into the data cache: <br/> <c1>Vsecret &lt;- AP[Wsecret]</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">        Vsecret &lt;- AP[Wsecret]\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "<i>the operands leaked by variable-time operations do not depend on secrets</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "this prevents leaking information about secrets e.g., via division: <br/> <c1>Usecret := div Vsecret Wsecret</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">        Usecret := div Vsecret Wsecret\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "To model memory accesses that depend on secrets we will make the Imp language more realistic by adding arrays.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "We need such an extension, since otherwise variable accesses in the original Imp map to memory operations at constant locations, which thus cannot depend on secrets, so in Imp CCT trivially holds for all CF well-typed programs. Array indices on the other hand are computed at runtime, which leads to accessing memory addresses that can depend on secrets, making CCT non-trivial for Imp with arrays.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "Above we already saw a simple program that is CF secure (since it does no branches), but not CCT secure (since it accesses memory based on secret information): <br/> <c1>Vsecret &lt;- AP[Wsecret]</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">        Vsecret &lt;- AP[Wsecret]\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h2",
+   "src": "Adding constant-time conditional and refactoring expressions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "But first, we add a conditional expression <c1>b ? e1 : e2</c1> that executes in constant time (for instance by being compiled to a special constant-time conditional move instruction). This constant-time conditional can be used to fix some CCT insecure programs as we will see in the exercises. It will also be used in our SLH countermeasure later in the chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">b</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Technically, adding such conditionals to Imp arithmetic expressions would make them dependent on boolean expressions. But boolean expressions are already dependent on arithmetic expressions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "To avoid making the definitions of arithmetic and boolean expressions mutually inductive, we drop boolean expressions altogether and encode them using arithmetic expressions. Our encoding of bools in terms of nats is similar to that of C, where zero means false, and non-zero means true.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "We also refactor the semantics of binary operators in terms of the <c1>binop</c1> enumeration below, to avoid the duplication and redundancy in Imp:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">binop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "We define the semantics of <c1>binop</c1>s directly on nats. We are careful to allow other representations of true (any non-zero number).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">binop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "comment",
+   "src": "(* &lt;--- REFACTORED *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "comment",
+   "src": "(* &lt;--- NEW *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "The most important fact about constant-time conditionals is that they are expressions, so they will not cause any observations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "We encode all the previous arithmetic and boolean operations:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The notations we use for expressions are the same as in Imp, except the notation <c1>be ? e1 : e2</c1> which is new:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">be</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "comment",
+   "src": "(* &lt;-- NEW *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "h2",
+   "src": "Adding arrays",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "Now back to adding array loads and stores to commands:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "comment",
+   "src": "(* ^- NEW -&gt; *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "A couple of obvious lemmas that will be useful in the proofs:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "For array loads we will use the <c1>nth</c1> function from the Rocq library, where the last argument is a default for out of bounds accesses (our semantics will check to prevent such accesses and will pass <c2>0</c2> as the default):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nth</span>",
+    "c2": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "We also define an array update operation, to be used in the semantics of array stores below:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "We introduce familiar-looking notations for reading and updating an array at a given index:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "h2",
+   "src": "Instrumenting semantics with observations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "In addition to the boolean branches, which are observable in the CF security model, for CCT security also the array and index of array loads and stores are observable:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "Intuitively, variables act like machine registers (accesses not observable), while arrays act like the memory (accessed array+index observable).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "We define an instrumented operational semantics producing these observations (<c1>os</c1>): <br/> <c2>&lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os)&gt;</c2> In addition to <i>states</i> (<c3>s</c3>) that assign <c4>nat</c4> values to variables, this semantics also has <i>memories</i> (<c5>m</c5>) that assign lists of values to arrays.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">os</span>",
+    "c2": "<span class=\"inlinecode\">    &lt;(s, m)&gt; =[ c ]=&gt; &lt;(s', m', os)&gt;\n</span>",
+    "c3": "<span class=\"inlinecode\">s</span>",
+    "c4": "<span class=\"inlinecode\">nat</span>",
+    "c5": "<span class=\"inlinecode\">m</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "This semantics uses two tricks to simplify the proofs in this file:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "We have a single <c1>if</c1> rule (instead of the two ones in Imp) by using a Rocq <c2>let</c2> and <c3>if-then-else</c3> in the premise.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">if</span>",
+    "c2": "<span class=\"inlinecode\">let</span>",
+    "c3": "<span class=\"inlinecode\">if-then-else</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "We have a single <c1>while</c1> rule (instead of the two ones in Imp) by evaluating the <c2>while be do c end</c2> in terms of its 1-step unrolling: <br/> <c3>if be then (c; while be do c end) else skip end</c3>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">while</span>",
+    "c2": "<span class=\"inlinecode\">while</span> <span class=\"inlinecode\">be</span> <span class=\"inlinecode\">do</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">end</span>",
+    "c3": "<span class=\"inlinecode\">      if be then (c; while be do c end) else skip end\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "Formally this looks as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* &lt;- Trick; single if rule *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "comment",
+   "src": "(* &lt;^- Trick; unroll loop, single while rule *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "h2",
+   "src": "Constant-time security definition",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "To define CCT security we first repeat some definitions from <c1>Noninterference</c1> and <c2>StaticIFC</c2>, generalizing <c3>pub_equiv</c3> so that it applies to both states and memories.",
+   "table": {
+    "c1": "<a href=\"Noninterference.html\"><span class=\"inlineref\">Noninterference</span></a>",
+    "c2": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>",
+    "c3": "<span class=\"inlinecode\">pub_equiv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "Note that labels are their own inductive type. Use <c1>l1 =? l2</c1> to compare two labels, and lemmas <c2>label_eqb_eq</c2> and <c3>label_eqb_neq</c3> below to reason about such comparisons.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l<sub>1</sub></span> <span class=\"inlinecode\">=?</span> <span class=\"inlinecode\">l<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">label_eqb_eq</span>",
+    "c3": "<span class=\"inlinecode\">label_eqb_neq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "A program is CCT secure if what the attacker observes during execution does not depend on secrets. We formalize this similarly to CF security: if the two initial states agree on the variables that <c1>L</c1> labels public, and the two initial memories agree on the arrays that <c2>LA</c2> labels public, then both runs have to produce exactly the same observations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">L</span>",
+    "c2": "<span class=\"inlinecode\">LA</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "h2",
+   "src": "Example CF secure program that is not CCT secure",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Assuming that <c1>W</c1> and <c2>V</c2> are secret variables, the following program is trivially CF secure, because it does not branch at all. But it is not CCT secure.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">W</span>",
+    "c2": "<span class=\"inlinecode\">V</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "We prove this below. First, we define the label maps for variables and arrays, which we will use in this chapter for such examples:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Then a couple of helper lemmas similar to those in previous chapters:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "Finally, we can prove semantically that <c1>cct_insecure_load</c1> is CCT-insecure, because different <c2>W</c2> values produce different <c3>OALoad</c3> observations:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">W</span>",
+    "c3": "<span class=\"inlinecode\">OALoad</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "comment",
+   "src": "(* public variables equivalent *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "comment",
+   "src": "(* public arrays equivalent *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (cct_insecure_store_is_not_cct_secure)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (cct_insecure_store_is_not_cct_secure)"
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "Show that also the following program is not CCT secure, despite the write going to a secret array.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 70,
+   "kind": "h2",
+   "src": "Type system for cryptographic constant-time programming",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "In our CCT type system, the label assigned to the result of a constant-time conditional expression simply joins the labels of the 3 involved expressions:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "The rules for the other expressions are standard, and a lot fewer because of our refactoring:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "We again bring in some definitions from <c1>StaticIFC</c1> that we use in the formalization below.",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "Formally the label assignment judgement looks as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "Our refactoring gives us a single noninterference theorem for expressions:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "All rules for commands are the same as for <c1>cf_well_typed</c1> (from <c2>StaticIFC</c2>), except <c3>CCT_ALoad</c3> and <c4>CCT_AStore</c4>, which are new.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cf_well_typed</span>",
+    "c2": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>",
+    "c3": "<span class=\"inlinecode\">CCT_ALoad</span>",
+    "c4": "<span class=\"inlinecode\">CCT_AStore</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Formally this looks as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "h2",
+   "src": "CCT type-checker",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "We also define a type-checker for the CCT type system above, following the recipe from <c1>StaticIFC</c1>. Expressions are straightforward to label:",
+   "table": {
+    "c1": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "For commands, the only new cases are the two array operations, which check that the index expression is public and that values flow correctly with respect to the label <c1>LA a</c1> of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LA</span> <span class=\"inlinecode\">a</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "Finally, we use the type-checker to show that the <c1>cct_insecure_load</c1> and <c2>cct_insecure_store</c2> examples above are ill-typed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">cct_insecure_store</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "comment",
+   "src": "(* \n\n= (X!-&gt; public; Y!-&gt; public; Z!-&gt; public; __ !-&gt; secret) \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "comment",
+   "src": "(* \n\n= &lt;{{ V &lt;- AP[W] }}&gt; \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "comment",
+   "src": "(* \n\n= &lt;{{ AS[W] &lt;- 42 }}&gt; \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h2",
+   "src": "Noninterference lemma",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "To prove the security of our type system, we first show it ensures noninterference, which is not that hard, given that branching on secrets is completely disallowed.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "comment",
+   "src": "(* Most cases are similar as for cf_well_typed *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "comment",
+   "src": "(* NEW CASE: ALoad *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "comment",
+   "src": "(* NEW CASE: AStore *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "The proof above closely follows <c1>cf_well_typed_noninterferent</c1>, with extra cases for the array operations. For array stores we show that the memories stay publicly equivalent.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cf_well_typed_noninterferent</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h2",
+   "src": "Theorem: cryptographic constant-time security by typing",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "comment",
+   "src": "(* \n\n= fun L LA c ⇒\n\n    ∀ s1 s2 m1 m2 s1' s2' m1' m2' os1 os2,\n\n      pub_equiv L s1 s2 →\n\n      pub_equiv LA m1 m2 →\n\n      &lt;(s1, m1)&gt; =[ c ]=&gt; &lt;(s1', m1', os1)&gt; →\n\n      &lt;(s2, m2)&gt; =[ c ]=&gt; &lt;(s2', m2', os2)&gt; →\n\n      os1 = os2. \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "Most proof cases are similar to the security proof for <c1>cf_well_typed</c1> from <c2>StaticIFC</c2>. In particular, <c3>noninterference</c3> is used to prove the sequence case in both proofs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cf_well_typed</span>",
+    "c2": "<a href=\"StaticIFC.html\"><span class=\"inlineref\">StaticIFC</span></a>",
+    "c3": "<span class=\"inlinecode\">noninterference</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "The only new cases here are for array operations, and they follow immediately from <c1>noninterferent_exp</c1>, since the CCT type system requires array indices to be public.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">noninterferent_exp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "So everything we've done for CCT security---the instrumented semantics, the type system, and its security proof---is just a simple and natural extension of what we did for CF security, which was itself simple.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "Yet this simple type system provides a formalization of the CCT programming discipline, which is widely used in practice.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "The type system of this chapter can also be seen as a simplified version of the constant-time checker <c1>[Shivakumar et al 2022]</c1> implemented by the Jasmin language for high-assurance cryptography <c2>[Jasmin]</c2>: there too, branch conditions and array indices must be public, and operators get the join of their arguments' labels. The main difference is that Jasmin's type system is <i>flow-sensitive</i>: variables do not have fixed labels; instead each assignment changes the label of the assigned variable to the label of the assigned expression. Jasmin's type system additionally supports declassification, label inference, and functions. Their type system also has a variant <c3>[Shivakumar et al 2023b]</c3> enforcing speculative constant-time for code manually hardened with SLH, a property we study later in this chapter for automatically SLH-hardened code.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Shivakumar-et al 2022\"><span class=\"inlineref\">[Shivakumar et al 2022]</span></a>",
+    "c2": "<a href=\"Bib.html#Jasmin\"><span class=\"inlineref\">[Jasmin]</span></a>",
+    "c3": "<a href=\"Bib.html#Shivakumar-et al 2023b\"><span class=\"inlineref\">[Shivakumar et al 2023b]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "h2",
+   "src": "Exercises: Fixing CCT violations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "The type-checker <i>detects</i> CCT violations, but often we can also <i>fix</i> the insecure programs: the constant-time conditional <c1>be ? e1 : e2</c1> lets us turn secret-dependent control flow and memory accesses into secret-dependent <i>data flow</i>, which produces no observations at all.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">be</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "Consider first the following program, which branches on the secret variable <c1>W</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">W</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "This program is not CCT secure: the branching immediately leaks the secret condition <c1>W = 0</c1> to the attacker via the <c2>OBranch</c2> observation. Accordingly, the type-checker rejects this program:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">W</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">0</span>",
+    "c2": "<span class=\"inlinecode\">OBranch</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (fixing_cct_insecure_branch)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (fixing_cct_insecure_branch)"
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "Fix this program: define a functionally equivalent program that does not branch on the secret, by instead assigning to <c1>V</c1> a constant-time conditional expression.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">V</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "comment",
+   "src": "(* REPLACE THIS LINE WITH \":= _your_definition_ .\" *)",
+   "table": {},
+   "auto": "(* 이 줄을 \":= _여러분의_정의_ .\" 로 바꾸세요 *)"
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "Show that your program is accepted by the type-checker:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "Security then follows for free from the soundness of the type-checker and our security theorem:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "Also prove that your program is functionally equivalent to the insecure one: it reaches the same final state and memory (only the observations can differ between the two programs).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "Note that only the <i>combination</i> of these two properties guarantees that your program is a correct fix, so you need both to get the points for this exercise.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (fixing_cct_insecure_load)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (fixing_cct_insecure_load)"
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "Recall <c1>cct_insecure_load</c1>, which loads from the public array <c2>AP</c2> at a <i>secret</i> index <c3>W</c3>, leaking the index via the <c4>OALoad</c4> observation:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">AP</span>",
+    "c3": "<span class=\"inlinecode\">W</span>",
+    "c4": "<span class=\"inlinecode\">OALoad</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "Also this program can be fixed by loading from <i>all</i> the locations of the array using public indices, and then selecting the right value using constant-time conditionals.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "Define a fixed version of <c1>cct_insecure_load</c1>, assuming for simplicity that the array <c2>AP</c2> has size 2, so that the secret index <c3>W</c3> is either 0 or 1. Since our expressions cannot read arrays, use public variables <c4>X</c4> and <c5>Y</c5> as temporaries holding the results of the array loads.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">AP</span>",
+    "c3": "<span class=\"inlinecode\">W</span>",
+    "c4": "<span class=\"inlinecode\">X</span>",
+    "c5": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "Show that your program is accepted by the type-checker:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "Finally, prove that your program computes the same value for <c1>V</c1> as <c2>cct_insecure_load</c2>, provided the array <c3>AP</c3> has indeed exactly two elements. Your program is allowed to change the temporaries <c4>X</c4> and <c5>Y</c5> and to produce different observations, but it has to leave the array memory unchanged.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">V</span>",
+    "c2": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c3": "<span class=\"inlinecode\">AP</span>",
+    "c4": "<span class=\"inlinecode\">X</span>",
+    "c5": "<span class=\"inlinecode\">Y</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "Hints:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "Start by inverting the evaluation of <c1>cct_insecure_load</c1>; among other things this tells you that the secret index <c2>s W</c2> is within the bounds of the array.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">W</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "To compute with state lookups and updates of concrete variables, you can use <c1>unfold t_update</c1> followed by <c2>simpl</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">unfold</span> <span class=\"inlinecode\">t_update</span>",
+    "c2": "<span class=\"inlinecode\">simpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Finally, case analyze the possible values of the secret index <c1>s W</c1>, which can only be <c2>0</c2> or <c3>1</c3> since it is within bounds.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">W</span>",
+    "c2": "<span class=\"inlinecode\">0</span>",
+    "c3": "<span class=\"inlinecode\">1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "Again, only the conjunction of the two properties above guarantees that your program is a correct fix to get you the points:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "The exercise above explained the basic idea behind constant-time array lookups in cryptographic implementations. For large arrays such as AES's S-box, however, scanning every entry is too slow, so real implementations either vectorize the scan (using SIMD instructions) or avoid secret-indexed array accesses altogether (e.g. bitsliced or hardware AES).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced, optional (fixing_cct_insecure_store)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급, 선택 (fixing_cct_insecure_store)"
+  },
+  {
+   "id": 122,
+   "kind": "p",
+   "src": "Recall <c1>cct_insecure_store</c1>, which stores to a <i>secret</i> index <c2>W</c2> of the secret array <c3>AS</c3>, leaking the index via the <c4>OAStore</c4> observation:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_store</span>",
+    "c2": "<span class=\"inlinecode\">W</span>",
+    "c3": "<span class=\"inlinecode\">AS</span>",
+    "c4": "<span class=\"inlinecode\">OAStore</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "This program can also be fixed, but the fix is a bit more involved than for <c1>cct_insecure_load</c1>. Since a store must leave the <i>other</i> array cells unchanged, and our expressions cannot read arrays, we first <i>load</i> every cell into a temporary, and then store back to <i>all</i> cells using public indices, writing the new value only at the target cell (selected with a constant-time conditional). Note that the temporaries have to be <i>secret</i> variables, since we are loading from the secret array <c2>AS</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_insecure_load</span>",
+    "c2": "<span class=\"inlinecode\">AS</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "Define such a fixed program, again assuming <c1>AS</c1> has size 2. You can use the secret variables <c2>U</c2> and <c3>V</c3> as temporaries.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">AS</span>",
+    "c2": "<span class=\"inlinecode\">U</span>",
+    "c3": "<span class=\"inlinecode\">V</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "Show that your program is accepted by the type-checker:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "Finally, prove that your program updates the array <c1>AS</c1> the same way as <c2>cct_insecure_store</c2>, provided <c3>AS</c3> has exactly two elements. This time the store leaves the state unchanged but modifies the memory, so (dually to <c4>cct_fixed_load</c4>) your program is allowed to change the temporaries and to produce different observations, as long as the array <c5>AS</c5> ends up the same.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">AS</span>",
+    "c2": "<span class=\"inlinecode\">cct_insecure_store</span>",
+    "c3": "<span class=\"inlinecode\">AS</span>",
+    "c4": "<span class=\"inlinecode\">cct_fixed_load</span>",
+    "c5": "<span class=\"inlinecode\">AS</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "This proof is very similar to the one for <c1>cct_fixed_load_correct</c1> above, so if needed have a look at the hints there.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_fixed_load_correct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "Storing at a secret index comes up less often in cryptographic code. When it does, the fix from the exercise above would prevent leaking the index, though this is even more expensive than the fix for loads.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "h2",
+   "src": "Exercise: Adding division (non-constant-time operation)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "The CCT discipline also prevents passing secrets to operations that are not constant time. For instance, division often takes time that depends on the values of the two operands. Much like long division on paper, the hardware produces the quotient one digit at a time, so a division whose quotient has more digits usually takes longer. In this exercise we will add a new <c1>x := e1 div e2</c1> command for division, add corresponding evaluation and typing rules, and extend the security proofs with the new division case.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">div</span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "Notations for the old commands are the same as before:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "Notation for division:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "We add a new rule to the big-step operational semantics that produces an <c1>ODiv</c1> observation:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ODiv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "Formally this looks as follows, where only the last rule is new:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (cct_well_typed_div)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (cct_well_typed_div)"
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "Add a new typing rule for division to <c1>cct_well_typed</c1> below. Your rule should prevent leaking secret division operands via observations.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_well_typed</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "comment",
+   "src": "(* &lt;--- Add your new typing rule here *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 139,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (cct_well_typed_div_noninterferent)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (cct_well_typed_div_noninterferent)"
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "Extend the typing implies noninterference proof to the <c1>div</c1> case.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">div</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "We need to redefine <c1>cct_secure</c1> for our new command definition",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_secure</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (cct_well_typed_div_secure)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (cct_well_typed_div_secure)"
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "Reprove CCT security of the type system. Hint: If this proof doesn't go through easily, you may need to go back and fix your div rule.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "h1",
+   "src": "Speculative constant-time",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "This second part of the chapter is based on the Spectre Declassified paper <c1>[Shivakumar et al 2023a]</c1> in simplified form (e.g., without declassification). Like in this paper, we only look at a class of speculative execution attacks called Spectre v<sub>1</sub> <c2>[Kocher et al 2019]</c2>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Shivakumar-et al 2023a\"><span class=\"inlineref\">[Shivakumar et al 2023a]</span></a>",
+    "c2": "<a href=\"Bib.html#Kocher-et al 2019\"><span class=\"inlineref\">[Kocher et al 2019]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "h2",
+   "src": "CCT programs can be insecure under speculative execution",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "All variables and arrays mentioned in the code below (<c1>X</c1>, <c2>Y</c2>, <c3>AP</c3>) are <i>public</i>, so this code respects the CCT discipline, yet this code is not secure under speculative execution.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">Y</span>",
+    "c3": "<span class=\"inlinecode\">AP</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "comment",
+   "src": "(* &lt;- this check can misspeculate for Y &gt;= 3! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "comment",
+   "src": "(* &lt;- speculative out of bounds access\n\n                          loads _a secret_ to public variable X *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "comment",
+   "src": "(* &lt;- speculatively leak X *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "The size of public array <c1>AP</c1> is <c2>3</c2> and we check we're in bounds, yet a modern processor can predict that the <c3>Y &lt; 3</c3> check will be true and start executing the then branch even in cases when <c4>Y ≥ 3</c4>. We assume we also have a secret array <c5>AS</c5>, which is not even mentioned in the code, yet its contents can still be leaked under speculative execution.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">AP</span>",
+    "c2": "<span class=\"inlinecode\">3</span>",
+    "c3": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">3</span>",
+    "c4": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">≥</span> <span class=\"inlinecode\">3</span>",
+    "c5": "<span class=\"inlinecode\">AS</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "Here is a more realistic version of this example:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "All variables and arrays mentioned in the program are again public, so also this program respects the CCT discipline, yet it is also not secure under speculative execution.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "p",
+   "src": "We return to this more realistic program at the end of the chapter and prove it is indeed insecure.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "h2",
+   "src": "Speculative semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "To reason about security against such Spectre v<sub>1</sub> attacks we will introduce a speculative semantics. This semantics models leakage using the same CCT observations as above (<c1>OBranch</c1>, <c2>OALoad</c2>, and <c3>OAStore</c3>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">OBranch</span>",
+    "c2": "<span class=\"inlinecode\">OALoad</span>",
+    "c3": "<span class=\"inlinecode\">OAStore</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "More interestingly, to model speculative execution we add to the semantics adversary-provided <i>directions</i>, which control the speculation behavior:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "comment",
+   "src": "(* adversary chooses the correct branch *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "comment",
+   "src": "(* adversary forces us to take the wrong branch *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "comment",
+   "src": "(* for speculative OOB array accesses *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "comment",
+   "src": "(* adversary chooses array and index *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "This gives us a very high-level model of speculation that abstracts away low-level details such as the compiler, branch predictors, memory layout, speculation window, rollbacks, etc. We do this in a way that tries to overapproximate the adversary's power.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "This is the kind of speculation model used by the Jasmin language.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "Compared to the CCT semantics with observations as output, we now add the directions as input to the evaluation judgement and we also track a misspeculation bit <c1>b</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">b</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "If the attacker issues the <c1>DStep</c1> directive we execute the correct if branch, as before:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DStep</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "If the attacker issues <c1>DForce</c1> we execute the wrong if branch:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DForce</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "In case of such misspeculation we also set <c1>b</c1> to <c2>true</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">b</span>",
+    "c2": "<span class=\"inlinecode\">true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "If the attacker issues <c1>DStep</c1> we load from the correct index (<c2>i</c2>) in the correct array (<c3>a</c3>), as before:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DStep</span>",
+    "c2": "<span class=\"inlinecode\">i</span>",
+    "c3": "<span class=\"inlinecode\">a</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "If we have already misspeculated (<c1>b=true</c1>) and the load is out of bounds the attacker can also issue <c2>DLoad a' i'</c2> and then we load from the array <c3>a'</c3> at location <c4>i'</c4>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">b=true</span>",
+    "c2": "<span class=\"inlinecode\">DLoad</span> <span class=\"inlinecode\">a'</span> <span class=\"inlinecode\">i'</span>",
+    "c3": "<span class=\"inlinecode\">a'</span>",
+    "c4": "<span class=\"inlinecode\">i'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "The rules for store are very similar to the ones for load:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "These array access rules abstract away from the actual layout of the arrays in memory at a lower level, while overapproximating the attacker's power.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "Out of bounds stores allow the attacker to put secrets into public arrays, so that later even in bounds public loads can load secrets.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "comment",
+   "src": "(* &lt;- this check can misspeculate for Y &gt;= 2! *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "comment",
+   "src": "(* &lt;- speculative out-of-bounds store can write\n\n                          the secret W to index 0 of public array AP *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "comment",
+   "src": "(* &lt;- this in-bounds public load then loads\n\n                          the secret into X *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "Formally the speculative semantics definition looks as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "comment",
+   "src": "(* ^- branches swapped *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "h2",
+   "src": "Structural properties of speculative semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "As a warm-up we formalize some structural properties of our speculative semantics:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (speculation_bit_monotonic)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (speculation_bit_monotonic)"
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "As mentioned above, our speculative semantics is very high-level, and doesn't have to deal with detecting misspeculation and rolling back. So in our semantics once the misspeculation bit is set to true, it will stay set:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "Conversely, misspeculation cannot start on its own: if an execution starts with the misspeculation bit unset but ends with it set, then the attacker must have passed a <c1>DForce</c1> direction.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DForce</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "We can recover sequential execution from <c1>spec_eval</c1> if there is no speculation, so all directives are <c2>DStep</c2> and misspeculation flag starts set to <c3>false</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">spec_eval</span>",
+    "c2": "<span class=\"inlinecode\">DStep</span>",
+    "c3": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "We prove that this new definition for sequential execution is equivalent to the old one, i.e. <c1>cteval</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cteval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "comment",
+   "src": "(* Spec_IF_F; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "comment",
+   "src": "(* Spec_ALoad_U; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "comment",
+   "src": "(* Spec_AStore_U; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (ct_well_typed_seq_spec_eval_ct_secure)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (ct_well_typed_seq_spec_eval_ct_secure)"
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "Use this equivalence to transfer our earlier security theorem to the speculative semantics: CCT well-typed programs produce the same observations in any two sequential executions that start in publicly equivalent states and memories. Note that this statement is precisely <c1>cct_secure</c1>, just using sequential executions of the new speculative semantics. Hint: this corollary is a direct consequence of the results we already proved above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">cct_secure</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "h2",
+   "src": "Speculative constant-time security definition",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "The definition of speculative constant-time security is very similar to CCT security, but applied to the speculative semantics, where the two executions receive the same directions <c1>ds</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ds</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "We can use this definition to show that our first example is speculatively insecure:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "comment",
+   "src": "(* \n\n= &lt;{{ if Y &lt; 3 then\n\n        X &lt;- AP[Y];\n\n        if X ≤ 5 then X := 5 else skip end\n\n      else skip end }}&gt; \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "p",
+   "src": "For this we build a counterexample where the attacker chooses an out-of-bounds index <c1>Y = 3</c1> and then passes the directions: <c2>[DForce; DLoad AS 0; DStep]</c2>. This causes the two executions to load different values for <c3>X</c3> from index <c4>0</c4> of secret array <c5>AS</c5>. If the different values loaded from <c6>AS[0]</c6> are well chosen (e.g., <c7>4 ≤ 5</c7> in the first execution and <c8>7 &gt; 5</c8> in the second) this causes two different observations:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">3</span>",
+    "c2": "<span class=\"inlinecode\">[DForce;</span> <span class=\"inlinecode\">DLoad</span> <span class=\"inlinecode\">AS</span> <span class=\"inlinecode\">0;</span> <span class=\"inlinecode\">DStep]</span>",
+    "c3": "<span class=\"inlinecode\">X</span>",
+    "c4": "<span class=\"inlinecode\">0</span>",
+    "c5": "<span class=\"inlinecode\">AS</span>",
+    "c6": "<span class=\"inlinecode\">AS[0]</span>",
+    "c7": "<span class=\"inlinecode\">4</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">5</span>",
+    "c8": "<span class=\"inlinecode\">7</span> <span class=\"inlinecode\">&gt;</span> <span class=\"inlinecode\">5</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "p",
+   "src": "<c1>[OBranch false; OALoad AP 3; OBranch true]</c1> and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">[OBranch</span> <span class=\"inlinecode\">false;</span> <span class=\"inlinecode\">OALoad</span> <span class=\"inlinecode\">AP</span> <span class=\"inlinecode\">3;</span> <span class=\"inlinecode\">OBranch</span> <span class=\"inlinecode\">true]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "A similar counterexample can be used to show that <c1>spec_insecure_store_then_load</c1> is speculatively insecure.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">spec_insecure_store_then_load</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "comment",
+   "src": "(* \n\n= &lt;{{ if Y &lt; 2 then\n\n        AS[Y] &lt;- W;\n\n        X &lt;- AP[0];\n\n        if X ≤ 5 then X := 5 else skip end\n\n      else skip end }}&gt; \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "This time the attacker chooses the out-of-bounds index <c1>Y = 2</c1> (recall that <c2>AS</c2> has size 2) and passes the directions: <c3>[DForce; DStore AP 0; DStep; DStep]</c3>. The <c4>DStore AP 0</c4> direction redirects the out-of-bounds store, putting the secret value of <c5>W</c5> into <c6>AP[0]</c6>, from where the subsequent in-bounds load reads it, so the final branch observation again leaks the secret.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">2</span>",
+    "c2": "<span class=\"inlinecode\">AS</span>",
+    "c3": "<span class=\"inlinecode\">[DForce;</span> <span class=\"inlinecode\">DStore</span> <span class=\"inlinecode\">AP</span> <span class=\"inlinecode\">0;</span> <span class=\"inlinecode\">DStep;</span> <span class=\"inlinecode\">DStep]</span>",
+    "c4": "<span class=\"inlinecode\">DStore</span> <span class=\"inlinecode\">AP</span> <span class=\"inlinecode\">0</span>",
+    "c5": "<span class=\"inlinecode\">W</span>",
+    "c6": "<span class=\"inlinecode\">AP[0]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "h2",
+   "src": "Selective SLH transformation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "p",
+   "src": "Now how can we make CCT programs secure against speculative execution attacks? It turns out that we can protect such programs against Spectre v<sub>1</sub> by doing only two things:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "p",
+   "src": "Keep track of a misspeculation flag using constant-time conditionals;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "p",
+   "src": "Use this flag to mask the value of misspeculated public loads.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "p",
+   "src": "We implement this as a <i>Selective Speculative Load Hardening</i> (SLH) transformation that we will show enforces speculative constant-time security for all CCT-well-typed programs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "p",
+   "src": "This SLH transformation is \"selective\", since it only masks <i>public</i> loads. A non-selective SLH transformation was invented in LLVM <c1>[Carruth 2018]</c1>, but what they implement is anyway much more complicated and not very principled.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Carruth-2018\"><span class=\"inlineref\">[Carruth 2018]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "p",
+   "src": "We track if we have misspeculated or not using a fresh variable:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "comment",
+   "src": "(* misspeculation flag variable *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "p",
+   "src": "The <c1>sel_slh</c1> transformation below keeps the variable <c2>msf</c2> equal to <c3>1</c3> exactly when execution is misspeculating: at each branch, a constant-time conditional sets <c4>msf</c4> to <c5>1</c5> if the taken branch disagrees with the branch condition, and otherwise leaves <c6>msf</c6> unchanged. This flag is then used to mask loads into <i>public</i> variables: after each such load, another constant-time conditional overwrites the loaded value with <c7>0</c7> whenever <c8>msf</c8> records misspeculation, so speculatively loaded secrets can never reach public variables:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>",
+    "c2": "<span class=\"inlinecode\">msf</span>",
+    "c3": "<span class=\"inlinecode\">1</span>",
+    "c4": "<span class=\"inlinecode\">msf</span>",
+    "c5": "<span class=\"inlinecode\">1</span>",
+    "c6": "<span class=\"inlinecode\">msf</span>",
+    "c7": "<span class=\"inlinecode\">0</span>",
+    "c8": "<span class=\"inlinecode\">msf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "comment",
+   "src": "(* &lt;- tracking flag *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "comment",
+   "src": "(* ↓ masking public load value *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "p",
+   "src": "We can use <c1>sel_slh</c1> to harden our example speculatively-insecure programs, starting with our first example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "When misspeculation occurs in the first condition <c1>if Y &lt; 3</c1>, the transformation detects this misspeculation and sets <c2>msf</c2> (misspeculation flag) to <c3>1</c3>. Then, although the secret value gets loaded into X via the out-of-bounds access <c4>X &lt;- AP[Y]</c4>, it is immediately overwritten with 0 due to the masking code <c5>X := (msf ≠ 0) ? 0 : X</c5> that follows. As a result, all subsequent operations like <c6>if X ≤ 5</c6> only use the masked value <c7>0</c7> instead of the actual secret.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">Y</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">3</span>",
+    "c2": "<span class=\"inlinecode\">msf</span>",
+    "c3": "<span class=\"inlinecode\">1</span>",
+    "c4": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">&lt;-</span> <span class=\"inlinecode\">AP[Y]</span>",
+    "c5": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">(msf</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">0)</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">0</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">X</span>",
+    "c6": "<span class=\"inlinecode\">if</span> <span class=\"inlinecode\">X</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">5</span>",
+    "c7": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (sel_slh_store_then_load)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (sel_slh_store_then_load)"
+  },
+  {
+   "id": 213,
+   "kind": "p",
+   "src": "Write down explicitly the program that the <c1>sel_slh</c1> transformation produces for the <c2>spec_insecure_store_then_load</c2> example. Note that this exercise is graded manually: to get the points you have to write down the transformed program <i>explicitly</i> in the style of the previous example above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>",
+    "c2": "<span class=\"inlinecode\">spec_insecure_store_then_load</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "p",
+   "src": "Check your definition using the transformation; if your definition above is correct this can be proved by reflexivity:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "h2",
+   "src": "Main idea for proving <c1>sel_slh</c1> secure: use ideal semantics",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "p",
+   "src": "To prove <c1>sel_slh</c1> secure, Spectre Declassified uses an ideal semantics, capturing selective speculative load hardening more abstractly. The proof effort is decomposed into two parts:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "p",
+   "src": "a speculative constant-time proof for the ideal semantics;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "p",
+   "src": "a compiler correctness proof for the <c1>sel_slh</c1> transformation, taking source programs which are executed using the ideal semantics, to target programs executed using the speculative semantics.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "p",
+   "src": "In a little bit more detail, we're intuitively trying to prove:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "pre",
+   "src": "forall L LA c, L;;LA ⊢ct- c -&gt; spec_ct_secure L LA (sel_slh L c),",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "p",
+   "src": "where the conclusion looks as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "pre",
+   "src": "forall s1 s2 m1 m2 s1' s2' m1' m2' b1' b2' os1 os2 ds,\n  pub_equiv L s1 s2 -&gt;\n  pub_equiv LA m1 m2 -&gt;\n  &lt;(s1,m1,false,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s1',m1',b1',os1)&gt; -&gt;\n  &lt;(s2,m2,false,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s2',m2',b2',os2)&gt; -&gt;\n  os1 = os2",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "p",
+   "src": "Compiler correctness allows us to get rid of <c1>sel_slh L c</c1> in the premises and instead get an execution in terms of the ideal semantics:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span> <span class=\"inlinecode\">L</span> <span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "pre",
+   "src": "  &lt;(s,m,b,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s',m',b',os)&gt; -&gt;\n    L ⊢i &lt;(s,m,b,ds)&gt; =[ c ]=&gt; &lt;(msf!-&gt;s msf;s',m',b',os)&gt;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "One thing to note is that the ideal semantics doesn't track misspeculation in the <c1>msf</c1> variable, but instead directly uses the misspeculation bit in the speculative semantics for masking. This allows us to keep the ideal semantics simple, and then we show that <c2>msf</c2> correctly tracks misspeculation in our compiler correctness proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">msf</span>",
+    "c2": "<span class=\"inlinecode\">msf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "h2",
+   "src": "Ideal semantics definition",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "All rules of the ideal semantics are the same as for the speculative semantics, except the rules for array loads, which add the extra masking done by <c1>sel_slh</c1> on top of the speculative semantics:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "p",
+   "src": "The rule for the <c1>DLoad</c1> directive is very similar, but specialized knowing that for this rule to apply <c2>b=true</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">DLoad</span>",
+    "c2": "<span class=\"inlinecode\">b=true</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "p",
+   "src": "This is formalized as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "h2",
+   "src": "Ideal semantics enforces speculative constant-time",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 231,
+   "kind": "p",
+   "src": "We prove that the ideal semantics enforces speculative constant-time for CCT-well-typed programs: <br/> <c1>L ;; LA ⊢ct- c → pub_equiv L s1 s2 → pub_equiv LA m1 m2 → L ⊢i &lt;(s1, m1, false, ds)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; → L ⊢i &lt;(s2, m2, false, ds)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; → os1 = os2.</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    L ;; LA ⊢ct- c →<br />\n    pub_equiv L s<sub>1</sub> s<sub>2</sub> →<br />\n    pub_equiv LA m<sub>1</sub> m<sub>2</sub> →<br />\n    L ⊢i &lt;(s<sub>1</sub>, m<sub>1</sub>, false, ds)&gt; =[ c ]=&gt; &lt;(s<sub>1</sub>', m<sub>1</sub>', b<sub>1</sub>', os<sub>1</sub>)&gt; →<br />\n    L ⊢i &lt;(s<sub>2</sub>, m<sub>2</sub>, false, ds)&gt; =[ c ]=&gt; &lt;(s<sub>2</sub>', m<sub>2</sub>', b<sub>2</sub>', os<sub>2</sub>)&gt; →<br />\n    os<sub>1</sub> = os<sub>2</sub>.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 232,
+   "kind": "p",
+   "src": "On its own this proof is simple and standard. As in the proofs we did before for instance for CCT and CF security, we rely on a proof of <i>noninterference</i>, which for us is where all the interesting action happens:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "p",
+   "src": "For a start, it is noninterference that is broken by our speculative execution attacks and that is fixed by masking misspeculated public loads.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "p",
+   "src": "Moreover, for our ideal semantics the noninterference proof requires two interesting generalizations of the induction hypothesis.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "Generalization 1: We need to also deal with executions ending with <c1>b=true</c1>, but in that case we cannot ensure that the array states are publicly equivalent, since our selective SLH does not mask misspeculated stores (for efficiency, since it's not needed for security). This requires generalizing the <c2>pub_equiv LA m1 m2</c2> premise of our statements too.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">b=true</span>",
+    "c2": "<span class=\"inlinecode\">pub_equiv</span> <span class=\"inlinecode\">LA</span> <span class=\"inlinecode\">m<sub>1</sub></span> <span class=\"inlinecode\">m<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "p",
+   "src": "Generalization 2: To show that the two executions run in lock-step the proof uses not only the CCT type system (no branching on secrets) but also the fact that both executions receive the same directions. This fact cannot simply be assumed in the induction though: in the sequence case each execution splits its direction list as <c1>ds1++ds1'</c1> and <c2>ds2++ds2'</c2> respectively, and these two splits could a priori be different. So the induction hypothesis only assumes the weaker fact that one direction list is a prefix of the other, and the conclusion then recovers that the two lists are in fact equal.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ds<sub>1</sub>++ds<sub>1</sub>'</span>",
+    "c2": "<span class=\"inlinecode\">ds<sub>2</sub>++ds<sub>2</sub>'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "p",
+   "src": "So our general noninterference statement looks as follows: <br/> <c1>L ;; LA ⊢ct- c → pub_equiv L s1 s2 → (b = false → pub_equiv LA m1 m2) → &lt;-- Generalization 1 (prefix ds1 ds2 ∨ prefix ds2 ds1) → &lt;-- Generalization 2 L ⊢i &lt;(s1, m1, b, ds1)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; → L ⊢i &lt;(s2, m2, b, ds2)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; → pub_equiv L s1' s2' ∧ b1' = b2' ∧ (b1' = false → pub_equiv LA m1' m2') ∧ &lt;-- Generalization 1 ds1 = ds2 &lt;-- Generalization 2</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    L ;; LA ⊢ct- c →<br />\n    pub_equiv L s<sub>1</sub> s<sub>2</sub> →<br />\n    (b = false → pub_equiv LA m<sub>1</sub> m<sub>2</sub>) →         &lt;-- Generalization 1<br />\n    (prefix ds<sub>1</sub> ds<sub>2</sub> ∨ prefix ds<sub>2</sub> ds<sub>1</sub>) →        &lt;-- Generalization 2<br />\n    L ⊢i &lt;(s<sub>1</sub>, m<sub>1</sub>, b, ds<sub>1</sub>)&gt; =[ c ]=&gt; &lt;(s<sub>1</sub>', m<sub>1</sub>', b<sub>1</sub>', os<sub>1</sub>)&gt; →<br />\n    L ⊢i &lt;(s<sub>2</sub>, m<sub>2</sub>, b, ds<sub>2</sub>)&gt; =[ c ]=&gt; &lt;(s<sub>2</sub>', m<sub>2</sub>', b<sub>2</sub>', os<sub>2</sub>)&gt; →<br />\n    pub_equiv L s<sub>1</sub>' s<sub>2</sub>' ∧ b<sub>1</sub>' = b<sub>2</sub>' ∧<br />\n      (b<sub>1</sub>' = false → pub_equiv LA m<sub>1</sub>' m<sub>2</sub>') ∧   &lt;-- Generalization 1<br />\n      ds<sub>1</sub> = ds<sub>2</sub>                                  &lt;-- Generalization 2\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "p",
+   "src": "For more details on this please see the proof of <c1>ct_well_typed_ideal_noninterferent_general</c1> below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ct_well_typed_ideal_noninterferent_general</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 239,
+   "kind": "p",
+   "src": "The noninterference generalization requires to reason about list prefixes, so we first prove some general lemmas about that:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 240,
+   "kind": "p",
+   "src": "We also define a variant of <c1>split</c1> that's used in the proofs below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">split</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 241,
+   "kind": "p",
+   "src": "Finally, we use these things to prove the general statement of noninterference, by induction on the first evaluation derivation and inversion of the second, as in our previous noninterference proofs. Two further points are worth noting. First, since the two executions receive the same directions and branch conditions are public, the two runs stay in lock-step even while misspeculating: the attacker can only force both executions into the <i>same</i> wrong branch. Second, the masking of public loads is exactly what makes the load cases go through under misspeculation: the two runs may speculatively load different secrets, but both mask the loaded value to <c1>0</c1>, so the resulting states stay publicly equivalent.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">0</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 242,
+   "kind": "comment",
+   "src": "(* Skip *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 243,
+   "kind": "comment",
+   "src": "(* Asgn *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 244,
+   "kind": "comment",
+   "src": "(* Seq *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 245,
+   "kind": "comment",
+   "src": "(* prefix (ds1 ++ ds2) (ds0 ++ ds3) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 246,
+   "kind": "comment",
+   "src": "(* prefix (ds0 ++ ds3) (ds1 ++ ds2) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 247,
+   "kind": "comment",
+   "src": "(* If *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 248,
+   "kind": "comment",
+   "src": "(* IF; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 249,
+   "kind": "comment",
+   "src": "(* If_F; analog to If *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 250,
+   "kind": "comment",
+   "src": "(* &lt;- only difference *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 251,
+   "kind": "comment",
+   "src": "(* While *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 252,
+   "kind": "comment",
+   "src": "(* ALoad *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 253,
+   "kind": "comment",
+   "src": "(* AStore *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 254,
+   "kind": "comment",
+   "src": "(* AStore_U; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 255,
+   "kind": "comment",
+   "src": "(* AStore; contra *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 256,
+   "kind": "p",
+   "src": "As a corollary we prove a more standard noninterference statement, where the two executions receive equal directions. The prefix assumption of the general statement then holds trivially, and its direction-equality conclusion becomes uninformative, so we drop it. Note that Generalization 1 is still visible here: the final memories are only guaranteed to be publicly equivalent if no misspeculation happened, and as explained above there's no way around this without also masking stores, which here we don't do.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 257,
+   "kind": "p",
+   "src": "Another corollary of the general statement: two executions of the same well-typed command from publicly equivalent configurations consume the same directions -- if their direction lists are prefixes of a common list, they must be equal. This is used below in the sequence case, where the direction list could a priori be split differently in the two executions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 258,
+   "kind": "p",
+   "src": "With these ingredients, proving that the ideal semantics enforces speculative constant-time is standard: as in our earlier proofs of CF security and CCT security, the sequence case is the interesting one, and it is handled using the noninterference corollaries above.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 259,
+   "kind": "h2",
+   "src": "Correctness of sel_slh as a compiler from ideal to speculative semantics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 260,
+   "kind": "p",
+   "src": "We now prove that the ideal semantics correctly captures the programs produced by <c1>sel_slh</c1> when executed using the speculative semantics. We phrase this as a backwards compiler correctness proof for <c2>sel_slh</c2>, which intuitively looks as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>",
+    "c2": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 261,
+   "kind": "pre",
+   "src": "    &lt;(s,m,b,ds)&gt; =[[ sel_slh L c ]]=&gt; &lt;(s',m',b',os)&gt; -&gt;\n    L ⊢i &lt;(s,m,b,ds)&gt; =[[ c ]]=&gt; &lt;(msf!-&gt;s msf;s',m',b',os)&gt;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 262,
+   "kind": "p",
+   "src": "The <c1>msf !-&gt; s msf; s'</c1> part accounts for the extra variable <c2>msf</c2>: the hardened program uses it for its misspeculation bookkeeping, while the ideal semantics tracks misspeculation directly in its bit <c3>b</c3>, so it needs no variable for this. The two final states thus agree except on <c4>msf</c4>, whose final value we reset to its initial one, since that is the value <c5>msf</c5> keeps throughout the ideal execution of <c6>c</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">msf</span> <span class=\"inlinecode\">!<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span></span> <span class=\"inlinecode\">s</span> <span class=\"inlinecode\">msf;</span> <span class=\"inlinecode\">s'</span>",
+    "c2": "<span class=\"inlinecode\">msf</span>",
+    "c3": "<span class=\"inlinecode\">b</span>",
+    "c4": "<span class=\"inlinecode\">msf</span>",
+    "c5": "<span class=\"inlinecode\">msf</span>",
+    "c6": "<span class=\"inlinecode\">c</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 263,
+   "kind": "p",
+   "src": "All results about <c1>sel_slh</c1> below assume that the original <c2>c</c2> doesn't already use the variable <c3>msf</c3> needed by the <c4>sel_slh</c4> translation. We define this using two recursive propositions:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>",
+    "c2": "<span class=\"inlinecode\">c</span>",
+    "c3": "<span class=\"inlinecode\">msf</span>",
+    "c4": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 264,
+   "kind": "p",
+   "src": "As a warm-up we prove that <c1>sel_slh</c1> properly updates the variable msf.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 265,
+   "kind": "p",
+   "src": "Proving this by induction on <c1>com</c1> or <c2>spec_eval</c2> leads to induction hypotheses that are not strong enough to prove the <c3>Spec_While</c3> case: the premise of <c4>Spec_While</c4> evaluates the loop unrolled to an <c5>if</c5> whose body contains the very same <c6>while</c6> command, so neither the command nor the evaluation derivation gets smaller. What does get smaller is the direction list, since executing the unrolled <c7>if</c7> consumes at least one direction. We therefore prove this lemma by induction on the combined <c8>size</c8> of the command <c9>c</c9> and the direction list <c10>ds</c10>, which does decrease. The same issue will come back below in the backwards compiler correctness proof, which uses the same solution.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">com</span>",
+    "c2": "<span class=\"inlinecode\">spec_eval</span>",
+    "c3": "<span class=\"inlinecode\">Spec_While</span>",
+    "c4": "<span class=\"inlinecode\">Spec_While</span>",
+    "c5": "<span class=\"inlinecode\">if</span>",
+    "c6": "<span class=\"inlinecode\">while</span>",
+    "c7": "<span class=\"inlinecode\">if</span>",
+    "c8": "<span class=\"inlinecode\">size</span>",
+    "c9": "<span class=\"inlinecode\">c</span>",
+    "c10": "<span class=\"inlinecode\">ds</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 266,
+   "kind": "p",
+   "src": "Setting up this induction requires a few ingredients. The first one is the <c1>size</c1> measure itself:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 267,
+   "kind": "p",
+   "src": "We prove a helpful induction principle on <c1>size</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 268,
+   "kind": "p",
+   "src": "The next ingredient is for discharging the size-decrease side conditions that <c1>size_ind</c1> generates at each use of the induction hypothesis. The following lemma reduces such conditions to separate, simpler conditions on the command size and on the direction list length:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_ind</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 269,
+   "kind": "p",
+   "src": "Based on the <c1>size_decreasing</c1> lemma we then build a tactic that automatically solves subgoals of the form <c2>size c' ds' &lt; size c ds</c2>: it tries both cases of the lemma and discharges the resulting arithmetic conditions using <c3>lia</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_decreasing</span>",
+    "c2": "<span class=\"inlinecode\">size</span> <span class=\"inlinecode\">c'</span> <span class=\"inlinecode\">ds'</span> <span class=\"inlinecode\">&lt;</span> <span class=\"inlinecode\">size</span> <span class=\"inlinecode\">c</span> <span class=\"inlinecode\">ds</span>",
+    "c3": "<span class=\"inlinecode\">lia</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 270,
+   "kind": "p",
+   "src": "To properly apply <c1>size_ind</c1>, we need to state <c2>sel_slh_flag</c2> as a proposition of type <c3>com → dirs → Prop</c3>, which we do as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_ind</span>",
+    "c2": "<span class=\"inlinecode\">sel_slh_flag</span>",
+    "c3": "<span class=\"inlinecode\">com</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">dirs</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Prop</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 271,
+   "kind": "p",
+   "src": "With all the ingredients in place, we can now state and prove the warm-up lemma about <c1>msf</c1> using our <c2>size</c2> induction:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">msf</span>",
+    "c2": "<span class=\"inlinecode\">size</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 272,
+   "kind": "comment",
+   "src": "(* IF *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 273,
+   "kind": "comment",
+   "src": "(* analog to true case *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 274,
+   "kind": "comment",
+   "src": "(* Spec_If_F; analog to Spec_If case *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 275,
+   "kind": "comment",
+   "src": "(* non-speculative *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 276,
+   "kind": "comment",
+   "src": "(* speculative; analog to non_speculative case *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 277,
+   "kind": "p",
+   "src": "We need a few more lemmas before we prove backwards compiler correctness. They all express that evaluation and ideal execution do not depend on the value of a variable that the program does not use. We will apply them to the variable <c1>msf</c1>, to account for the <c2>msf</c2> updates that the hardened program performs but the source program does not:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">msf</span>",
+    "c2": "<span class=\"inlinecode\">msf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 278,
+   "kind": "p",
+   "src": "The backwards compiler correctness proof also uses <c1>size_ind</c1>, for the same reason as before. In each case it computes the code that <c2>sel_slh</c2> emits for the given source construct, and inverts the execution of that code into executions of its pieces, from which it reassembles an ideal execution of the source program. The premise <c3>s msf = (if b then 1 else 0)</c3> is the key invariant that <c4>msf</c4> correctly mirrors the misspeculation bit: it makes the masking performed by the hardened program (<c5>(msf ≠ 0) ? 0 : x</c5>) coincide with the masking built into the ideal semantics. Whenever, because of sequencing, a first part of the hardened program has already executed, the warm-up lemma <c6>sel_slh_flag</c6> re-establishes this invariant in the intermediate state, so that the induction hypothesis can be applied to the rest of the program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">size_ind</span>",
+    "c2": "<span class=\"inlinecode\">sel_slh</span>",
+    "c3": "<span class=\"inlinecode\">s</span> <span class=\"inlinecode\">msf</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">(if</span> <span class=\"inlinecode\">b</span> <span class=\"inlinecode\">then</span> <span class=\"inlinecode\">1</span> <span class=\"inlinecode\">else</span> <span class=\"inlinecode\">0)</span>",
+    "c4": "<span class=\"inlinecode\">msf</span>",
+    "c5": "<span class=\"inlinecode\">(msf</span> <span class=\"inlinecode\">≠</span> <span class=\"inlinecode\">0)</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">0</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">sel_slh_flag</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 279,
+   "kind": "comment",
+   "src": "(* analog to false case *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 280,
+   "kind": "comment",
+   "src": "(* speculative *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 281,
+   "kind": "comment",
+   "src": "(* speculative; analog to non_speculative *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 282,
+   "kind": "comment",
+   "src": "(* Spec_ALoad; public *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 283,
+   "kind": "comment",
+   "src": "(* Spec_ALoad; secret*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 284,
+   "kind": "h2",
+   "src": "Speculative constant-time security for Selective SLH",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 285,
+   "kind": "p",
+   "src": "Finally, we use compiler correctness and <c1>spec_ct_secure</c1> for the ideal semantics to prove <c2>spec_ct_secure</c2> for <c3>sel_slh</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">spec_ct_secure</span>",
+    "c2": "<span class=\"inlinecode\">spec_ct_secure</span>",
+    "c3": "<span class=\"inlinecode\">sel_slh</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 286,
+   "kind": "h2",
+   "src": "This Selective SLH formalization is already research-level",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 287,
+   "kind": "p",
+   "src": "What we did above was to use ideas from this course to mechanize the core of a research paper: Spectre Declassified <c1>[Shivakumar et al 2023a]</c1>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Shivakumar-et al 2023a\"><span class=\"inlineref\">[Shivakumar et al 2023a]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 288,
+   "kind": "p",
+   "src": "This mechanization served as the base for two more recent papers that use stronger SLH variants to improve security of <i>arbitrary</i> programs (no CCT):",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 289,
+   "kind": "p",
+   "src": "Formalized a stronger SLH variant <c1>[Zhang et al 2023]</c1> and proved relative security: any hardened program running with speculation must not leak more than what the source program leaks sequentially. Pervasive hardening can make things slow though, so being selective still helps <c2>[Baumann et al 2025]</c2>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Zhang-et al 2023\"><span class=\"inlineref\">[Zhang et al 2023]</span></a>",
+    "c2": "<a href=\"Bib.html#Baumann-et al 2025\"><span class=\"inlineref\">[Baumann et al 2025]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 290,
+   "kind": "p",
+   "src": "Also used SLH as a base for protection against speculative control-flow hijacking attacks (Spectre BTB and RSB) <c1>[Baumann et al 2026]</c1>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Baumann-et al 2026\"><span class=\"inlineref\">[Baumann et al 2026]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 291,
+   "kind": "h1",
+   "src": "Monadic interpreter for speculative semantics (optional; text missing)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 292,
+   "kind": "p",
+   "src": "Since manually constructing evaluation derivations for the proofs of examples is very time consuming, we introduce a sound monadic interpreter, which can be used to simplify the proofs of the examples.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 293,
+   "kind": "p",
+   "src": "The Rocq development below is complete, but the text about it is missing. Readers not familiar with monadic interpreters can safely skip this section.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 294,
+   "kind": "h2",
+   "src": "Helper functions for individual instructions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 295,
+   "kind": "h2",
+   "src": "The actual speculative interpreter",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 296,
+   "kind": "h2",
+   "src": "Soundness of the interpreter",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 297,
+   "kind": "comment",
+   "src": "(* DStep *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 298,
+   "kind": "comment",
+   "src": "(* DForce *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 299,
+   "kind": "h2",
+   "src": "Back to showing that our example is not speculative constant-time",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 300,
+   "kind": "p",
+   "src": "For exploiting <c1>spec_insecure_prog_2</c1>, the attacker uses <c2>DForce</c2> to enter a fourth loop iteration, whose out-of-bounds load <c3>Z &lt;- AP[3]</c3> is steered by the <c4>DLoad AS 3</c4> direction into reading the secret <c5>AS.[3]</c5>. This value flows into <c6>X</c6>, so the observation traces of the two executions below differ in the final branch on <c7>X ≤ 5</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">spec_insecure_prog_2</span>",
+    "c2": "<span class=\"inlinecode\">DForce</span>",
+    "c3": "<span class=\"inlinecode\">Z</span> <span class=\"inlinecode\">&lt;-</span> <span class=\"inlinecode\">AP[3]</span>",
+    "c4": "<span class=\"inlinecode\">DLoad</span> <span class=\"inlinecode\">AS</span> <span class=\"inlinecode\">3</span>",
+    "c5": "<span class=\"inlinecode\">AS.[3]</span>",
+    "c6": "<span class=\"inlinecode\">X</span>",
+    "c7": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">5</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 301,
+   "kind": "comment",
+   "src": "(* \n\n= &lt;{{ X := 0;\n\n      Y := 0;\n\n      while Y &lt; 3 do\n\n        Z &lt;- AP[Y];\n\n        X := X + Z;\n\n        Y := Y + 1\n\n      end;\n\n      if X ≤ 5 then X := 5 else skip end }}&gt; \n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 302,
+   "kind": "comment",
+   "src": "(* the two traces differ only in the last branch observation: *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 303,
+   "kind": "comment",
+   "src": "(* this time we compute the two executions using the interpreter *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 304,
+   "kind": "p",
+   "src": "How did we come up with the two observation traces used in this proof? We did not have to guess: we simply asked the interpreter, using the <c1>Compute</c1> command (here keeping only the observations from the result):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Compute</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 305,
+   "kind": "p",
+   "src": "As a result we get:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 306,
+   "kind": "pre",
+   "src": "    [OBranch true; OALoad AP 0; OBranch true; OALoad AP 1;\n    OBranch true; OALoad AP 2; OBranch false; OALoad AP 3;\n    OBranch false; OBranch false]",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 307,
+   "kind": "p",
+   "src": "In fact, spelling out the two observation traces is not needed for the proof to go through; it just makes the proof more explicit for the reader. We could instead have kept the two traces existentially quantified, like the final states, and let the interpreter compute them inside the proof, concluding from the computed results that they are different. That proof would be shorter, but it would no longer show the reader what the attacker observes, and where that differs between the two executions.",
+   "table": {},
+   "auto": null
+  }
+ ]
+}

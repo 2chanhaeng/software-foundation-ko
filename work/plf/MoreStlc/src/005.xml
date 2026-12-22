@@ -1,0 +1,981 @@
+<chunk chapter="plf/MoreStlc" n="5" of="6">
+<seg id="153" kind="h1">Exercise: Formalizing the Extensions</seg>
+<code-context>
+Module STLCExtended.
+</code-context>
+<seg id="154" kind="p">In this series of exercises, you will formalize some of the extensions described in this chapter. We've provided the necessary additions to the syntax of terms and types, and we've included a few examples that you can test your definitions with to make sure they are working as expected. You'll fill in the rest of the definitions and extend all the proofs accordingly.</seg>
+<seg id="155" kind="p">To get you started, we've provided implementations for:</seg>
+<seg id="156" kind="p">numbers</seg>
+<seg id="157" kind="p">sums</seg>
+<seg id="158" kind="p">lists</seg>
+<seg id="159" kind="p">unit</seg>
+<seg id="160" kind="p">You need to complete the implementations for:</seg>
+<seg id="161" kind="p">pairs</seg>
+<seg id="162" kind="p">let (which involves binding)</seg>
+<seg id="163" kind="p">fix</seg>
+<seg id="164" kind="p">A good strategy is to work on the extensions one at a time (first pairs, then let, then fix), in separate passes, rather than trying to do all three at once in a single pass. For each definition or proof, begin by reading carefully through the parts that are provided for you, referring to the text in the <c1>Stlc</c1> chapter for high-level intuitions and the embedded comments for detailed mechanics.</seg>
+<seg id="165" kind="h3">Syntax</seg>
+<code-context>
+Inductive ty : Type :=
+
+  | Ty_Arrow : ty → ty → ty
+
+  | Ty_Nat  : ty
+
+  | Ty_Sum  : ty → ty → ty
+
+  | Ty_List : ty → ty
+
+  | Ty_Unit : ty
+
+  | Ty_Prod : ty → ty → ty.
+
+Inductive tm : Type :=
+
+  (* pure STLC *)
+
+  | tm_var : string → tm
+
+  | tm_app : tm → tm → tm
+
+  | tm_abs : string → ty → tm → tm
+
+  (* numbers *)
+
+  | tm_const: nat → tm
+
+  | tm_succ : tm → tm
+
+  | tm_pred : tm → tm
+
+  | tm_mult : tm → tm → tm
+
+  | tm_if0  : tm → tm → tm → tm
+
+  (* sums *)
+
+  | tm_inl : ty → tm → tm
+
+  | tm_inr : ty → tm → tm
+
+  | tm_case : tm → string → tm → string → tm → tm
+
+          (* i.e., case t0 of inl x1 ⇒ t1 | inr x2 ⇒ t2 *)
+
+  (* lists *)
+
+  | tm_nil : ty → tm
+
+  | tm_cons : tm → tm → tm
+
+  | tm_lcase : tm → tm → string → string → tm → tm
+
+           (* i.e., case t1 of | nil ⇒ t2 | x::y ⇒ t3 *)
+
+  (* unit *)
+
+  | tm_unit : tm
+
+
+
+  (* You are going to be working on the following extensions: *)
+
+
+
+  (* pairs *)
+
+  | tm_pair : tm → tm → tm
+
+  | tm_fst : tm → tm
+
+  | tm_snd : tm → tm
+
+  (* let *)
+
+  | tm_let : string → tm → tm → tm
+
+         (* i.e., let x = t1 in t2 *)
+
+  (* fix *)
+
+  | tm_fix  : tm → tm.
+</code-context>
+<seg id="166" kind="comment">(* pure STLC *)</seg>
+<seg id="167" kind="comment">(* numbers *)</seg>
+<seg id="168" kind="comment">(* sums *)</seg>
+<seg id="169" kind="comment">(* i.e., case t0 of inl x1 ⇒ t1 | inr x2 ⇒ t2 *)</seg>
+<seg id="170" kind="comment">(* lists *)</seg>
+<seg id="171" kind="comment">(* i.e., case t1 of | nil ⇒ t2 | x::y ⇒ t3 *)</seg>
+<seg id="172" kind="comment">(* unit *)</seg>
+<seg id="173" kind="comment">(* You are going to be working on the following extensions: *)</seg>
+<seg id="174" kind="comment">(* pairs *)</seg>
+<seg id="175" kind="comment">(* let *)</seg>
+<seg id="176" kind="comment">(* i.e., let x = t1 in t2 *)</seg>
+<seg id="177" kind="comment">(* fix *)</seg>
+<seg id="178" kind="p">Note that, for brevity, we've omitted booleans and instead provided a single <c1>if0</c1> form combining a zero test and a conditional. That is, instead of writing</seg>
+<seg id="179" kind="pre">       if x = 0 then ... else ...</seg>
+<seg id="180" kind="p">we'll write this:</seg>
+<seg id="181" kind="pre">       if0 x then ... else ...</seg>
+<code-context>
+Definition w : string := "w".
+
+Definition x : string := "x".
+
+Definition y : string := "y".
+
+Definition z : string := "z".
+
+Hint Unfold x : core.
+
+Hint Unfold y : core.
+
+Hint Unfold z : core.
+
+Delimit Scope stlc_scope with stlc.
+
+Open Scope stlc_scope.
+
+Notation "x" := x (in custom stlc_ty at level 0, x global) : stlc_scope.
+
+Notation "&lt;{{ x }}&gt;" := x (x custom stlc_ty).
+
+Notation "( t )" := t (in custom stlc_ty at level 0, t custom stlc_ty) : stlc_scope.
+
+Notation "S -&gt; T" := (Ty_Arrow S T) (in custom stlc_ty at level 99, right associativity) : stlc_scope.
+
+Notation "$( t )" := t (in custom stlc_ty at level 0, t constr) : stlc_scope.
+
+Notation "x" := x (in custom stlc_tm at level 0, x global) : stlc_scope.
+
+Notation "'_'" := _ (in custom stlc_tm at level 0) : stlc_scope.
+
+Notation "'$' x" := x (in custom stlc_tm at level 0, x constr at level 0) : stlc_scope.
+
+Notation "'$(' x ')'" := x (in custom stlc_tm at level 0, x constr, only parsing) : stlc_scope.
+
+Notation "&lt;{ e }&gt;" := e (e custom stlc_tm at level 200) : stlc_scope.
+
+Notation "( x )" := x (in custom stlc_tm at level 0, x custom stlc_tm) : stlc_scope.
+
+… (생략: 코드 3787자)
+</code-context>
+<seg id="182" kind="h3">Substitution</seg>
+<code-context>
+Reserved Notation "'[' x ':=' s ']' t" (in custom stlc_tm at level 5, x global, s custom stlc_tm,
+
+      t custom stlc_tm at next level, right associativity).
+</code-context>
+<code-context>
+Fixpoint subst (x : string) (s : tm) (t : tm) : tm :=
+
+  match t with
+
+  (* pure STLC *)
+
+  | tm_var y ⇒
+
+      if String.eqb x y then s else t
+
+  | &lt;{\y:T, t1}&gt; ⇒
+
+      if String.eqb x y then t else &lt;{\y:T, [x:=s] t1}&gt;
+
+  | &lt;{t1 t2}&gt; ⇒
+
+      &lt;{([x:=s] t1) ([x:=s] t2)}&gt;
+
+  (* numbers *)
+
+  | tm_const _ ⇒
+
+      t
+
+  | &lt;{succ t1}&gt; ⇒
+
+      &lt;{succ ([x := s] t1)}&gt;
+
+  | &lt;{pred t1}&gt; ⇒
+
+      &lt;{pred ([x := s] t1)}&gt;
+
+  | &lt;{t1 × t2}&gt; ⇒
+
+      &lt;{ ([x := s] t1) × ([x := s] t2)}&gt;
+
+  | &lt;{if0 t1 then t2 else t3}&gt; ⇒
+
+      &lt;{if0 [x := s] t1 then [x := s] t2 else [x := s] t3}&gt;
+
+  (* sums *)
+
+  | &lt;{inl T2 t1}&gt; ⇒
+
+      &lt;{inl T2 ( [x:=s] t1) }&gt;
+
+  | &lt;{inr T1 t2}&gt; ⇒
+
+      &lt;{inr T1 ( [x:=s] t2) }&gt;
+
+  | &lt;{case t0 of | inl y1 ⇒ t1 | inr y2 ⇒ t2}&gt; ⇒
+
+      &lt;{case ([x:=s] t0) of
+
+         | inl y1 ⇒ $(if String.eqb x y1 then t1 else &lt;{ [x:=s] t1 }&gt; )
+
+         | inr y2 ⇒ $(if String.eqb x y2 then t2 else &lt;{ [x:=s] t2 }&gt; ) }&gt;
+
+  (* lists *)
+
+  | &lt;{nil T}&gt; ⇒
+
+      t
+
+  | &lt;{t1 :: t2}&gt; ⇒
+
+      &lt;{ ([x:=s] t1) :: [x:=s] t2 }&gt;
+
+  | &lt;{case t1 of | nil ⇒ t2 | y1 :: y2 ⇒ t3}&gt; ⇒
+
+      &lt;{case ( [x:=s] t1 ) of
+
+        | nil ⇒ [x:=s] t2
+
+        | y1 :: y2 ⇒
+
+        $(if String.eqb x y1 then
+
+           t3
+
+… (생략: 코드 935자)
+</code-context>
+<seg id="184" kind="comment">(* Complete the following cases. *)</seg>
+<seg id="186" kind="comment">(* ... and delete this line when you finish the exercise *)</seg>
+<seg id="187" kind="comment">(* Make sure the following tests are valid by reflexivity: *)</seg>
+<seg id="188" kind="comment">(* 
+
+  reflexivity.
+
+*)</seg>
+<seg id="189" kind="h3">Reduction</seg>
+<seg id="190" kind="p">Next we define the values of our language.</seg>
+<code-context>
+Inductive value : tm → Prop :=
+
+  (* In pure STLC, function abstractions are values: *)
+
+  | v_abs : ∀ x T2 t1,
+
+      value &lt;{\x:T2, t1}&gt;
+
+  (* Numbers are values: *)
+
+  | v_nat : ∀ n : nat,
+
+      value &lt;{n}&gt;
+
+  (* A tagged value is a value:  *)
+
+  | v_inl : ∀ v T1,
+
+      value v →
+
+      value &lt;{inl T1 v}&gt;
+
+  | v_inr : ∀ v T1,
+
+      value v →
+
+      value &lt;{inr T1 v}&gt;
+
+  (* A list is a value iff its head and tail are values: *)
+
+  | v_lnil : ∀ T1, value &lt;{nil T1}&gt;
+
+  | v_lcons : ∀ v1 v2,
+
+      value v1 →
+
+      value v2 →
+
+      value &lt;{v1 :: v2}&gt;
+
+  (* A unit is always a value *)
+
+  | v_unit : value &lt;{unit}&gt;
+
+  (* A pair is a value if both components are: *)
+
+  | v_pair : ∀ v1 v2,
+
+      value v1 →
+
+      value v2 →
+
+      value &lt;{(v1, v2)}&gt;.
+
+Hint Constructors value : core.
+</code-context>
+<seg id="191" kind="comment">(* In pure STLC, function abstractions are values: *)</seg>
+<seg id="192" kind="comment">(* Numbers are values: *)</seg>
+<seg id="193" kind="comment">(* A tagged value is a value:  *)</seg>
+<seg id="194" kind="comment">(* A list is a value iff its head and tail are values: *)</seg>
+<seg id="195" kind="comment">(* A unit is always a value *)</seg>
+<seg id="196" kind="comment">(* A pair is a value if both components are: *)</seg>
+<code-context>
+Inductive step : tm → tm → Prop :=
+
+  (* pure STLC *)
+
+  | ST_AppAbs : ∀ x T2 t1 v2,
+
+         value v2 →
+
+         &lt;{(\x:T2, t1) v2}&gt; --&gt; &lt;{ [x:=v2]t1 }&gt;
+
+  | ST_App1 : ∀ t1 t1' t2,
+
+         t1 --&gt; t1' →
+
+         &lt;{t1 t2}&gt; --&gt; &lt;{t1' t2}&gt;
+
+  | ST_App2 : ∀ v1 t2 t2',
+
+         value v1 →
+
+         t2 --&gt; t2' →
+
+         &lt;{v1 t2}&gt; --&gt; &lt;{v1  t2'}&gt;
+
+  (* numbers *)
+
+  | ST_Succ : ∀ t1 t1',
+
+         t1 --&gt; t1' →
+
+         &lt;{succ t1}&gt; --&gt; &lt;{succ t1'}&gt;
+
+  | ST_SuccNat : ∀ n : nat,
+
+         &lt;{succ n}&gt; --&gt; &lt;{ $(S n) }&gt;
+
+  | ST_Pred : ∀ t1 t1',
+
+         t1 --&gt; t1' →
+
+         &lt;{pred t1}&gt; --&gt; &lt;{pred t1'}&gt;
+
+  | ST_PredNat : ∀ n:nat,
+
+         &lt;{pred n}&gt; --&gt; &lt;{ $(n - 1) }&gt;
+
+  | ST_Mulconsts : ∀ n1 n2 : nat,
+
+         &lt;{n1 × n2}&gt; --&gt; &lt;{ $(n1 × n2) }&gt;
+
+  | ST_Mult1 : ∀ t1 t1' t2,
+
+         t1 --&gt; t1' →
+
+         &lt;{t1 × t2}&gt; --&gt; &lt;{t1' × t2}&gt;
+
+  | ST_Mult2 : ∀ v1 t2 t2',
+
+         value v1 →
+
+         t2 --&gt; t2' →
+
+         &lt;{v1 × t2}&gt; --&gt; &lt;{v1 × t2'}&gt;
+
+  | ST_If0 : ∀ t1 t1' t2 t3,
+
+         t1 --&gt; t1' →
+
+         &lt;{if0 t1 then t2 else t3}&gt; --&gt; &lt;{if0 t1' then t2 else t3}&gt;
+
+  | ST_If0_Zero : ∀ t2 t3,
+
+         &lt;{if0 $0 then t2 else t3}&gt; --&gt; t2
+
+  | ST_If0_Nonzero : ∀ n t2 t3,
+
+… (생략: 코드 1550자)
+</code-context>
+<seg id="198" kind="comment">(* Add rules for the following extensions. *)</seg>
+<code-context>
+Notation multistep := (multi step).
+
+Notation "t1 '--&gt;*' t2" := (multistep t1 t2) (at level 40).
+
+Hint Constructors step : core.
+</code-context>
+<seg id="199" kind="h3">Typing</seg>
+<code-context>
+Definition context := partial_map ty.
+</code-context>
+<seg id="200" kind="p">Next we define the typing rules. These are nearly direct transcriptions of the inference rules shown above.</seg>
+<code-context>
+Inductive has_type : context → tm → ty → Prop :=
+
+  (* pure STLC *)
+
+  | T_Var : ∀ Gamma x T1,
+
+      Gamma x = Some T1 →
+
+      &lt;{ Gamma |-- x \in T1 }&gt;
+
+  | T_Abs : ∀ Gamma x T1 T2 t1,
+
+    &lt;{ x ⊢&gt; T2 ; Gamma |-- t1 \in T1 }&gt; →
+
+    &lt;{ Gamma |-- \x:T2, t1 \in T2 → T1 }&gt;
+
+  | T_App : ∀ T1 T2 Gamma t1 t2,
+
+      &lt;{ Gamma |-- t1 \in T2 → T1 }&gt; →
+
+      &lt;{ Gamma |-- t2 \in T2 }&gt; →
+
+      &lt;{ Gamma |-- t1 t2 \in T1 }&gt;
+
+  (* numbers *)
+
+  | T_Nat : ∀ Gamma (n : nat),
+
+      &lt;{ Gamma |-- n \in Nat }&gt;
+
+  | T_Succ : ∀ Gamma t,
+
+      &lt;{ Gamma |-- t \in Nat }&gt; →
+
+      &lt;{ Gamma |-- succ t \in Nat }&gt;
+
+  | T_Pred : ∀ Gamma t,
+
+      &lt;{ Gamma |-- t \in Nat }&gt; →
+
+      &lt;{ Gamma |-- pred t \in Nat }&gt;
+
+  | T_Mult : ∀ Gamma t1 t2,
+
+      &lt;{ Gamma |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma |-- t2 \in Nat }&gt; →
+
+      &lt;{ Gamma |-- t1 × t2 \in Nat }&gt;
+
+  | T_If0 : ∀ Gamma t1 t2 t3 T0,
+
+      &lt;{ Gamma |-- t1 \in Nat }&gt; →
+
+      &lt;{ Gamma |-- t2 \in T0 }&gt; →
+
+      &lt;{ Gamma |-- t3 \in T0 }&gt; →
+
+      &lt;{ Gamma |-- if0 t1 then t2 else t3 \in T0 }&gt;
+
+  (* sums *)
+
+  | T_Inl : ∀ Gamma t1 T1 T2,
+
+      &lt;{ Gamma |-- t1 \in T1 }&gt; →
+
+      &lt;{ Gamma |-- (inl T2 t1) \in T1 + T2 }&gt;
+
+  | T_Inr : ∀ Gamma t2 T1 T2,
+
+… (생략: 코드 1111자)
+</code-context>
+<code-context>
+Hint Constructors has_type : core.
+</code-context>
+<seg id="202" kind="h2">Examples</seg>
+<seg id="204" kind="p">This section presents formalized versions of the examples from above (plus several more).</seg>
+<seg id="205" kind="p">For each example, uncomment proofs and replace <c1>Admitted</c1> by <c2>Qed</c2> once you've implemented enough of the definitions for the tests to pass.</seg>
+<seg id="206" kind="p">The examples at the beginning focus on specific features; you can use these to make sure your definition of a given feature is reasonable before moving on to extending the proofs later in the file with the cases relating to this feature. The later examples require all the features together, so you'll need to come back to these when you've got all the definitions filled in.</seg>
+<code-context>
+Module Examples.
+</code-context>
+<seg id="207" kind="h3">Preliminaries</seg>
+<seg id="208" kind="p">First, let's define a few variable names:</seg>
+<code-context>
+Open Scope string_scope.
+
+Notation x := "x".
+
+Notation y := "y".
+
+Notation a := "a".
+
+Notation f := "f".
+
+Notation g := "g".
+
+Notation l := "l".
+
+Notation k := "k".
+
+Notation i1 := "i1".
+
+Notation i2 := "i2".
+
+Notation processSum := "processSum".
+
+Notation n := "n".
+
+Notation eq := "eq".
+
+Notation m := "m".
+
+Notation evenodd := "evenodd".
+
+Notation even := "even".
+
+Notation odd := "odd".
+
+Notation eo := "eo".
+</code-context>
+<seg id="209" kind="p">Next, a bit of Rocq hackery to automate searching for typing derivations. You don't need to understand this bit in detail -- just have a look over it so that you'll know what to look for if you ever find yourself needing to make custom extensions to <c1>auto</c1>.</seg>
+<seg id="210" kind="p">The following <c1>Hint</c1> declarations say that, whenever <c2>auto</c2> arrives at a goal of the form <c3>(Gamma |-- (tm_app e1 e1)</c3> ∈ <c4>T)</c4>, it should consider <c5>eapply T_App</c5>, leaving an existential variable for the middle type T<sub>1</sub>, and similar for <c6>lcase</c6>. That variable will then be filled in during the search for type derivations for <c7>e1</c7> and <c8>e2</c8>. We also include a hint to "try harder" when solving equality goals; this is useful to automate uses of <c9>T_Var</c9> (which includes an equality as a precondition).</seg>
+<code-context>
+Hint Extern 2 (has_type _ (tm_app _ _) _) ⇒
+
+  eapply T_App; auto : core.
+
+Hint Extern 2 (has_type _ (tm_lcase _ _ _ _ _) _) ⇒
+
+  eapply T_Lcase; auto : core.
+
+Hint Extern 2 (_ = _) ⇒ compute; reflexivity : core.
+</code-context>
+<seg id="211" kind="h3">Numbers</seg>
+<code-context>
+Definition tm_test :=
+
+  &lt;{if0
+
+    (pred
+
+      (succ
+
+        (pred
+
+          ($2 × $0))))
+
+    then $5
+
+    else $6}&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof.
+
+  unfold tm_test.
+
+  (* This typing derivation is quite deep, so we need
+
+     to increase the max search depth of auto from the
+
+     default 5 to 10. *)
+
+  auto 10.
+
+(* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 5.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End Numtest.
+</code-context>
+<seg id="212" kind="comment">(* This typing derivation is quite deep, so we need
+
+     to increase the max search depth of auto from the
+
+     default 5 to 10. *)</seg>
+<seg id="213" kind="comment">(* 
+
+  unfold tm_test. normalize.
+
+*)</seg>
+<seg id="214" kind="h3">Products</seg>
+<code-context>
+Module ProdTest.
+
+Definition tm_test :=
+
+  &lt;{(($5,$6),$7).fst.snd}&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 6.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End ProdTest.
+</code-context>
+<code-context>
+Module LetTest.
+
+Definition tm_test :=
+
+  &lt;{let x = (pred $6) in
+
+    (succ x)}&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof. unfold tm_test. eauto.
+
+(* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 6.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End LetTest.
+
+Module LetTest1.
+
+Definition tm_test :=
+
+  &lt;{ let z = pred $6 in
+
+     (succ z) }&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof. unfold tm_test. eauto.
+
+(* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 6.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End LetTest1.
+</code-context>
+<seg id="215" kind="h3">Sums</seg>
+<code-context>
+Module Sumtest1.
+
+Definition tm_test :=
+
+  &lt;{ case (inl Nat $5) of
+
+     | inl x ⇒ x
+
+     | inr y ⇒ y }&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 5.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End Sumtest1.
+
+Module Sumtest2.
+
+(* let processSum =
+
+     \x:Nat+Nat.
+
+        case x of
+
+          inl n =&gt; n
+
+          inr n =&gt; tm_test0 n then 1 else 0 in
+
+   (processSum (inl Nat 5), processSum (inr Nat 5))    *)
+
+Definition tm_test :=
+
+  &lt;{ let processSum =
+
+     (\x:Nat + Nat,
+
+       case x of
+
+        | inl n ⇒ n
+
+        | inr n ⇒ (if0 n then $1 else $0)) in
+
+     (processSum (inl Nat $5), processSum (inr Nat $5)) }&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat × Nat }&gt;.
+
+Proof. unfold tm_test. eauto 10. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* &lt;{ ($5, $0) }&gt;.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End Sumtest2.
+</code-context>
+<seg id="216" kind="comment">(* let processSum =
+
+     \x:Nat+Nat.
+
+        case x of
+
+          inl n =&gt; n
+
+          inr n =&gt; tm_test0 n then 1 else 0 in
+
+   (processSum (inl Nat 5), processSum (inr Nat 5))    *)</seg>
+<seg id="217" kind="h3">Lists</seg>
+<code-context>
+Module ListTest.
+
+(* let l = cons 5 (cons 6 (nil Nat)) in
+
+   case l of
+
+     nil =&gt; 0
+
+   | x::y =&gt; x*x *)
+
+Definition tm_test :=
+
+  &lt;{ let l = ($5 :: $6 :: (nil Nat)) in
+
+     case l of
+
+     | nil ⇒ $0
+
+     | x :: y ⇒ (x × x) }&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- tm_test \in Nat }&gt;.
+
+Proof. unfold tm_test. eauto. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  tm_test --&gt;* 25.
+
+Proof.
+
+(* 
+
+  unfold tm_test. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End ListTest.
+</code-context>
+<seg id="218" kind="comment">(* let l = cons 5 (cons 6 (nil Nat)) in
+
+   case l of
+
+     nil =&gt; 0
+
+   | x::y =&gt; x*x *)</seg>
+<code-context>
+Module FixTest1.
+
+Definition fact :=
+
+  &lt;{ fix
+
+      (\f:Nat→Nat,
+
+        \a:Nat,
+
+         if0 a then $1 else (a × (f (pred a)))) }&gt;.
+</code-context>
+<seg id="219" kind="p">(Warning: you may be able to typecheck <c1>fact</c1> but still have some rules wrong!)</seg>
+<code-context>
+Example typechecks :
+
+  &lt;{ empty |-- fact \in Nat → Nat }&gt;.
+
+Proof. unfold fact. auto 10. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  &lt;{ fact $4 }&gt; --&gt;* 24.
+
+Proof.
+
+(* 
+
+  unfold fact. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End FixTest1.
+
+Module FixTest2.
+
+Definition map :=
+
+  &lt;{ \g:Nat→Nat,
+
+       fix
+
+         (\f:(List Nat)→(List Nat),
+
+            \l:List Nat,
+
+               case l of
+
+               | nil ⇒ nil Nat
+
+               | x::l ⇒ ((g x)::(f l))) }&gt;.
+
+Example typechecks :
+
+  &lt;{ empty |-- map \in
+
+     (Nat → Nat) → (List Nat) → (List Nat) }&gt;.
+
+Proof. unfold map. auto 10. (* FILL IN HERE *) Admitted.
+
+Example reduces :
+
+  &lt;{ map (\a:Nat, succ a) ($1 :: $2 :: (nil Nat)) }&gt;
+
+  --&gt;* &lt;{ $2 :: $3 :: (nil Nat) }&gt;.
+
+Proof.
+
+(* 
+
+  unfold map. normalize.
+
+*)
+
+(* FILL IN HERE *) Admitted.
+
+End FixTest2.
+
+Module FixTest3.
+
+Definition equal :=
+
+  &lt;{ fix
+
+        (\eq:Nat→Nat→Nat,
+
+           \m:Nat, \n:Nat,
+
+             if0 m then (if0 n then $1 else $0)
+
+             else (if0 n
+
+                   then $0
+
+                   else (eq (pred m) (pred n)))) }&gt;.
+
+Example typechecks :
+
+ &lt;{ empty |-- equal \in Nat → Nat → Nat }&gt;.
+
+… (생략: 코드 1028자)
+</code-context>
+<seg id="220" kind="comment">(* 
+
+  unfold fact. normalize.
+
+*)</seg>
+<seg id="221" kind="comment">(* 
+
+  unfold map. normalize.
+
+*)</seg>
+<seg id="222" kind="comment">(* 
+
+  unfold equal. normalize.
+
+*)</seg>
+<seg id="223" kind="comment">(* GRADE_THEOREM 0.25: reduces *)</seg>
+<seg id="224" kind="comment">(* GRADE_THEOREM 0.25: reduces2 *)</seg>
+<seg id="225" kind="comment">(* 
+
+  unfold eotest. eauto 10. normalize.
+
+*)</seg>
+</chunk>

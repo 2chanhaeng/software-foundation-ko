@@ -1,0 +1,538 @@
+<chunk chapter="secf/Noninterference" n="6" of="7">
+<seg id="216" kind="h1">Noninterference for Imp programs with loops</seg>
+<seg id="217" kind="p">In the presence of loops, we need to define noninterference using the evaluation relation of Imp (<c1>ceval</c1>):</seg>
+<code-context>
+Definition noninterferent_com L c := ∀ s1 s2 s1' s2',
+
+  pub_equiv L s1 s2 →
+
+  s1 =[ c ]=&gt; s1' →
+
+  s2 =[ c ]=&gt; s2' →
+
+  pub_equiv L s1' s2'.
+
+Ltac invert H := inversion H; subst; clear H.
+</code-context>
+<seg id="218" kind="p">We re-prove noninterference of <c1>secure_com</c1> for this new definition:</seg>
+<code-context>
+Print secure_com. (* = &lt;{ X := X+1; Y := (X-1)+Y*2 }&gt; *)
+
+Lemma noninterferent_secure_com_a_bit_harder :
+
+  noninterferent_com LXP secure_com.
+
+
+
+Proof.
+
+  unfold noninterferent_com, secure_com, pub_equiv.
+
+  intros s1 s2 s1' s2' H H1 H2 x Hx.
+
+  apply LXP_public in Hx. subst.
+
+  (* the proof is the same, but with additional ugly inverts *)
+
+  invert H1. invert H4. invert H7.
+
+  invert H2. invert H3. invert H6. simpl.
+
+  rewrite (H X LXPX). reflexivity.
+
+Qed.
+</code-context>
+<seg id="219" kind="comment">(* the proof is the same, but with additional ugly inverts *)</seg>
+<seg id="220" kind="p">Before turning to loops, here are two exercises on applying the new <c1>noninterferent_com</c1> definition to a couple other simple loop-free programs.</seg>
+<code-context>
+Lemma noninterferent_incX :
+
+  noninterferent_com LXP &lt;{ X := X + 1 }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma interferent_YtoX_com :
+
+  ¬ noninterferent_com LXP &lt;{ X := Y }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="223" kind="p">The advantage of the new definition is that it also says something meaningful about programs with while loops, since it uses a proper semantics for such loops.</seg>
+<seg id="224" kind="p">For instance, we can prove that <c1>subtract_slowly</c1> from <c2>Imp</c2> does not leak the initial value of <c3>Z</c3> to <c4>X</c4>:</seg>
+<code-context>
+Print subtract_slowly.
+
+(* = &lt;{ while X &lt;&gt; 0 do *)
+
+(*        Z := Z - 1;   *)
+
+(*        X := X - 1    *)
+
+(*      end }&gt;.         *)
+</code-context>
+<seg id="225" kind="comment">(* = &lt;{ while X &lt;&gt; 0 do *)</seg>
+<seg id="226" kind="comment">(*      end }&gt;.         *)</seg>
+<seg id="227" kind="p">To prove this we use the fact that in this example the final value of <c1>X</c1> is constant <c2>0</c2>. The general observation is that a <c3>while</c3> loop can only stop once its guard has become false:</seg>
+<code-context>
+Lemma while_ends_guard_false : ∀ b c s s',
+
+  s =[ while b do c end ]=&gt; s' → beval s' b = false.
+
+
+
+Proof.
+
+  intros b c s s' H.
+
+  remember &lt;{ while b do c end }&gt; as loopdef eqn:Eq.
+
+  generalize dependent Eq.
+
+  induction H; intros; try discriminate Eq.
+
+  - (* E_WhileFalse: the loop stopped, so the guard is false *)
+
+    invert Eq. assumption.
+
+  - (* E_WhileTrue: the IH gives the guard false after the rest *)
+
+    invert Eq. apply IHceval2. reflexivity.
+
+Qed.
+</code-context>
+<seg id="228" kind="comment">(* E_WhileFalse: the loop stopped, so the guard is false *)</seg>
+<seg id="229" kind="comment">(* E_WhileTrue: the IH gives the guard false after the rest *)</seg>
+<seg id="230" kind="p">For <c1>subtract_slowly</c1> the guard is <c2>X ≠ 0</c2>, so once the loop stops <c3>X</c3> must be <c4>0</c4>:</seg>
+<code-context>
+Lemma subtract_slowly_leaves_X_eq_0 : ∀ s s',
+
+  s =[ subtract_slowly ]=&gt; s' → s' X = 0.
+
+
+
+Proof.
+
+  intros s s' H. unfold subtract_slowly in H.
+
+  apply while_ends_guard_false in H.
+
+  simpl in H. rewrite negb_false_iff in H.
+
+  rewrite Nat.eqb_eq in H. apply H.
+
+Qed.
+
+
+
+
+
+Lemma noninterferent_subtract_slowly_LXP :
+
+  noninterferent_com LXP subtract_slowly.
+
+
+
+Proof.
+
+  unfold noninterferent_com, pub_equiv.
+
+  intros s1 s2 s1' s2' H H1 H2 x Hx.
+
+  apply LXP_public in Hx. subst.
+
+  apply subtract_slowly_leaves_X_eq_0 in H1. rewrite H1.
+
+  apply subtract_slowly_leaves_X_eq_0 in H2. rewrite H2.
+
+  reflexivity.
+
+Qed.
+
+
+
+
+
+Print subtract_slowly.
+
+(* = &lt;{ while X &lt;&gt; 0 do *)
+
+(*        Z := Z - 1;   *)
+
+(*        X := X - 1    *)
+
+(*      end }&gt;.         *)
+</code-context>
+<seg id="231" kind="p">We now change to a different label map <c1>LZP</c1>, for which <c2>subtract_slowly</c2> is not secure. This is a nice example of leakage through an implicit flow: the number of loop iterations depends on the secret <c3>X</c3>, and each iteration decreases the public <c4>Z</c4>, so the final value of <c5>Z</c5> leaks the initial value of <c6>X</c6>.</seg>
+<code-context>
+Definition LZP : label_map := (Z !-&gt; public; __ !-&gt; secret).
+
+Lemma LZP_public : ∀ x, LZP x = public → x = Z.
+
+
+
+Proof.
+
+  unfold LZP. intros x Hx.
+
+  destruct (eqb_spec x Z).
+
+  - subst. reflexivity.
+
+  - rewrite t_update_neq in Hx.
+
+    + rewrite t_apply_empty in Hx. discriminate.
+
+    + intro contra. subst. contradiction.
+
+Qed.
+
+
+
+
+
+Lemma interferent_subtract_slowly_LZP :
+
+  ¬noninterferent_com LZP subtract_slowly.
+
+
+
+Proof.
+
+  unfold noninterferent_com, subtract_slowly, pub_equiv.
+
+  intros Hc.
+
+  remember (X !-&gt; 1; Z !-&gt; 2) as s1.
+
+  remember (X !-&gt; 0; Z !-&gt; 2) as s2.
+
+  (* s1 (with X = 1) runs the loop body once and ends in s1'... *)
+
+  remember (X !-&gt; 0; Z !-&gt; 1; X !-&gt; 1; Z !-&gt; 2) as s1'.
+
+  (* ... while s2 (with X = 0) doesn't enter the loop, so s2' = s2. *)
+
+  remember (X !-&gt; 0; Z !-&gt; 2) as s2'.
+
+  specialize (Hc s1 s2 s1' s2').
+
+  assert (contra: s1' Z = s2' Z).
+
+  { eapply Hc.
+
+    - intros. eapply LZP_public in H. subst.
+
+      rewrite t_update_neq; [| discriminate].
+
+      rewrite t_update_eq.
+
+      rewrite t_update_neq; [| discriminate].
+
+      rewrite t_update_eq. reflexivity.
+
+    - eapply E_WhileTrue with (st':= s1').
+
+      + subst. simpl. reflexivity.
+
+… (생략: 코드 518자)
+</code-context>
+<seg id="232" kind="comment">(* s1 (with X = 1) runs the loop body once and ends in s1'... *)</seg>
+<seg id="233" kind="comment">(* ... while s2 (with X = 0) doesn't enter the loop, so s2' = s2. *)</seg>
+<seg id="235" kind="p">As an exercise, we prove that <c1>fact_in_coq</c1> from <c2>Imp</c2> does not leak the initial value of <c3>Y</c3> or <c4>Z</c4> to <c5>X</c5>:</seg>
+<code-context>
+Print fact_in_coq.
+
+(* = &lt;{ Z := X;                    *)
+
+(*      Y := 1;                    *)
+
+(*      while Z &lt;&gt; 0 do            *)
+
+(*        Y := Y * Z;              *)
+
+(*        Z := Z - 1               *)
+
+(*      end }&gt;.                    *)
+</code-context>
+<seg id="236" kind="comment">(*      while Z &lt;&gt; 0 do            *)</seg>
+<seg id="237" kind="comment">(*      end }&gt;.                    *)</seg>
+<seg id="238" kind="p">One reason for this is that the variable <c1>X</c1> is never assigned. We capture this once and for all: a command leaves unchanged every variable to which it does not assign:</seg>
+<code-context>
+Fixpoint assigned_in (c : com) (x : string) : bool :=
+
+  match c with
+
+  | &lt;{ skip }&gt; ⇒ false
+
+  | &lt;{ y := _ }&gt; ⇒ (x =? y)%string
+
+  | &lt;{ c1 ; c2 }&gt; ⇒ assigned_in c1 x || assigned_in c2 x
+
+  | &lt;{ if _ then c1 else c2 end }&gt; ⇒
+
+      assigned_in c1 x || assigned_in c2 x
+
+  | &lt;{ while _ do c1 end }&gt; ⇒ assigned_in c1 x
+
+  end.
+
+Lemma ceval_preserves_unassigned : ∀ c s s' x,
+
+  s =[ c ]=&gt; s' → assigned_in c x = false → s x = s' x.
+
+
+
+Proof.
+
+  intros c s s' x Heval. induction Heval; simpl; intros Hna.
+
+  - reflexivity.
+
+  - apply String.eqb_neq in Hna.
+
+    rewrite t_update_neq; [reflexivity | congruence].
+
+  - apply orb_false_iff in Hna. destruct Hna as [H1 H2].
+
+    rewrite IHHeval1; [| assumption]. apply IHHeval2. assumption.
+
+  - apply orb_false_iff in Hna. apply IHHeval. apply Hna.
+
+  - apply orb_false_iff in Hna. apply IHHeval. apply Hna.
+
+  - reflexivity.
+
+  - rewrite IHHeval1; [| assumption]. apply IHHeval2. assumption.
+
+Qed.
+</code-context>
+<seg id="239" kind="p">Hence <c1>fact_in_coq</c1> leaves <c2>X</c2> unchanged: it only assigns <c3>Z</c3> and <c4>Y</c4>, never <c5>X</c5>.</seg>
+<code-context>
+Lemma fact_in_coq_preserves_X : ∀ s s',
+
+  s =[ fact_in_coq ]=&gt; s' → s X = s' X.
+
+
+
+Proof.
+
+  intros s s' H. eapply ceval_preserves_unassigned.
+
+  - apply H.
+
+  - reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma noninterferent_fact_in_coq_LXP :
+
+  noninterferent_com LXP fact_in_coq.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="241" kind="p">The same <c1>fact_in_coq</c1> is <i>also</i> noninterferent under the labeling <c2>LZP</c2>, where <c3>Z</c3> is public and <c4>X</c4>, <c5>Y</c5> are secret -- but for a very different reason than under <c6>LXP</c6>. Here <c7>Z</c7> <i>is</i> assigned (indeed <c8>Z := X</c8> even copies the secret <c9>X</c9> into it!), yet the loop <c10>while Z ≠ 0 do ...; Z := Z - 1 end</c10> then drives <c11>Z</c11> back down to <c12>0</c12>, so the final <c13>Z</c13> is <c14>0</c14> no matter what the secrets were. (This is analogous to <c15>subtract_slowly</c15> leaving <c16>X</c16> equal to <c17>0</c17>.)</seg>
+<code-context>
+Lemma fact_in_coq_leaves_Z_eq_0 : ∀ s s',
+
+  s =[ fact_in_coq ]=&gt; s' → s' Z = 0.
+
+
+
+Proof.
+
+  unfold fact_in_coq. intros s s' H0. invert H0. invert H5.
+
+  apply while_ends_guard_false in H6.
+
+  simpl in H6. rewrite negb_false_iff in H6.
+
+  rewrite Nat.eqb_eq in H6. apply H6.
+
+Qed.
+
+
+
+
+
+Lemma noninterferent_fact_in_coq_LZP :
+
+  noninterferent_com LZP fact_in_coq.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="242" kind="h1">SME for Imp programs with loops</seg>
+<seg id="243" kind="p">The definition of SME in the presence of while loops also needs to be a relation, of a similar type to <c1>ceval</c1>:</seg>
+<code-context>
+Check ceval : com → state → state → Prop.
+
+Definition sme_com (L:label_map) (c:com) (s s':state) : Prop :=
+
+  ∃ ps ss, split_state s L public =[ c ]=&gt; ps ∧
+
+    s =[ c ]=&gt; ss ∧
+
+    merge_states ps ss L = s'.
+</code-context>
+<seg id="245" kind="p">As a warm-up, here is a concrete computation showing how <c1>sme_com</c1> changes the behavior of a leaky program: running <c2>X := Y</c2> under SME sets <c3>X</c3> to <c4>0</c4>, because the secret <c5>Y</c5> is zeroed out in the public run.</seg>
+<seg id="246" kind="p">(Hint: For extra elegance <c1>merge_states_update_pub</c1>, <c2>merge_state_pub_equiv</c2>, and <c3>pub_equiv_split_state</c3> let you discharge the final <c4>merge_states</c4> goal without unfolds.)</seg>
+<code-context>
+Lemma sme_com_YtoX :
+
+  sme_com LXP &lt;{ X := Y }&gt; (Y !-&gt; 5) (X !-&gt; 0; Y !-&gt; 5).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="247" kind="p">To state that <c1>sme_com</c1> is secure, we need to generalize our noninterference definition, so that we can apply it not only to <c2>ceval</c2>, but to any evaluation relation, including <c3>sme_com L</c3>.</seg>
+<code-context>
+Definition noninterferent_com_R (R:com→state→state→Prop) L c :=
+
+  ∀ s1 s2 s1' s2',
+
+  pub_equiv L s1 s2 →
+
+  R c s1 s1' →
+
+  R c s2 s2' →
+
+  pub_equiv L s1' s2'.
+</code-context>
+<seg id="248" kind="p">The proof that <c1>sme_com</c1> is noninterferent is as before, but now it relies on the determinism of <c2>ceval</c2>, which was obvious for state transformer functions, but is not obvious for evaluation relations.</seg>
+<code-context>
+Check ceval_deterministic : ∀ (c : com) (st st1 st2 : state),
+
+    st =[ c ]=&gt; st1 →
+
+    st =[ c ]=&gt; st2 →
+
+    st1 = st2.
+
+Theorem noninterferent_com_sme : ∀ L c,
+
+  noninterferent_com_R (sme_com L) L c.
+
+
+
+Proof.
+
+  unfold noninterferent_com_R, sme_com.
+
+  intros L c s1 s2 s1' s2' H [ps1 [ss1 [H1p [H1s H1m]]]]
+
+                             [ps2 [ss2 [H2p [H2s H2m]]]].
+
+  subst. rewrite pub_equiv_split_iff in H. unfold pub_equiv_split in H.
+
+  apply functional_extensionality in H. rewrite H in H1p.
+
+  rewrite (ceval_deterministic _ _ _ _ H1p H2p).
+
+  apply pub_equiv_merge_states.
+
+Qed.
+</code-context>
+<seg id="249" kind="p">Turns out we can only prove a weak version of transparency for noninterferent programs, and this has to do with nontermination (more later).</seg>
+<seg id="250" kind="p">More specifically, we can only prove that an <c1>sme_com</c1> execution implies a <c2>ceval</c2> execution:</seg>
+<code-context>
+Theorem somewhat_transparent_sme_com : ∀ L c,
+
+  noninterferent_com L c →
+
+  (∀ s s', (sme_com L) c s s' → s =[ c ]=&gt; s').
+
+
+
+Proof.
+
+  unfold noninterferent_com, sme_com.
+
+  intros L c Hni s s' [ps [ss [Hp [Hs Hm]]]]. subst s'.
+
+    assert(H:pub_equiv L s (split_state s L public)).
+
+    { apply pub_equiv_sym. apply pub_equiv_split_state. }
+
+    specialize (Hni s (split_state s L public) ss ps H Hs Hp).
+
+    apply pub_equiv_sym in Hni. apply merge_state_pub_equiv in Hni.
+
+    rewrite Hni. apply Hs.
+
+Qed.
+</code-context>
+<seg id="251" kind="p">But we cannot prove the reverse implication, since a command terminating when starting in state <c1>s</c1>, does not necessarily still terminate when starting in state <c2>split_state s L public</c2>, as would be needed for proving <c3>sme_com</c3>.</seg>
+<seg id="252" kind="p">The <i>program partitioning</i> mechanism from <c1>StaticIFC</c1> will overcome precisely this limitation: instead of running the whole program on the state with the secrets zeroed out, it runs only its <i>public slice</i>, which drops the code guarded by secrets, and thus terminates whenever the original program terminates. This will make partitioned execution enforce noninterference for all programs, while being <i>fully transparent</i> for the well-typed ones.</seg>
+<seg id="253" kind="p">Yet it seems we can still do most of the things as in the setting without while loops, including SME (just not fully transparent). So is there anything special about loops and nontermination?</seg>
+<seg id="254" kind="p">Yes, there is! Let's look at our noninterference definition again: <br/> <c1>Definition noninterferent_com L c := ∀ s1 s2 s1' s2', pub_equiv L s1 s2 → s1 =[ c ]=&gt; s1' → s2 =[ c ]=&gt; s2' → pub_equiv L s1' s2'.</c1> It says that for any two <i>terminating</i> executions, if the initial states agree on their public variables, then so do the final states. This is traditionally called <i>termination-insensitive</i> noninterference (TINI), since it doesn't consider nontermination to be observable to an attacker.</seg>
+<seg id="255" kind="p">In particular, the following program is <i>secure</i> wrt TINI:</seg>
+<code-context>
+Definition termination_leak : com :=
+
+  &lt;{ if Y = 0                    (* Y is a secret variable *)
+
+     then while true do skip end (* if Y = 0 run forever *)
+
+     else skip                   (* if Y &lt;&gt; 0 terminate immediately *)
+
+     end }&gt;.
+</code-context>
+<seg id="256" kind="comment">(* Y is a secret variable *)</seg>
+<seg id="257" kind="comment">(* if Y = 0 run forever *)</seg>
+<seg id="258" kind="comment">(* if Y &lt;&gt; 0 terminate immediately *)</seg>
+<seg id="259" kind="p">We use a lemma that is a homework exercise in Imp:</seg>
+<code-context>
+Check loop_never_stops : ∀ st st',
+
+  ~(st =[ loop ]=&gt; st').
+
+Definition tini_secure_termination_leak :
+
+  noninterferent_com LXP termination_leak.
+
+
+
+Proof.
+
+  unfold noninterferent_com, termination_leak, pub_equiv.
+
+  intros s1 s2 s1' s2' H H1 H2 x Hx. apply LXP_public in Hx.
+
+  subst. specialize (H X LXPX).
+
+  invert H1.
+
+  + apply loop_never_stops in H8. contradiction.
+
+  + invert H8. invert H2.
+
+    × apply loop_never_stops in H8. contradiction.
+
+    × invert H8. assumption.
+
+Qed.
+</code-context>
+</chunk>

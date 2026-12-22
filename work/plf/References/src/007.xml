@@ -1,0 +1,205 @@
+<chunk chapter="plf/References" n="7" of="7">
+<seg id="217" kind="h1">References and Nontermination</seg>
+<seg id="218" kind="p">An important fact about the STLC (proved in chapter <c1>Norm</c1>) is that it is is <i>normalizing</i> -- that is, every well-typed term can be reduced to a value in a finite number of steps.</seg>
+<seg id="219" kind="p">What about STLC + references? Surprisingly, adding references causes us to lose the normalization property: there exist well-typed terms in the STLC + references which can continue to reduce forever, without ever reaching a normal form!</seg>
+<seg id="220" kind="p">How can we construct such a term? The main idea is to make a function which calls itself. We first make a function which calls another function stored in a reference cell; the trick is that we then smuggle in a reference to itself!</seg>
+<seg id="221" kind="pre">   (\r:Ref (Unit -&gt; Unit),
+        r := (\x:Unit,(!r) unit); (!r) unit)
+   (ref (\x:Unit,unit))</seg>
+<seg id="222" kind="p">First, <c1>ref (\x:Unit,unit)</c1> creates a reference to a cell of type <c2>Unit → Unit</c2>. We then pass this reference as the argument to a function which binds it to the name <c3>r</c3>, and assigns to it the function <c4>\x:Unit,(!r) unit</c4> -- that is, the function which ignores its argument and calls the function stored in <c5>r</c5> on the argument <c6>unit</c6>; but of course, that function is itself! To start the divergent loop, we execute the function stored in the cell by evaluating <c7>(!r) unit</c7>.</seg>
+<seg id="223" kind="p">Here is the divergent term in Rocq:</seg>
+<code-context>
+Module ExampleVariables.
+
+Open Scope string_scope.
+
+Definition x := "x".
+
+Definition y := "y".
+
+Definition r := "r".
+
+Definition s := "s".
+
+End ExampleVariables.
+
+Module RefsAndNontermination.
+
+Import ExampleVariables.
+
+Definition loop_fun :=
+
+  &lt;{ \x : Unit, (!r) unit }&gt;.
+
+Definition loop :=
+
+  &lt;{ (\r : Ref (Unit → Unit),
+
+        (( r := loop_fun );
+
+        ( (! r) unit ) ))
+
+     (ref (\x : Unit, unit)) }&gt; .
+</code-context>
+<seg id="224" kind="p">This term is well typed:</seg>
+<code-context>
+Import ListNotations.
+
+Lemma loop_typeable : ∃ T, &lt;{ empty / [] |-- loop \in T }&gt;.
+
+
+
+Proof with eauto.
+
+  eexists. unfold loop. unfold loop_fun.
+
+  eapply T_App...
+
+  eapply T_Abs...
+
+  eapply T_App...
+
+    eapply T_Abs. eapply T_App. eapply T_Deref. eapply T_Var.
+
+    rewrite update_neq; [|intros; discriminate].
+
+    rewrite update_eq. reflexivity. auto.
+
+  eapply T_Assign.
+
+    eapply T_Var. rewrite update_eq. reflexivity.
+
+  eapply T_Abs.
+
+    eapply T_App...
+
+      eapply T_Deref. eapply T_Var. reflexivity.
+
+Qed.
+</code-context>
+<seg id="225" kind="p">To show formally that the term diverges, we first define the <c1>step_closure</c1> of the single-step reduction relation, written <c2>--&gt;+</c2>. This is just like the reflexive step closure of single-step reduction (which we're been writing <c3>--&gt;*</c3>), except that it is not reflexive: <c4>t --&gt;+ t'</c4> means that <c5>t</c5> can reach <c6>t'</c6> by <i>one or more</i> steps of reduction.</seg>
+<code-context>
+Inductive step_closure {X:Type} (R: relation X) : X → X → Prop :=
+
+  | sc_one  : ∀ (x y : X),
+
+                R x y → step_closure R x y
+
+  | sc_step : ∀ (x y z : X),
+
+                R x y →
+
+                step_closure R y z →
+
+                step_closure R x z.
+
+Definition multistep1 := (step_closure step).
+
+Notation "t1 '/' st '--&gt;+' t2 '/' st'" :=
+
+        (multistep1 (t1,st) (t2,st'))
+
+        (at level 40, st at level 39, t2 at level 39).
+</code-context>
+<seg id="226" kind="p">Now, we can show that the expression <c1>loop</c1> reduces to the expression <c2>!(loc 0) unit</c2> and the size-one store <c3>[r:=(loc 0)]loop_fun</c3>.</seg>
+<seg id="227" kind="p">As a convenience, we introduce a slight variant of the <c1>normalize</c1> tactic, called <c2>reduce</c2>, which tries solving the goal with <c3>multi_refl</c3> at each step, instead of waiting until the goal can't be reduced any more. Of course, the whole point is that <c4>loop</c4> doesn't normalize, so the old <c5>normalize</c5> tactic would just go into an infinite loop reducing it forever!</seg>
+<code-context>
+Ltac print_goal := match goal with ⊢ ?x ⇒ idtac x end.
+
+Ltac reduce :=
+
+    repeat (print_goal; eapply multi_step ;
+
+            [ (eauto 10; fail) | compute];
+
+            try solve [apply multi_refl]).
+</code-context>
+<seg id="228" kind="p">Next, we use <c1>reduce</c1> to show that <c2>loop</c2> steps to <c3>!(loc 0) unit</c3>, starting from the empty store.</seg>
+<code-context>
+Lemma loop_steps_to_loop_fun :
+
+  loop / nil --&gt;*
+
+  &lt;{ (! (loc 0)) unit }&gt; / cons &lt;{ [r := loc 0] loop_fun }&gt; nil.
+
+Proof.
+
+  unfold loop.
+
+  reduce.
+
+Qed.
+</code-context>
+<seg id="229" kind="p">Finally, we show that the latter expression reduces in two steps to itself!</seg>
+<code-context>
+Lemma loop_fun_step_self :
+
+  &lt;{ (! (loc 0)) unit }&gt; / cons &lt;{ [r := loc 0] loop_fun }&gt; nil --&gt;+
+
+  &lt;{ (! (loc 0)) unit }&gt; / cons &lt;{ [r := loc 0] loop_fun }&gt; nil.
+
+
+
+Proof with eauto.
+
+  unfold loop_fun; simpl.
+
+  eapply sc_step. apply ST_App1...
+
+  eapply sc_one. compute. apply ST_AppAbs...
+
+Qed.
+</code-context>
+<seg id="231" kind="p">Use the above ideas to implement a factorial function in STLC with references. (There is no need to prove formally that it really behaves like the factorial. Just uncomment the example below to make sure it gives the correct result when applied to the argument <c1>4</c1>.)</seg>
+<code-context>
+Definition factorial : tm
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Lemma factorial_type : &lt;{ empty / nil |-- factorial \in (Nat → Nat) }&gt;.
+
+Proof with eauto.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="233" kind="p">If your definition is correct, you should be able to just uncomment the example below; the proof should be fully automatic using the <c1>reduce</c1> tactic.</seg>
+<code-context>
+(* 
+
+Lemma factorial_4 : exists st,
+
+  &lt;{ factorial 4 }&gt; / nil --&gt;* tm_const 24 / st.
+
+Proof.
+
+  eexists. unfold factorial. reduce.
+
+Qed.
+
+*)
+
+☐
+</code-context>
+<seg id="234" kind="comment">(* 
+
+Lemma factorial_4 : exists st,
+
+  &lt;{ factorial 4 }&gt; / nil --&gt;* tm_const 24 / st.
+
+Proof.
+
+  eexists. unfold factorial. reduce.
+
+Qed.
+
+*)</seg>
+<seg id="235" kind="h1">Additional Exercises</seg>
+<seg id="237" kind="p">Challenge problem: modify our formalization to include an account of garbage collection, and prove that it satisfies whatever nice properties you can think to prove about it. <c1>☐</c1></seg>
+<code-context>
+End RefsAndNontermination.
+
+End STLCRef.
+
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

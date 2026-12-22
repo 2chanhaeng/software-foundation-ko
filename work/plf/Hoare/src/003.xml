@@ -1,0 +1,307 @@
+<chunk chapter="plf/Hoare" n="3" of="7">
+<seg id="81" kind="p">However, we can achieve the same effect by evaluating <c1>P</c1> in an updated state, defined as follows:</seg>
+<code-context>
+Definition assertion_sub X (a:aexp) (P:Assertion) : Assertion :=
+
+  fun (st : state) ⇒ P (X !-&gt; (aeval st a); st).
+
+Notation "P [ X ⊢&gt; a ]" := (assertion_sub X a P)
+
+                              (in custom assn at level 10, left associativity,
+
+                               P custom assn, X global, a custom com)
+
+                          : assertion_scope.
+</code-context>
+<seg id="82" kind="p">This notation allows us to write this operation as: <br/> <c1>P[ X ⊢&gt; a ]</c1></seg>
+<seg id="83" kind="p">That is, <c1>P [X ⊢&gt; a]</c1> stands for an assertion -- let's call it <c2>P'</c2> -- that behaves just like <c3>P</c3> except that, wherever <c4>P</c4> looks up the variable <c5>X</c5> in the current state, <c6>P'</c6> instead uses the value of the expression <c7>a</c7>.</seg>
+<seg id="84" kind="p">To see how this works in more detail, let's calculate what happens with a couple of examples. First, suppose <c1>P'</c1> is <c2>(X ≤ 5) [X ⊢&gt; 3]</c2> -- that is, more formally, <c3>P'</c3> is the Rocq expression <br/> <c4>fun st ⇒ (fun st' ⇒ st' X ≤ 5) (X !-&gt; aeval st 3 ; st),</c4> which simplifies to <br/> <c5>fun st ⇒ (fun st' ⇒ st' X ≤ 5) (X !-&gt; 3 ; st)</c5> and further simplifies to <br/> <c6>fun st ⇒ ((X !-&gt; 3 ; st) X) ≤ 5</c6> and finally to <br/> <c7>fun st ⇒ 3 ≤ 5.</c7> That is, <c8>P'</c8> is the assertion that <c9>3</c9> is less than or equal to <c10>5</c10> (as expected).</seg>
+<seg id="85" kind="p">For a more interesting example, suppose <c1>P'</c1> is <c2>(X ≤ 5) [X ⊢&gt; X + 1]</c2>. Formally, <c3>P'</c3> is the Rocq expression <br/> <c4>fun st ⇒ (fun st' ⇒ st' X ≤ 5) (X !-&gt; aeval st (X + 1); st),</c4> which simplifies to <br/> <c5>fun st ⇒ (X !-&gt; aeval st (X + 1) ; st) X ≤ 5</c5> and further simplifies to <br/> <c6>fun st ⇒ (aeval st (X + 1)) ≤ 5.</c6> That is, <c7>P'</c7> is the assertion that <c8>X + 1</c8> is at most <c9>5</c9>.</seg>
+<seg id="86" kind="p">We can demonstrate formally that we have captured intuitive meaning of "assertion subsitution" by proving some example logical equivalences:</seg>
+<code-context>
+Example equivalent_assertion1 :
+
+  {{ (X ≤ 5) [X ⊢&gt; 3] }} &lt;&lt;-&gt;&gt; {{ 3 ≤ 5 }}.
+
+
+
+Proof.
+
+  split; unfold assert_implies, assertion_sub; intros st H;
+
+  simpl in *; apply H.
+
+Qed.
+
+
+
+
+
+Example equivalent_assertion2 :
+
+  {{ (X ≤ 5) [X ⊢&gt; X + 1] }} &lt;&lt;-&gt;&gt; {{ (X + 1) ≤ 5 }}.
+
+
+
+Proof.
+
+  split; unfold assert_implies, assertion_sub; intros st H;
+
+  simpl in *; apply H.
+
+Qed.
+</code-context>
+<seg id="87" kind="p">Now, using the substitution operation we've just defined, we can give the precise proof rule for assignment:</seg>
+<seg id="88" kind="p">We can prove formally that this rule is indeed valid.</seg>
+<code-context>
+Theorem hoare_asgn : ∀ Q X (a:aexp),
+
+  {{Q [X ⊢&gt; a]}} X := a {{Q}}.
+
+
+
+Proof.
+
+  intros Q X a st st' HE HQ.
+
+  inversion HE. subst.
+
+  unfold assertion_sub in HQ. simpl in HQ. assumption. Qed.
+</code-context>
+<seg id="89" kind="p">Here's a first formal proof of a Hoare triple using this rule.</seg>
+<code-context>
+Example assertion_sub_example :
+
+  {{(X &lt; 5) [X ⊢&gt; X + 1]}}
+
+    X := X + 1
+
+  {{X &lt; 5}}.
+
+Proof.
+
+  apply hoare_asgn. Qed.
+</code-context>
+<seg id="90" kind="p">Of course, we'd probably prefer to work with this simpler triple: <br/> <c1>{{X &lt; 4}} X := X + 1 {{X &lt; 5}}</c1> We will see how to do so in the next section.</seg>
+<seg id="91" kind="p">Complete these Hoare triples by providing an appropriate precondition using <c1>∃</c1>, then prove then with <c2>apply hoare_asgn</c2>. If you find that tactic doesn't suffice, double check that you have completed the triple properly.</seg>
+<code-context>
+Example hoare_asgn_examples1 :
+
+  ∃ P,
+
+    {{ P }}
+
+      X := 2 × X
+
+    {{ X ≤ 10 }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Example hoare_asgn_examples2 :
+
+  ∃ P,
+
+    {{ P }}
+
+      X := 3
+
+    {{ 0 ≤  X ∧ X ≤ 5 }}.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="95" kind="p">The assignment rule looks backward to almost everyone the first time they see it. If it still seems puzzling to you, it may help to think a little about alternative "forward" rules. Here is a seemingly natural one:</seg>
+<seg id="96" kind="p">Give a counterexample showing that this rule is incorrect and use it to complete the proof below, showing that it is really a counterexample. (Hint: The rule universally quantifies over the arithmetic expression <c1>a</c1>, so your counterexample needs to exhibit an <c2>a</c2> for which the rule doesn't work.)</seg>
+<code-context>
+Theorem hoare_asgn_wrong : ∃ a:aexp,
+
+  ¬ {{ True }} X := a {{ X = a }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="98" kind="p">By using a <i>parameter</i> <c1>m</c1> (a Rocq number) to remember the original value of <c2>X</c2> we can define a Hoare rule for assignment that does, intuitively, "work forwards" rather than backwards.</seg>
+<seg id="99" kind="p">Note that we need to write out the postcondition in "desugared" form, because it needs to talk about two different states: we use the original value of <c1>X</c1> to reconstruct the state <c2>st'</c2> before the assignment took place. (Also note that this rule is more complicated than <c3>hoare_asgn</c3>!)</seg>
+<seg id="100" kind="p">Prove that this rule is correct.</seg>
+<code-context>
+Theorem hoare_asgn_fwd :
+
+  ∀ (m:nat) (a:aexp) (P : Assertion),
+
+  {{P ∧ X = m}}
+
+    X := a
+
+  {{ $(fun st ⇒ (P (X !-&gt; m ; st)
+
+             ∧ st X = aeval (X !-&gt; m ; st) a)) }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="102" kind="p">Another way to define a forward rule for assignment is to existentially quantify over the previous value of the assigned variable. Prove that it is correct.</seg>
+<code-context>
+Theorem hoare_asgn_fwd_exists :
+
+  ∀ a (P : Assertion),
+
+  {{ P }}
+
+    X := a
+
+  {{ $(fun st ⇒ ∃ m, P (X !-&gt; m ; st) ∧
+
+                st X = aeval (X !-&gt; m ; st) a) }}.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="103" kind="h2">Consequence</seg>
+<seg id="104" kind="p">Sometimes the preconditions and postconditions we get from the Hoare rules won't quite be the ones we want in the particular situation at hand -- they may be logically equivalent but have a different syntactic form that fails to unify with the goal we are trying to prove, or they actually may be logically weaker (for preconditions) or stronger (for postconditions) than what we need.</seg>
+<seg id="105" kind="p">For instance, <br/> <c1>{{(X = 3) [X ⊢&gt; 3]}} X := 3 {{X = 3}},</c1> follows directly from the assignment rule, but <br/> <c2>{{True}} X := 3 {{X = 3}}</c2> does not. This triple is valid, but it is not an instance of <c3>hoare_asgn</c3> because <c4>True</c4> and <c5>(X = 3) [X ⊢&gt; 3]</c5> are not syntactically equal assertions.</seg>
+<seg id="106" kind="p">However, they are logically <i>equivalent</i>, so if one triple is valid, then the other must certainly be as well. We can capture this observation with the following rule:</seg>
+<seg id="107" kind="p">Taking this line of thought a bit further, we can see that strengthening the precondition or weakening the postcondition of a valid triple always produces another valid triple. This observation is captured by two <i>Rules of Consequence</i>.</seg>
+<seg id="108" kind="p">Here are the formal versions:</seg>
+<code-context>
+Theorem hoare_consequence_pre : ∀ (P P' Q : Assertion) c,
+
+  {{P'}} c {{Q}} →
+
+  P -&gt;&gt; P' →
+
+  {{P}} c {{Q}}.
+
+
+
+Proof.
+
+  unfold valid_hoare_triple, "-&gt;&gt;".
+
+  intros P P' Q c Hhoare Himp st st' Heval Hpre.
+
+  apply Hhoare with (st := st).
+
+  - assumption.
+
+  - apply Himp. assumption.
+
+Qed.
+
+
+
+
+
+Theorem hoare_consequence_post : ∀ (P Q Q' : Assertion) c,
+
+  {{P}} c {{Q'}} →
+
+  Q' -&gt;&gt; Q →
+
+  {{P}} c {{Q}}.
+
+
+
+Proof.
+
+  unfold valid_hoare_triple, "-&gt;&gt;".
+
+  intros P Q Q' c Hhoare Himp st st' Heval Hpre.
+
+  apply Himp.
+
+  apply Hhoare with (st := st).
+
+  - assumption.
+
+  - assumption.
+
+Qed.
+</code-context>
+<seg id="109" kind="p">For example, we can use the first consequence rule like this: <br/> <c1>{{ True }} -&gt;&gt; {{ (X = 1) [X ⊢&gt; 1] }} X := 1 {{ X = 1 }}</c1> Or, formally...</seg>
+<code-context>
+Example hoare_asgn_example1 :
+
+  {{True}} X := 1 {{X = 1}}.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - unfold "-&gt;&gt;", assertion_sub, t_update; simpl.
+
+    intros st _. reflexivity.
+
+Qed.
+</code-context>
+<seg id="111" kind="p">We can also use it to prove the example mentioned earlier. <br/> <c1>{{ X &lt; 4 }} -&gt;&gt; {{ (X &lt; 5)[X ⊢&gt; X + 1] }} X := X + 1 {{ X &lt; 5 }}</c1> Or, formally ...</seg>
+<code-context>
+Example assertion_sub_example2 :
+
+  {{X &lt; 4}}
+
+    X := X + 1
+
+  {{X &lt; 5}}.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  eapply hoare_consequence_pre.
+
+  - apply hoare_asgn.
+
+  - unfold "-&gt;&gt;", assertion_sub, t_update.
+
+    intros st H. simpl in ×. lia.
+
+Qed.
+</code-context>
+<seg id="112" kind="p">Finally, here is a combined rule of consequence that allows us to vary both the precondition and the postcondition.</seg>
+<code-context>
+Theorem hoare_consequence : ∀ (P P' Q Q' : Assertion) c,
+
+  {{P'}} c {{Q'}} →
+
+  P -&gt;&gt; P' →
+
+  Q' -&gt;&gt; Q →
+
+  {{P}} c {{Q}}.
+
+
+
+Proof.
+
+  intros P P' Q Q' c Htriple Hpre Hpost.
+
+  apply hoare_consequence_pre with (P' := P').
+
+  - apply hoare_consequence_post with (Q' := Q'); assumption.
+
+  - assumption.
+
+Qed.
+</code-context>
+</chunk>

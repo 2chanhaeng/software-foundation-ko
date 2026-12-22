@@ -1,0 +1,198 @@
+<chunk chapter="vc/Verif_reverse" n="3" of="3">
+<seg id="123" kind="p">At the end of loop body; we must reestablish the loop invariant. The left-hand-side of this entailment is the current assertion (after the loop body); the right-hand side is simply our loop invariant. (Unfortunately, the <c1>forward_while</c1> tactic has "uncurried" the existentials into a single EX that binds a 4-tuple.) Since the proof goal is a complicated-looking entailment, let's see if <c2>entailer!</c2> can simplify it a bit:</seg>
+<code-context>
+   entailer!.
+</code-context>
+<seg id="124" kind="p">Now, we can provide new values for <c1>s1,s2,w,v</c1> to instantiate the four existentials; these are, respectively, <c2>h::s1,r,v,y</c2>.</seg>
+<code-context>
+   Exists (h::s1,r,v,y).
+</code-context>
+<seg id="125" kind="p">Again, we have a complicated-looking entailment; we ask <c1>entailer!</c1> to reduce it some more.</seg>
+<code-context>
+   entailer!.
+
+   × simpl. rewrite app_ass. auto.
+
+   × unfold listrep at 3; fold listrep.
+
+     Exists w. entailer!.
+
+- (* after the loop *)
+
+  
+</code-context>
+<seg id="126" kind="comment">(* after the loop *)</seg>
+<seg id="127" kind="p">As usual in any Hoare logic (including Separation Logic), the postcondition of a while-loop is {Inv /\ not Test}, where Inv is the loop invariant and Test is the loop test. Here, all the EXistentials and PROPs of the loop invariant have been moved above the line as <c1>s1,s2,w,v,HRE,H</c1>.</seg>
+<seg id="128" kind="p">We can always go <c1>forward</c1> through a <c2>return</c2> statement:</seg>
+<code-context>
+forward. (* return w; *)
+</code-context>
+<seg id="129" kind="comment">(* return w; *)</seg>
+<seg id="130" kind="p">Now we must prove that the current assertion (after the while-loop) entails the function postcondition. The left-hand side of this entailment is what we had just before <c1>forward</c1> through the <c2>return</c2>; the right-hand side is the postcondition of <c3>reverse_spec</c3>, after the local variables (etc.) have been simplified away. We must demonstrate a pointer <c4>q</c4> (here it's called <c5>x</c5>) that satisfies the various conditions. Here it's easy to find <c6>x</c6>, since it's constrained to be equal to <c7>w</c7>:</seg>
+<code-context>
+Exists w; entailer!.
+
+rewrite (proj1 H1) by auto.
+
+unfold listrep at 2; fold listrep.
+
+entailer!.
+
+rewrite app_nil_r, rev_involutive.
+
+auto.
+
+Qed.
+</code-context>
+<seg id="131" kind="h2">Why separation logic?</seg>
+<seg id="132" kind="p">If we review our functional correctness proof for <c1>reverse.c</c1>, it may not be obvious why we need separation logic at all. Let's take a close look.</seg>
+<seg id="133" kind="p">First, we build "separation" into the definition of <c1>listrep</c1>. The following is our definition: <br/> <c2>Fixpoint listrep (sigma: list val) (p: val) : mpred := match sigma with | h::hs ⇒ EX y:val, data_at Tsh t_list (h,y) p × listrep hs y | nil ⇒ !! (p = nullval) &amp;&amp; emp end.</c2>In the nonempty list case, the head element is described by <br/> <c3>data_at Tsh t_list (h,y) p</c3>which is separated (by the separating conjunction * ) from the rest of the list <br/> <c4>listrep hs y.</c4>This separation ensures that no address could be used more than once in a linked list. For example, considering a linked list of length at least 2, <br/> <c5>listrep (a :: b :: l) x.</c5>We know that there must be two addresses <c6>y</c6> and <c7>z</c7> such that <br/> <c8>data_at Tsh t_list (a,y) x × data_at Tsh t_list (b,z) y × listrep l z.</c8>The "separating conjunction" <c9>×</c9> tells us that <c10>x</c10> and <c11>y</c11> must be different! Formally, we can prove the following two lemmas:</seg>
+<code-context>
+Lemma listrep_len_ge2_fact: ∀ (a b x: val) (l: list val),
+
+  listrep (a :: b :: l) x |--
+
+  EX y: val, EX z: val,
+
+      data_at Tsh t_list (a,y) x ×
+
+      data_at Tsh t_list (b,z) y ×
+
+      listrep l z.
+
+Proof.
+
+  intros.
+
+  unfold listrep; fold listrep.
+
+  Intros y z.
+
+  Exists y z.
+
+  cancel.
+
+Qed.
+
+Lemma listrep_len_ge2_address_different: ∀ (a b x y z: val) (l: list val),
+
+  data_at Tsh t_list (a,y) x ×
+
+  data_at Tsh t_list (b,z) y ×
+
+  listrep l z |--
+
+  !! (x ≠ y).
+
+Proof.
+
+  intros.
+</code-context>
+<seg id="134" kind="p">To prove that the addresses are different, we do case analysis first. If <c1>x = y</c1>, we use the following theorem:</seg>
+<code-context>
+  Check data_at_conflict.
+
+    (* : forall (sh : Share.t) (t : type) (v v' : reptype t) (p : val),
+
+         sepalg.nonidentity sh -&gt; 0 &lt; sizeof t -&gt;
+
+         data_at sh t v p * data_at sh t v' p |-- FF *)
+</code-context>
+<seg id="135" kind="comment">(* : forall (sh : Share.t) (t : type) (v v' : reptype t) (p : val),
+
+         sepalg.nonidentity sh -&gt; 0 &lt; sizeof t -&gt;
+
+         data_at sh t v p * data_at sh t v' p |-- FF *)</seg>
+<seg id="136" kind="p">It says that we can derives address anti-aliasing from the "separation" defined by <c1>×</c1>. If <c2>x ≠ y</c2>, the right side is already proved.</seg>
+<code-context>
+  destruct (Val.eq x y); [| apply prop_right; auto].
+
+  subst x.
+
+  sep_apply (data_at_conflict Tsh t_list (a, y)).
+
+  + auto.
+
+  + entailer!.
+
+Qed.
+</code-context>
+<seg id="137" kind="p">Actually, even the property <c1>x≠y</c1> is not strong enough! We need to know that <c2>x</c2> does not overlap with <i>any field</i> of record <c3>y</c3>, for example (in C notation) <c4>x != &amp;(y→tail)</c4> and <c5>&amp;(x→tail) != y</c5>. Otherwise, when storing into <c6>y→tail</c6>, we couldn't know that <c7>x→head</c7> is not altered.</seg>
+<seg id="138" kind="p">Without separation logic, we could still define <c1>listrep'</c1> using extra clauses for address anti-aliasing. For example, a length-3 linked list <c2>listrep (a :: b :: c :: nil) x</c2> can be: exists <c3>y</c3> and <c4>z</c4>, such that <c5>(a, y)</c5> is stored at <c6>x</c6>, <c7>(b, z)</c7> is stored at <c8>y</c8>, <c9>(c, nullval)</c9> is stored at <c10>z</c10> and <c11>x</c11>, <c12>y</c12> and <c13>z</c13> are different from each other. In general, that assertion will be quadratically long (as a function of the length of the linked list). Then, to make sure <c14>x→head</c14> is not at the same address as <c15>y→tail</c15>, we'd need even more assertions.</seg>
+<seg id="139" kind="p">In our program correctness proof, we do (implicitly) use the fact that different <c1>SEP</c1> clauses describe disjoint heaplets. Here is an intermediate step in the proof of <c2>body_reverse</c2>.</seg>
+<seg id="140" kind="p">(We rarely state intermediate proof goals such as this one. We do it here to illustrate a point about separating conjunction.)</seg>
+<code-context>
+Lemma body_reverse_step: ∀
+
+  {Espec : OracleKind}
+
+  (sigma : list val)
+
+  (s1 : list val)
+
+  (h : val)
+
+  (r : list val)
+
+  (w v : val)
+
+  (HRE : isptr v)
+
+  (H : sigma = rev s1 ++ h :: r)
+
+  (y : val),
+
+  semax (func_tycontext f_reverse Vprog Gprog nil)
+
+    (PROP ( )
+
+     LOCAL (temp _t y; temp _w w; temp _v v)
+
+     SEP (listrep s1 w; data_at Tsh t_list (h, y) v; listrep r y))
+
+    (Ssequence
+
+       (Sassign
+
+          (Efield
+
+             (Ederef (Etempvar _v (tptr (Tstruct _list noattr)))
+
+                     (Tstruct _list noattr))
+
+             _tail (tptr (Tstruct _list noattr)))
+
+          (Etempvar _w (tptr (Tstruct _list noattr))))
+
+       (Ssequence (Sset _w (Etempvar _v (tptr (Tstruct _list noattr))))
+
+                  (Sset _v (Etempvar _t (tptr (Tstruct _list noattr))))))
+
+    (normal_ret_assert
+
+       (PROP ( )
+
+        LOCAL (temp _v y; temp _w v; temp _t y)
+
+        SEP (listrep s1 w; data_at Tsh t_list (h, w) v; listrep r y))).
+
+Proof.
+
+  intros.
+
+  abbreviate_semax.
+</code-context>
+<seg id="141" kind="p">Now, our proof goal is: <br/> <c1>semax Delta (PROP ( ) LOCAL (temp _t y; temp _w w; temp _v v) SEP (listrep s1 w; data_at Tsh t_list (h, y) v; listrep r y)) ((_v → _tail) = _w; MORE_COMMANDS) POSTCONDITION.</c1>The next <c2>forward</c2> tactic will do symbolic execution of <c3>v→tail = w</c3>.</seg>
+<code-context>
+   forward. (* v-&gt;tail = w; *)
+</code-context>
+<seg id="142" kind="p">It turns the precondition into: <br/> <c1>PROP ( ) LOCAL (temp _t y; temp _w w; temp _v v) SEP (listrep s1 w; data_at Tsh t_list (h, w) v; listrep r y).</c1>It is no problem that the separating conjunct <c2>data_at Tsh t_list (h, y) v</c2> is turned into <c3>data_at Tsh t_list (h, w) v</c3>. But why weren't the other separating conjuncts like <c4>listrep s1 w</c4> affected?</seg>
+<seg id="143" kind="p">Because they are separated! The separation ensures that address <c1>v</c1> is not used in the linked list described by <c2>listrep s1 w</c2>.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="144" kind="p">When C programs manipulate pointer data structures (or slices of arrays), address anti-aliasing plays an important role in their correctness proofs. Separation logic is essential for reasoning about updates to these structures. Verifiable C's SEP clause ensures separation between all its conjuncts.</seg>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

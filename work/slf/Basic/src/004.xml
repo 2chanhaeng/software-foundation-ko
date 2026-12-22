@@ -1,0 +1,173 @@
+<chunk chapter="slf/Basic" n="4" of="7">
+<seg id="83" kind="h2">Specification of Allocation</seg>
+<seg id="84" kind="p">Consider the operation <c1>ref v</c1>, which allocates a memory cell with contents <c2>v</c2>. How can we specify this operation using a triple? The precondition of this triple should be the empty heap predicate, written <c3>\[]</c3>, because the allocation can execute in an empty state. The postcondition should assert that the output value is a pointer <c4>p</c4>, such that the final state is described by <c5>p ~~&gt; v</c5>.</seg>
+<seg id="85" kind="p">It would be tempting to write the postcondition <c1>fun p ⇒ p ~~&gt; v</c1>. Yet, the triple would be ill-typed, because the postcondition of a triple must be a predicate over values, of type <c2>val</c2> in the framework, whereas here <c3>p</c3> is an address, of type <c4>loc</c4>. We thus need to write the postcondition in the form <c5>fun (r:val) ⇒ H'</c5>, where <c6>r</c6> denotes the result value, and somehow assert that <c7>r</c7> is the value that corresponds to the location <c8>p</c8>. This value is written <c9>val_loc p</c9>, where <c10>val_loc</c10> denotes the constructor that injects locations into the grammar of program values.</seg>
+<seg id="86" kind="p">To formally quantify the variable <c1>p</c1>, we use the existential quantifier for heap predicates, written <c2>\∃</c2>. The correct postcondition for <c3>ref v</c3> is thus <c4>fun r ⇒ \∃ (p:loc), \[r = val_loc p] \* (p ~~&gt; v)</c4>. The complete statement of the specification of <c5>ref</c5> appears below. It is introduced as a <c6>Parameter</c6> instead of a <c7>Lemma</c7>, because the proof of the specification of this primitive operation is postponed to the chapter <c8>Rules</c8>.</seg>
+<code-context>
+Parameter triple_ref : ∀ (v:val),
+
+  triple &lt;{ ref v }&gt;
+
+    \[]
+
+    (fun r ⇒ \∃ p, \[r = val_loc p] \* p ~~&gt; v).
+</code-context>
+<seg id="87" kind="p">The pattern <c1>fun r ⇒ \∃ p, \[r = val_loc p] \* H)</c1> occurs whenever a function returns a pointer. To improve concision for this frequent pattern, we introduce a specific notation: <c2>funloc p ⇒ H</c2>.</seg>
+<code-context>
+Notation "'funloc' p '=&gt;' H" :=
+
+  (fun (r:val) ⇒ \∃ p, \[r = val_loc p] \* H)
+
+  (at level 200, p name, format "'funloc'  p  '=&gt;'  H").
+</code-context>
+<seg id="88" kind="p">Using this notation, the specification <c1>triple_ref</c1> can be reformulated more concisely:</seg>
+<code-context>
+Parameter triple_ref' : ∀ (v:val),
+
+  triple &lt;{ ref v }&gt;
+
+    \[]
+
+    (funloc p ⇒ p ~~&gt; v).
+</code-context>
+<seg id="89" kind="p">The CFML tool, which leverages techniques similar to those described in this course, leverages type-classes to generalize the notation <c1>funloc</c1> to all return types. Here, in order to avoid technical difficulties associated with type-classes, we will not go for the general presentation, but instead exploit the <c2>funloc</c2> notation, which is specific to the case where the return type is a location. For other types, we can quantify over the result value explicitly.</seg>
+<seg id="90" kind="h2">Allocation of a Reference with Greater Contents</seg>
+<seg id="91" kind="p">Consider the function <c1>ref_greater</c1>, which takes as argument the address <c2>p</c2> of a memory cell with contents <c3>n</c3>, allocates a fresh memory cell with contents <c4>n+1</c4>, and returns the address of that fresh cell.</seg>
+<code-context>
+Definition ref_greater : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = !'p in
+
+       let 'm = 'n + 1 in
+
+       ref 'm }&gt;.
+</code-context>
+<seg id="92" kind="p">The precondition of <c1>ref_greater</c1> asserts the existence of a cell <c2>p ~~&gt; n</c2>. The postcondition asserts the existence of two cells, <c3>p ~~&gt; n</c3> and <c4>q ~~&gt; (n+1)</c4>, where <c5>q</c5> denotes the location returned by the function. The postcondition is thus written <c6>funloc q ⇒ p ~~&gt; n \* q ~~&gt; (n+1)</c6>, which is a shorthand for <c7>fun (r:val) ⇒ \∃ q, \[r = val_loc q] \* p ~~&gt; n \* q ~~&gt; (n+1)</c7>. In the proof below, observe that the operation <c8>ref</c8> is displayed as <c9>val_ref</c9>, because this is the name of the operation in the internal abstrat syntax tree.</seg>
+<code-context>
+Lemma triple_ref_greater : ∀ (p:loc) (n:int),
+
+  triple (ref_greater p)
+
+    (p ~~&gt; n)
+
+    (funloc q ⇒ p ~~&gt; n \* q ~~&gt; (n+1)).
+
+Proof using.
+
+  xwp. xapp. xapp. xapp. intros q. xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="94" kind="p">State another specification for the function <c1>ref_greater</c1> with a postcondition that does not reveal the contents of the fresh reference <c2>q</c2>, but instead only asserts that it is greater than the contents of <c3>p</c3>. To that end, introduce in the postcondition an existentially quantified variable called <c4>m</c4>, with <c5>m &gt; n</c5>. This new specification, to be called <c6>triple_ref_greater_abstract</c6>, should be derived from <c7>triple_ref_greater</c7>, following the proof pattern employed in <c8>triple_incr_first_derived</c8>.</seg>
+<seg id="95" kind="p">Hint: Remember that the notation <c1>\[P]</c1> injects a Rocq proposition into the language of Separation Logic predicates.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="96" kind="h2">The Power of the Frame Rule with Respect to Allocation</seg>
+<seg id="97" kind="p">Recall the specification <c1>triple_ref'</c1>, which describes the behavior of an allocation of a memory cell with contents <c2>v</c2>, performed at location <c3>p</c3>. <br/> <c4>Parameter triple_ref' : ∀ (v:val), triple &lt;{ ref v }&gt; \[] (funloc p ⇒ p ~~&gt; v).</c4></seg>
+<seg id="98" kind="p">According to the frame rule presented in the preface, the above specification would remain valid if we extend the precondition and the postcondition with a heap predicate. Consider, for example, extending the precondition with the predicate <c1>p' ~~&gt; v'</c1>. By doing so, we derive a lemma describing the behavior of the allocation of a cell at location <c2>p</c2>, starting from a state that already contains a cell allocated at location <c3>p'</c3>.</seg>
+<code-context>
+Parameter triple_ref_with_frame : ∀ (p':loc) (v':val) (v:val),
+
+  triple &lt;{ ref v }&gt;
+
+    (p' ~~&gt; v')
+
+    (funloc p ⇒ p ~~&gt; v \* p' ~~&gt; v').
+</code-context>
+<seg id="99" kind="p">The separating conjunction that appears in the above postcondition captures the fact that the location <c1>p</c1> is distinct from <c2>p'</c2>. As illustrated here, the frame rule indirectly captures the property that any piece of freshly allocated data is distinct from any piece of previously existing data. This property may seem obvious, but in the work on program verification prior to Separation Logic it was challenging to capture.</seg>
+<seg id="100" kind="h2">Deallocation in Separation Logic</seg>
+<seg id="101" kind="p">Separation Logic, in its simplest form, enforces that every piece of allocated data is eventually deallocated. But OCaml is a programming language equipped with a garbage collector: programs do not contain explicit deallocation operations.</seg>
+<seg id="102" kind="p">Thus, concretely, if we consider an OCaml program that allocates a reference, and if this reference is not described in the postcondition, we get stuck in the proof. Let us see how we get stuck and what we can do about it.</seg>
+<seg id="103" kind="p">To begin with, consider the function shown below. This function computes the successor of a integer <c1>n</c1>. It does so using a reference: it first stores <c2>n</c2> into a reference cell, then it increments that reference, and finally it returns the new contents of the reference.</seg>
+<code-context>
+Definition succ_using_incr_attempt :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'p = ref 'n in
+
+       incr 'p;
+
+       ! 'p }&gt;.
+</code-context>
+<seg id="104" kind="p">A call to that function can be specified using an empty precondition and a postcondition asserting that the final result is equal to <c1>n+1</c1>. The postcondition has no reason to mention the reference used internally by the function. But we get stuck on the last step when trying to prove this specification.</seg>
+<code-context>
+Lemma triple_succ_using_incr_attempt : ∀ (n:int),
+
+  triple (succ_using_incr_attempt n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1]).
+
+Proof using.
+
+  xwp. xapp. intros p. xapp. xapp. xsimpl. { auto. }
+
+Abort.
+</code-context>
+<seg id="105" kind="p">We get stuck with the unprovable entailment <c1>p ~~&gt; (n+1) ==&gt; \[]</c1>, where the left-hand side describes a state with one reference, whereas the right-hand side describes an empty state. There are three possibilities to work around the issue.</seg>
+<seg id="106" kind="p">The first possibility consists of extending the postcondition to account for the existence of the reference <c1>p</c1>. This yields a provable specification.</seg>
+<code-context>
+Lemma triple_succ_using_incr_attempt' : ∀ (n:int),
+
+  triple (succ_using_incr_attempt n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1] \* \∃ p, (p ~~&gt; (n+1))).
+
+Proof using.
+
+  xwp. xapp. intros p. xapp. xapp. xsimpl. { auto. }
+
+Qed.
+</code-context>
+<seg id="107" kind="p">However, while the specification above is provable, it is pretty unsatisfying. The postcondition <c1>\∃ p, p ~~&gt; (n+1)</c1> is of absolutely no use to the caller of the function. Worse, the caller will get its own heap predicate polluted with <c2>\∃ p, p ~~&gt; (n+1)</c2>, with no way of throwing away this predicate.</seg>
+<seg id="108" kind="p">A second solution is to alter the code to include an explicit free operation, written <c1>free p</c1>, for deallocating the reference. This operation does not exist in OCaml, but let us nevertheless assume it to be able to demonstrate how Separation Logic supports reasoning about explicit deallocation.</seg>
+<code-context>
+Definition succ_using_incr :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'p = ref 'n in
+
+       incr 'p;
+
+       let 'x = !'p in
+
+       free 'p;
+
+       'x }&gt;.
+</code-context>
+<seg id="109" kind="p">This program may be proved correct with respect to the intended postcondition <c1>fun r ⇒ \[r = n+1]</c1>, without the need to mention <c2>p</c2>. In the proof below, the key step is the last call to <c3>xapp</c3>. This call is for reasoning about the operation <c4>free p</c4>, which consumes the heap predicate <c5>p ~~&gt; _</c5>. At the last proof step, we invoke the tactic <c6>xval</c6> for reasoning about the return value. When applied to a piece of code that consists of a value <c7>v</c7>, in a precondition <c8>H</c8> and a postcondition <c9>Q</c9>, <c10>xval</c10> transforms the goal into <c11>H ==&gt; Q v</c11>, which asserts that the current state matches the state described by the postcondition, for the return value at hand.</seg>
+<code-context>
+Lemma triple_succ_using_incr : ∀ n,
+
+  triple (succ_using_incr n)
+
+    \[]
+
+    (fun r ⇒ \[r = n+1]).
+
+Proof using.
+
+  xwp. xapp. intros p. xapp. xapp.
+
+  xapp. (* reasoning about the call free p *)
+
+  xval. (* reasoning about the return value, named r. *)
+
+  xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="110" kind="comment">(* reasoning about the call free p *)</seg>
+<seg id="111" kind="comment">(* reasoning about the return value, named r. *)</seg>
+<seg id="112" kind="p">The third solution for handling garbage collection involves a generalized version of Separation Logic in which specific classes of heap predicates may be freely discarded from the current state, at any point during a proof. This variant is described in the chapter <c1>Affine</c1>. For the moment, we will keep assuming a language equipped with <c2>free</c2>.</seg>
+</chunk>

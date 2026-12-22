@@ -1,0 +1,403 @@
+<chunk chapter="slf/WPgen" n="6" of="10">
+<seg id="143" kind="h2">Extension of <c1>wpgen</c1> to Handle Structural Rules</seg>
+<seg id="144" kind="p">The definition of <c1>wpgen</c1> proposed so far integrates the logic of the reasoning rules for terms. The lemmas <c2>wpgen_conseq</c2> and <c3>wpgen_frame</c3> established earlier establish that <c4>wpgen</c4> moreover supports the structural rules of the logic. Yet, when we are in the middle of the verification of a concrete program <c5>t</c5>, the expression <c6>wpgen nil t</c6> is already simplified, making it hard to exploit the lemmas <c7>wpgen_conseq</c7> and <c8>wpgen_frame</c8>.</seg>
+<seg id="145" kind="p">In order to support convenient application of these rules during the verification of concrete programs, we tweak the definition of <c1>wpgen</c1> in such a way that, even after simplification, it obviously satisfies both the rule of consequence and the frame rule.</seg>
+<seg id="146" kind="h3">Introduction of <c1>mkstruct</c1> in the Definition of <c2>wpgen</c2></seg>
+<seg id="147" kind="p">The tweak consists of introducing, at every step of the recursion of <c1>wpgen</c1>, a special predicate called <c2>mkstruct</c2> to capture the possibility of applying structural rules. <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)-&gt;hprop := mkstruct ( match t with | trm_val v ⇒ wpgen_val v ... end).</c3> With this definition, any output of <c4>wpgen E t</c4> is necessarily of the form <c5>mkstruct F</c5>, for some formula <c6>F</c6> describing the weakest precondition of <c7>t</c7>.</seg>
+<seg id="148" kind="p">The next step is to investigate what properties <c1>mkstruct</c1> should satisfy.</seg>
+<seg id="149" kind="h3">Properties of <c1>mkstruct</c1></seg>
+<code-context>
+Module MkstructProp.
+</code-context>
+<seg id="150" kind="p">Because <c1>mkstruct</c1> appears between the prototype and the <c2>match</c2> in the body of <c3>wpgen</c3>, it must have type <c4>formula→formula</c4>.</seg>
+<code-context>
+Parameter mkstruct : formula→formula.
+</code-context>
+<seg id="151" kind="p">Next, <c1>mkstruct</c1> should satisfy reasoning rules that mimic the statements of the frame rule and the consequence rule in weakest-precondition style (<c2>wp_frame</c2> and <c3>wp_conseq</c3>).</seg>
+<code-context>
+Parameter mkstruct_frame : ∀ (F:formula) H Q,
+
+  (mkstruct F Q) \* H ==&gt; mkstruct F (Q \*+ H).
+
+Parameter mkstruct_conseq : ∀ (F:formula) Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  mkstruct F Q1 ==&gt; mkstruct F Q2.
+</code-context>
+<seg id="152" kind="p">In addition, the user manipulating a formula produced by <c1>wpgen</c1> should be able to discard the predicate <c2>mkstruct</c2> from the head of the output when there is no need to apply the frame rule or the rule of consequence. The erasure property is captured by the following entailment.</seg>
+<code-context>
+Parameter mkstruct_erase : ∀ (F:formula) Q,
+
+  F Q ==&gt; mkstruct F Q.
+</code-context>
+<seg id="153" kind="p">Moreover, in order to complete the soundness proof for <c1>wpgen</c1>, the predicate <c2>mkstruct</c2> should be covariant: if <c3>F1</c3> entails <c4>F2</c4>, then <c5>mkstruct F1</c5> should entail <c6>mkstruct F2</c6>.</seg>
+<code-context>
+Parameter mkstruct_monotone : ∀ F1 F2 Q,
+
+  (∀ Q, F1 Q ==&gt; F2 Q) →
+
+  mkstruct F1 Q ==&gt; mkstruct F2 Q.
+
+End MkstructProp.
+</code-context>
+<seg id="154" kind="h3">Realization of <c1>mkstruct</c1></seg>
+<seg id="155" kind="p">The great news is that there exists a predicate satisfying the four required properties of <c1>mkstruct</c1>. The definition may appear magic at first, and indeed there is no need to deeply understand it or the proofs that follow. The only critical observation is that there exists a predicate <c2>mkstruct</c2> satisfying the required properties.</seg>
+<code-context>
+Definition mkstruct (F:formula) : formula :=
+
+  fun Q ⇒ \∃ Q1, F Q1 \* (Q1 \−−∗ Q).
+</code-context>
+<seg id="156" kind="p">The magic wand may appear somewhat puzzling, but the above statement is reminiscent from the statement of <c1>wp_ramified</c1>, which captures the expressive power of all the structural reasoning rules of Separation Logic at once. If we unfold the definition of the magic wand, we can see more clearly that <c2>mkstruct F</c2> is a formula that describes a program that produces a postcondition <c3>Q</c3> when executed in the current state if and only if the formula <c4>F</c4> describes a program that produces a postcondtion <c5>Q1</c5> in a subset of the current state and if the postcondition <c6>Q1</c6> augmented with the remainder of the current state (i.e., the piece described by <c7>H</c7>) corresponds to the postcondition <c8>Q</c8>.</seg>
+<code-context>
+Definition mkstruct' (F:formula) : formula :=
+
+  fun (Q:val→hprop) ⇒ \∃ Q1 H, F Q1 \* H \* \[Q1 \*+ H ===&gt; Q].
+</code-context>
+<seg id="157" kind="p">The four properties of <c1>mkstruct</c1> can be easily verified.</seg>
+<code-context>
+Lemma mkstruct_frame : ∀ F H Q,
+
+  (mkstruct F Q) \* H ==&gt; mkstruct F (Q \*+ H).
+
+Proof using. intros. unfold mkstruct. xpull. intros Q'. xsimpl*. Qed.
+
+Lemma mkstruct_conseq : ∀ F Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  mkstruct F Q1 ==&gt; mkstruct F Q2.
+
+Proof using. introv WQ. unfold mkstruct. xpull. intros Q'. xsimpl*. Qed.
+
+Lemma mkstruct_erase : ∀ F Q,
+
+  F Q ==&gt; mkstruct F Q.
+
+Proof using. intros. unfold mkstruct. xsimpl. Qed.
+
+Lemma mkstruct_monotone : ∀ F1 F2 Q,
+
+  (∀ Q, F1 Q ==&gt; F2 Q) →
+
+  mkstruct F1 Q ==&gt; mkstruct F2 Q.
+
+Proof using. introv WF. unfolds mkstruct. xpull. intros Q'. xchanges WF. Qed.
+</code-context>
+<seg id="158" kind="h3">Definition of <c1>wpgen</c1> with <c2>mkstruct</c2></seg>
+<seg id="159" kind="p">The final definition of <c1>wpgen</c1> refines the previous one by inserting the <c2>mkstruct</c2> predicate at the front of the <c3>match t with</c3> construct.</seg>
+<code-context>
+Fixpoint wpgen (E:ctx) (t:trm) : formula :=
+
+  mkstruct (match t with
+
+  | trm_val v ⇒ wpgen_val v
+
+  | trm_var x ⇒ wpgen_var E x
+
+  | trm_fun x t1 ⇒ wpgen_val (val_fun x (isubst (rem x E) t1))
+
+  | trm_fix f x t1 ⇒ wpgen_val (val_fix f x (isubst (rem x (rem f E)) t1))
+
+  | trm_app t1 t2 ⇒ wpgen_app (isubst E t)
+
+  | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2)
+
+  | trm_let x t1 t2 ⇒ wpgen_let (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2)
+
+  | trm_if t0 t1 t2 ⇒ wpgen_if (isubst E t0) (wpgen E t1) (wpgen E t2)
+
+  end).
+</code-context>
+<seg id="160" kind="p">To avoid clutter in reading the output of <c1>wpgen</c1>, we introduce a lightweight shorthand to denote <c2>mkstruct F</c2>, allowing it to display simply as <c3>`F</c3>.</seg>
+<code-context>
+Notation "` F" := (mkstruct F) (at level 10, format "` F") : wpgen_scope.
+</code-context>
+<seg id="161" kind="p">Once again, we temporarily axiomatize the soundness result for the purpose of looking at how that result can be exploited in practice.</seg>
+<code-context>
+Parameter triple_app_fun_from_wpgen : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="162" kind="h2">Implementation of X-tactics</seg>
+<seg id="163" kind="h3">X-lemmas for Implementing X-tactics</seg>
+<seg id="164" kind="p">The last major step in the setup of our verification framework consists of lemmas and tactics to assist in the processing of formulas produced by <c1>wpgen</c1>. For each term construct, and for <c2>mkstruct</c2>, we introduce a dedicated lemma, called "x...-lemma", to help with the elimination of that construct.</seg>
+<seg id="165" kind="p"><c1>xstruct_lemma</c1> is a reformulation of <c2>mkstruct_erase</c2>.</seg>
+<code-context>
+Lemma xstruct_lemma : ∀ F H Q,
+
+  H ==&gt; F Q →
+
+  H ==&gt; mkstruct F Q.
+
+Proof using. introv M. xchange M. applys mkstruct_erase. Qed.
+</code-context>
+<seg id="166" kind="p"><c1>xval_lemma</c1> reformulates the definition of <c2>wpgen_val</c2>. It just unfolds the definition.</seg>
+<code-context>
+Lemma xval_lemma : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  H ==&gt; wpgen_val v Q.
+
+Proof using. introv M. applys M. Qed.
+</code-context>
+<seg id="167" kind="p"><c1>xlet_lemma</c1> reformulates the definition of <c2>wpgen_let</c2>. It just unfolds the definition.</seg>
+<code-context>
+Lemma xlet_lemma : ∀ H F1 F2of Q,
+
+  H ==&gt; F1 (fun v ⇒ F2of v Q) →
+
+  H ==&gt; wpgen_let F1 F2of Q.
+
+Proof using. introv M. xchange M. Qed.
+</code-context>
+<seg id="168" kind="p">Likewise, <c1>xseq_lemma</c1> reformulates <c2>wpgen_seq</c2>.</seg>
+<code-context>
+Lemma xseq_lemma : ∀ H F1 F2 Q,
+
+  H ==&gt; F1 (fun v ⇒ F2 Q) →
+
+  H ==&gt; wpgen_seq F1 F2 Q.
+
+Proof using. introv M. xchange M. Qed.
+</code-context>
+<seg id="169" kind="p"><c1>xapp_lemma</c1> applies to goals produced by <c2>wpgen</c2> on an application. In such cases, the proof obligation is of the form <c3>H ==&gt; (wpgen_app t) Q</c3>. <c4>xapp_lemma</c4> reformulates the frame-consequence rule in a way that enables exploiting a specification triple for a function to reason about a call to that function.</seg>
+<code-context>
+Lemma xapp_lemma : ∀ t Q1 H1 H2 H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* H2 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  H ==&gt; wpgen_app t Q.
+
+Proof using.
+
+  introv M WH WQ. unfold wpgen_app. xsimpl. applys* triple_conseq_frame M.
+
+Qed.
+</code-context>
+<seg id="170" kind="p"><c1>xwp_lemma</c1> is another name for <c2>triple_app_fun_from_wpgen</c2>. It is used for establishing a triple for a function application.</seg>
+<code-context>
+Lemma xwp_lemma : ∀ v1 v2 x t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  H ==&gt; wpgen ((x,v2)::nil) t1 Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using. introv M1 M2. applys* triple_app_fun_from_wpgen. Qed.
+</code-context>
+<seg id="171" kind="h3">Example Proofs using X-lemmas</seg>
+<seg id="172" kind="p">Let us illustrate how "x-lemmas" help clarifying verification proof scripts.</seg>
+<code-context>
+Module ProofsWithXlemmas.
+
+Import ExamplePrograms.
+
+Open Scope wpgen_scope.
+
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+
+Proof using.
+
+  intros.
+
+  applys xwp_lemma. { reflexivity. }
+
+  (* Here the wpgen function computes. *)
+
+  simpl.
+
+  (* Observe how each node begin with mkstruct.
+
+     Observe how program variables are all eliminated. *)
+
+  applys xstruct_lemma.
+
+  applys xlet_lemma.
+
+  applys xstruct_lemma.
+
+  applys xapp_lemma. { apply triple_get. } { xsimpl. }
+
+  xpull; intros ? →.
+
+  applys xstruct_lemma.
+
+  applys xlet_lemma.
+
+  applys xstruct_lemma.
+
+  applys xapp_lemma. { apply triple_add. } { xsimpl. }
+
+  xpull; intros ? →.
+
+  applys xstruct_lemma.
+
+  applys xapp_lemma. { apply triple_set. } { xsimpl. }
+
+  xsimpl.
+
+Qed.
+</code-context>
+<seg id="173" kind="comment">(* Here the wpgen function computes. *)</seg>
+<seg id="174" kind="comment">(* Observe how each node begin with mkstruct.
+
+     Observe how program variables are all eliminated. *)</seg>
+<seg id="176" kind="p">Using x-lemmas, simplify the proof of <c1>triple_succ_using_incr</c1>, which was carried out using triples in chapter <c2>Rules</c2>.</seg>
+<code-context>
+Lemma triple_succ_using_incr_with_xlemmas : ∀ (n:int),
+
+  triple (trm_app succ_using_incr n)
+
+    \[]
+
+    (fun v ⇒ \[v = n+1]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ProofsWithXlemmas.
+</code-context>
+<seg id="177" kind="h3">Definition of X-tactics</seg>
+<seg id="178" kind="p">Next, for each x-lemma, we introduce a dedicated tactic to apply that lemma and perform the associated bookkeeping. <c1>xstruct</c1> eliminates the leading <c2>mkstruct</c2> that appears in a goal of the form <c3>H ==&gt; mkstruct F Q</c3>.</seg>
+<code-context>
+Tactic Notation "xstruct" :=
+
+  applys xstruct_lemma.
+</code-context>
+<seg id="179" kind="p">The tactics <c1>xval</c1>, <c2>xseq</c2> and <c3>xlet</c3> invoke the corresponding x-lemmas, after calling <c4>xstruct</c4> if a leading <c5>mkstruct</c5> is in the way.</seg>
+<code-context>
+Tactic Notation "xstruct_if_needed" :=
+
+  try match goal with ⊢ ?H ==&gt; mkstruct ?F ?Q ⇒ xstruct end.
+
+Tactic Notation "xval" :=
+
+  xstruct_if_needed; applys xval_lemma.
+
+Tactic Notation "xlet" :=
+
+  xstruct_if_needed; applys xlet_lemma.
+
+Tactic Notation "xseq" :=
+
+  xstruct_if_needed; applys xseq_lemma.
+</code-context>
+<seg id="180" kind="p"><c1>xapp_nosubst</c1> applys <c2>xapp_lemma</c2>, after calling <c3>xseq</c3> or <c4>xlet</c4> if applicable. Further on, we will define <c5>xapp</c5> as an enhanced version of <c6>xapp_nosubst</c6> that is able to automatically perform substitutions.</seg>
+<code-context>
+Tactic Notation "xseq_xlet_if_needed" :=
+
+  try match goal with ⊢ ?H ==&gt; mkstruct ?F ?Q ⇒
+
+  match F with
+
+  | wpgen_seq ?F1 ?F2 ⇒ xseq
+
+  | wpgen_let ?F1 ?F2of ⇒ xlet
+
+  end end.
+
+Tactic Notation "xapp_nosubst" constr(E) :=
+
+  xseq_xlet_if_needed; xstruct_if_needed;
+
+  applys xapp_lemma E; [ xsimpl | xpull ].
+</code-context>
+<seg id="181" kind="p"><c1>xwp</c1> applys <c2>xwp_lemma</c2>, then requests Rocq to evaluate the <c3>wpgen</c3> function. (For technical reasons, in the definition shown below we need to explicitly request the unfolding of <c4>wpgen_var</c4>.)</seg>
+<code-context>
+Tactic Notation "xwp" :=
+
+  intros; applys xwp_lemma;
+
+  [ first [ reflexivity | eassumption ]
+
+  | simpl; unfold wpgen_var; simpl ].
+</code-context>
+<seg id="182" kind="p">Now let us revisit the previous proof scripts using x-tactics instead of x-lemmas. The reader is invited to contemplate the gain in conciseness.</seg>
+<code-context>
+Module ProofsWithXtactics.
+
+Import ExamplePrograms.
+
+Open Scope wpgen_scope.
+
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+
+Proof using.
+
+  xwp.
+
+  xapp_nosubst triple_get. intros ? →.
+
+  xapp_nosubst triple_add. intros ? →.
+
+  xapp_nosubst triple_set.
+
+  xsimpl.
+
+Qed.
+</code-context>
+<seg id="184" kind="p">Using x-tactics, prove <c1>succ_using_incr</c1>.</seg>
+<code-context>
+Lemma triple_succ_using_incr_with_xtactics : ∀ (n:int),
+
+  triple (trm_app succ_using_incr n)
+
+    \[]
+
+    (fun v ⇒ \[v = n+1]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ProofsWithXtactics.
+</code-context>
+<seg id="185" kind="h3">Improved Postprocessing for <c1>xapp</c1>.</seg>
+<seg id="186" kind="p">The above proofs frequently exhibit the patterns <c1>intros ? →</c1> or <c2>intros ? x →</c2> for some variable <c3>x</c3>. This pattern is typically occurs whenever the specification of the function being called in the code features a postcondition of the form <c4>fun v ⇒ \[v = ..]</c4> or of the form <c5>fun v ⇒ \[v = ..] \* ..</c5>. Let us devise a tactic called <c6>xapp</c6> to automatically handle this pattern.</seg>
+<seg id="187" kind="p">The pattern in its implementation matches on the shape of the goal being produced by a call to <c1>xapp_nosubst</c1>. It attempts to perform the introduction and the substitution. The reader need not follow through the details of this Ltac definition.</seg>
+<code-context>
+Tactic Notation "xapp_try_subst" := (* for internal use only *)
+
+  try match goal with
+
+  | ⊢ ∀ (r:val), (r = _) → _ ⇒ intros ? →
+
+  | ⊢ ∀ (r:val), ∀ x, (r = _) → _ ⇒
+
+      let y := fresh x in intros ? y -&gt;; revert y
+
+  end.
+
+Tactic Notation "xapp" constr(E) :=
+
+  xapp_nosubst E; xapp_try_subst.
+</code-context>
+<seg id="188" kind="comment">(* for internal use only *)</seg>
+<seg id="189" kind="h3">Database of Specification Lemmas for the <c1>xapp</c1> Tactic.</seg>
+</chunk>

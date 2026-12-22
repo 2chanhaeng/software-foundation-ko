@@ -1,0 +1,721 @@
+<chunk chapter="secf/Noninterference" n="4" of="7">
+<seg id="115" kind="h1">Secure Multi-Execution for state transformers</seg>
+<seg id="116" kind="p">We can use the <c1>split_state</c1> and <c2>merge_states</c2> functions above to also define SME for state transformers. We call the <c3>split_state</c3> below to zero out all secret variables before calling <c4>f</c4> the first time to obtain the final value of the public variables.</seg>
+<code-context>
+Definition sme_state (f : state → state) (L:label_map) :=
+
+  fun s ⇒ merge_states (f (split_state s L public)) (f s) L.
+</code-context>
+<seg id="117" kind="p">We will see examples of this below, but for now we prove the same two theorems for <c1>sme_state</c1> as for <c2>sme</c2>; first noninterference:</seg>
+<code-context>
+Theorem noninterferent_sme_state : ∀ L f,
+
+  noninterferent_state L (sme_state f L).
+
+
+
+Proof.
+
+  unfold noninterferent_state, sme_state.
+
+  intros L f s1 s2 Hequiv.
+
+  rewrite pub_equiv_split_iff in Hequiv.
+
+  unfold pub_equiv_split in Hequiv.
+
+  apply functional_extensionality in Hequiv. rewrite Hequiv.
+
+  apply pub_equiv_merge_states.
+
+Qed.
+</code-context>
+<seg id="118" kind="p">Then for transparency we first need a few extra lemmas:</seg>
+<code-context>
+Lemma pub_equiv_split_state : ∀ (L:label_map) s,
+
+  pub_equiv L (split_state s L public) s.
+
+
+
+Proof.
+
+  unfold pub_equiv, split_state.
+
+  intros L s x Hx. destruct (label_eqb_spec (L x) public).
+
+  - reflexivity.
+
+  - contradiction.
+
+Qed.
+
+
+
+
+
+Lemma merge_state_pub_equiv : ∀ L ss ps,
+
+  pub_equiv L ps ss →
+
+  merge_states ps ss L = ss.
+
+
+
+Proof.
+
+  unfold pub_equiv, merge_states.
+
+  intros L ss ps H. apply functional_extensionality.
+
+  intros x. destruct (L x) eqn:Heq.
+
+  - rewrite H.
+
+    + reflexivity.
+
+    + assumption.
+
+  - reflexivity.
+
+Qed.
+
+
+
+
+
+Theorem transparent_sme_state : ∀ f L,
+
+  noninterferent_state L f → ∀ s, f s = sme_state f L s.
+
+
+
+Proof.
+
+  intros f L Hni s. unfold sme_state.
+
+  symmetry. apply merge_state_pub_equiv.
+
+  apply Hni. apply pub_equiv_split_state.
+
+Qed.
+</code-context>
+<seg id="119" kind="p">Before turning to concrete <c1>sme_state</c1> examples we prove some more lemmas that allow us to reason at a higher level, without unfolding <c2>merge_states</c2> and <c3>split_state</c3> by hand everywhere.</seg>
+<seg id="120" kind="p">The first two characterize <c1>split_state _ _ public</c1>: it keeps the public variables unchanged and zeroes out the secret ones.</seg>
+<code-context>
+Lemma split_state_public_id : ∀ s L x,
+
+  L x = public → split_state s L public x = s x.
+
+
+
+Proof. intros s L x H. unfold split_state. rewrite H. reflexivity. Qed.
+
+
+
+
+
+Lemma split_state_secret_zero : ∀ s L x,
+
+  L x = secret → split_state s L public x = 0.
+
+
+
+Proof. intros s L x H. unfold split_state. rewrite H. reflexivity. Qed.
+</code-context>
+<seg id="121" kind="p">The next two lemmas spell out the interaction between <c1>merge_states</c1> and updates to public variables. Recall that a merge takes its public variables from the first argument and its secret variables from the second. So updating a <i>public</i> variable <c2>x</c2> on the first argument survives the merge ...</seg>
+<code-context>
+Lemma merge_states_update_pub_fst : ∀ (L:label_map) x v s1 s2,
+
+  L x = public →
+
+  merge_states (x !-&gt; v; s1) s2 L = (x !-&gt; v; merge_states s1 s2 L).
+
+
+
+Proof.
+
+  intros L x v s1 s2 Hx. apply functional_extensionality. intros y.
+
+  unfold merge_states. destruct (String.eqb_spec x y).
+
+  - subst y. rewrite Hx. repeat rewrite t_update_eq. reflexivity.
+
+  - repeat rewrite t_update_neq; try assumption. reflexivity.
+
+Qed.
+</code-context>
+<seg id="122" kind="p">... while updating a public variable <c1>x</c1> on the second argument is a no-op, since the merge never reads public variables from there.</seg>
+<code-context>
+Lemma merge_states_update_pub_snd : ∀ (L:label_map) x v s1 s2,
+
+  L x = public →
+
+  merge_states s1 (x !-&gt; v; s2) L = merge_states s1 s2 L.
+
+
+
+Proof.
+
+  intros L x v s1 s2 Hx. apply functional_extensionality. intros y.
+
+  unfold merge_states. destruct (String.eqb_spec x y).
+
+  - subst y. rewrite Hx. reflexivity.
+
+  - rewrite t_update_neq; try assumption. reflexivity.
+
+Qed.
+</code-context>
+<seg id="123" kind="p">Dually, updating a <i>secret</i> variable <c1>x</c1> on the first argument is a no-op (the merge reads public variables from the first argument, not secret ones) ...</seg>
+<code-context>
+Lemma merge_states_update_sec_fst : ∀ (L:label_map) x v s1 s2,
+
+  L x = secret →
+
+  merge_states (x !-&gt; v; s1) s2 L = merge_states s1 s2 L.
+
+
+
+Proof.
+
+  intros L x v s1 s2 Hx. apply functional_extensionality. intros y.
+
+  unfold merge_states. destruct (String.eqb_spec x y).
+
+  - subst y. rewrite Hx. reflexivity.
+
+  - rewrite t_update_neq; try assumption. reflexivity.
+
+Qed.
+</code-context>
+<seg id="124" kind="p">... while updating a secret variable <c1>x</c1> on the second argument survives the merge.</seg>
+<code-context>
+Lemma merge_states_update_sec_snd : ∀ (L:label_map) x v s1 s2,
+
+  L x = secret →
+
+  merge_states s1 (x !-&gt; v; s2) L = (x !-&gt; v; merge_states s1 s2 L).
+
+
+
+Proof.
+
+  intros L x v s1 s2 Hx. apply functional_extensionality. intros y.
+
+  unfold merge_states. destruct (String.eqb_spec x y).
+
+  - subst y. rewrite Hx. repeat rewrite t_update_eq. reflexivity.
+
+  - (repeat rewrite t_update_neq); try assumption. reflexivity.
+
+Qed.
+</code-context>
+<seg id="125" kind="p">Combining the previous lemmas, we get what happens when <i>both</i> runs update the same variable <c1>x</c1> (with possibly different values), which is the situation that arises in practice. For a public <c2>x</c2> the merge keeps the first argument's value...</seg>
+<code-context>
+Lemma merge_states_update_pub : ∀ (L:label_map) x v1 v2 s1 s2,
+
+  L x = public →
+
+  merge_states (x !-&gt; v1; s1) (x !-&gt; v2; s2) L
+
+    = (x !-&gt; v1; merge_states s1 s2 L).
+
+Proof.
+
+  intros L x v1 v2 s1 s2 Hx.
+
+  rewrite merge_states_update_pub_fst; try assumption.
+
+  rewrite merge_states_update_pub_snd; try assumption.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="126" kind="p">... while for a secret <c1>x</c1> it keeps the second argument's value.</seg>
+<code-context>
+Lemma merge_states_update_sec : ∀ (L:label_map) x v1 v2 s1 s2,
+
+  L x = secret →
+
+  merge_states (x !-&gt; v1; s1) (x !-&gt; v2; s2) L
+
+    = (x !-&gt; v2; merge_states s1 s2 L).
+
+Proof.
+
+  intros L x v1 v2 s1 s2 Hx.
+
+  rewrite merge_states_update_sec_fst; try assumption.
+
+  rewrite merge_states_update_sec_snd; try assumption.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="127" kind="p">The final lemma captures what <c1>sme_state</c1> does to a transformer that updates a single <i>public</i> variable <c2>x</c2> (leaving everything else untouched): the value written to <c3>x</c3> is computed from the public projection <c4>split_state s L public</c4> of the state, rather than from the full state <c5>s</c5>. This is exactly the mechanism by which SME severs the dependency of public outputs on secret inputs. Using the lemmas above we can prove it purely by rewriting, without unfolding <c6>merge_states</c6>:</seg>
+<code-context>
+Lemma sme_state_update_pub : ∀ (x:string) (e:state→nat) (L:label_map) s,
+
+  L x = public →
+
+  sme_state (fun s ⇒ (x !-&gt; e s; s)) L s
+
+    = (x !-&gt; e (split_state s L public); s).
+
+
+
+Proof.
+
+  intros x e L s Hx. unfold sme_state.
+
+  rewrite merge_states_update_pub_fst; try assumption.
+
+  rewrite merge_states_update_pub_snd; try assumption.
+
+  rewrite merge_state_pub_equiv.
+
+  - reflexivity.
+
+  - apply pub_equiv_split_state.
+
+Qed.
+</code-context>
+<seg id="128" kind="p">Here is an example showing how <c1>sme_state</c1> changes the behavior of insecure transformers so that they become secure:</seg>
+<code-context>
+Lemma sme_state_tYtoX : sme_state tYtoX LXP = tconstX 0.
+
+
+
+Proof.
+
+  apply functional_extensionality. intros s.
+
+  unfold tYtoX, tconstX.
+
+  assert (HX : LXP X = public). { reflexivity. }
+
+  assert (HY : LXP Y = secret). { reflexivity. }
+
+  rewrite sme_state_update_pub; try assumption.
+
+  (* the public run reads Y from the secret-zeroed state, so X := 0 *)
+
+  rewrite split_state_secret_zero; try assumption.
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="129" kind="comment">(* the public run reads Y from the secret-zeroed state, so X := 0 *)</seg>
+<seg id="131" kind="p">Show that applying <c1>sme_state</c1> to the following transformer turns it into identity. (Hint: It helps if, like in the proof above, one uses high-level lemmas instead of unfolding everything.)</seg>
+<code-context>
+Definition tXplusYtoX (s:state) : state := (X !-&gt; s X + s Y; s).
+
+Lemma sme_state_tXplusYtoX : sme_state tXplusYtoX LXP = tid.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="132" kind="h2">Optional: Connection between <c1>sme</c1> and <c2>sme_state</c2></seg>
+<seg id="133" kind="p">We can formally relate <c1>sme</c1> and <c2>sme_state</c2>, but this gets pretty technical, so the curious reader can directly skip to the two theorems at the end of this subsection.</seg>
+<code-context>
+Lemma split_merge_public: ∀ s L,
+
+    split_state s L public = merge_states s (fun _ ⇒ 0) L.
+
+
+
+Proof.
+
+  intros. eapply functional_extensionality. intro x.
+
+  unfold split_state, merge_states.
+
+  destruct (L x) eqn:PUB; simpl; reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma split_merge_split_public: ∀ s s' L,
+
+    split_state (merge_states s s' L) L public = split_state s L public.
+
+
+
+Proof.
+
+  intros. eapply functional_extensionality. intro x.
+
+  unfold split_state, merge_states.
+
+  destruct (L x) eqn:PUB; simpl; reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma split_merge_split_secret: ∀ s s' L,
+
+    split_state (merge_states s s' L) L secret = split_state s' L secret.
+
+
+
+Proof.
+
+  intros. eapply functional_extensionality. intro x.
+
+  unfold split_state, merge_states.
+
+  destruct (L x) eqn:PUB; simpl; reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma merge_states_same: ∀ s L,
+
+    merge_states s s L = s.
+
+
+
+Proof.
+
+  unfold merge_states. intros.
+
+  eapply functional_extensionality. intro x.
+
+  destruct (L x); reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma split_state_idem: ∀ s L l,
+
+    split_state (split_state s L l) L l = split_state s L l.
+
+
+
+Proof.
+
+  unfold split_state. intros.
+
+  eapply functional_extensionality. intro x.
+
+… (생략: 코드 480자)
+</code-context>
+<seg id="134" kind="p">First, we show a relationship between <c1>sme</c1> and <c2>sme_state</c2> using <c3>split_state_fun</c3>:</seg>
+<code-context>
+Theorem split_sme_state_sme: ∀ L f,
+
+    split_state_fun L (sme_state f L) = sme (fun _ ⇒ 0) (split_state_fun L f).
+
+
+
+Proof.
+
+  intros.
+
+  eapply functional_extensionality. intro PI.
+
+  eapply functional_extensionality. intro SI.
+
+  unfold split_state_fun, sme.
+
+  rewrite pair_equal_spec. split.
+
+  - simpl. unfold sme_state.
+
+    rewrite &lt;- split_merge_public.
+
+    repeat rewrite split_merge_split_public. reflexivity.
+
+  - simpl. unfold sme_state.
+
+    rewrite split_merge_split_secret. reflexivity.
+
+Qed.
+</code-context>
+<seg id="135" kind="p">Second, we also show a relationship between <c1>sme</c1> and <c2>sme_state</c2> using <c3>merge_state_fun</c3>:</seg>
+<code-context>
+Definition merge_state_fun (L : label_map) (sf : state → state → state×state) :=
+
+  fun s : state ⇒
+
+    let ps := sf (split_state s L public) (split_state s L secret) in
+
+    merge_states (fst ps) (snd ps) L.
+
+Theorem merge_sme_state_sme: ∀ L f,
+
+    sme_state (merge_state_fun L f) L = merge_state_fun L (sme (fun _ ⇒ 0) f).
+
+
+
+Proof.
+
+  intros.
+
+  eapply functional_extensionality. intro s.
+
+  eapply functional_extensionality. intro x.
+
+  unfold merge_state_fun. simpl.
+
+  unfold sme_state. unfold merge_states.
+
+  destruct (L x) eqn:PUB.
+
+  - rewrite split_state_idem.
+
+    rewrite split_state_orthogonal; [reflexivity | discriminate].
+
+  - reflexivity.
+
+Qed.
+</code-context>
+<seg id="136" kind="h1">Noninterference for Imp programs without loops</seg>
+<seg id="137" kind="p">For programs without loops the "failed attempt" evaluation function from <c1>Imp</c1> works well and allows us to easily define a state transformer function for each Imp command.</seg>
+<code-context>
+Print ceval_fun_no_while.
+
+(* = fix ceval_fun_no_while (st : state) (c : com) : state := *)
+
+(*   match c with                                             *)
+
+(*     | &lt;{ skip }&gt; =&gt;                                        *)
+
+(*         st                                                 *)
+
+(*     | &lt;{ x := a }&gt; =&gt;                                      *)
+
+(*         (x !-&gt; aeval st a ; st)                            *)
+
+(*     | &lt;{ c1 ; c2 }&gt; =&gt;                                     *)
+
+(*         let st' := ceval_fun_no_while st c1 in             *)
+
+(*         ceval_fun_no_while st' c2                          *)
+
+(*     | &lt;{ if b then c1 else c2 end}&gt; =&gt;                     *)
+
+(*         if (beval st b)                                    *)
+
+(*           then ceval_fun_no_while st c1                    *)
+
+(*           else ceval_fun_no_while st c2                    *)
+
+(*     | &lt;{ while b do c end }&gt; =&gt;                            *)
+
+(*         st  (/* bogus */)                                  *)
+
+(*   end.                                                     *)
+
+Definition flip {A B C : Type} (f : A → B → C) := fun b a ⇒ f a b.
+
+… (생략: 코드 158자)
+</code-context>
+<seg id="138" kind="comment">(* = fix ceval_fun_no_while (st : state) (c : com) : state := *)</seg>
+<seg id="139" kind="comment">(*   match c with                                             *)</seg>
+<seg id="140" kind="comment">(*     | &lt;{ skip }&gt; =&gt;                                        *)</seg>
+<seg id="141" kind="comment">(*         st                                                 *)</seg>
+<seg id="142" kind="comment">(*         (x !-&gt; aeval st a ; st)                            *)</seg>
+<seg id="143" kind="comment">(*         let st' := ceval_fun_no_while st c1 in             *)</seg>
+<seg id="144" kind="comment">(*         ceval_fun_no_while st' c2                          *)</seg>
+<seg id="145" kind="comment">(*     | &lt;{ if b then c1 else c2 end}&gt; =&gt;                     *)</seg>
+<seg id="146" kind="comment">(*         if (beval st b)                                    *)</seg>
+<seg id="147" kind="comment">(*           then ceval_fun_no_while st c1                    *)</seg>
+<seg id="148" kind="comment">(*           else ceval_fun_no_while st c2                    *)</seg>
+<seg id="149" kind="comment">(*     | &lt;{ while b do c end }&gt; =&gt;                            *)</seg>
+<seg id="150" kind="comment">(*         st  (/* bogus */)                                  *)</seg>
+<seg id="151" kind="comment">(*   end.                                                     *)</seg>
+<seg id="152" kind="p">A command <c1>c</c1> without loops is noninterferent if the state transformer obtained by interpreting the command with <c2>cinterp</c2> maps public-equivalent states to public-equivalent states.</seg>
+<seg id="153" kind="p">We can use this definition to prove that the following command is noninterferent:</seg>
+<code-context>
+Definition secure_com : com :=
+
+  &lt;{ X := X+1;
+
+     Y := (X-1)+Y×2 }&gt;.
+
+Lemma noninterferent_secure_com :
+
+  noninterferent_no_while LXP secure_com.
+
+Proof.
+
+  unfold noninterferent_no_while, noninterferent_state, secure_com.
+
+  intros s1 s2 PEQUIV x Hx.
+
+  (* Since x is the only public variable in LXP, we know x = X *)
+
+  apply LXP_public in Hx. subst.
+
+  (* From public equivalence we show s1 X = s2 X. *)
+
+  specialize (PEQUIV X LXPX).
+
+  (* We use computation (running cinterp) to show that
+
+     X in secure_com depends only on the initial X. *)
+
+  simpl. rewrite PEQUIV. reflexivity.
+
+Qed.
+</code-context>
+<seg id="154" kind="comment">(* Since x is the only public variable in LXP, we know x = X *)</seg>
+<seg id="155" kind="comment">(* From public equivalence we show s1 X = s2 X. *)</seg>
+<seg id="156" kind="comment">(* We use computation (running cinterp) to show that
+
+     X in secure_com depends only on the initial X. *)</seg>
+<code-context>
+Definition secure_ex1 :=
+
+  &lt;{ Y := Y - 1;
+
+     X := 1 }&gt;.
+
+Lemma noninterferent_secure_ex1 :
+
+  noninterferent_no_while LXP secure_ex1.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Definition secure_ex2 :=
+
+  &lt;{ if X = 0 then
+
+       X := X + 5
+
+     else
+
+       Y := X
+
+     end }&gt;.
+
+Lemma noninterferent_secure_ex2 :
+
+  noninterferent_no_while LXP secure_ex2.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="159" kind="p">Now let's look at a couple of insecure commands:</seg>
+<code-context>
+Definition insecure_com1 : com :=
+
+  &lt;{ X := Y+1; (* &lt;- bad explicit flow! *)
+
+     Y := (X-1)+Y×2 }&gt;.
+</code-context>
+<seg id="160" kind="comment">(* &lt;- bad explicit flow! *)</seg>
+<seg id="161" kind="p">An <i>explicit flow</i> is when a command directly assigns an expression depending on secret variables to a public variable, like the <c1>X := Y+1</c1> assignment above. Explicit flows are easier to find automatically and even simple taint-tracking would be enough for discovering this.</seg>
+<seg id="162" kind="p">We prove that <c1>insecure_com1</c1> is insecure:</seg>
+<code-context>
+Lemma interferent_insecure_com1 :
+
+  ¬noninterferent_no_while LXP insecure_com1.
+
+Proof.
+
+  unfold noninterferent_no_while, noninterferent_state, insecure_com1.
+
+  intro Hc.
+
+  (* Choose s1 and s2 that are pub_equiv
+
+     but that differ in secret variable Y. *)
+
+  set (s1 := (Y !-&gt; 0)).
+
+  set (s2 := (Y !-&gt; 1)).
+
+  assert (PEq: pub_equiv LXP s1 s2).
+
+  { clear Hc. intros x H. apply LXP_public in H. subst. reflexivity. }
+
+
+
+  specialize (Hc s1 s2 PEq X LXPX).
+
+  (* Computing reveals that the final value of X in insecure_com1
+
+     depends on the initial Y. *)
+
+  simpl in Hc. unfold s1, s2, t_update in Hc. simpl in Hc.
+
+  (* Contradiction: LHS gives X = 1, RHS gives X = 2,
+
+                    but Hc claims they're equal. *)
+
+  discriminate Hc.
+
+Qed.
+</code-context>
+<seg id="163" kind="comment">(* Choose s1 and s2 that are pub_equiv
+
+     but that differ in secret variable Y. *)</seg>
+<seg id="164" kind="comment">(* Computing reveals that the final value of X in insecure_com1
+
+     depends on the initial Y. *)</seg>
+<seg id="165" kind="comment">(* Contradiction: LHS gives X = 1, RHS gives X = 2,
+
+                    but Hc claims they're equal. *)</seg>
+<code-context>
+Definition insecure_com_explicit :=
+
+  &lt;{ X := Y × X; (* &lt;- bad explicit flow! *)
+
+     Y := Y - 1 }&gt;.
+
+Lemma interferent_insecure_com_explicit :
+
+  ¬noninterferent_no_while LXP insecure_com_explicit.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="167" kind="p">Noninterference can be violated not only by explicit flows, but also by <i>implicit flows</i>, which leak secret information via the control-flow of the program. Here is a simple example:</seg>
+<code-context>
+Definition insecure_com2 : com :=
+
+  &lt;{ if Y = 0 then
+
+       Y := 42
+
+     else
+
+       X := X+1 (* &lt;- bad implicit flow! *)
+
+     end }&gt;.
+</code-context>
+<seg id="168" kind="comment">(* &lt;- bad implicit flow! *)</seg>
+<seg id="169" kind="p">Here the expression <c1>X+1</c1> we are assigning to <c2>X</c2> is public information, but we are doing this assignment after we branched on a secret condition <c3>Y = 0</c3>, which indirectly leaks information about the value of <c4>Y</c4>: an attacker can infer that if <c5>X</c5> got incremented the initial value of <c6>Y</c6> was not <c7>0</c7>.</seg>
+</chunk>

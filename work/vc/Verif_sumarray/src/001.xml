@@ -1,0 +1,83 @@
+<chunk chapter="vc/Verif_sumarray" n="1" of="5">
+<seg id="1" kind="subtitle">Introduction to Verifiable C</seg>
+<seg id="2" kind="h2">Verified Software Toolchain</seg>
+<seg id="3" kind="p">The Verified Software Toolchain is a toolset for proving the functional correctness of C programs, with</seg>
+<seg id="4" kind="p">a <i>program logic</i> called Verifiable C, based on separation logic.</seg>
+<seg id="5" kind="p">a <i>proof automation system</i> called VST-Floyd that assists you in applying the program logic to your program.</seg>
+<seg id="6" kind="p">a soundness proof in Rocq, guaranteeing that whatever properties you prove about your program will actually hold in any execution of the C source-language operational semantics. And this proof <i>composes</i> with the correctness proof of the CompCert verified optimizing C compiler, so you can also get a guarantee about the behavior of the assembly language program.</seg>
+<seg id="7" kind="p">This volume of <i>Software Foundations</i> teaches you how to use Verifiable C and VST-Floyd to prove C programs correct. In the process you'll learn some key concepts of Hoare Logic and Separation Logic. This book does <i>not</i> cover VST's soundness proof (which is described in the book <i>Program Logics for Certified Compilers</i> <c1>[Appel 2014]</c1>).</seg>
+<seg id="8" kind="h2">How to use this textbook</seg>
+<seg id="9" kind="p">The first two chapters (this one and <c1>Verif_reverse</c1>) are a feature-by-feature introduction to Verifiable C, demonstrated on two example C programs: adding up an array and reversing a linked list. These chapters are best understood if you step through them in Rocq, where you can see the proof goals at each stage; they are less useful to read in HTML. These two chapters closely follow the first 48 mini-chapters of the <i>Verifiable C Reference Manual</i>, <c2>VC.pdf</c2>, that is distributed with VST -- and you can find a copy distributed with this volume of <i>Software Foundations</i>. The first two chapters have no exercises.</seg>
+<seg id="10" kind="p">This <i>Verifiable C</i> volume of <i>Software Foundations</i> is self-contained, so you should not need to look things up in the reference manual <c1>VC.pdf</c1>. But to use features of Verifiable C beyond what's needed for this textbook, <c2>VC.pdf</c2> can be very useful. The words SEE ALSO suggest which chapters of the reference manual cover the features discussed in this text.</seg>
+<seg id="11" kind="p">The remaining 7 chapters are <i>mainly</i> exercises. The best way to learn is by doing it yourself -- so each chapter presents a little C program, and guides you through verifying it yourself. The "capstone exercise" is the verification of a hash table with external chaining.</seg>
+<seg id="12" kind="h2">A C program to add up an array</seg>
+<seg id="13" kind="p">Here is a little C program, <c1>sumarray.c</c1>:</seg>
+<seg id="14" kind="pre">    #include &lt;stddef.h&gt;
+
+    unsigned sumarray(unsigned a[], int n) {
+      int i; unsigned s;
+      i=0;
+      s=0;
+      while (i&lt;n) {
+        s+=a[i];
+        i++;
+      }
+      return s;
+    }
+
+    unsigned four[4] = {1,2,3,4};
+
+    int main(void) {
+      unsigned int s;
+      s = sumarray(four,4);
+      return (int)s;
+    }</seg>
+<seg id="15" kind="h2">Workflow</seg>
+<seg id="16" kind="p">SEE ALSO: VC.pdf Chapter 3 (<i>Workflow</i>), Chapter 4 (<i>Verifiable C</i>), Chapter 5 (<i>clightgen</i>), Chapter 6 (<i>ASTs</i>)</seg>
+<seg id="17" kind="p">To verify a C program, such as <c1>sumarray.c</c1>, use the CompCert front end to parse it into an Abstract Syntax Tree (AST). For all the chapters in this volume of <i>Software Foundations</i> we've done that for you, so you don't have to install clightgen; but generally what you would do is,</seg>
+<seg id="18" kind="pre">   clightgen -normalize sumarray.c</seg>
+<seg id="19" kind="p">You would have installed <c1>clightgen</c1> as part of the CompCert tools, by mentioning the -clightgen option when you run ./configure when building CompCert.</seg>
+<seg id="20" kind="p">The output of <c1>clightgen</c1> would be a file <c2>sumarray.v</c2> that contains the Rocq inductive data structure describing the syntax trees of the source program. You can open <c3>sumarray.v</c3> in the current directory and inspect it.</seg>
+<seg id="21" kind="h2">Let's verify!</seg>
+<seg id="22" kind="p">SEE ALSO: VC.pdf Chapter 8 (<i>Functional model, API spec</i>)</seg>
+<seg id="23" kind="p">This file, <c1>Verif_sumarray.v</c1>, contains a <i>specification</i> of the functional correctness of the program <c2>sumarray.c</c2>, followed by a proof that the program satisfies its specification.</seg>
+<seg id="24" kind="p">For larger programs, one would typically break this down into three or more files:</seg>
+<seg id="25" kind="p">Functional model (often in the form of a Rocq function)</seg>
+<seg id="26" kind="p">API specification</seg>
+<seg id="27" kind="p">Function-body correctness proofs, one per file.</seg>
+<seg id="28" kind="h3">Make sure you have the right version of VST installed</seg>
+<code-context>
+Require VC.Preface. (* Check for the right version of VST *)
+</code-context>
+<seg id="29" kind="comment">(* Check for the right version of VST *)</seg>
+<seg id="30" kind="h3">Standard boilerplate</seg>
+<seg id="31" kind="p">Every API specification begins with the same standard boilerplate; the only thing that changes is the name of the program -- in this case, <c1>sumarray</c1>.</seg>
+<code-context>
+Require Import VST.floyd.proofauto.
+
+Require Import VC.sumarray.
+
+#[export] Instance CompSpecs : compspecs. make_compspecs prog. Defined.
+
+Definition Vprog : varspecs. mk_varspecs prog. Defined.
+</code-context>
+<seg id="32" kind="p">The first line imports Verifiable C and its <i>Floyd</i> proof-automation library. The second line imports the AST of the program to be verified. The third line processes all the struct and union definitions in the AST, and the fourth line processes global variable declarations.</seg>
+<seg id="33" kind="h3">Functional model</seg>
+<seg id="34" kind="p">To prove correctness of <c1>sumarray.c</c1>, we start by writing a <i>functional model</i> of adding up a sequence. We can use a list-fold to express the sum of all the elements in a list of integers:</seg>
+<code-context>
+Definition sum_Z : list Z → Z := fold_right Z.add 0.
+</code-context>
+<seg id="35" kind="p">Then we prove properties of the functional model: in this case, how <c1>sum_Z</c1> interacts with list append.</seg>
+<code-context>
+Lemma sum_Z_app:
+
+  ∀ a b, sum_Z (a++b) =  sum_Z a + sum_Z b.
+
+Proof.
+
+  intros. induction a; simpl; lia.
+
+Qed.
+</code-context>
+<seg id="36" kind="p">The data types used in a functional model can be any kind of mathematics at all, as long as we have a way to relate them to the integers, tuples, and sequences used in a C program. But the mathematical integers <c1>Z</c1> and the 32-bit modular integers <c2>Int.int</c2> are often relevant. Notice that this functional spec does not depend on <c3>sumarray.v</c3> or on anything in the Verifiable C libraries. This is typical, and desirable: the functional model is about mathematics, not about C programming.</seg>
+</chunk>

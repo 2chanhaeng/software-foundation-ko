@@ -1,0 +1,271 @@
+<chunk chapter="qc/Typeclasses" n="5" of="7">
+<seg id="175" kind="h2">Others</seg>
+<seg id="176" kind="p">Two popular typeclasses from the Rocq standard library are <c1>Equivalence</c1> (and the associated classes <c2>Reflexive</c2>, <c3>Transitive</c3>, etc.) and <c4>Proper</c4>. They are described in the second half of <i>A Gentle Introduction to Type Classes and Relations in Coq</i>, by Castéran and Sozeau. <a5>https://www.labri.fr/perso/casteran/CoqArt/TypeClassesTut/typeclassestut.pdf</a5>.</seg>
+<seg id="177" kind="p">A much larger collection of typeclasses for formalizing mathematics is described in <i>Type Classes for Mathematics in Type Theory</i>, by Bas Spitters and Eelis van der Weegen. <a1>https://arxiv.org/pdf/1102.1323.pdf</a1></seg>
+<seg id="178" kind="h1">Controlling Instantiation</seg>
+<seg id="179" kind="h2">"Defaulting"</seg>
+<seg id="180" kind="p">The type of the overloaded <c1>eqb</c1> operator...</seg>
+<code-context>
+Check @eqb.
+
+(* ==&gt;
+
+     @eqb : forall A : Type, Eq A -&gt; A -&gt; A -&gt; bool    *)
+</code-context>
+<seg id="181" kind="comment">(* ==&gt;
+
+     @eqb : forall A : Type, Eq A -&gt; A -&gt; A -&gt; bool    *)</seg>
+<seg id="182" kind="p">... says that it works for any <c1>Eq</c1> type. Naturally, we can use it in a definition like this...</seg>
+<code-context>
+Definition foo x := if x =? x then "Of course" else "Impossible".
+</code-context>
+<seg id="183" kind="p">... and then we can apply <c1>foo</c1> to arguments of any <c2>Eq</c2> type.</seg>
+<seg id="184" kind="p">Right?</seg>
+<code-context>
+Fail Check (foo true).
+
+(* ==&gt;
+
+     The command has indeed failed with message:
+
+     The term "true" has type "bool" while it is expected
+
+       to have type "bool -&gt; bool". *)
+</code-context>
+<seg id="185" kind="comment">(* ==&gt;
+
+     The command has indeed failed with message:
+
+     The term "true" has type "bool" while it is expected
+
+       to have type "bool -&gt; bool". *)</seg>
+<seg id="186" kind="p">Huh?!</seg>
+<seg id="187" kind="p">Here's what happened:</seg>
+<seg id="188" kind="p">When we defined <c1>foo</c1>, the type of <c2>x</c2> was not specified, so Rocq filled in a unification variable (an "evar") <c3>?A</c3>.</seg>
+<seg id="189" kind="p">When typechecking the expression <c1>eqb x</c1>, the typeclass instance mechanism was asked to search for a type-correct instance of <c2>Eq</c2>, i.e., an expression of type <c3>Eq ?A</c3>.</seg>
+<seg id="190" kind="p">This search immediately succeeded because the first thing it tried worked; this happened to be the constant <c1>eqBoolBool : Eq (bool→bool)</c1>. In the process, <c2>?A</c2> got instantiated to <c3>bool→bool</c3>.</seg>
+<seg id="191" kind="p">The type calculated for <c1>foo</c1> was therefore <c2>(bool→bool)-&gt;(bool→bool)-&gt;bool</c2>.</seg>
+<seg id="192" kind="p">The lesson is that it matters a great deal <i>exactly</i> what problems are posed to the instance search engine.</seg>
+<seg id="194" kind="p">Do <c1>Set Typeclasses Debug</c1> and verify that this is what happened. <c2>☐</c2></seg>
+<seg id="195" kind="h2">Manipulating the Hint Database</seg>
+<seg id="196" kind="p">One of the ways in which Rocq's typeclasses differ most from Haskell's is the lack, in Rocq, of an automatic check for "overlapping instances."</seg>
+<seg id="197" kind="p">That is, it is completely legal to define a given type to be an instance of a given class in two different ways.</seg>
+<code-context>
+Inductive baz := Baz : nat → baz.
+
+#[export] Instance baz1 : Show baz :=
+
+  {
+
+    show b :=
+
+      match b with
+
+        Baz n ⇒ "Baz: " ++ show n
+
+      end
+
+  }.
+
+#[export] Instance baz2 : Show baz :=
+
+  {
+
+    show b :=
+
+      match b with
+
+        Baz n ⇒ "[" ++ show n ++ " is a Baz]"
+
+      end
+
+  }.
+
+Compute (show (Baz 42)).
+
+(* ==&gt;
+
+     = "42 is a Baz"
+
+     : string   *)
+</code-context>
+<seg id="198" kind="comment">(* ==&gt;
+
+     = "42 is a Baz"
+
+     : string   *)</seg>
+<seg id="199" kind="p">When this happens, it is unpredictable which instance will be found first by the instance search process; here it just happened to be the second. The reason Rocq doesn't do the overlapping instances check is because its type system is much more complex than Haskell's -- so much so that it is very challenging in general to decide whether two given instances overlap.</seg>
+<seg id="200" kind="p">The reason this is unfortunate is that, in more complex situations, it may not be obvious when there are overlapping instances.</seg>
+<seg id="201" kind="p">One way to deal with overlapping instances is to "curate" the hint database by explicitly adding and removing specific instances.</seg>
+<seg id="202" kind="p">To remove things, use <c1>Remove Hints</c1>. Once again, <c2>local</c2>, <c3>global</c3>, and <c4>export</c4> pragmas ca apply:</seg>
+<code-context>
+#[export] Remove Hints baz1 baz2 : typeclass_instances.
+</code-context>
+<seg id="203" kind="p">To add them back (or to add arbitrary constants that have the right type to be intances -- i.e., their type ends with an applied typeclass -- but that were not created by <c1>Instance</c1> declarations), use <c2>Existing Instance</c2>:</seg>
+<code-context>
+#[export] Existing Instance baz1.
+
+Compute (show (Baz 42)).
+
+(* ==&gt;
+
+     = "Baz: 42"
+
+     : string    *)
+
+#[export] Remove Hints baz1 : typeclass_instances.
+</code-context>
+<seg id="204" kind="comment">(* ==&gt;
+
+     = "Baz: 42"
+
+     : string    *)</seg>
+<seg id="205" kind="p">Another way of controlling which instances are chosen by proof search is to assign <i>priorities</i> to overlapping instances:</seg>
+<code-context>
+#[export] Instance baz3 : Show baz | 2 :=
+
+  {
+
+    show b :=
+
+      match b with
+
+        Baz n ⇒ "Use me first!  " ++ show n
+
+      end
+
+  }.
+
+#[export] Instance baz4 : Show baz | 3 :=
+
+  {
+
+    show b :=
+
+      match b with
+
+        Baz n ⇒ "Use me second!  " ++ show n
+
+      end
+
+  }.
+
+Compute (show (Baz 42)).
+
+(* ==&gt;
+
+     = "Use me first!  42"
+
+     : string  *)
+</code-context>
+<seg id="206" kind="comment">(* ==&gt;
+
+     = "Use me first!  42"
+
+     : string  *)</seg>
+<seg id="207" kind="p">0 is the highest priority.</seg>
+<seg id="208" kind="p">If the priority is not specified, it defaults to the number of binders of the instance. (This means that more specific -- less polymorphic -- instances will be chosen over less specific ones.)</seg>
+<seg id="209" kind="p"><c1>Existing Instance</c1> declarations can also be given explicit priorities.</seg>
+<code-context>
+#[export] Existing Instance baz1 | 0.
+
+Compute (show (Baz 42)).
+
+(* ==&gt;
+
+     = "Baz: 42"
+
+     : string    *)
+</code-context>
+<seg id="210" kind="h1">Debugging</seg>
+<seg id="211" kind="h2">Instantiation Failures</seg>
+<seg id="212" kind="p">One downside of using typeclasses, especially many typeclasses at the same time, is that error messages can become puzzling.</seg>
+<seg id="213" kind="p">Here are some relatively easy ones.</seg>
+<code-context>
+Inductive bar :=
+
+  Bar : nat → bar.
+
+Fail Definition eqBar :=
+
+  (Bar 42) =? (Bar 43).
+
+(* ===&gt;
+
+    The command has indeed failed with message:
+
+    Unable to satisfy the following constraints:
+
+       ?Eq : "Eq bar"  *)
+
+Fail Definition ordBarList :=
+
+  le [Bar 42] [Bar 43].
+
+(* ===&gt;
+
+    The command has indeed failed with message:
+
+    Unable to satisfy the following constraints:
+
+      ?H : "Eq (list bar)"
+
+      ?Ord : "Ord (list bar)" *)
+</code-context>
+<seg id="214" kind="comment">(* ===&gt;
+
+    The command has indeed failed with message:
+
+    Unable to satisfy the following constraints:
+
+       ?Eq : "Eq bar"  *)</seg>
+<seg id="215" kind="comment">(* ===&gt;
+
+    The command has indeed failed with message:
+
+    Unable to satisfy the following constraints:
+
+      ?H : "Eq (list bar)"
+
+      ?Ord : "Ord (list bar)" *)</seg>
+<seg id="216" kind="p">In these cases, it's pretty clear what the problem is. To fix it, we just have to define a new instance. But in more complex situations it can be trickier.</seg>
+<seg id="217" kind="p">A few simple tricks can be very helpful:</seg>
+<seg id="218" kind="p">Do <c1>Set Printing Implicit</c1> and then use <c2>Check</c2> and <c3>Print</c3> to investigate the types of the things in the expression where the error is being reported.</seg>
+<seg id="219" kind="p">Add some <c1>@</c1> annotations and explicitly fill in some of the arguments that should be getting instantiated automatically, to check your understanding of what they should be getting instantiated with.</seg>
+<seg id="220" kind="p">Turn on tracing of instance search with <c1>Set Typeclasses Debug.</c1></seg>
+<seg id="221" kind="p">The <c1>Set Typeclasses Debug</c1> command has a variant that causes it to print even more information: <c2>Set Typeclasses Debug Verbosity 2.</c2> Writing just <c3>Set Typeclasses Debug</c3> is equivalent to <c4>Set Typeclasses Debug Verbosity 1.</c4></seg>
+<seg id="222" kind="p">Another potential source of confusion with error messages comes up if you forget a <c1>`</c1>. For example:</seg>
+<code-context>
+Fail Definition max {A: Type} {Ord A} (x y : A) : A :=
+
+  if le x y then y else x.
+
+(* ===&gt;
+
+     The command has indeed failed with message:
+
+     Unable to satisfy the following constraints:
+
+     UNDEFINED EVARS:
+
+      ?X354==A ⊢ Type (type of Ord) {?T}
+
+      ?X357==A0 Ord A x y ⊢ Eq A (parameter H of @le) {?H}
+
+      ?X358==A0 Ord A x y ⊢ Ord A (parameter Ord of @le) {?Ord}  *)
+</code-context>
+<seg id="223" kind="comment">(* ===&gt;
+
+     The command has indeed failed with message:
+
+     Unable to satisfy the following constraints:
+
+     UNDEFINED EVARS:
+
+      ?X354==A ⊢ Type (type of Ord) {?T}
+
+      ?X357==A0 Ord A x y ⊢ Eq A (parameter H of @le) {?H}
+
+      ?X358==A0 Ord A x y ⊢ Ord A (parameter Ord of @le) {?Ord}  *)</seg>
+<seg id="224" kind="p">The <c1>UNDEFINED EVARS</c1> here is because the binders that are automatically inserted by implicit generalization are missing.</seg>
+</chunk>

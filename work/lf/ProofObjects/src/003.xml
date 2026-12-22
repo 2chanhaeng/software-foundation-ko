@@ -1,0 +1,308 @@
+<chunk chapter="lf/ProofObjects" n="3" of="4">
+<seg id="69" kind="h2">Disjunction</seg>
+<seg id="70" kind="p">The inductive definition of disjunction uses two constructors, one for each side of the disjunction:</seg>
+<code-context>
+Module Or.
+
+Inductive or (P Q : Prop) : Prop :=
+
+  | or_introl : P → or P Q
+
+  | or_intror : Q → or P Q.
+
+Arguments or_introl [P] [Q].
+
+Arguments or_intror [P] [Q].
+
+Notation "P \/ Q" := (or P Q) : type_scope.
+</code-context>
+<seg id="71" kind="p">This declaration explains the behavior of the <c1>destruct</c1> tactic on a disjunctive hypothesis, since the generated subgoals match the shape of the <c2>or_introl</c2> and <c3>or_intror</c3> constructors.</seg>
+<seg id="72" kind="p">Once again, we can also directly write proof objects for theorems involving <c1>or</c1>, without resorting to tactics.</seg>
+<code-context>
+Definition inj_l : ∀ (P Q : Prop), P → P ∨ Q :=
+
+  fun P Q HP ⇒ or_introl HP.
+
+Theorem inj_l' : ∀ (P Q : Prop), P → P ∨ Q.
+
+Proof.
+
+  intros P Q HP. left. apply HP.
+
+  Show Proof.
+
+Qed.
+
+Definition or_elim : ∀ (P Q R : Prop), (P ∨ Q) → (P → R) → (Q → R) → R :=
+
+  fun P Q R HPQ HPR HQR ⇒
+
+    match HPQ with
+
+    | or_introl HP ⇒ HPR HP
+
+    | or_intror HQ ⇒ HQR HQ
+
+    end.
+
+Theorem or_elim' : ∀ (P Q R : Prop), (P ∨ Q) → (P → R) → (Q → R) → R.
+
+Proof.
+
+  intros P Q R HPQ HPR HQR.
+
+  destruct HPQ as [HP | HQ].
+
+  - apply HPR. apply HP.
+
+  - apply HQR. apply HQ.
+
+Qed.
+
+End Or.
+</code-context>
+<seg id="74" kind="p">Construct a proof object for the following proposition.</seg>
+<code-context>
+Definition or_commut' : ∀ P Q, P ∨ Q → Q ∨ P
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="75" kind="h2">Existential Quantification</seg>
+<seg id="76" kind="p">To give evidence for an existential quantifier, we package a witness <c1>x</c1> together with a proof that <c2>x</c2> satisfies the property <c3>P</c3>:</seg>
+<code-context>
+Module Ex.
+
+Inductive ex {A : Type} (P : A → Prop) : Prop :=
+
+  | ex_intro : ∀ x : A, P x → ex P.
+
+Notation "'exists' x , p" :=
+
+  (ex (fun x ⇒ p))
+
+    (at level 200, right associativity) : type_scope.
+
+End Ex.
+</code-context>
+<seg id="77" kind="p">This probably needs a little unpacking. The core definition is for a type former <c1>ex</c1> that can be used to build propositions of the form <c2>ex P</c2>, where <c3>P</c3> itself is a <i>function</i> from witness values in the type <c4>A</c4> to propositions. The <c5>ex_intro</c5> constructor then offers a way of constructing evidence for <c6>ex P</c6>, given a witness <c7>x</c7> and a proof of <c8>P x</c8>.</seg>
+<seg id="78" kind="p">The notation in the standard library is a slight extension of the above, enabling syntactic forms such as <c1>∃ x y, P x y</c1>.</seg>
+<seg id="79" kind="p">The more familiar form <c1>∃ x, ev x</c1> desugars to an expression involving <c2>ex</c2>:</seg>
+<code-context>
+Check ex (fun n ⇒ ev n) : Prop.
+</code-context>
+<seg id="80" kind="p">Here's how to define an explicit proof object involving <c1>ex</c1>:</seg>
+<code-context>
+Definition some_nat_is_even : ∃ n, ev n :=
+
+  ex_intro ev 4 (ev_SS 2 (ev_SS 0 ev_0)).
+</code-context>
+<seg id="82" kind="p">Construct a proof object for the following proposition.</seg>
+<code-context>
+Definition ex_ev_Sn : ex (fun n ⇒ ev (S n))
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="83" kind="p">To destruct existentials in a proof term we simply use match:</seg>
+<code-context>
+Definition dist_exists_or_term (X:Type) (P Q : X → Prop) :
+
+  (∃ x, P x ∨ Q x) → (∃ x, P x) ∨ (∃ x, Q x) :=
+
+  fun H ⇒ match H with
+
+           | ex_intro _ x Hx ⇒
+
+               match Hx with
+
+               | or_introl HPx ⇒ or_introl (ex_intro _ x HPx)
+
+               | or_intror HQx ⇒ or_intror (ex_intro _ x HQx)
+
+               end
+
+           end.
+</code-context>
+<seg id="85" kind="p">Construct a proof object for the following proposition:</seg>
+<code-context>
+Definition ex_match : ∀ (A : Type) (P Q : A → Prop),
+
+  (∀ x, P x → Q x) →
+
+  (∃ x, P x) → (∃ x, Q x)
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="86" kind="h2"><c1>True</c1> and <c2>False</c2></seg>
+<seg id="87" kind="p">The inductive definition of the <c1>True</c1> proposition is simple:</seg>
+<code-context>
+Inductive True : Prop :=
+
+  | I : True.
+</code-context>
+<seg id="88" kind="p">It has one constructor (so every proof of <c1>True</c1> is the same, so being given a proof of <c2>True</c2> is not informative.)</seg>
+<seg id="90" kind="p">Construct a proof object for the following proposition.</seg>
+<code-context>
+Definition p_implies_true : ∀ P, P → True
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="91" kind="p"><c1>False</c1> is equally simple -- indeed, so simple it may look syntactically wrong at first glance!</seg>
+<code-context>
+Inductive False : Prop := .
+</code-context>
+<seg id="92" kind="p">That is, <c1>False</c1> is an inductive type with <i>no</i> constructors -- i.e., no way to build evidence for it. For example, there is no way to complete the following definition such that it succeeds.</seg>
+<code-context>
+Fail
+
+  Definition contra : False :=
+
+  42.
+</code-context>
+<seg id="93" kind="p">But it is possible to destruct <c1>False</c1> by pattern matching. There can be no patterns that match it, since it has no constructors. So the pattern match also is so simple it may look syntactically wrong at first glance.</seg>
+<code-context>
+Definition false_implies_zero_eq_one : False → 0 = 1 :=
+
+  fun contra ⇒ match contra with end.
+</code-context>
+<seg id="94" kind="p">Since there are no branches to evaluate, the <c1>match</c1> expression can be considered to have any type we want, including <c2>0 = 1</c2>. Fortunately, it's impossible to ever cause the <c3>match</c3> to be evaluated, because we can never construct a value of type <c4>False</c4> to pass to the function.</seg>
+<seg id="96" kind="p">Construct a proof object for the following proposition.</seg>
+<code-context>
+Definition ex_falso_quodlibet' : ∀ P, False → P
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<code-context>
+End Props.
+</code-context>
+<seg id="97" kind="h1">Equality</seg>
+<seg id="98" kind="p">Even Rocq's equality relation is not built in. We can define it ourselves:</seg>
+<code-context>
+Module EqualityPlayground.
+
+Inductive eq {X:Type} : X → X → Prop :=
+
+  | eq_refl : ∀ x, eq x x.
+
+Notation "x == y" := (eq x y)
+
+                       (at level 70, no associativity)
+
+                     : type_scope.
+</code-context>
+<seg id="99" kind="p">The way to think about this definition (which is just a slight variant of the standard library's) is that, given a set <c1>X</c1>, it defines a <i>family</i> of propositions "<c2>x</c2> is equal to <c3>y</c3>," indexed by pairs of values (<c4>x</c4> and <c5>y</c5>) from <c6>X</c6>. There is just one way of constructing evidence for members of this family: applying the constructor <c7>eq_refl</c7> to a type <c8>X</c8> and a single value <c9>x : X</c9>, which yields evidence that <c10>x</c10> is equal to <c11>x</c11>.</seg>
+<seg id="100" kind="p">Other types of the form <c1>eq x y</c1> where <c2>x</c2> and <c3>y</c3> are not the same are thus uninhabited.</seg>
+<seg id="101" kind="p">We can use <c1>eq_refl</c1> to construct evidence that, for example, <c2>2 = 2</c2>. Can we also use it to construct evidence that <c3>1 + 1 = 2</c3>? Yes, we can. Indeed, it is the very same piece of evidence!</seg>
+<seg id="102" kind="p">The reason is that Rocq treats as "the same" any two terms that are <i>convertible</i> according to a simple set of computation rules.</seg>
+<seg id="103" kind="p">These rules, which are similar to those used by <c1>Compute</c1>, include evaluation of function application, inlining of definitions, and simplification of <c2>match</c2>es.</seg>
+<code-context>
+Lemma four: 2 + 2 == 1 + 3.
+
+Proof.
+
+  apply eq_refl.
+
+Qed.
+</code-context>
+<seg id="104" kind="p">The <c1>reflexivity</c1> tactic that we have used to prove equalities up to now is essentially just shorthand for <c2>apply eq_refl</c2>.</seg>
+<seg id="105" kind="p">In tactic-based proofs of equality, the conversion rules are normally hidden in uses of <c1>simpl</c1> (either explicit or implicit in other tactics such as <c2>reflexivity</c2>).</seg>
+<seg id="106" kind="p">But you can see them directly at work in the following explicit proof objects:</seg>
+<code-context>
+Definition four' : 2 + 2 == 1 + 3 :=
+
+  eq_refl 4.
+
+Definition singleton : ∀ (X:Type) (x:X), []++[x] == x::[]  :=
+
+  fun (X:Type) (x:X) ⇒ eq_refl [x].
+</code-context>
+<seg id="107" kind="p">We can also pattern-match on an equality proof:</seg>
+<code-context>
+Definition eq_add : ∀ (n1 n2 : nat), n1 == n2 → (S n1) == (S n2) :=
+
+  fun n1 n2 Heq ⇒
+
+    match Heq with
+
+    | eq_refl n ⇒ eq_refl (S n)
+
+    end.
+</code-context>
+<seg id="108" kind="p">By pattern-matching against <c1>n1 == n2</c1>, we obtain a term <c2>n</c2> that replaces <c3>n1</c3> and <c4>n2</c4> in the type we have to produce, so instead of <c5>(S n1) == (S n2)</c5>, we now have to produce something of type <c6>(S n) == (S n)</c6>, which we establish by <c7>eq_refl (S n)</c7>.</seg>
+<seg id="109" kind="p">A tactic-based proof runs into some difficulties if we try to use our usual repertoire of tactics, such as <c1>rewrite</c1> and <c2>reflexivity</c2>. Those work with *setoid* relations that Rocq knows about, such as <c3>=</c3>, but not our <c4>==</c4>. We could prove to Rocq that <c5>==</c5> is a setoid, but a simpler way is to use <c6>destruct</c6> and <c7>apply</c7> instead.</seg>
+<code-context>
+Theorem eq_add' : ∀ (n1 n2 : nat), n1 == n2 → (S n1) == (S n2).
+
+Proof.
+
+  intros n1 n2 Heq.
+
+  Fail rewrite Heq. (* doesn't work for _our_ == relation *)
+
+  destruct Heq as [n]. (* n1 and n2 replaced by n in the goal! *)
+
+  Fail reflexivity. (* doesn't work for _our_ == relation *)
+
+  apply eq_refl.
+
+Qed.
+</code-context>
+<seg id="110" kind="comment">(* doesn't work for _our_ == relation *)</seg>
+<seg id="111" kind="comment">(* n1 and n2 replaced by n in the goal! *)</seg>
+<seg id="113" kind="p">Construct the proof object for the following theorem. Use pattern matching on the equality hypotheses.</seg>
+<code-context>
+Definition eq_cons : ∀ (X : Type) (h1 h2 : X) (t1 t2 : list X),
+
+    h1 == h2 → t1 == t2 → h1 :: t1 == h2 :: t2
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="115" kind="p">The inductive definition of equality implies <i>Leibniz equality</i>: what we mean when we say "<c1>x</c1> and <c2>y</c2> are equal" is that every property on <c3>P</c3> that is true of <c4>x</c4> is also true of <c5>y</c5>. Prove that.</seg>
+<code-context>
+Lemma equality__leibniz_equality : ∀ (X : Type) (x y: X),
+
+  x == y → ∀ (P : X → Prop), P x → P y.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="117" kind="p">Construct the proof object for the previous exercise. All it requires is anonymous functions and pattern-matching; the large proof term constructed by tactics in the previous exercise is needessly complicated. Hint: pattern-match as soon as possible.</seg>
+<code-context>
+Definition equality__leibniz_equality_term : ∀ (X : Type) (x y: X),
+
+    x == y → ∀ P : (X → Prop), P x → P y
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+<seg id="119" kind="p">Show that, in fact, the inductive definition of equality is <i>equivalent</i> to Leibniz equality. Hint: the proof is quite short; about all you need to do is to invent a clever property <c1>P</c1> to instantiate the antecedent.</seg>
+<code-context>
+Lemma leibniz_equality__equality : ∀ (X : Type) (x y: X),
+
+  (∀ P:X→Prop, P x → P y) → x == y.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End EqualityPlayground.
+</code-context>
+</chunk>

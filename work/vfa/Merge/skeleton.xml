@@ -1,0 +1,355 @@
+<main>
+
+<h1 class="libtitle">Merge<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="code">
+
+<span class="k">From</span> <span class="v">VFA</span> <span class="k">Require</span> <span class="k">Import</span> Perm.<br />
+<span class="k">From</span> <span class="v">VFA</span> <span class="k">Require</span> <span class="k">Import</span> Sort.<br />
+<span class="k">From</span> <span class="v">Stdlib</span> <span class="k">Require</span> <span class="k">Import</span> Recdef. <span class="comment"><sfseg n="2"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p><p><br />
+<span class="inlinecode">    mergesort xs =<br />
+      split xs into ys,zs;<br />
+      ys' = mergesort ys;<br />
+      zs' = mergesort zs;<br />
+      return (merge ys' zs')
+</span></p><p><sfseg n="5"></sfseg></p><p><sfseg n="6"></sfseg></p><h2 class="section" id="lab96"><sfseg n="7"></sfseg></h2><p><sfseg n="8"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">split</span> {X:<span class="k">Type</span>} (l:<span class="t">list</span> <span class="v">X</span>) : (<span class="t">list</span> <span class="v">X</span> × <span class="t">list</span> <span class="v">X</span>) :=<br />
+  <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+  | [] ⇒ ([],[])<br />
+  | [<span class="v">x</span>] ⇒ ([<span class="v">x</span>],[])<br />
+  | <span class="v">x<sub>1</sub></span>::<span class="v">x<sub>2</sub></span>::<span class="v">l'</span> ⇒<br />
+    <span class="k">let</span> (l<sub>1</sub>,l<sub>2</sub>) := <span class="d">split</span> <span class="v">l'</span> <span class="k">in</span><br />
+    (<span class="v">x<sub>1</sub></span>::<span class="v">l<sub>1</sub></span>,<span class="v">x<sub>2</sub></span>::<span class="v">l<sub>2</sub></span>)<br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="9"></sfseg></p><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">split_len_first_try</span>: <span class="k">∀</span> {X} (l:<span class="t">list</span> <span class="v">X</span>) (l<sub>1</sub> l<sub>2</sub>: <span class="t">list</span> <span class="v">X</span>),<br />
+    <span class="d">split</span> <span class="v">l</span> = (<span class="v">l<sub>1</sub></span>,<span class="v">l<sub>2</sub></span>) →<br />
+    <span class="d">length</span> <span class="v">l<sub>1</sub></span> ≤ <span class="d">length</span> <span class="v">l</span> ∧<br />
+    <span class="d">length</span> <span class="v">l<sub>2</sub></span> ≤ <span class="d">length</span> <span class="v">l</span>.<br />
+<span class="k">Proof</span>.<br />
+  induction <span class="v">l</span>; intros.<br />
+  - <span class="v">inv</span> <span class="v">H</span>. simpl. <span class="v">lia</span>.<br />
+  - destruct <span class="v">l</span> <span class="k">as</span> [| <span class="v">x</span> <span class="v">l'</span>].<br />
+    + <span class="v">inv</span> <span class="v">H</span>.<br />
+      split; simpl; auto.<br />
+    + <span class="v">inv</span> <span class="v">H</span>. destruct (<span class="d">split</span> <span class="v">l'</span>) <span class="k">as</span> [<span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub>'</span>] <span class="v">eqn</span>:<span class="v">E</span>. <span class="v">inv</span> <span class="v">H<sub>1</sub></span>.<br />
+      <span class="comment"><sfseg n="11"></sfseg></span><br />
+<span class="k">Abort</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">list_ind2_principle</span>:=<br />
+    <span class="k">∀</span> (A : <span class="k">Type</span>) (P : <span class="t">list</span> <span class="v">A</span> → <span class="k">Prop</span>),<br />
+      <span class="v">P</span> [] →<br />
+      (<span class="k">∀</span> (a:<span class="v">A</span>), <span class="v">P</span> [<span class="v">a</span>]) →<br />
+      (<span class="k">∀</span> (a b : <span class="v">A</span>) (l : <span class="t">list</span> <span class="v">A</span>), <span class="v">P</span> <span class="v">l</span> → <span class="v">P</span> (<span class="v">a</span> :: <span class="v">b</span> :: <span class="v">l</span>)) →<br />
+      <span class="k">∀</span> l : <span class="t">list</span> <span class="v">A</span>, <span class="v">P</span> <span class="v">l</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">split_len'</span>: <span class="d">list_ind2_principle</span> →<br />
+    <span class="k">∀</span> {X} (l:<span class="t">list</span> <span class="v">X</span>) (l<sub>1</sub> l<sub>2</sub>: <span class="t">list</span> <span class="v">X</span>),<br />
+    <span class="d">split</span> <span class="v">l</span> = (<span class="v">l<sub>1</sub></span>,<span class="v">l<sub>2</sub></span>) →<br />
+    <span class="d">length</span> <span class="v">l<sub>1</sub></span> ≤ <span class="d">length</span> <span class="v">l</span> ∧<br />
+    <span class="d">length</span> <span class="v">l<sub>2</sub></span> ≤ <span class="d">length</span> <span class="v">l</span>.<br />
+<span class="k">Proof</span>.<br />
+  unfold <span class="d">list_ind2_principle</span>; intro <span class="v">IP</span>.<br />
+  induction <span class="v">l</span> <span class="k">using</span> <span class="v">IP</span>; intros.<br />
+  - <span class="v">inv</span> <span class="v">H</span>. <span class="v">lia</span>.<br />
+  - <span class="v">inv</span> <span class="v">H</span>. simpl; <span class="v">lia</span>.<br />
+  - <span class="v">inv</span> <span class="v">H</span>. destruct (<span class="d">split</span> <span class="v">l</span>) <span class="k">as</span> [<span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub>'</span>]. <span class="v">inv</span> <span class="v">H<sub>1</sub></span>.<br />
+    simpl.<br />
+    destruct (<span class="v">IHl</span> <span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub>'</span>) <span class="k">as</span> [<span class="v">P<sub>1</sub></span> <span class="v">P<sub>2</sub></span>]; auto; <span class="v">lia</span>.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">list_ind2</span> :<br />
+  <span class="k">∀</span> (A : <span class="k">Type</span>) (P : <span class="t">list</span> <span class="v">A</span> → <span class="k">Prop</span>),<br />
+      <span class="v">P</span> [] →<br />
+      (<span class="k">∀</span> (a:<span class="v">A</span>), <span class="v">P</span> [<span class="v">a</span>]) →<br />
+      (<span class="k">∀</span> (a b : <span class="v">A</span>) (l : <span class="t">list</span> <span class="v">A</span>), <span class="v">P</span> <span class="v">l</span> → <span class="v">P</span> (<span class="v">a</span> :: <span class="v">b</span> :: <span class="v">l</span>)) →<br />
+      <span class="k">∀</span> l : <span class="t">list</span> <span class="v">A</span>, <span class="v">P</span> <span class="v">l</span> :=<br />
+  <span class="k">fun</span> (A : <span class="k">Type</span>)<br />
+      (P : <span class="t">list</span> <span class="v">A</span> → <span class="k">Prop</span>)<br />
+      (H : <span class="v">P</span> [])<br />
+      (H<sub>0</sub> : <span class="k">∀</span> a : <span class="v">A</span>, <span class="v">P</span> [<span class="v">a</span>])<br />
+      (H<sub>1</sub> : <span class="k">∀</span> (a b : <span class="v">A</span>) (l : <span class="t">list</span> <span class="v">A</span>), <span class="v">P</span> <span class="v">l</span> → <span class="v">P</span> (<span class="v">a</span> :: <span class="v">b</span> :: <span class="v">l</span>))  ⇒<br />
+    <span class="k">fix</span> <span class="v">IH</span> (l : <span class="t">list</span> <span class="v">A</span>) :  <span class="v">P</span> <span class="v">l</span> :=<br />
+    <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+    | [] ⇒ <span class="v">H</span><br />
+    | [<span class="v">x</span>] ⇒ <span class="v">H<sub>0</sub></span> <span class="v">x</span><br />
+    | <span class="v">x</span>::<span class="v">y</span>::<span class="v">l'</span> ⇒ <span class="v">H<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> <span class="v">l'</span> (<span class="v">IH</span> <span class="v">l'</span>)<br />
+    <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="15"></sfseg></p><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">split_len</span>: <span class="k">∀</span> {X} (l:<span class="t">list</span> <span class="v">X</span>) (l<sub>1</sub> l<sub>2</sub>: <span class="t">list</span> <span class="v">X</span>),<br />
+    <span class="d">split</span> <span class="v">l</span> = (<span class="v">l<sub>1</sub></span>,<span class="v">l<sub>2</sub></span>) →<br />
+    <span class="d">length</span> <span class="v">l<sub>1</sub></span> ≤ <span class="d">length</span> <span class="v">l</span> ∧<br />
+    <span class="d">length</span> <span class="v">l<sub>2</sub></span> ≤ <span class="d">length</span> <span class="v">l</span>.<br />
+<span class="k">Proof</span>.<br />
+ apply (@<span class="d">split_len'</span> <span class="d">list_ind2</span>).<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab97"><sfseg n="17"></sfseg></h4><p><sfseg n="18"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">split_perm</span> : <span class="k">∀</span> {X:<span class="k">Type</span>} (l l<sub>1</sub> l<sub>2</sub>: <span class="t">list</span> <span class="v">X</span>),<br />
+    <span class="d">split</span> <span class="v">l</span> = (<span class="v">l<sub>1</sub></span>,<span class="v">l<sub>2</sub></span>) → <span class="t">Permutation</span> <span class="v">l</span> (<span class="v">l<sub>1</sub></span> ++ <span class="v">l<sub>2</sub></span>).<br />
+<span class="k">Proof</span>.<br />
+  induction <span class="v">l</span> <span class="k">as</span> [| <span class="v">x</span> | <span class="v">x<sub>1</sub></span> <span class="v">x<sub>2</sub></span> <span class="v">l<sub>1</sub>'</span> <span class="v">IHl'</span>] <span class="k">using</span> <span class="d">list_ind2</span>; intros.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab98"><sfseg n="20"></sfseg></h2><p><sfseg n="21"></sfseg></p><p><br />
+<span class="inlinecode">    Fixpoint merge l<sub>1</sub> l<sub>2</sub> :=<br />
+      match l<sub>1</sub>, l<sub>2</sub> with<br />
+      | [], _ ⇒ l<sub>2</sub><br />
+      | _, [] ⇒ l<sub>1</sub><br />
+      | a<sub>1</sub>::l<sub>1</sub>', a<sub>2</sub>::l<sub>2</sub>' ⇒<br />
+          if a<sub>1</sub> &lt;=? a<sub>2</sub> then a<sub>1</sub> :: merge l<sub>1</sub>' l<sub>2</sub> else a<sub>2</sub> :: merge l<sub>1</sub> l<sub>2</sub>'<br />
+      end.<br />
+    
+</span></p><p><sfseg n="22"></sfseg></p><p><br />
+<span class="inlinecode">    Error: Cannot guess decreasing argument of fix.<br />
+    
+</span></p><p><sfseg n="23"></sfseg></p><p><sfseg n="24"></sfseg></p><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">merge</span> l<sub>1</sub> l<sub>2</sub>  {<span class="k">struct</span> <span class="v">l<sub>1</sub></span>} :=<br />
+  <span class="k">let</span> <span class="k">fix</span> merge_aux l<sub>2</sub> :=<br />
+  <span class="k">match</span> <span class="v">l<sub>1</sub></span>, <span class="v">l<sub>2</sub></span> <span class="k">with</span><br />
+  | [], <span class="v">_</span> ⇒ <span class="v">l<sub>2</sub></span><br />
+  | <span class="v">_</span>, [] ⇒ <span class="v">l<sub>1</sub></span><br />
+  | <span class="v">a<sub>1</sub></span>::<span class="v">l<sub>1</sub>'</span>, <span class="v">a<sub>2</sub></span>::<span class="v">l<sub>2</sub>'</span> ⇒<br />
+      <span class="k">if</span> <span class="v">a<sub>1</sub></span> &lt;=? <span class="v">a<sub>2</sub></span> <span class="k">then</span> <span class="v">a<sub>1</sub></span> :: <span class="d">merge</span> <span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub></span> <span class="k">else</span> <span class="v">a<sub>2</sub></span> :: <span class="v">merge_aux</span> <span class="v">l<sub>2</sub>'</span><br />
+  <span class="k">end</span><br />
+  <span class="k">in</span> <span class="v">merge_aux</span> <span class="v">l<sub>2</sub></span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="26"></sfseg></p><p><sfseg n="27"></sfseg></p><p><sfseg n="28"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Print</span> <span class="v">merge</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="29"></sfseg></p><p><br />
+<span class="inlinecode">    fix merge (l<sub>1</sub> l<sub>2</sub> : list nat) {struct l<sub>1</sub>} : list nat :=<br />
+      let<br />
+        fix merge_aux (l<sub>2</sub> : list nat) : list nat :=<br />
+          match l<sub>1</sub> with<br />
+          | [] ⇒ l<sub>2</sub><br />
+          | a<sub>1</sub> :: l<sub>1</sub>' ⇒<br />
+              match l<sub>2</sub> with<br />
+              | [] ⇒ l<sub>1</sub><br />
+              | a<sub>2</sub> :: l<sub>2</sub>' ⇒<br />
+                  if a<sub>1</sub> &lt;=? a<sub>2</sub> then a<sub>1</sub> :: merge l<sub>1</sub>' l<sub>2</sub> else a<sub>2</sub> :: merge_aux l<sub>2</sub>'<br />
+              end<br />
+          end in<br />
+      merge_aux l<sub>2</sub>.<br />
+    
+</span></p><p><sfseg n="30"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">merge2</span> : <span class="k">∀</span> (x<sub>1</sub> x<sub>2</sub>:<span class="t">nat</span>) r<sub>1</sub> r<sub>2</sub>,<br />
+    <span class="v">x<sub>1</sub></span> ≤ <span class="v">x<sub>2</sub></span> →<br />
+    <span class="d">merge</span> (<span class="v">x<sub>1</sub></span>::<span class="v">r<sub>1</sub></span>) (<span class="v">x<sub>2</sub></span>::<span class="v">r<sub>2</sub></span>) =<br />
+    <span class="v">x<sub>1</sub></span>::<span class="d">merge</span> <span class="v">r<sub>1</sub></span> (<span class="v">x<sub>2</sub></span>::<span class="v">r<sub>2</sub></span>).<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+  simpl. <span class="comment"><sfseg n="31"></sfseg></span><br />
+  <span class="v">bdestruct</span> (<span class="v">x<sub>1</sub></span> &lt;=? <span class="v">x<sub>2</sub></span>).<br />
+  - auto.<br />
+  - <span class="comment"><sfseg n="32"></sfseg></span><br />
+    simpl. <span class="comment"><sfseg n="33"></sfseg></span><br />
+    destruct <span class="v">r<sub>2</sub></span>; simpl. <span class="comment"><sfseg n="34"></sfseg></span><br />
+    + <span class="v">lia</span>.<br />
+    + <span class="v">lia</span>.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">merge_nil_l</span> : <span class="k">∀</span> l, <span class="d">merge</span> [] <span class="v">l</span> = <span class="v">l</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros. simpl.<br />
+  <span class="comment"><sfseg n="35"></sfseg></span><br />
+  destruct <span class="v">l</span>.<br />
+  - auto.<br />
+  - auto.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="36"></sfseg></p><p><sfseg n="37"></sfseg></p><p><sfseg n="38"></sfseg></p><p><sfseg n="39"></sfseg></p><h2 class="section" id="lab99"><sfseg n="40"></sfseg></h2><p><sfseg n="41"></sfseg></p><p><br />
+<span class="inlinecode">    Fixpoint mergesort (l: list nat) :  list nat :=<br />
+       let (l<sub>1</sub>,l<sub>2</sub>) := split l in<br />
+       merge (mergesort l<sub>1</sub>) (mergesort l<sub>2</sub>).<br />
+    
+</span></p><p><sfseg n="42"></sfseg></p><p><br />
+<span class="inlinecode">    Recursive call to mergesort has principal argument equal to<br />
+    "l<sub>1</sub>" instead of a subterm of "l".<br />
+    
+</span></p><p><sfseg n="43"></sfseg></p><p><sfseg n="44"></sfseg></p><p><br />
+<span class="inlinecode">    Fixpoint mergesort (l: list nat) :  list nat :=<br />
+        match l with<br />
+        | [] ⇒ []<br />
+        | [x] ⇒ [x]<br />
+        | _ ⇒ let (l<sub>1</sub>,l<sub>2</sub>) := split l in merge (mergesort l<sub>1</sub>) (mergesort l<sub>2</sub>).<br />
+    
+</span></p><p><sfseg n="45"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Function</span> <span class="v">mergesort</span> (l: <span class="t">list</span> <span class="t">nat</span>) {<span class="k">measure</span> <span class="d">length</span> <span class="v">l</span>} :  <span class="t">list</span> <span class="t">nat</span> :=<br />
+  <span class="k">match</span> <span class="v">l</span> <span class="k">with</span><br />
+  | [] ⇒ []<br />
+  | [<span class="v">x</span>] ⇒ [<span class="v">x</span>]<br />
+  | <span class="v">_</span> ⇒ <span class="k">let</span> (l<sub>1</sub>,l<sub>2</sub>) := <span class="d">split</span> <span class="v">l</span> <span class="k">in</span><br />
+         <span class="d">merge</span> (<span class="d">mergesort</span> <span class="v">l<sub>1</sub></span>) (<span class="d">mergesort</span> <span class="v">l<sub>2</sub></span>)<br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="46"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Proof</span>.<br />
+  - <span class="comment"><sfseg n="47"></sfseg></span><br />
+    intros.<br />
+    simpl <span class="k">in</span> ×. destruct (<span class="d">split</span> <span class="v">l<sub>1</sub></span>) <span class="k">as</span> [<span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub>'</span>] <span class="v">eqn</span>:<span class="v">E</span>. <span class="v">inv</span> <span class="v">teq1</span>. simpl.<br />
+    destruct (<span class="d">split_len</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">E</span>).<br />
+    <span class="v">lia</span>.<br />
+  - <span class="comment"><sfseg n="48"></sfseg></span><br />
+    intros.<br />
+    simpl <span class="k">in</span> ×. destruct (<span class="d">split</span> <span class="v">l<sub>1</sub></span>) <span class="k">as</span> [<span class="v">l<sub>1</sub>'</span> <span class="v">l<sub>2</sub>'</span>] <span class="v">eqn</span>:<span class="v">E</span>. <span class="v">inv</span> <span class="v">teq1</span>. simpl.<br />
+    destruct (<span class="d">split_len</span> <span class="v">_</span> <span class="v">_</span> <span class="v">_</span> <span class="v">E</span>).<br />
+    <span class="v">lia</span>.<br />
+<span class="k">Defined</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="49"></sfseg></p><p><sfseg n="50"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> <span class="d">mergesort_equation</span>.<br />
+</div>
+
+<div class="doc"><p>
+==&gt;
+
+</p><p><br />
+<span class="inlinecode">    mergesort_equation<br />
+     : ∀ l : list nat,<br />
+       mergesort l =<br />
+       match l with<br />
+       | [] ⇒ []<br />
+       | [x] ⇒ [x]<br />
+       | x :: _ :: _ ⇒<br />
+           let (l<sub>2</sub>, l<sub>3</sub>) := split l in merge (mergesort l<sub>2</sub>) (mergesort l<sub>3</sub>)<br />
+       end
+</span></p><p><sfseg n="51"></sfseg></p><p><sfseg n="52"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Check</span> <span class="d">mergesort_ind</span>.<br />
+</div>
+
+<div class="doc"><p>
+==&gt;
+    <br />
+<span class="inlinecode">    mergesort_ind<br />
+     : ∀ P : list nat → list nat → Prop,<br />
+       (∀ l : list nat, l = [] → P [] []) →<br />
+       (∀ (l : list nat) (x : nat), l = [x] → P [x] [x]) →<br />
+       (∀ l _x : list nat,<br />
+        l = _x →<br />
+        match _x with<br />
+        | _ :: _ :: _ ⇒ True<br />
+        | _ ⇒ False<br />
+        end →<br />
+        ∀ l<sub>1</sub> l<sub>2</sub> : list nat,<br />
+        split l = (l<sub>1</sub>, l<sub>2</sub>) →<br />
+        P l<sub>1</sub> (mergesort l<sub>1</sub>) →<br />
+        P l<sub>2</sub> (mergesort l<sub>2</sub>) → P _x (merge (mergesort l<sub>1</sub>) (mergesort l<sub>2</sub>))) →<br />
+        ∀ l : list nat, P l (mergesort l)
+</span></p><h2 class="section" id="lab100"><sfseg n="53"></sfseg></h2><p><sfseg n="54"></sfseg></p><p><br />
+<span class="inlinecode">    is_a_sorting_algorithm mergesort
+</span></p><p><sfseg n="55"></sfseg></p><h4 class="section" id="lab101"><sfseg n="56"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">sorted_merge1</span> : <span class="k">∀</span> x x<sub>1</sub> l<sub>1</sub> x<sub>2</sub> l<sub>2</sub>,<br />
+    <span class="v">x</span> ≤ <span class="v">x<sub>1</sub></span> → <span class="v">x</span> ≤ <span class="v">x<sub>2</sub></span> →<br />
+    <span class="t">sorted</span> (<span class="d">merge</span> (<span class="v">x<sub>1</sub></span>::<span class="v">l<sub>1</sub></span>) (<span class="v">x<sub>2</sub></span>::<span class="v">l<sub>2</sub></span>)) →<br />
+    <span class="t">sorted</span> (<span class="v">x</span> :: <span class="d">merge</span> (<span class="v">x<sub>1</sub></span>::<span class="v">l<sub>1</sub></span>) (<span class="v">x<sub>2</sub></span>::<span class="v">l<sub>2</sub></span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab102"><sfseg n="57"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">sorted_merge</span> : <span class="k">∀</span> l<sub>1</sub>, <span class="t">sorted</span> <span class="v">l<sub>1</sub></span> →<br />
+                     <span class="k">∀</span> l<sub>2</sub>, <span class="t">sorted</span> <span class="v">l<sub>2</sub></span> →<br />
+                     <span class="t">sorted</span> (<span class="d">merge</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span>).<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="58"></sfseg></span><br />
+  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab103"><sfseg n="59"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">mergesort_sorts</span>: <span class="k">∀</span> l, <span class="t">sorted</span> (<span class="d">mergesort</span> <span class="v">l</span>).<br />
+<span class="k">Proof</span>.<br />
+  apply <span class="d">mergesort_ind</span>; intros. <span class="comment"><sfseg n="60"></sfseg></span><br />
+<span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab104"><sfseg n="61"></sfseg></h2><p><sfseg n="62"></sfseg></p><p><sfseg n="63"></sfseg></p><p><sfseg n="64"></sfseg></p><h4 class="section" id="lab105"><sfseg n="65"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">merge_perm</span>: <span class="k">∀</span> (l<sub>1</sub> l<sub>2</sub>: <span class="t">list</span> <span class="t">nat</span>),<br />
+    <span class="t">Permutation</span> (<span class="v">l<sub>1</sub></span> ++ <span class="v">l<sub>2</sub></span>) (<span class="d">merge</span> <span class="v">l<sub>1</sub></span> <span class="v">l<sub>2</sub></span>).<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="66"></sfseg></span><br />
+  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab106"><sfseg n="67"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">mergesort_perm</span>: <span class="k">∀</span> l, <span class="t">Permutation</span> <span class="v">l</span> (<span class="d">mergesort</span> <span class="v">l</span>).<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="19"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="68"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">mergesort_correct</span>:<br />
+  <span class="d">is_a_sorting_algorithm</span> <span class="d">mergesort</span>.<br />
+<span class="k">Proof</span>.<br />
+  split.<br />
+  apply mergesort_perm.<br />
+  apply mergesort_sorts.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="code">
+
+<span class="comment">(* 2026-08-24 09:43 *)</span><br />
+</div>
+</main>

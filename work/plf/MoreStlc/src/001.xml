@@ -1,0 +1,77 @@
+<chunk chapter="plf/MoreStlc" n="1" of="6">
+<seg id="1" kind="subtitle">More on the Simply Typed Lambda-Calculus</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing".
+
+From PLF Require Import Maps.
+
+From PLF Require Import Types.
+
+From PLF Require Import Smallstep.
+
+From PLF Require Import Stlc.
+</code-context>
+<seg id="2" kind="h1">Simple Extensions to STLC</seg>
+<seg id="3" kind="p">The simply typed lambda-calculus has a rich enough structure to make its theoretical properties interesting, but it is not much of a programming language!</seg>
+<seg id="4" kind="p">In this chapter, we begin to close the gap with real-world languages by introducing a number of familiar features that have straightforward treatments at the level of typing.</seg>
+<seg id="5" kind="h2">Numbers</seg>
+<seg id="6" kind="p">As we saw in the <c1>STLCArith</c1> exercises at the end of the <c2>StlcProp</c2> chapter, adding types, constants, and primitive operations for natural numbers is easy -- basically just a matter of combining the <c3>Types</c3> and <c4>Stlc</c4> chapters. Adding more realistic numeric types like machine integers and floats is also straightforward, though of course the specifications of the numeric primitives become more fiddly.</seg>
+<seg id="7" kind="h2">Let Bindings</seg>
+<seg id="8" kind="p">When writing a complex expression, it is useful to be able to give names to some of its subexpressions to avoid repetition and increase readability. Most languages provide one or more ways of doing this. In OCaml (and Rocq), for example, we can write <c1>let x=t1 in t2</c1> to mean "reduce the expression <c2>t1</c2> to a value and bind the name <c3>x</c3> to this value while reducing <c4>t2</c4>."</seg>
+<seg id="9" kind="p">Our <c1>let</c1>-binder follows OCaml in choosing a standard <i>call-by-value</i> evaluation order, where the <c2>let</c2>-bound term must be fully reduced before reduction of the <c3>let</c3>-body can begin. The typing rule <c4>T_Let</c4> tells us that the type of a <c5>let</c5> can be calculated by calculating the type of the <c6>let</c6>-bound term, extending the context with a binding with this type, and in this enriched context calculating the type of the body (which is then the type of the whole <c7>let</c7> expression).</seg>
+<seg id="10" kind="p">At this point in the book, it's probably easier simply to look at the rules defining this new feature than to wade through a lot of English text conveying the same information. Here they are:</seg>
+<seg id="11" kind="p">Syntax:</seg>
+<seg id="12" kind="pre">       t ::=                Terms
+           | ...               (other terms same as before)
+           | let x=t1 in t2    let-binding</seg>
+<seg id="13" kind="p">Reduction:</seg>
+<seg id="14" kind="p">Typing:</seg>
+<seg id="15" kind="h2">Pairs</seg>
+<seg id="16" kind="p">Our functional programming examples in Rocq have made frequent use of <i>pairs</i> of values. The type of such a pair is called a <i>product type</i>.</seg>
+<seg id="17" kind="p">The formalization of pairs is almost too simple to be worth discussing. However, let's look briefly at the various parts of the definition to emphasize the common pattern.</seg>
+<seg id="18" kind="p">In Rocq, the primitive way of extracting the components of a pair is <i>pattern matching</i>. An alternative is to take <c1>fst</c1> and <c2>snd</c2> -- the first- and second-projection operators -- as primitives. Just for fun, let's do our pairs this way. For example, here's how we'd write a function that takes a pair of numbers and returns the pair of their sum and difference:</seg>
+<seg id="19" kind="pre">       \x : Nat*Nat,
+          let sum = x.fst + x.snd in
+          let diff = x.fst - x.snd in
+          (sum,diff)</seg>
+<seg id="20" kind="p">Adding pairs to the simply typed lambda-calculus, then, involves adding two new forms of term -- pairing, written <c1>(t1,t2)</c1>, and projection, written <c2>t.fst</c2> for the first projection from <c3>t</c3> and <c4>t.snd</c4> for the second projection -- plus one new type constructor, <c5>T1×T2</c5>, called the <i>product</i> of <c6>T1</c6> and <c7>T2</c7>.</seg>
+<seg id="21" kind="p">Syntax:</seg>
+<seg id="22" kind="pre">       t ::=                Terms
+           | ...
+           | (t1,t2)           pair
+           | t0.fst            first projection
+           | t0.snd            second projection
+
+       v ::=                Values
+           | ...
+           | (v1,v2)           pair value
+
+       T ::=                Types
+           | ...
+           | T1 * T2           product type</seg>
+<seg id="23" kind="p">For reduction, we need several new rules specifying how pairs and projection behave.</seg>
+<seg id="24" kind="p">Rules <c1>ST_FstPair</c1> and <c2>ST_SndPair</c2> say that, when a fully reduced pair meets a first or second projection, the result is the appropriate component. The congruence rules <c3>ST_Fst1</c3> and <c4>ST_Snd1</c4> allow reduction to proceed under projections, when the term being projected from has not yet been fully reduced. <c5>ST_Pair1</c5> and <c6>ST_Pair2</c6> reduce the parts of pairs: first the left part, and then -- when a value appears on the left -- the right part. The ordering arising from the use of the metavariables <c7>v</c7> and <c8>t</c8> in these rules enforces a left-to-right evaluation strategy for pairs. (Note the implicit convention that metavariables like <c9>v</c9> and <c10>v1</c10> can only denote values.) We've also added a clause to the definition of values, above, specifying that <c11>(v1,v2)</c11> is a value. The fact that the components of a pair value must themselves be values ensures that a pair passed as an argument to a function will be fully reduced before the function body starts executing.</seg>
+<seg id="25" kind="p">The typing rules for pairs and projections are straightforward.</seg>
+<seg id="26" kind="p"><c1>T_Pair</c1> says that <c2>(t1,t2)</c2> has type <c3>T1×T2</c3> if <c4>t1</c4> has type <c5>T1</c5> and <c6>t2</c6> has type <c7>T2</c7>. Conversely, <c8>T_Fst</c8> and <c9>T_Snd</c9> tell us that, if <c10>t0</c10> has a product type <c11>T1×T2</c11> (i.e., if it will reduce to a pair), then the types of the projections from this pair are <c12>T1</c12> and <c13>T2</c13>.</seg>
+<seg id="27" kind="h2">Unit</seg>
+<seg id="28" kind="p">Another handy base type, found especially in functional languages, is the singleton type <c1>Unit</c1>. It has a single element -- the term constant <c2>unit</c2> (with a small <c3>u</c3>) -- and a typing rule making <c4>unit</c4> an element of <c5>Unit</c5>. We also add <c6>unit</c6> to the set of possible values -- indeed, <c7>unit</c7> is the <i>only</i> possible result of reducing an expression of type <c8>Unit</c8>.</seg>
+<seg id="29" kind="p">Syntax:</seg>
+<seg id="30" kind="pre">       t ::=                Terms
+           | ...               (other terms same as before)
+           | unit              unit
+
+       v ::=                Values
+           | ...
+           | unit              unit value
+
+       T ::=                Types
+           | ...
+           | Unit              unit type</seg>
+<seg id="31" kind="p">Typing:</seg>
+<seg id="32" kind="p">It may seem a little strange to bother defining a type that has just one element -- after all, wouldn't every computation living in such a type be trivial?</seg>
+<seg id="33" kind="p">This is a fair question, and indeed in the STLC the <c1>Unit</c1> type is not especially critical (though we'll see two uses for it below). Where <c2>Unit</c2> really comes in handy is in richer languages with <i>side effects</i> -- e.g., assignment statements that mutate variables or pointers, exceptions and other sorts of nonlocal control structures, etc. In such languages, it is convenient to have a type for the (trivial) result of an expression that is evaluated only for its effect.</seg>
+<code-context>
+No! For instance (\x:Unit,x) unit is also a term of type unit. 
+</code-context>
+<seg id="34" kind="p">No! For instance (\x:Unit,x) unit is also a <i>term</i> of type unit.</seg>
+</chunk>

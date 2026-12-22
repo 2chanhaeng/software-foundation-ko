@@ -1,0 +1,77 @@
+<chunk chapter="plf/Hoare" n="1" of="7">
+<seg id="1" kind="subtitle">Hoare Logic, Part I</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From PLF Require Import Maps.
+
+From Stdlib Require Import Bool.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import EqNat.
+
+From Stdlib Require Import PeanoNat. Import Nat.
+
+From Stdlib Require Import Lia.
+
+From PLF Require Export Imp.
+</code-context>
+<seg id="2" kind="p">In the final chaper of <i>Logical Foundations</i> (<i>Software Foundations</i>, volume 1), we began applying the mathematical tools developed in the first part of the course to studying the theory of a small programming language, Imp.</seg>
+<seg id="3" kind="p">We defined a type of <i>abstract syntax trees</i> for Imp, together with an <i>evaluation relation</i> (a partial function on states) that specifies the <i>operational semantics</i> of programs.</seg>
+<seg id="4" kind="p">The language we defined, though small, captures some of the key features of full-blown languages like C, C++, and Java, including the fundamental notion of mutable state and some common control structures.</seg>
+<seg id="5" kind="p">We proved a number of <i>metatheoretic properties</i> -- "meta" in the sense that they are properties of the language as a whole, rather than of particular programs in the language. These included:</seg>
+<seg id="6" kind="p">determinism of evaluation</seg>
+<seg id="7" kind="p">equivalence of some different ways of writing down the definitions (e.g., functional and relational definitions of arithmetic expression evaluation)</seg>
+<seg id="8" kind="p">guaranteed termination of certain classes of programs</seg>
+<seg id="9" kind="p">correctness (in the sense of preserving meaning) of a number of useful program transformations</seg>
+<seg id="10" kind="p">behavioral equivalence of programs (in the <c1>Equiv</c1> chapter).</seg>
+<seg id="11" kind="p">If we stopped here, we would already have something useful: a set of tools for defining and discussing programming languages and language features that are mathematically precise, flexible, and easy to work with, applied to a set of key properties. All of these properties are things that language designers, compiler writers, and users might care about knowing. Indeed, many of them are so fundamental to our understanding of the programming languages we deal with that we might not consciously recognize them as "theorems." But properties that seem intuitively obvious can sometimes be quite subtle (sometimes also subtly wrong!).</seg>
+<seg id="12" kind="p">We'll return to the theme of metatheoretic properties of whole languages later in this volume when we discuss <i>types</i> and <i>type soundness</i>. In this chapter, though, we turn to a different set of issues. Our goal in this chapter is to develop the tools to work through some simple examples of <i>program verification</i> -- i.e., to use the precise definition of Imp to prove formally that particular programs satisfy particular specifications of their behavior.</seg>
+<seg id="13" kind="p">We'll develop a reasoning system called <i>Floyd-Hoare Logic</i> -- often shortened to just <i>Hoare Logic</i> -- in which each of the syntactic constructs of Imp is equipped with a generic "proof rule" that can be used to reason compositionally about the correctness of programs involving this construct.</seg>
+<seg id="14" kind="p">Hoare Logic originated in the 1960s, and it continues to be the subject of intensive research right up to the present day. It lies at the core of a multitude of tools that are being used in academia and industry to specify and verify real software systems.</seg>
+<seg id="15" kind="p">Hoare Logic combines two beautiful ideas: a natural way of writing down <i>specifications</i> of programs, and a <i>structured proof technique</i> for proving that programs are correct with respect to such specifications -- where by "structured" we mean that the structure of proofs directly mirrors the structure of the programs that they are about.</seg>
+<seg id="16" kind="h1">Assertions</seg>
+<seg id="17" kind="p">An <i>assertion</i> is a logical claim about the state of a program's memory -- formally, a property of <c1>state</c1>s.</seg>
+<code-context>
+Definition Assertion := state → Prop.
+</code-context>
+<seg id="18" kind="p">For example,</seg>
+<seg id="19" kind="p"><c1>fun st ⇒ st X = 3</c1> holds for states <c2>st</c2> in which value of <c3>X</c3> is <c4>3</c4>,</seg>
+<seg id="20" kind="p"><c1>fun st ⇒ True</c1> hold for all states, and</seg>
+<seg id="21" kind="p"><c1>fun st ⇒ False</c1> holds for no states.</seg>
+<seg id="23" kind="p">Paraphrase the following assertions in English (or your favorite natural language).</seg>
+<code-context>
+Module ExAssertions.
+
+Definition assertion1 : Assertion := fun st ⇒ st X ≤ st Y.
+
+Definition assertion2 : Assertion :=
+
+  fun st ⇒ st X = 3 ∨ st X ≤ st Y.
+
+Definition assertion3 : Assertion :=
+
+  fun st ⇒ st Z × st Z ≤ st X ∧
+
+            ¬ (((S (st Z)) × (S (st Z))) ≤ st X).
+
+Definition assertion4 : Assertion :=
+
+  fun st ⇒ st Z = max (st X) (st Y).
+
+(* FILL IN HERE *)
+
+End ExAssertions.
+
+☐
+</code-context>
+<seg id="25" kind="h2">Notations for Assertions</seg>
+<seg id="26" kind="p">This way of writing assertions can be a little bit heavy, for two reasons: (1) every single assertion that we ever write is going to begin with <c1>fun st ⇒</c1>; and (2) this state <c2>st</c2> is the only one that we ever use to look up variables in assertions (we will almost never need to talk about two different memory states at the same time). For discussing examples informally, we'll adopt some simplifying conventions: we'll drop the initial <c3>fun st ⇒</c3>, and we'll write just <c4>X</c4> to mean <c5>st X</c5>. Thus, instead of writing <br/> <c6>fun st ⇒ st X = m</c6> we'll write just <br/> <c7>{{ X = m }}.</c7></seg>
+<seg id="27" kind="p">Here the "doubly curly" braces <c1>{{</c1> and <c2>}}</c2> delimit the scope of an assertion. We'll see more examples below.</seg>
+<seg id="28" kind="p">This example also illustrates a convention that we'll use throughout the Hoare Logic chapters: in informal assertions, capital letters like <c1>X</c1>, <c2>Y</c2>, and <c3>Z</c3> are Imp variables, while lowercase letters like <c4>x</c4>, <c5>y</c5>, <c6>m</c6>, and <c7>n</c7> are ordinary Rocq variables (of type <c8>nat</c8>). This is why, when translating from informal to formal, we replace <c9>X</c9> with <c10>st X</c10> but leave <c11>m</c11> alone. The convention described above can be implemented in Rocq with a little syntax magic, using coercions and annotation scopes, much as we did with the <c12>&lt;{ com }&gt;</c12> notation in <c13>Imp</c13>. This new notation automatically lifts <c14>aexp</c14>s, numbers, and <c15>Prop</c15>s into <c16>Assertion</c16>s when they appear in the <c17>{{ _ }}</c17> scope, or when Rocq knows that the type of an expression is <c18>Assertion</c18>.</seg>
+<seg id="29" kind="p">There is no need to understand the details of how these notation hacks work, so we hide them in the HTML version of the notes. (We barely understand some of it ourselves!) For the gory details, see the Rocq development.</seg>
+<seg id="30" kind="p">One small limitation of this approach is that we don't have an automatic way to coerce a function application that appears within an assertion to make appropriate use of the state when its arguments should be interpets as Imp arithmetic expressions. Instead, we introduce a notation <c1>#f e1 .. en</c1> that stands for <c2>(fun st ⇒ f (e1 st) .. (en st)</c2>, letting us manually mark such function calls when they're needed as part of an assertion.</seg>
+<seg id="31" kind="p">Occasionally we need to "escape" a raw "Rocq-defined" function to express a particularly complicated assertion. We can do that using a <c1>$</c1> prefix, as in <c2>{{ $(raw_rocq) }}</c2>.</seg>
+<seg id="32" kind="p">For example, <c1>{{ $(fun st ⇒ ∀ X, st X = 0) }}</c1> indicates an assertion that every variable of <c2>X</c2> maps to <c3>0</c3> in the given state.</seg>
+</chunk>

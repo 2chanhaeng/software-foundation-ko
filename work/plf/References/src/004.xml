@@ -1,0 +1,124 @@
+<chunk chapter="plf/References" n="4" of="7">
+<seg id="122" kind="h2">Reduction</seg>
+<seg id="123" kind="p">Now we can give the rules for the new constructs:</seg>
+<seg id="124" kind="p">Next, we need to extend the operational semantics to take stores into account. Since the result of reducing an expression will in general depend on the contents of the store in which it is reduced, the evaluation rules should take not just a term but also a store as argument. Furthermore, since the reduction of a term can cause side effects on the store, and these may affect the reduction of other terms in the future, the reduction rules need to return a new store. Thus, the shape of the single-step reduction relation needs to change from <c1>t --&gt; t'</c1> to <c2>t / st --&gt; t' / st'</c2>, where <c3>st</c3> and <c4>st'</c4> are the starting and ending states of the store.</seg>
+<seg id="125" kind="p">To carry through this change, we first need to augment all of our existing reduction rules with stores:</seg>
+<seg id="126" kind="p">Note that the first rule here returns the store unchanged, since function application, in itself, has no side effects. The other two rules simply propagate side effects from premise to conclusion.</seg>
+<seg id="127" kind="p">Now, the result of reducing a <c1>ref</c1> expression will be a fresh location; this is why we included locations in the syntax of terms and in the set of values. It is crucial to note that making this extension to the syntax of terms does not mean that we intend <i>programmers</i> to write terms involving explicit, concrete locations: such terms will arise only as intermediate results during reduction. This may seem odd, but it follows naturally from our design decision to represent the result of every reduction step by a modified <i>term</i>. If we had chosen a more "machine-like" model, e.g., with an explicit stack to contain values of bound identifiers, then the idea of adding locations to the set of allowed values might seem more obvious.</seg>
+<seg id="128" kind="p">In terms of this expanded syntax, we can state reduction rules for the new constructs that manipulate locations and the store. First, to reduce a dereferencing expression <c1>!t1</c1>, we must first reduce <c2>t1</c2> until it becomes a value:</seg>
+<seg id="129" kind="p">Once <c1>t1</c1> has finished reducing, we should have an expression of the form <c2>!l</c2>, where <c3>l</c3> is some location. (A term that attempts to dereference any other sort of value, such as a function or <c4>unit</c4>, is erroneous, as is a term that tries to dereference a location that is larger than the size <c5>|st|</c5> of the currently allocated store; the reduction rules simply get stuck in this case. The type-safety properties established below assure us that well-typed terms will never misbehave in this way.)</seg>
+<seg id="130" kind="p">Next, to reduce an assignment expression <c1>t1:=t2</c1>, we must first reduce <c2>t1</c2> until it becomes a value (a location), and then reduce <c3>t2</c3> until it becomes a value (of any sort):</seg>
+<seg id="131" kind="p">Once we have finished with <c1>t1</c1> and <c2>t2</c2>, we have an expression of the form <c3>l:=v</c3>, which we execute by updating the store to make location <c4>l</c4> contain <c5>v</c5>:</seg>
+<seg id="132" kind="p">The notation <c1>[l:=v]st</c1> means "the store that maps <c2>l</c2> to <c3>v</c3> and maps all other locations to the same thing as <c4>st.</c4>" Note that the term resulting from this reduction step is just <c5>unit</c5>; the interesting result is the updated store.</seg>
+<seg id="133" kind="p">Finally, to reduct an expression of the form <c1>ref t1</c1>, we first reduce <c2>t1</c2> until it becomes a value:</seg>
+<seg id="134" kind="p">Then, to reduce the <c1>ref</c1> itself, we choose a fresh location at the end of the current store -- i.e., location <c2>|st|</c2> -- and yield a new store that extends <c3>st</c3> with the new value <c4>v</c4>.</seg>
+<seg id="135" kind="p">The value resulting from this step is the newly allocated location itself. (Formally, <c1>st,v</c1> means <c2>st ++ v::nil</c2> -- i.e., to add a new reference cell to the store, we append it to the end.)</seg>
+<seg id="136" kind="p">Note that these reduction rules do not perform any kind of garbage collection: we simply allow the store to keep growing without bound as reduction proceeds. This does not affect the correctness of the results of reduction (after all, the definition of "garbage" is precisely parts of the store that are no longer reachable and so cannot play any further role in reduction), but it means that a naive implementation of our evaluator might run out of memory where a more sophisticated evaluator would be able to continue by reusing locations whose contents have become garbage.</seg>
+<seg id="137" kind="p">Here are the rules again, formally:</seg>
+<code-context>
+Inductive step : tm × store → tm × store → Prop :=
+
+  | ST_AppAbs : ∀ x T2 t1 v2 st,
+
+         value v2 →
+
+         &lt;{ (\x : T2, t1) v2 }&gt; / st --&gt; &lt;{ [x := v2] t1 }&gt; / st
+
+  | ST_App1 : ∀ t1 t1' t2 st st',
+
+         t1 / st --&gt; t1' / st' →
+
+         &lt;{ t1 t2 }&gt; / st --&gt; &lt;{ t1' t2 }&gt; / st'
+
+  | ST_App2 : ∀ v1 t2 t2' st st',
+
+         value v1 →
+
+         t2 / st --&gt; t2' / st' →
+
+         &lt;{ v1 t2 }&gt; / st --&gt; &lt;{ v1 t2' }&gt; / st'
+
+  (* numbers *)
+
+  | ST_SuccNat : ∀ (n : nat) st,
+
+         &lt;{ succ n }&gt; / st --&gt; tm_const (S n) / st
+
+  | ST_Succ : ∀ t1 t1' st st',
+
+         t1 / st --&gt; t1' / st' →
+
+         &lt;{ succ t1 }&gt; / st --&gt; &lt;{ succ t1' }&gt; / st'
+
+  | ST_PredNat : ∀ (n : nat) st,
+
+         &lt;{ pred n }&gt; / st --&gt; tm_const (n - 1) / st
+
+  | ST_Pred : ∀ t1 t1' st st',
+
+         t1 / st --&gt; t1' / st' →
+
+         &lt;{ pred t1 }&gt; / st --&gt; &lt;{ pred t1' }&gt; / st'
+
+  | ST_MultNats : ∀ (n1 n2 : nat) st,
+
+      &lt;{ n1 × n2 }&gt; / st --&gt;  tm_const (n1 × n2) / st
+
+  | ST_Mult1 : ∀ t1 t2 t1' st st',
+
+         t1 / st --&gt; t1' / st' →
+
+         &lt;{ t1 × t2 }&gt; / st --&gt; &lt;{ t1' × t2 }&gt; / st'
+
+  | ST_Mult2 : ∀ v1 t2 t2' st st',
+
+         value v1 →
+
+         t2 / st --&gt; t2' / st' →
+
+… (생략: 코드 1361자)
+</code-context>
+<seg id="138" kind="p">One slightly ugly point should be noted here: In the <c1>ST_RefValue</c1> rule, we extend the state by writing <c2>st ++ v::nil</c2> rather than the more natural <c3>st ++ [v]</c3>. The reason for this is that the notation we've defined for substitution uses square brackets, which clash with the standard library's notation for lists.</seg>
+<code-context>
+Hint Constructors step : core.
+
+Definition multistep := (multi step).
+
+Notation "t '/' st '--&gt;*' t' '/' st'" :=
+
+               (multistep (t,st) (t',st'))
+
+               (at level 40, st at level 39, t' at level 39).
+</code-context>
+<seg id="139" kind="h1">Typing</seg>
+<seg id="140" kind="p">The contexts assigning types to free variables are exactly the same as for the STLC: partial maps from identifiers to types.</seg>
+<code-context>
+Definition context := partial_map ty.
+</code-context>
+<seg id="141" kind="h2">Store typings</seg>
+<seg id="142" kind="p">Having extended our syntax and reduction rules to accommodate references, our last job is to write down typing rules for the new constructs (and, of course, to check that these rules are sound!).</seg>
+<seg id="143" kind="p">Naturally, the key question is, "What is the type of a location?"</seg>
+<seg id="144" kind="p">First of all, notice that this question doesn't arise when typechecking terms that programmers actually write. Concrete location constants arise only in terms that are the intermediate results of reduction; they are not in the language that programmers write. So we only need to determine the type of a location when we're in the middle of a reduction sequence, e.g., trying to apply the progress or preservation lemmas. Thus, even though we normally think of typing as a <i>static</i> program property, it makes sense for the typing of locations to depend on the <i>dynamic</i> progress of the program too.</seg>
+<seg id="145" kind="p">As a first try, note that when we reduce a term containing concrete locations, the type of the result depends on the contents of the store that we start with. For example, if we reduce the term <c1>!(loc 1)</c1> in the store <c2>[unit, unit]</c2>, the result is <c3>unit</c3>; if we reduce the same term in the store <c4>[unit, \x:Unit,x]</c4>, the result is <c5>\x:Unit,x</c5>. With respect to the former store, the location <c6>1</c6> has type <c7>Unit</c7>, and with respect to the latter it has type <c8>Unit→Unit</c8>. This observation leads us immediately to a first attempt at a typing rule for locations:</seg>
+<seg id="146" kind="p">That is, to find the type of a location <c1>l</c1>, we look up the current contents of <c2>l</c2> in the store and calculate the type <c3>T1</c3> of the contents. The type of the location is then <c4>Ref T1</c4>.</seg>
+<seg id="147" kind="p">Having begun in this way, we need to go a little further to reach a consistent state. In effect, by making the type of a term depend on the store, we have changed the typing relation from a three-place relation (between contexts, terms, and types) to a four-place relation (between contexts, <i>stores</i>, terms, and types). Since the store is, intuitively, part of the context in which we calculate the type of a term, let's write this four-place relation with the store to the left of the turnstile: <c1>Gamma; st |-- t : T</c1>. Our rule for typing references now has the form</seg>
+<seg id="148" kind="p">and all the rest of the typing rules in the system are extended similarly with stores. (The other rules do not need to do anything interesting with their stores -- just pass them from premise to conclusion.)</seg>
+<seg id="149" kind="p">However, this rule will not quite do. For one thing, typechecking is rather inefficient, since calculating the type of a location <c1>l</c1> involves calculating the type of the current contents <c2>v</c2> of <c3>l</c3>. If <c4>l</c4> appears many times in a term <c5>t</c5>, we will re-calculate the type of <c6>v</c6> many times in the course of constructing a typing derivation for <c7>t</c7>. Worse, if <c8>v</c8> itself contains locations, then we will have to recalculate <i>their</i> types each time they appear. Worse yet, the proposed typing rule for locations may not allow us to derive anything at all if the store contains a <i>cycle</i>. For example, there is no finite typing derivation for the location <c9>0</c9> with respect to this store:</seg>
+<seg id="150" kind="pre">   [\x:Nat, (!(loc 1)) x, \x:Nat, (!(loc 0)) x]</seg>
+<seg id="152" kind="p">Can you find a term whose reduction will create this particular cyclic store?</seg>
+<code-context>
+Theorem cyclic_store:
+
+  ∃ t,
+
+    t / nil --&gt;*
+
+    &lt;{ unit }&gt; / (&lt;{ \x:Nat, (!(loc 1)) x }&gt; :: &lt;{ \x:Nat, (!(loc 0)) x }&gt; :: nil).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

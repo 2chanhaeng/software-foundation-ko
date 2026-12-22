@@ -1,0 +1,1706 @@
+{
+ "volume": "lf",
+ "chapter": "CurryHoward",
+ "title_name": "CurryHoward",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "A Formal Development of the Curry-Howard Correspondence",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "In <c1>ProofObjects</c1> we learned that Rocq tactics construct <i>proof objects</i>: programs that manipulate evidence in Rocq's programming language, Gallina. Each tactic step corresponds to building a piece of a program, and the completed proof is a fully constructed term whose type expresses the statement being proved. In this sense, proving a theorem is not just a matter of logical reasoning -- it is also the act of writing a program.",
+   "table": {
+    "c1": "<a href=\"ProofObjects.html\"><span class=\"inlineref\">ProofObjects</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "This perspective suggests a deeper connection. A proof of a proposition can be understood as a program that transforms evidence for its assumptions into evidence for its conclusion. Likewise, a function transforms inputs into outputs. From this point of view, programs can be seen as proofs, and the types of programs as propositions. This relationship between programs and proofs, and between types and propositions, is the essence of the Curry–Howard correspondence.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "In this chapter we make that correspondence precise. Rather than relying on Rocq's built-in logic and type system, we define our own <i>proof system</i> for logic and our own <i>type system</i> for programs inside Rocq. We then prove that whenever a program is well-typed, its type can be translated into a proposition that is provable in the corresponding proof system. In other words, typing derivations can be systematically transformed into logical proofs. Conversely, we will also show that whenever a proposition is provable, there exists a well-typed program whose type corresponds to that proposition. Thus, programs and proofs correspond in both directions. The program itself serves as a proof object, just as in Rocq, but now the connection is made explicit and formal.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "Why is this correspondence so exciting? It shows that logic and programming are not merely analogous; rather, they are fundamentally the same kind of structure viewed from two different perspectives. Logical connectives correspond to programming constructs, and proofs correspond to executable programs. As a result, writing a correct program becomes a form of proving a theorem, and proving a theorem becomes a way of constructing a program. This unification helps explain why systems like Rocq work the way they do, and it forms the foundation for modern ideas in programming languages and formal verification.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Historical note: Haskell B. Curry discovered this correspondence in the 1930s in his work on combinatory logic. William A. Howard later adapted it to another logical system, the sequent calculus, in 1969, and extended the analogy to show that computation corresponds to proof simplification. Building on this connection, Per Martin-Löf developed constructive type theory (on which Rocq itself is based) in the 1970s. The presentation in this chapter follows <c1>[Sørensen and Urzyczyn 2006]</c1>.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Sørensen-and Urzyczyn 2006\"><span class=\"inlineref\">[Sørensen and Urzyczyn 2006]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "We will first develop the correspondence in a setting that focuses on implication. Later we will add conjunction and disjunction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "h1",
+   "src": "Logic",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "So far we have been doing logic <i>with</i> Rocq -- that is, with its definitions of logical connectives like conjunction and disjunction, and with its rules about how proofs can be formed. But to make the correspondence precise, we need to do logic <i>embedded in</i> Rocq -- that is, to define the syntax of logical propositions with an inductive type, and to define the proof rules with an inductively-defined proposition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "The logic formalized here is known as <i>propositional constructive logic</i>. It is propositional because it does not contain quantifiers. It is constructive for the same reasons we studied in <c1>Logic</c1>: it does not include excluded middle (or an equivalent axiom).",
+   "table": {
+    "c1": "<a href=\"Logic.html\"><span class=\"inlineref\">Logic</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "h2",
+   "src": "Propositions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "We start by modeling propositions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "An <i>atom</i> is an atomic proposition, much like <c1>P</c1> in <c2>P : Prop</c2>, as we are accustomed to in Rocq. Atomic propositions are given names using Rocq <c3>string</c3>s.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">P</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">Prop</span>",
+    "c3": "<span class=\"inlinecode\">string</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "An implication is the usual <c1>P → Q</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "The contradictory proposition is named <c1>false</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "From that starting point, we can define negation and truth in terms of other propositions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "Here are some examples of propositions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "h2",
+   "src": "Proofs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "What is a proof? What makes a proof correct or incorrect? In the study of formal logic, a <i>proof system</i> is a collection of axioms and inference rules that describe how to form correct proofs. Here we present a proof system known as <i>natural deduction</i>. It is based on a <i>provability</i> relation, which characterizes when a proposition is provable from a set of assumptions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "The provability relation is written <c1>A ⊢ p</c1>, where <c2>p</c2> is a proposition, <c3>A</c3> is a set of propositions (the assumptions), and the <i>turnstile</i> symbol <c4>⊢</c4> is pronounced \"proves\". It is defined with these inference rules, in which we write <c5>A, p</c5> to mean the union of <c6>A</c6> and <c7>{p}</c7>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">A</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">A</span>",
+    "c4": "<span class=\"inlinecode\">⊢</span>",
+    "c5": "<span class=\"inlinecode\">A,</span> <span class=\"inlinecode\">p</span>",
+    "c6": "<span class=\"inlinecode\">A</span>",
+    "c7": "<span class=\"inlinecode\">{p}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "The rules can be interpreted as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "Axiom: from a set of assumptions that includes <c1>p</c1>, it follows that <c2>p</c2> is provable -- that is, <c3>p</c3> holds \"by assumption.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "Implies introduction: if it is possible to prove <c1>q</c1> from the assumption of <c2>A, p</c2>, then it follows that <c3>p → q</c3> is provable from the assumption of <c4>A</c4>. That is, a proof of <c5>p → q</c5> is a way of transforming the assumption of <c6>p</c6> into a proof of <c7>q</c7>. The name of the rule indicates that the implication connective <c8>→</c8> is <i>introduced</i> in the conclusion; it was not present in the premise.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">A,</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">q</span>",
+    "c4": "<span class=\"inlinecode\">A</span>",
+    "c5": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">q</span>",
+    "c6": "<span class=\"inlinecode\">p</span>",
+    "c7": "<span class=\"inlinecode\">q</span>",
+    "c8": "<span class=\"inlinecode\">→</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "Implies elimination: if it is possible to prove <c1>p → q</c1> as well as <c2>p</c2> from <c3>A</c3>, then it follows that <c4>q</c4> is provable from <c5>A</c5>. That is, since there is a way of transforming an assumption of <c6>p</c6> into a proof of <c7>q</c7>, and since there is a proof of <c8>p</c8>, it is possible to use those together to construct a proof of <c9>q</c9>. The name of the rule indicates that <c10>→</c10> is <i>eliminated</i> in the conclusion; it was present in the premises. This rule is commonly known as \"modus ponens\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">A</span>",
+    "c4": "<span class=\"inlinecode\">q</span>",
+    "c5": "<span class=\"inlinecode\">A</span>",
+    "c6": "<span class=\"inlinecode\">p</span>",
+    "c7": "<span class=\"inlinecode\">q</span>",
+    "c8": "<span class=\"inlinecode\">p</span>",
+    "c9": "<span class=\"inlinecode\">q</span>",
+    "c10": "<span class=\"inlinecode\">→</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "False elimination: if it is possible to prove <c1>false</c1> from <c2>A</c2>, then the set of assumptions is inconsistent, so it follows that it is possible to prove anything from <c3>A</c3> -- including an arbitrary proposition <c4>p</c4>. This is the \"ex falso quodlibet\" principle. Note that there is no inference rule for false introduction, since we should never be able to prove <c5>false</c5> from a consistent set of assumptions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">A</span>",
+    "c4": "<span class=\"inlinecode\">p</span>",
+    "c5": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "The natural deduction inference rules are straightforward to formalize in Rocq. It is convenient to represent the set of assumptions as a list, since we already have lots of experience with that type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "p",
+   "src": "Here are some examples of using the proof system.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "comment",
+   "src": "(*\n\n         -------------------- (axiom)\n\n                p ⊢ p\n\n         -------------------- (implies intro)\n\n              ⊢ p -&gt; p\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(*\n\n      ------------------- (axiom)\n\n           P, Q ⊢ P\n\n      ------------------- (implies intro)\n\n          P ⊢ Q -&gt; P\n\n      ------------------- (implies intro)\n\n        ⊢ P -&gt; Q -&gt; P\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "comment",
+   "src": "(* WORKED IN CLASS *)",
+   "table": {},
+   "auto": "(* 수업 시간에 풀이함 *)"
+  },
+  {
+   "id": 31,
+   "kind": "comment",
+   "src": "(*\n\n    ------------------- (axiom)     -------------- (axiom)\n\n    P -&gt; Q, P ⊢ P -&gt; Q             P -&gt; Q, P ⊢ P\n\n    ---------------------------------------------- (implies elim)\n\n                   P -&gt; Q, P ⊢ Q\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "The use of the <c1>axiom</c1> rule followed by reasoning about <c2>In</c2> gets tedious. We can automate it with the following little custom tactic. The techniques used in the tactic will be explained in <c3>Auto</c3> (or alternatively <c4>AltAuto</c4>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">axiom</span>",
+    "c2": "<span class=\"inlinecode\">In</span>",
+    "c3": "<a href=\"Auto.html\"><span class=\"inlineref\">Auto</span></a>",
+    "c4": "<a href=\"AltAuto.html\"><span class=\"inlineref\">AltAuto</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (ex_PQR_provable)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (ex_PQR_provable)"
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "Show that the third example proposition we originally gave is provable. First, as a warmup, prove an equivalent of it in Rocq.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "Second, prove it using natural deduction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Tip: try sketching out the derivation with the inference rules on paper first. The tricky part is finding the correct propositions to instantiate <c1>implies_elim</c1> with each time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">implies_elim</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (more_provable_propositions)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (more_provable_propositions)"
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Prove each of the following propositions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "h1",
+   "src": "Programs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "Much like we just embedded logic in Rocq, we now need to embed a programming language in Rocq. That is, we model the syntax of programs with inductive types, and we model type checking with an inductively-defined proposition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "The language we formalize is the <i>simply-typed pure lambda calculus</i>. It is a small but expressive core of functional programming: programs consist of variables, functions, and function application. At this level of detail, the correspondence between programs and proofs can be stated cleanly and proved precisely. Moreover, this calculus already captures the essential structure underlying typed functional languages, so the results we obtain here generalize well beyond this minimal setting.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "h2",
+   "src": "Syntax",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "We start by modeling the types of programs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "A <i>type variable</i> stands for an unknown type, much like the <c1>X</c1> in <c2>X : Type</c2> that we have used when defining polymorphic lists in Rocq. We again use Rocq <c3>string</c3>s as identifiers.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span>",
+    "c2": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">Type</span>",
+    "c3": "<span class=\"inlinecode\">string</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "An <i>arrow</i> represents a function type, like <c1>t1 → t2</c1> in Rocq.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "Next, we model program <i>expressions</i> (aka <i>terms</i>).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "As usual we have <i>variables</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "A function aka <i>abstraction</i> is like <c1>fun (x : t) ⇒ e</c1> in Rocq. It binds a variable, explicitly states the type of that variable, and has an expression as its body.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(x</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "An <i>application</i> applies a function to an argument, like <c1>e1 e2</c1> in Rocq.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">e<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "Here are some examples of programs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "comment",
+   "src": "(* fun (x:T) =&gt; x *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "comment",
+   "src": "(* fun (x:T) (y:U) =&gt; x *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "comment",
+   "src": "(* fun (x:T-&gt;U-&gt;V) (y:T-&gt;U) (z:T) =&gt; x z (y z) *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "h2",
+   "src": "Type Checking",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "A <i>type system</i> is a collection of axioms and inference rules for determining whether a program is well-typed. Because our little programming language explicitly states the type of each variable as part of the <c1>abs</c1> syntax, it is quite easy to build a type system for the language. In particular, we do not need to infer any types.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">abs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "The basis for our type system is a <i>typing</i> relation written <c1>E ⊢ e : t</c1>, where <c2>e</c2> is an expression, <c3>t</c3> is a type, <c4>E</c4> is a <i>typing environment</i> that records the types of variables, and as usual the colon is pronounced \"has type\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">e</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "The typing environment can be thought of as a <i>partial map</i> that binds identifiers to types. We write <c1>E, x:t</c1> to denote the map that contains all the bindings of <c2>E</c2> as well as a binding from <c3>x</c3> to <c4>t</c4>. We assume (without loss of generality -- variables can be renamed as needed) in that notation that <c5>x</c5> was not already bound in <c6>E</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E,</span> <span class=\"inlinecode\">x:t</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "The typing relation is defined with the following inference rules:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "The rules can be interpreted as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "T-Var: if the typing environment binds <c1>x</c1> to <c2>t</c2>, then <c3>x</c3> has type <c4>t</c4> in that environment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">x</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "T-Abs: if <c1>e</c1> has type <c2>t2</c2> in a typing environment that binds <c3>x</c3> to <c4>t1</c4>, then the function <c5>fun (x : t1) ⇒ e</c5>, created by abstracting <c6>x</c6>, has type <c7>t1 → t2</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(x</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">e</span>",
+    "c6": "<span class=\"inlinecode\">x</span>",
+    "c7": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "T-App: if <c1>e1</c1> is a function with type <c2>t1 → t2</c2> and <c3>e2</c3> has type <c4>t1</c4>, then applying <c5>e1</c5> to input <c6>e2</c6> yields an output of type <c7>t2</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c6": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c7": "<span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "As a simple representation of partial maps, we use an <i>association list</i>, that is, a list of pairs, where the first component of the pair is a <i>key</i> and the second component is the value to which that key is bound. For simplicity, we omit any checking to prohibit duplicate keys.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "The type system inference rules are straightforward to formalize in Rocq.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "The example programs given above are all well-typed. Our <c1>by_assumption</c1> tactic continues to work equally well for association lists.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">by_assumption</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "comment",
+   "src": "(*\n\n        ---------------------------- (t-var)\n\n               x : T ⊢ x : T\n\n        ---------------------------- (t-abs)\n\n        ⊢ fun (x : T) =&gt; x : T -&gt; T\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "comment",
+   "src": "(*\n\n      ------------------------------------------------ (t-var)\n\n                   x : T, y : U ⊢ x : T\n\n      ------------------------------------------------ (t-abs)\n\n            x : T ⊢ fun (y : U) =&gt; x : U -&gt; T\n\n      ------------------------------------------------ (t-abs)\n\n      ⊢ fun (x : T) =&gt; fun (y : U) =&gt; x : T -&gt; U -&gt; T\n\n*)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (e_S_typable)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (e_S_typable)"
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "Show that the third example program from above is typable. Tip: try drawing out the proof on paper first.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (more_typable_programs)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (more_typable_programs)"
+  },
+  {
+   "id": 72,
+   "kind": "h1",
+   "src": "The Correspondence",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "Using the formalizations of provability and typability, we can now make the Curry-Howard correspondence precise. Rather than treating it as an informal analogy, we will compare the inference rules of the proof system with those of the type system.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "The key idea is that each logical rule has a corresponding typing rule, and that typing derivations can be viewed as proof derivations with additional computational content. To see this, we examine the rules side by side and observe how they express the same underlying structure.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "h2",
+   "src": "Arrow Elimination",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "First, consider the rules that involve eliminating an arrow, whether it's a function type arrow or an implication arrow:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "Observe what happens if we erase from <c1>t-app</c1> everything between each turnstile <c2>⊢</c2> (exclusive) and colon (inclusive):",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t-app</span>",
+    "c2": "<span class=\"inlinecode\">⊢</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "The resulting rule (even if it is no longer a well-formed typing rule) looks <i>exactly</i> like <c1>implies elim</c1>. This is no accident!",
+   "table": {
+    "c1": "<span class=\"inlinecode\">implies</span> <span class=\"inlinecode\">elim</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "Recall that we can think of implication as a transformation: it takes a proof of <c1>p</c1> and transforms it into a proof of <c2>q</c2>. Likewise, an arrow type is a transformation: it takes an input of type <c3>t1</c3> and transforms it into an output of type <c4>t2</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">q</span>",
+    "c3": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "The typing rule <c1>t-app</c1> thus is expressing the same idea as the provability rule <c2>implies elimination</c2>, but augments it with the code <c3>e1</c3> that accomplishes the transformation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t-app</span>",
+    "c2": "<span class=\"inlinecode\">implies</span> <span class=\"inlinecode\">elimination</span>",
+    "c3": "<span class=\"inlinecode\">e<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "h2",
+   "src": "Arrow Introduction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "Second, consider the rules that involve introducing an arrow:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "As before, if we erase the programs from <c1>t-abs</c1>, we obtain a rule that looks exactly like <c2>implies introduction</c2>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t-abs</span>",
+    "c2": "<span class=\"inlinecode\">implies</span> <span class=\"inlinecode\">introduction</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "Again, this is no accident. Both express the idea of how to create a transformer, whether that is an implication or a function. The typing rule <c1>t-abs</c1> is just more explicit by providing the code <c2>fun (x : t1) ⇒ e</c2> that implements the transformation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t-abs</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(x</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">e</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "h2",
+   "src": "Assumptions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "Third and finally, consider the rules that involve assumptions, and the erasure of the typing rule:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "Again, <c1>t-var-erased</c1> looks exactly like its logical companion <c2>axiom</c2>. The rules are expressing the same basic principle of reasoning \"by assumption.\"",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t-var-erased</span>",
+    "c2": "<span class=\"inlinecode\">axiom</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "h2",
+   "src": "Proving the Correspondence",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "We saw above that by erasing programs from typability rules, we are left essentially with provability rules. Thus, any derivation of the type of a program also establishes a derivation of the provability of a corresponding proposition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "For example, here is a derivation of the type <c1>X → (Y → X)</c1> of a program:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">(Y</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">X)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "pre",
+   "src": "        ------------------------------------------------- (t-var)\n                         x:X, y:Y ⊢ x : X\n        ------------------------------------------------- (t-abs)\n                  x:X ⊢ fun (y:Y) =&gt; x : Y -&gt; X\n        ------------------------------------------------- (t-abs)\n        ⊢ fun (x:X) =&gt; (fun (y:Y) =&gt; x)) : X -&gt; (Y -&gt; X)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "And by erasing the code from that derivation we are left with a derivation of the provability of <c1>X → (Y → X)</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">X</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">(Y</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">X)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "pre",
+   "src": "        ---------------- (axiom)\n            X, Y ⊢ X\n        ---------------- (implies introduction)\n          X ⊢ Y -&gt; X\n        ---------------- (implies introduction)\n        ⊢ X -&gt; (Y -&gt; X)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "Therefore, our logical proof system rules are in a correspondence with our type system rules:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "<c1>axiom</c1> corresponds to <c2>t_var</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">axiom</span>",
+    "c2": "<span class=\"inlinecode\">t_var</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "<c1>implies_intro</c1> corresponds to <c2>t_abs</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">implies_intro</span>",
+    "c2": "<span class=\"inlinecode\">t_abs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "<c1>implies_elim</c1> corresponds to <c2>t_app</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">implies_elim</span>",
+    "c2": "<span class=\"inlinecode\">t_app</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "And therefore there is a correspondence between logical connectives and programming language features:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "<i>Propositional variables</i> correspond to <i>program variables</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "<i>Implication</i> corresponds to <i>functions and application</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "There is a small mismatch, however, between our data structures for types and propositions. We can use the following function to convert a type to a proposition:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "With the help of that function, we can convert a type environment into a list of assumptions:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (in_snd)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (in_snd)"
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "The following lemma should be useful in the main theorem below. Hint: proceed by induction on <c1>l</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (curry_howard)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (curry_howard)"
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "At last we can state the first of two main theorems of the Curry-Howard correspondence: if <c1>E ⊢ e : t</c1> then <c2>E ⊢ t</c2> after applying appropriate conversion functions to <c3>E</c3> and <c4>t</c4>. That is, a derivation of typability for a program also yields a derivation of provability for a proposition. (We return to the second of the two main theorems at the end of the chapter.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">e</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">E</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "p",
+   "src": "Hint: proceed by induction on the evidence for <c1>hastype</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">hastype</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "h1",
+   "src": "Extending the Correspondence to Larger Systems",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "h2",
+   "src": "Logic: Adding Conjunction and Disjunction",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "Now we extend the development to a full propositional logic with conjunction and disjunction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "The new proof system rules are as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "p",
+   "src": "The new rules can be interpreted as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "And introduction: if it is possible to prove both <c1>p</c1> and <c2>q</c2> from <c3>A</c3>, then it follows that <c4>p ∧ q</c4> is provable from <c5>A</c5>. That is, a proof of a conjunction consists of a proof of each component.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">q</span>",
+    "c3": "<span class=\"inlinecode\">A</span>",
+    "c4": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∧</span> <span class=\"inlinecode\">q</span>",
+    "c5": "<span class=\"inlinecode\">A</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "And elimination (left): if it is possible to prove <c1>p ∧ q</c1> from <c2>A</c2>, then it follows that <c3>p</c3> is provable from <c4>A</c4>. That is, from a proof of a conjunction, we can extract its first component.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∧</span> <span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">A</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "p",
+   "src": "And elimination (right): if it is possible to prove <c1>p ∧ q</c1> from <c2>A</c2>, then it follows that <c3>q</c3> is provable from <c4>A</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∧</span> <span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">q</span>",
+    "c4": "<span class=\"inlinecode\">A</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "Or introduction (left): if it is possible to prove <c1>p</c1> from <c2>A</c2>, then it follows that <c3>p ∨ q</c3> is provable from <c4>A</c4>. That is, to prove a disjunction, it suffices to prove one of its components and identify which component we proved (by choosing the left vs. right rule).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∨</span> <span class=\"inlinecode\">q</span>",
+    "c4": "<span class=\"inlinecode\">A</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "p",
+   "src": "Or introduction (right): if it is possible to prove <c1>q</c1> from <c2>A</c2>, then it follows that <c3>p ∨ q</c3> is provable from <c4>A</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">q</span>",
+    "c2": "<span class=\"inlinecode\">A</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∨</span> <span class=\"inlinecode\">q</span>",
+    "c4": "<span class=\"inlinecode\">A</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Or elimination: if from <c1>A, p</c1> we can prove <c2>r</c2>, and from <c3>A, q</c3> we can prove <c4>r</c4>, and we also have a proof of <c5>p ∨ q</c5> from <c6>A</c6>, then it follows that <c7>r</c7> is provable from <c8>A</c8>. That is, to use a proof of a disjunction, we must consider both cases -- assuming <c9>p</c9> and assuming <c10>q</c10> -- and show that the same conclusion <c11>r</c11> follows in each case.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">A,</span> <span class=\"inlinecode\">p</span>",
+    "c2": "<span class=\"inlinecode\">r</span>",
+    "c3": "<span class=\"inlinecode\">A,</span> <span class=\"inlinecode\">q</span>",
+    "c4": "<span class=\"inlinecode\">r</span>",
+    "c5": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">∨</span> <span class=\"inlinecode\">q</span>",
+    "c6": "<span class=\"inlinecode\">A</span>",
+    "c7": "<span class=\"inlinecode\">r</span>",
+    "c8": "<span class=\"inlinecode\">A</span>",
+    "c9": "<span class=\"inlinecode\">p</span>",
+    "c10": "<span class=\"inlinecode\">q</span>",
+    "c11": "<span class=\"inlinecode\">r</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "We formalize those as follows.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "comment",
+   "src": "(* The first four rules were part of our previous development. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "comment",
+   "src": "(* The next six rules are new. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (false_iff_inconsistency)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (false_iff_inconsistency)"
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "Prove that <c1>false</c1> is equivalent to an inconsistency.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (and_comm)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (and_comm)"
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "Prove that <c1>and</c1> is commutative.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (or_comm)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (or_comm)"
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "Prove that <c1>or</c1> is commutative.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">or</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (and_distr_or)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (and_distr_or)"
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "Prove that <c1>and</c1> distributes over <c2>or</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and</span>",
+    "c2": "<span class=\"inlinecode\">or</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (or_distr_and)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (or_distr_and)"
+  },
+  {
+   "id": 131,
+   "kind": "p",
+   "src": "Prove that <c1>or</c1> distributes over <c2>and</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">or</span>",
+    "c2": "<span class=\"inlinecode\">and</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "h2",
+   "src": "Programs: Adding Products, Sums, and the Empty Type",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "Next we extend our programming language to have pairs and variants.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "A <i>pair</i> is just like the two-element pairs we've previously used in Rocq, e.g., <c1>(1, true)</c1>. Each component of the pair has a potentially different type. The type of a pair is a <c2>product</c2>. Informally, we write a product type as <c3>t1 × t2</c3>. We introduce <i>projection</i> functions <c4>fst</c4> and <c5>snd</c5> to return the first and second components of pairs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(1,</span> <span class=\"inlinecode\">true)</span>",
+    "c2": "<span class=\"inlinecode\">product</span>",
+    "c3": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">fst</span>",
+    "c5": "<span class=\"inlinecode\">snd</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "A <i>variant</i> is like the following Rocq type:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "That is, it has two constructors named <c1>inl</c1> and <c2>inr</c2>. These are so-called <i>injection</i> functions that take a single value and inject it into the <c3>sum</c3> type. The <c4>l</c4> and <c5>r</c5> stand for \"left\" and \"right\", i.e., whether the type is <c6>T1</c6> on the left of the sum, or <c7>T2</c7> on the right. A value of a sum type is thus a value of either type <c8>T1</c8> or <c9>T2</c9>, along with a tag (the constructor) to say which type it came from. Informally we write a sum type as <c10>T1 + T2</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">inl</span>",
+    "c2": "<span class=\"inlinecode\">inr</span>",
+    "c3": "<span class=\"inlinecode\">sum</span>",
+    "c4": "<span class=\"inlinecode\">l</span>",
+    "c5": "<span class=\"inlinecode\">r</span>",
+    "c6": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">T<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">T<sub>1</sub></span>",
+    "c9": "<span class=\"inlinecode\">T<sub>2</sub></span>",
+    "c10": "<span class=\"inlinecode\">T<sub>1</sub></span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">T<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "To make use of a <c1>sum</c1>, we add a <c2>case</c2> expression, which says how to compute a result based on whether the value being examined is tagged with <c3>inl</c3> or <c4>inr</c4>. Informally, we notate it as",
+   "table": {
+    "c1": "<span class=\"inlinecode\">sum</span>",
+    "c2": "<span class=\"inlinecode\">case</span>",
+    "c3": "<span class=\"inlinecode\">inl</span>",
+    "c4": "<span class=\"inlinecode\">inr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "pre",
+   "src": "        case e of (x1 : t1) =&gt; e1 | (x2 : t2) =&gt; e2 end",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "That is much like the following Rocq expression:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "In fact we would happily use \"match\" as the name for it, but that word is reserved by Rocq. The type annotations are required for our <c1>case</c1> expression so that we can avoid any worries about type inference or reconstruction.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">case</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "We also take this opportunity to introduce a new type and expression that we will need much later on to complete the second of the main Curry-Howard theorems. We introduce the <i>empty</i> type, which has no values. It corresponds to the <c1>false</c1> proposition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "And, we introduce the <c1>magic</c1> program, where <c2>magic t e</c2> is \"magically\" an expression of type <c3>t</c3> as long as <c4>e : empty</c4> -- which of course is impossible, since there are no values of the <c5>empty</c5> type. The <c6>magic</c6> program somewhat resembles a type cast, except that type casts in some languages allow arbitrary casting without justification, whereas <c7>magic</c7> is justified by an impossible premise (a value of the empty type).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">magic</span>",
+    "c2": "<span class=\"inlinecode\">magic</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">e</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">e</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">empty</span>",
+    "c5": "<span class=\"inlinecode\">empty</span>",
+    "c6": "<span class=\"inlinecode\">magic</span>",
+    "c7": "<span class=\"inlinecode\">magic</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "The new type system rules are as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "The new rules can be interpreted as follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "T-Magic: if <c1>e</c1> has type <c2>empty</c2>, then <c3>magic t e</c3> has type <c4>t</c4> for any <c5>t</c5>. That is, from an impossible value (one of type <c6>empty</c6>), we can produce a value of any type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">empty</span>",
+    "c3": "<span class=\"inlinecode\">magic</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">empty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "T-Pair: if <c1>e1</c1> has type <c2>t1</c2> and <c3>e2</c3> has type <c4>t2</c4>, then the pair <c5>pair e1 e2</c5> has type <c6>t1 × t2</c6>. That is, a pair packages together two values, one of each type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">pair</span> <span class=\"inlinecode\">e<sub>1</sub></span> <span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c6": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "T-Fst: if <c1>e</c1> has type <c2>t1 × t2</c2>, then <c3>fst e</c3> has type <c4>t1</c4>. That is, from a pair, we can extract its first component.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">fst</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "T-Snd: if <c1>e</c1> has type <c2>t1 × t2</c2>, then <c3>snd e</c3> has type <c4>t2</c4>. That is, from a pair, we can extract its second component.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">×</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">snd</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "p",
+   "src": "T-Inl: if <c1>e</c1> has type <c2>t1</c2>, then <c3>inl e</c3> has type <c4>t1 + t2</c4> for any type <c5>t2</c5>. That is, we can inject a value into the left side of a sum type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">inl</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "T-Inr: if <c1>e</c1> has type <c2>t2</c2>, then <c3>inr e</c3> has type <c4>t1 + t2</c4> for any type <c5>t1</c5>. That is, we can inject a value into the right side of a sum type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">inr</span> <span class=\"inlinecode\">e</span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "T-Case: if <c1>e</c1> has type <c2>t1 + t2</c2>, and if assuming <c3>x1 : t1</c3> we can show that <c4>e1</c4> has type <c5>t</c5>, and assuming <c6>x2 : t2</c6> we can show that <c7>e2</c7> has type <c8>t</c8>, then the case expression has type <c9>t</c9>. That is, to use a value of sum type, we must consider both possibilities, one for each injection, and ensure that both branches produce the same type of result.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">e</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">+</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">x<sub>1</sub></span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">e<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">x<sub>2</sub></span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c7": "<span class=\"inlinecode\">e<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">t</span>",
+    "c9": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "We formalize those as follows.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "comment",
+   "src": "(* The first three rules were part of our previous development. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "comment",
+   "src": "(* The next seven rules are new. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (swap_product)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (swap_product)"
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "Show that there exists a program that can swap products.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (swap_sum)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (swap_sum)"
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "Show that there exists a program that can swap sums.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (product_of_sum__sum_of_product)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (product_of_sum__sum_of_product)"
+  },
+  {
+   "id": 160,
+   "kind": "p",
+   "src": "Show that there exists a program that can distribute a product over a sum.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "h2",
+   "src": "Proving the Extended Correspondence",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "The new rules we've added are also in a correspondence:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "<c1>false_elim</c1> corresponds to <c2>t_magic</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">false_elim</span>",
+    "c2": "<span class=\"inlinecode\">t_magic</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "<c1>and_intro</c1> corresponds to <c2>t_pair</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and_intro</span>",
+    "c2": "<span class=\"inlinecode\">t_pair</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "<c1>and_elim_L</c1> corresponds to <c2>t_fst</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and_elim_L</span>",
+    "c2": "<span class=\"inlinecode\">t_fst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "<c1>and_elim_R</c1> corresponds to <c2>t_snd</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">and_elim_R</span>",
+    "c2": "<span class=\"inlinecode\">t_snd</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "<c1>or_intro_L</c1> corresponds to <c2>t_inl</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">or_intro_L</span>",
+    "c2": "<span class=\"inlinecode\">t_inl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "<c1>or_intro_R</c1> corresponds to <c2>t_inr</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">or_intro_R</span>",
+    "c2": "<span class=\"inlinecode\">t_inr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "<c1>or_elim</c1> corresponds to <c2>t_case</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">or_elim</span>",
+    "c2": "<span class=\"inlinecode\">t_case</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "And therefore there is an extended correspondence between logical connectives and programming language features:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "p",
+   "src": "(<i>Propositional variables</i> correspond to <i>program variables</i>.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "(<i>Implication</i> corresponds to <i>functions and application</i>.)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "p",
+   "src": "<i>False</i> corresponds to the <i>empty type</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "p",
+   "src": "<i>Conjunction</i> corresponds to <i>pairs</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "p",
+   "src": "<i>Disjunction</i> corresponds to <i>variants</i>.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "Now we can re-prove the first of the two main Curry-Howard theorems for our extended logic and programming language. First, we extend our conversion function to change products to conjunctions, and sums to disjunctions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (curry_howard_extended)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (curry_howard_extended)"
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "Derivation of typability for a program still yields a derivation of provability for a proposition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "Hint: the first three cases of the proof should go through with minimal changes from your previous version. The new cases should be similar in difficulty to the previous cases.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "h1",
+   "src": "The Second Main Theorem of the Correspondence (Advanced)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "So far, we have shown that if <c1>E ⊢ e : t</c1> then <c2>E ⊢ t</c2> after applying appropriate conversion functions to <c3>E</c3> and <c4>t</c4>. That is, a derivation of typability for a program also yields a derivation of provability for a proposition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">e</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">E</span> <span class=\"inlinecode\">⊢</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "What about the converse direction? Could we get a derivation of typability from a derivation of provability? The answer is yes -- but it takes more work. The reason for that is that in the original direction we could erase information (the programs) from the derivations to do the conversion. In this new direction, we have to <i>synthesize</i> the missing programs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "First, we define a function that converts a proposition to a string representation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "Second, we define a function that converts a proposition to its equivalent type.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "Third, we define a function to convert assumptions to a type environment. Each assumption gets a name, which is its conversion to a string.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "Now we're ready for the second of the main Curry-Howard theorems.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (curry_howard_converse)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (curry_howard_converse)"
+  },
+  {
+   "id": 188,
+   "kind": "p",
+   "src": "Prove that if a proposition is provable, then there is a well-typed program whose type corresponds to that proposition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "p",
+   "src": "Hint: proceed by induction on the evidence that <c1>p</c1> is provable. In the (many) inductive cases, use the inductive hypotheses to derive the existence of some subexpressions, then assemble those into an expression with the required type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "h1",
+   "src": "Further Extensions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "The Curry–Howard correspondence extends far beyond the systems we have studied in this chapter. What we have seen here is just the beginning of a much richer connection between logic and programming.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "Many other logical constructs correspond to programming language features, including:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "p",
+   "src": "<i>Classical axioms</i>, which correspond to <i>control flow operators</i> (e.g., mechanisms related to exceptions and non-local jumps).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "p",
+   "src": "<i>First-order universal quantification</i>, which corresponds to <i>dependent types</i>, where types may depend on values.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "p",
+   "src": "<i>First-order existential quantification</i>, which corresponds to <i>abstract types</i>, which hide implementation details.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "p",
+   "src": "<i>Second-order propositional quantification</i>, which corresponds to <i>polymorphism</i>, where programs can be written generically over types.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "p",
+   "src": "These correspondences are not just curiosities: they form the foundation of modern type systems, proof assistants, and techniques for building reliable software. The same ideas you have seen here reappear in the design of programming languages, in the verification of critical systems, and in ongoing research at the boundary of logic and computation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "See <c1>[Sørensen and Urzyczyn 2006]</c1> for a deeper exploration.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Sørensen-and Urzyczyn 2006\"><span class=\"inlineref\">[Sørensen and Urzyczyn 2006]</span></a>"
+   },
+   "auto": null
+  }
+ ]
+}

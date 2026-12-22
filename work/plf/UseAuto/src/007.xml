@@ -1,0 +1,242 @@
+<chunk chapter="plf/UseAuto" n="7" of="8">
+<seg id="210" kind="h2">Automation for Proving Absurd Goals</seg>
+<seg id="211" kind="p">In this section, we'll see that lemmas concluding on a negation are generally not useful as hints, and that lemmas whose conclusion is <c1>False</c1> can be useful hints but having too many of them makes proof search inefficient. We'll also see a practical work-around to the efficiency issue.</seg>
+<seg id="212" kind="p">Consider the following lemma, which asserts that a number less than or equal to 3 is not greater than 3.</seg>
+<code-context>
+Parameter le_not_gt : ∀ x,
+
+  (x ≤ 3) →
+
+  ¬ (x &gt; 3).
+</code-context>
+<seg id="213" kind="p">Equivalently, one could state that a number greater than three is not less than or equal to 3.</seg>
+<code-context>
+Parameter gt_not_le : ∀ x,
+
+  (x &gt; 3) →
+
+  ¬ (x ≤ 3).
+</code-context>
+<seg id="214" kind="p">In fact, both statements are equivalent to a third one stating that <c1>x ≤ 3</c1> and <c2>x &gt; 3</c2> are contradictory, in the sense that they imply <c3>False</c3>.</seg>
+<code-context>
+Parameter le_gt_false : ∀ x,
+
+  (x ≤ 3) →
+
+  (x &gt; 3) →
+
+  False.
+</code-context>
+<seg id="215" kind="p">The following investigation aim at figuring out which of the three statments is the most convenient with respect to proof automation. The following material is enclosed inside a <c1>Section</c1>, so as to restrict the scope of the hints that we are adding. In other words, after the end of the section, the hints added within the section will no longer be active.</seg>
+<code-context>
+Section DemoAbsurd1.
+</code-context>
+<seg id="216" kind="p">Let's try to add the first lemma, <c1>le_not_gt</c1>, as hint, and see whether we can prove that the proposition <c2>∃ x, x ≤ 3 ∧ x &gt; 3</c2> is absurd.</seg>
+<code-context>
+Hint Resolve le_not_gt : core.
+
+Lemma demo_auto_absurd_1 :
+
+  (∃ x, x ≤ 3 ∧ x &gt; 3) →
+
+  False.
+
+Proof.
+
+  intros. jauto_set. (* decomposes the assumption *)
+
+  (* debug *) eauto. (* does not see that le_not_gt could apply *)
+
+  eapply le_not_gt. eauto. eauto.
+
+Qed.
+</code-context>
+<seg id="217" kind="comment">(* decomposes the assumption *)</seg>
+<seg id="218" kind="comment">(* does not see that le_not_gt could apply *)</seg>
+<seg id="219" kind="p">The lemma <c1>gt_not_le</c1> is symmetric to <c2>le_not_gt</c2>, so it will not be any better. The third lemma, <c3>le_gt_false</c3>, is a more useful hint, because it concludes on <c4>False</c4>, so proof search will try to apply it when the current goal is <c5>False</c5>.</seg>
+<code-context>
+Hint Resolve le_gt_false : core.
+
+Lemma demo_auto_absurd_2 :
+
+  (∃ x, x ≤ 3 ∧ x &gt; 3) →
+
+  False.
+
+Proof.
+
+  dup.
+
+  (* detailed version: *)
+
+  intros. jauto_set. (* debug *) eauto.
+
+  (* short version: *)
+
+  jauto.
+
+Qed.
+</code-context>
+<seg id="220" kind="comment">(* detailed version: *)</seg>
+<seg id="221" kind="comment">(* short version: *)</seg>
+<seg id="222" kind="p">In summary, a lemma of the form <c1>H1 → H2 → False</c1> is a much more effective hint than <c2>H1 → ¬ H2</c2>, even though the two statments are equivalent up to the definition of the negation symbol <c3>¬</c3>.</seg>
+<seg id="223" kind="p">That said, one should be careful with adding lemmas whose conclusion is <c1>False</c1> as hint. The reason is that whenever reaching the goal <c2>False</c2>, the proof search mechanism will potentially try to apply all the hints whose conclusion is <c3>False</c3> before applying the appropriate one.</seg>
+<code-context>
+End DemoAbsurd1.
+</code-context>
+<seg id="224" kind="p">Adding lemmas whose conclusion is <c1>False</c1> as hint can be, locally, a very effective solution. However, this approach does not scale up for global hints. For most practical applications, it is reasonable to give the name of the lemmas to be exploited for deriving a contradiction. The tactic <c2>false H</c2>, provided by <c3>LibTactics</c3> serves that purpose: <c4>false H</c4> replaces the goal with <c5>False</c5> and calls <c6>eapply H</c6>. Its behavior is described next. Observe that any of the three statements <c7>le_not_gt</c7>, <c8>gt_not_le</c8> or <c9>le_gt_false</c9> can be used.</seg>
+<code-context>
+Lemma demo_false : ∀ x,
+
+  (x ≤ 3) →
+
+  (x &gt; 3) →
+
+  4 = 5.
+
+Proof.
+
+  intros. dup 4.
+
+  (* A failed proof: *)
+
+  - false. eapply le_gt_false.
+
+    + auto. (* here, auto does not prove ?x ≤ 3 by using H but
+
+             by using the lemma le_refl : ∀ x, x ≤ x. *)
+
+    (* The second subgoal becomes 3 &gt; 3, which is not provable. *)
+
+    + skip.
+
+  (* A correct proof: *)
+
+  - false. eapply le_gt_false.
+
+    + eauto. (* here, eauto uses H, as expected, to prove ?x ≤ 3 *)
+
+    + eauto. (* so the second subgoal becomes x &gt; 3 *)
+
+  (* The same proof using false: *)
+
+  - false le_gt_false. eauto. eauto.
+
+  (* The lemmas le_not_gt and gt_not_le work as well *)
+
+  - false le_not_gt. eauto. eauto.
+
+Abort.
+</code-context>
+<seg id="225" kind="comment">(* A failed proof: *)</seg>
+<seg id="226" kind="comment">(* here, auto does not prove ?x ≤ 3 by using H but
+
+             by using the lemma le_refl : ∀ x, x ≤ x. *)</seg>
+<seg id="227" kind="comment">(* The second subgoal becomes 3 &gt; 3, which is not provable. *)</seg>
+<seg id="228" kind="comment">(* A correct proof: *)</seg>
+<seg id="229" kind="comment">(* here, eauto uses H, as expected, to prove ?x ≤ 3 *)</seg>
+<seg id="230" kind="comment">(* so the second subgoal becomes x &gt; 3 *)</seg>
+<seg id="231" kind="comment">(* The same proof using false: *)</seg>
+<seg id="232" kind="comment">(* The lemmas le_not_gt and gt_not_le work as well *)</seg>
+<seg id="233" kind="p">In the above example, <c1>false le_gt_false; eauto</c1> proves the goal, but <c2>false le_gt_false; auto</c2> does not, because <c3>auto</c3> does not correctly instantiate the existential variable. Note that <c4>false× le_gt_false</c4> would not work either, because the star symbol tries to call <c5>auto</c5> first. So, there are two possibilities for completing the proof: either call <c6>false le_gt_false; eauto</c6>, or call <c7>false× (le_gt_false 3)</c7>.</seg>
+<seg id="234" kind="h2">Automation for Transitivity Lemmas</seg>
+<seg id="235" kind="p">Some lemmas should never be added as hints, because they would very badly slow down proof search. The typical example is that of transitivity results. This section describes the problem and presents a general workaround.</seg>
+<seg id="236" kind="p">Consider a subtyping relation, written <c1>subtype S T</c1>, that relates two object <c2>S</c2> and <c3>T</c3> of type <c4>typ</c4>. Assume that this relation has been proved reflexive and transitive. The corresponding lemmas are named <c5>subtype_refl</c5> and <c6>subtype_trans</c6>.</seg>
+<code-context>
+Parameter typ : Type.
+
+Parameter subtype : typ → typ → Prop.
+
+Parameter subtype_refl : ∀ T,
+
+  subtype T T.
+
+Parameter subtype_trans : ∀ S T U,
+
+  subtype S T → subtype T U → subtype S U.
+</code-context>
+<seg id="237" kind="p">Adding reflexivity as hint is generally a good idea, so let's add reflexivity of subtyping as hint.</seg>
+<code-context>
+Hint Resolve subtype_refl : core.
+</code-context>
+<seg id="238" kind="p">Adding transitivity as hint is generally a bad idea. To understand why, let's add it as hint and see what happens. Because we cannot remove hints once we've added them, we are going to open a "Section," so as to restrict the scope of the transitivity hint to that section.</seg>
+<code-context>
+Section HintsTransitivity.
+
+Hint Resolve subtype_trans : core.
+</code-context>
+<seg id="239" kind="p">Now, consider the goal <c1>∀ S T, subtype S T</c1>, which clearly has no hope of being solved. Let's call <c2>eauto</c2> on this goal.</seg>
+<code-context>
+Lemma transitivity_bad_hint_1 : ∀ S T,
+
+  subtype S T.
+
+Proof.
+
+  intros. (* debug *) eauto. (* Investigates 106 applications... *)
+
+Abort.
+</code-context>
+<seg id="240" kind="comment">(* Investigates 106 applications... *)</seg>
+<seg id="241" kind="p">Note that after closing the section, the hint <c1>subtype_trans</c1> is no longer active.</seg>
+<code-context>
+End HintsTransitivity.
+</code-context>
+<seg id="242" kind="p">In the previous example, the proof search has spent a lot of time trying to apply transitivity and reflexivity in every possible way. Its process can be summarized as follows. The first goal is <c1>subtype S T</c1>. Since reflexivity does not apply, <c2>eauto</c2> invokes transitivity, which produces two subgoals, <c3>subtype S ?X</c3> and <c4>subtype ?X T</c4>. Solving the first subgoal, <c5>subtype S ?X</c5>, is straightforward, it suffices to apply reflexivity. This unifies <c6>?X</c6> with <c7>S</c7>. So, the second sugoal, <c8>subtype ?X T</c8>, becomes <c9>subtype S T</c9>, which is exactly what we started from...</seg>
+<seg id="243" kind="p">The problem with the transitivity lemma is that it is applicable to any goal concluding on a subtyping relation. Because of this, <c1>eauto</c1> keeps trying to apply it even though it most often doesn't help to solve the goal. So, one should never add a transitivity lemma as a hint for proof search.</seg>
+<seg id="244" kind="p">There is a general workaround for having automation to exploit transitivity lemmas without giving up on efficiency. This workaround relies on a powerful mechanism called "external hint." This mechanism allows to manually describe the condition under which a particular lemma should be tried out during proof search.</seg>
+<seg id="245" kind="p">For the case of transitivity of subtyping, we are going to tell Rocq to try and apply the transitivity lemma on a goal of the form <c1>subtype S U</c1> only when the proof context already contains an assumption either of the form <c2>subtype S T</c2> or of the form <c3>subtype T U</c3>. In other words, we only apply the transitivity lemma when there is some evidence that this application might help. To set up this "external hint," one has to write the following.</seg>
+<code-context>
+Hint Extern 1 (subtype ?S ?U) ⇒
+
+  match goal with
+
+  | H: subtype S ?T ⊢ _ ⇒ apply (@subtype_trans S T U)
+
+  | H: subtype ?T U ⊢ _ ⇒ apply (@subtype_trans S T U)
+
+  end : core.
+</code-context>
+<seg id="246" kind="p">This hint declaration can be understood as follows.</seg>
+<seg id="247" kind="p">"Hint Extern" introduces the hint.</seg>
+<seg id="248" kind="p">The number "1" corresponds to a priority for proof search. It doesn't matter so much what priority is used in practice.</seg>
+<seg id="249" kind="p">The pattern <c1>subtype ?S ?U</c1> describes the kind of goal on which the pattern should apply. The question marks are used to indicate that the variables <c2>?S</c2> and <c3>?U</c3> should be bound to some value in the rest of the hint description.</seg>
+<seg id="250" kind="p">The construction <c1>match goal with ... end</c1> tries to recognize patterns in the goal, or in the proof context, or both.</seg>
+<seg id="251" kind="p">The first pattern is <c1>H: subtype S ?T ⊢ _</c1>. It indices that the context should contain an hypothesis <c2>H</c2> of type <c3>subtype S ?T</c3>, where <c4>S</c4> has to be the same as in the goal, and where <c5>?T</c5> can have any value.</seg>
+<seg id="252" kind="p">The symbol <c1>⊢ _</c1> at the end of <c2>H: subtype S ?T ⊢ _</c2> indicates that we do not impose further condition on how the proof obligation has to look like.</seg>
+<seg id="253" kind="p">The branch <c1>⇒ apply (@subtype_trans S T U)</c1> that follows indicates that if the goal has the form <c2>subtype S U</c2> and if there exists an hypothesis of the form <c3>subtype S T</c3>, then we should try and apply transitivity lemma instantiated on the arguments <c4>S</c4>, <c5>T</c5> and <c6>U</c6>. (Note: the symbol <c7>@</c7> in front of <c8>subtype_trans</c8> is only actually needed when the "Implicit Arguments" feature is activated.)</seg>
+<seg id="254" kind="p">The other branch, which corresponds to an hypothesis of the form <c1>H: subtype ?T U</c1> is symmetrical.</seg>
+<seg id="255" kind="p">Note: the same external hint can be reused for any other transitive relation, simply by renaming <c1>subtype</c1> into the name of that relation.</seg>
+<seg id="256" kind="p">Let us see an example illustrating how the hint works.</seg>
+<code-context>
+Lemma transitivity_workaround_1 : ∀ T1 T2 T3 T4,
+
+  subtype T1 T2 →
+
+  subtype T2 T3 →
+
+  subtype T3 T4 →
+
+  subtype T1 T4.
+
+Proof.
+
+  intros. (* debug *) eauto. (* The trace shows the external hint being used *)
+
+Qed.
+</code-context>
+<seg id="257" kind="comment">(* The trace shows the external hint being used *)</seg>
+<seg id="258" kind="p">We may also check that the new external hint does not suffer from the complexity blow up.</seg>
+<code-context>
+Lemma transitivity_workaround_2 : ∀ S T,
+
+  subtype S T.
+
+Proof.
+
+  intros. (* debug *) eauto. (* Investigates 0 applications *)
+
+Abort.
+</code-context>
+<seg id="259" kind="comment">(* Investigates 0 applications *)</seg>
+</chunk>

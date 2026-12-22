@@ -1,0 +1,212 @@
+<chunk chapter="lf/Imp" n="1" of="8">
+<seg id="1" kind="subtitle">Simple Imperative Programs</seg>
+<seg id="2" kind="p">In this chapter, we take a more serious look at how to use Rocq as a tool to study other things. Our case study is a <i>simple imperative programming language</i> called Imp, embodying a tiny core fragment of conventional mainstream languages such as C and Java.</seg>
+<seg id="3" kind="p">Here is a familiar mathematical function written in Imp. <br/> <c1>Z := X; Y := 1; while Z ≠ 0 do Y := Y × Z; Z := Z - 1 end</c1></seg>
+<seg id="4" kind="p">We concentrate here on defining the <i>syntax</i> and <i>semantics</i> of Imp; later, in <i>Programming Language Foundations</i> (<i>Software Foundations</i>, volume 2), we develop a theory of <i>program equivalence</i> and introduce <i>Hoare Logic</i>, a popular logic for reasoning about imperative programs.</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From Stdlib Require Import Bool.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import EqNat. Import Nat.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import List. Import ListNotations.
+
+From Stdlib Require Import Strings.String.
+
+From LF Require Import Maps.
+</code-context>
+<seg id="5" kind="h1">Arithmetic and Boolean Expressions</seg>
+<seg id="6" kind="p">We'll present Imp in three parts: first a core language of <i>arithmetic and boolean expressions</i>, then an extension of these with <i>variables</i>, and finally a language of <i>commands</i> including assignment, conditionals, sequencing, and loops.</seg>
+<seg id="7" kind="h2">Syntax</seg>
+<code-context>
+Module AExp.
+</code-context>
+<seg id="8" kind="p">These two definitions specify the <i>abstract syntax</i> of arithmetic and boolean expressions.</seg>
+<code-context>
+Inductive aexp : Type :=
+
+  | ANum (n : nat)
+
+  | APlus (a1 a2 : aexp)
+
+  | AMinus (a1 a2 : aexp)
+
+  | AMult (a1 a2 : aexp).
+
+Inductive bexp : Type :=
+
+  | BTrue
+
+  | BFalse
+
+  | BEq (a1 a2 : aexp)
+
+  | BNeq (a1 a2 : aexp)
+
+  | BLe (a1 a2 : aexp)
+
+  | BGt (a1 a2 : aexp)
+
+  | BNot (b : bexp)
+
+  | BAnd (b1 b2 : bexp).
+</code-context>
+<seg id="9" kind="p">In this chapter, we'll mostly elide the translation from the concrete syntax that a programmer would actually write to these abstract syntax trees -- the process that, for example, would translate the string <c1>"1 + 2 × 3"</c1> to the AST <br/> <c2>APlus (ANum 1) (AMult (ANum 2) (ANum 3)).</c2> The optional chapter <c3>ImpParser</c3> develops a simple lexical analyzer and parser that can perform this translation. You do not need to understand that chapter to understand this one, but if you haven't already taken a course where these techniques are covered (e.g., a course on compilers) you may want to skim it.</seg>
+<seg id="10" kind="p">For comparison, here's a conventional BNF (Backus-Naur Form) grammar defining the same abstract syntax: <br/> <c1>a := nat | a + a | a - a | a × a b := true | false | a = a | a ≠ a | a ≤ a | a &gt; a | ¬b | b &amp;&amp; b</c1></seg>
+<seg id="11" kind="p">Compared to the Rocq version above...</seg>
+<seg id="12" kind="p">The BNF is more informal -- for example, it gives some suggestions about the surface syntax of expressions (like the fact that the addition operation is written with an infix <c1>+</c1>) while leaving other aspects of lexical analysis and parsing (like the relative precedence of <c2>+</c2>, <c3>-</c3>, and <c4>×</c4>, the use of parens to group subexpressions, etc.) unspecified. Some additional information -- and human intelligence -- would be required to turn this description into a formal definition, e.g., for implementing a compiler.</seg>
+<seg id="13" kind="p">The Rocq version consistently omits all this information and concentrates on the abstract syntax only.</seg>
+<seg id="14" kind="p">Conversely, the BNF version is lighter and easier to read. Its informality makes it flexible, a big advantage in situations like discussions at the blackboard, where conveying general ideas is more important than nailing down every detail precisely.</seg>
+<seg id="15" kind="p">Indeed, there are dozens of BNF-like notations and people switch freely among them -- usually without bothering to say which kind of BNF they're using, because there is no need to: a rough-and-ready informal understanding is all that's important.</seg>
+<seg id="16" kind="p">It's good to be comfortable with both sorts of notations: informal ones for communicating between humans and formal ones for carrying out implementations and proofs.</seg>
+<seg id="17" kind="h2">Evaluation</seg>
+<seg id="18" kind="p"><i>Evaluating</i> an arithmetic expression produces a number.</seg>
+<code-context>
+Fixpoint aeval (a : aexp) : nat :=
+
+  match a with
+
+  | ANum n ⇒ n
+
+  | APlus  a1 a2 ⇒ (aeval a1) + (aeval a2)
+
+  | AMinus a1 a2 ⇒ (aeval a1) - (aeval a2)
+
+  | AMult  a1 a2 ⇒ (aeval a1) × (aeval a2)
+
+  end.
+
+Example test_aeval1:
+
+  aeval (APlus (ANum 2) (ANum 2)) = 4.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="19" kind="p">Similarly, evaluating a boolean expression yields a boolean.</seg>
+<code-context>
+Fixpoint beval (b : bexp) : bool :=
+
+  match b with
+
+  | BTrue       ⇒ true
+
+  | BFalse      ⇒ false
+
+  | BEq a1 a2   ⇒ (aeval a1) =? (aeval a2)
+
+  | BNeq a1 a2  ⇒ negb ((aeval a1) =? (aeval a2))
+
+  | BLe a1 a2   ⇒ (aeval a1) &lt;=? (aeval a2)
+
+  | BGt a1 a2   ⇒ negb ((aeval a1) &lt;=? (aeval a2))
+
+  | BNot b1     ⇒ negb (beval b1)
+
+  | BAnd b1 b2  ⇒ andb (beval b1) (beval b2)
+
+  end.
+</code-context>
+<seg id="20" kind="h2">Optimization</seg>
+<seg id="21" kind="p">We haven't defined very much yet, but we can already get some mileage out of the definitions. Suppose we define a function that takes an arithmetic expression and slightly simplifies it, changing every occurrence of <c1>0 + e</c1> (i.e., <c2>(APlus (ANum 0) e</c2>) into just <c3>e</c3>.</seg>
+<code-context>
+Fixpoint optimize_0plus (a:aexp) : aexp :=
+
+  match a with
+
+  | ANum n ⇒ ANum n
+
+  | APlus (ANum 0) e2 ⇒ optimize_0plus e2
+
+  | APlus  e1 e2 ⇒ APlus  (optimize_0plus e1) (optimize_0plus e2)
+
+  | AMinus e1 e2 ⇒ AMinus (optimize_0plus e1) (optimize_0plus e2)
+
+  | AMult  e1 e2 ⇒ AMult  (optimize_0plus e1) (optimize_0plus e2)
+
+  end.
+</code-context>
+<seg id="22" kind="p">To gain confidence that our optimization is doing the right thing we can test it on some examples and see if the output looks OK.</seg>
+<code-context>
+Example test_optimize_0plus:
+
+  optimize_0plus (APlus (ANum 2)
+
+                        (APlus (ANum 0)
+
+                               (APlus (ANum 0) (ANum 1))))
+
+  = APlus (ANum 2) (ANum 1).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="23" kind="p">But if we want to be certain the optimization is correct -- that evaluating an optimized expression <i>always</i> gives the same result as the original -- we should prove it!</seg>
+<code-context>
+Theorem optimize_0plus_sound: ∀ a,
+
+  aeval (optimize_0plus a) = aeval a.
+
+
+
+Proof.
+
+  intros a. induction a.
+
+  - (* ANum *) reflexivity.
+
+  - (* APlus *) destruct a1 eqn:Ea1.
+
+    + (* a1 = ANum n *) destruct n eqn:En.
+
+      × (* n = 0 *)  simpl. apply IHa2.
+
+      × (* n &lt;&gt; 0 *) simpl. rewrite IHa2. reflexivity.
+
+    + (* a1 = APlus a1_1 a1_2 *)
+
+      simpl. simpl in IHa1. rewrite IHa1.
+
+      rewrite IHa2. reflexivity.
+
+    + (* a1 = AMinus a1_1 a1_2 *)
+
+      simpl. simpl in IHa1. rewrite IHa1.
+
+      rewrite IHa2. reflexivity.
+
+    + (* a1 = AMult a1_1 a1_2 *)
+
+      simpl. simpl in IHa1. rewrite IHa1.
+
+      rewrite IHa2. reflexivity.
+
+  - (* AMinus *)
+
+    simpl. rewrite IHa1. rewrite IHa2. reflexivity.
+
+  - (* AMult *)
+
+    simpl. rewrite IHa1. rewrite IHa2. reflexivity. Qed.
+</code-context>
+<seg id="24" kind="comment">(* ANum *)</seg>
+<seg id="25" kind="comment">(* APlus *)</seg>
+<seg id="26" kind="comment">(* a1 = ANum n *)</seg>
+<seg id="27" kind="comment">(* a1 = APlus a1_1 a1_2 *)</seg>
+<seg id="28" kind="comment">(* a1 = AMinus a1_1 a1_2 *)</seg>
+<seg id="29" kind="comment">(* a1 = AMult a1_1 a1_2 *)</seg>
+<seg id="30" kind="comment">(* AMinus *)</seg>
+<seg id="31" kind="comment">(* AMult *)</seg>
+<seg id="32" kind="h1">Rocq Automation</seg>
+<seg id="33" kind="p">The amount of repetition in this last proof is a little annoying. And if either the language of arithmetic expressions or the optimization being proved sound were significantly more complex, it would start to be a real problem.</seg>
+<seg id="34" kind="p">So far, we've been doing all our proofs using just a small handful of Rocq's tactics and completely ignoring its powerful facilities for constructing parts of proofs automatically. This section introduces some of these facilities, and we will see more over the next several chapters. Getting used to them will take some energy -- Rocq's automation is a power tool -- but it will allow us to scale up our efforts to more complex definitions and more interesting properties without becoming overwhelmed by boring, repetitive, low-level details.</seg>
+</chunk>

@@ -1,0 +1,67 @@
+<chunk chapter="plf/MoreStlc" n="4" of="6">
+<seg id="119" kind="h2">Records</seg>
+<seg id="120" kind="p">As a final example of a basic extension of the STLC, let's look briefly at how to define <i>records</i> and their types. Intuitively, records can be obtained from pairs by two straightforward generalizations: they are n-ary (rather than just binary) and their fields are accessed by <i>label</i> (rather than position).</seg>
+<seg id="121" kind="p">Syntax:</seg>
+<seg id="122" kind="pre">       t ::=                          Terms
+           | ...
+           | {i1=t1, ..., in=tn}         record
+           | t0.i                        projection
+
+       v ::=                          Values
+           | ...
+           | {i1=v1, ..., in=vn}         record value
+
+       T ::=                          Types
+           | ...
+           | {i1:T1, ..., in:Tn}         record type</seg>
+<seg id="123" kind="p">The generalization from products should be pretty obvious. But it's worth noticing the ways in which what we've actually written is even <i>more</i> informal than the informal syntax we've used in previous sections and chapters: we've used "<c1>...</c1>" in several places to mean "any number of these," and we've omitted explicit mention of the usual side condition that the labels of a record should not contain any repetitions.</seg>
+<seg id="124" kind="p">Reduction:</seg>
+<seg id="125" kind="p">Again, these rules are a bit informal. For example, the first rule is intended to be read "if <c1>ti</c1> is the leftmost field that is not a value and if <c2>ti</c2> steps to <c3>ti'</c3>, then the whole record steps..." In the last rule, the intention is that there should be only one field called <c4>i</c4>, and that all the other fields must contain values.</seg>
+<seg id="126" kind="p">The typing rules are also simple:</seg>
+<seg id="127" kind="p">There are several ways to approach formalizing the above definitions.</seg>
+<seg id="128" kind="p">We can directly formalize the syntactic forms and inference rules, staying as close as possible to the form we've given them above. This is conceptually straightforward, and it's probably what we'd want to do if we were building a real compiler (in particular, it will allow us to print error messages in the form that programmers will find easy to understand). But the formal versions of the rules will not be very pretty or easy to work with, because all the <c1>...</c1>s above will have to be replaced with explicit quantifications or comprehensions. For this reason, records are not included in the extended exercise at the end of this chapter. (It is still useful to discuss them informally here because they will help motivate the addition of subtyping to the type system when we get to the <c2>Sub</c2> chapter.)</seg>
+<seg id="129" kind="p">Alternatively, we could look for a smoother way of presenting records -- for example, a binary presentation with one constructor for the empty record and another constructor for adding a single field to an existing record, instead of a single monolithic constructor that builds a whole record at once. This is the right way to go if we are primarily interested in studying the metatheory of the calculi with records, since it leads to clean and elegant definitions and proofs. Chapter <c1>Records</c1> shows how this can be done.</seg>
+<seg id="130" kind="p">Finally, if we like, we can avoid formalizing records altogether, by stipulating that record notations are just informal shorthands for more complex expressions involving pairs and product types. We sketch this approach in the next section.</seg>
+<seg id="131" kind="h3">Encoding Records (Optional)</seg>
+<seg id="132" kind="p">Let's see how records can be encoded using just pairs and <c1>unit</c1>. (This clever encoding, as well as the observation that it also extends to systems with subtyping, is due to Luca Cardelli.)</seg>
+<seg id="133" kind="p">First, observe that we can encode arbitrary-size <i>tuples</i> using nested pairs and the <c1>unit</c1> value. To avoid overloading the pair notation <c2>(t1,t2)</c2>, we'll use curly braces without labels to write down tuples, so <c3>{}</c3> is the empty tuple, <c4>{5}</c4> is a singleton tuple, <c5>{5,6}</c5> is a 2-tuple (morally the same as a pair), <c6>{5,6,7}</c6> is a triple, etc.</seg>
+<seg id="134" kind="pre">      {}                 ----&gt;  unit
+      {t1, t2, ..., tn}  ----&gt;  (t1, trest)
+                                where {t2, ..., tn} ----&gt; trest</seg>
+<seg id="135" kind="p">Similarly, we can encode tuple types using nested product types:</seg>
+<seg id="136" kind="pre">      {}                 ----&gt;  Unit
+      {T1, T2, ..., Tn}  ----&gt;  T1 * TRest
+                                where {T2, ..., Tn} ----&gt; TRest</seg>
+<seg id="137" kind="p">The operation of projecting a field from a tuple can be encoded using a sequence of second projections followed by a first projection:</seg>
+<seg id="138" kind="pre">      t.0        ----&gt;  t.fst
+      t.(n+1)    ----&gt;  (t.snd).n</seg>
+<seg id="139" kind="p">Next, suppose that there is some total ordering on record labels, so that we can associate each label with a unique natural number. This number is called the <i>position</i> of the label. For example, we might assign positions like this:</seg>
+<seg id="140" kind="pre">      LABEL   POSITION
+      a       0
+      b       1
+      c       2
+      ...     ...
+      bar     1395
+      ...     ...
+      foo     4460
+      ...     ...</seg>
+<seg id="141" kind="p">We use these positions to encode record values as tuples (i.e., as nested pairs) by sorting the fields according to their positions. For example:</seg>
+<seg id="142" kind="pre">      {a=5,b=6}       ----&gt;   {5,6}
+      {a=5,c=7}       ----&gt;   {5,unit,7}
+      {c=7,a=5}       ----&gt;   {5,unit,7}
+      {c=5,b=3}       ----&gt;   {unit,3,5}
+      {f=8,c=5,a=7}   ----&gt;   {7,unit,5,unit,unit,8}
+      {f=8,c=5}       ----&gt;   {unit,unit,5,unit,unit,8}</seg>
+<seg id="143" kind="p">Note that each field appears in the position associated with its label, that the size of the tuple is determined by the label with the highest position, and that we fill in unused positions with <c1>unit</c1>.</seg>
+<seg id="144" kind="p">We do exactly the same thing with record types:</seg>
+<seg id="145" kind="pre">      {a:Nat,b:Nat}       ----&gt;   {Nat,Nat}
+      {c:Nat,a:Nat}       ----&gt;   {Nat,Unit,Nat}
+      {f:Nat,c:Nat}       ----&gt;   {Unit,Unit,Nat,Unit,Unit,Nat}</seg>
+<seg id="146" kind="p">Finally, record projection is encoded as a tuple projection from the appropriate position:</seg>
+<seg id="147" kind="pre">      t.l ----&gt; t.(position of l)</seg>
+<seg id="148" kind="p">It is not hard to check that all the typing rules for the original "direct" presentation of records are validated by this encoding. (The reduction rules are "almost validated" -- not quite, because the encoding reorders fields.)</seg>
+<seg id="149" kind="p">Of course, this encoding will not be very efficient if we happen to use a record with label <c1>foo</c1>! But things are not actually as bad as they might seem: for example, if we assume that our compiler can see the whole program at the same time, we can <i>choose</i> the numbering of labels so that we assign small positions to the most frequently used labels. Indeed, there are industrial compilers that essentially do this!</seg>
+<seg id="150" kind="h3">Variants (Optional)</seg>
+<seg id="151" kind="p">Just as products can be generalized to records, sums can be generalized to n-ary labeled types called <i>variants</i>. Instead of <c1>T1+T2</c1>, we can write something like <c2>&lt;l1:T1,l2:T2,...ln:Tn&gt;</c2> where <c3>l1</c3>,<c4>l2</c4>,... are field labels which are used both to build instances and as case arm labels.</seg>
+<seg id="152" kind="p">These n-ary variants give us almost enough mechanism to build arbitrary inductive data types like lists and trees from scratch -- the only thing missing is a way to allow <i>recursion</i> in type definitions. We won't cover this here, but detailed treatments can be found in many textbooks -- e.g., Types and Programming Languages <c1>[Pierce 2002]</c1>.</seg>
+</chunk>

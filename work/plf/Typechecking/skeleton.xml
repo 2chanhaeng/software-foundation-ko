@@ -1,0 +1,674 @@
+<main>
+
+<h1 class="libtitle">Typechecking<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><p><sfseg n="3"></sfseg></p><p><sfseg n="4"></sfseg></p></div>
+<div class="code">
+
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".<br />
+Set Warnings "-non-recursive".<br />
+<span class="k">From</span> Stdlib Require Import Bool.<br />
+<span class="k">From</span> PLF Require Import Maps.<br />
+<span class="k">From</span> PLF Require Import Smallstep.<br />
+<span class="k">From</span> PLF Require Import Stlc.<br />
+<span class="k">From</span> PLF Require MoreStlc.<br /><hr class="doublespaceincode" />
+<span class="k">Module</span> STLCTypes.<br />
+<span class="k">Export</span> STLC.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab385"><sfseg n="5"></sfseg></h1><p><sfseg n="6"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">eqb_ty</span> (T<sub>1</sub> T<sub>2</sub>:<span class="t">ty</span>) : <span class="t">bool</span> :=<br />
+  match <span class="v">T<sub>1</sub></span>,<span class="v">T<sub>2</sub></span> with<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt; , &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      true<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>11</sub>→T<sub>12</sub> <span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>21</sub>→T<sub>22</sub> <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="d">andb</span> (<span class="d">eqb_ty</span> T<sub>11</sub> T<sub>21</sub>) (<span class="d">eqb_ty</span> T<sub>12</sub> T<sub>22</sub>)<br />
+  | _,_ ⇒<br />
+      false<br />
+  end.<br />
+</div>
+
+<div class="doc"><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">eqb_ty_refl</span> : ∀ T,<br />
+  <span class="d">eqb_ty</span> <span class="v">T</span> <span class="v">T</span> = true.<br />
+
+<div class="proofscript">
+Proof.<br />
+  intros T. induction T; simpl.<br />
+    reflexivity.<br />
+    rewrite IHT1. rewrite IHT2. reflexivity. Qed.<br />
+</div>
+
+<br />
+<span class="k">Lemma</span> <span class="d">eqb_ty__eq</span> : ∀ T<sub>1</sub> T<sub>2</sub>,<br />
+  <span class="d">eqb_ty</span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> = true → <span class="v">T<sub>1</sub></span> = <span class="v">T<sub>2</sub></span>.<br />
+
+<div class="proofscript">
+Proof with auto.<br />
+  intros T<sub>1</sub>. induction T<sub>1</sub>; intros T<sub>2</sub> Hbeq; destruct T<sub>2</sub>; inversion Hbeq.<br />
+  - <span class="comment"><sfseg n="8"></sfseg></span><br />
+    reflexivity.<br />
+  - <span class="comment">(* T<sub>1</sub> = T1_1<span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span>T1_2 *)</span><br />
+    rewrite <span class="d">andb_true_iff</span> in H<sub>0</sub>. inversion H<sub>0</sub> as [Hbeq1 Hbeq2].<br />
+    apply IHT1_1 in Hbeq1. apply IHT1_2 in Hbeq2. subst... Qed.<br />
+</div>
+<span class="k">End</span> STLCTypes.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab386"><sfseg n="9"></sfseg></h1><p><sfseg n="10"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> FirstTry.<br />
+<span class="k">Import</span> STLCTypes.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">type_check</span> (Gamma : <span class="d">context</span>) (t : <span class="t">tm</span>) : <span class="t">option</span> <span class="t">ty</span> :=<br />
+  match <span class="v">t</span> with<br />
+  | <span class="c">tm_var</span> x ⇒<br />
+      <span class="v">Gamma</span> x<br />
+  | &lt;{\x:T<sub>2</sub>, t<sub>1</sub>}&gt; ⇒<br />
+      match <span class="d">type_check</span> (x <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>2</sub> ; <span class="v">Gamma</span>) t<sub>1</sub> with<br />
+      | <span class="c">Some</span> T<sub>1</sub> ⇒ <span class="c">Some</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>2</sub>→T<sub>1</sub> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+      | _ ⇒ <span class="c">None</span><br />
+      end<br />
+  | &lt;{t<sub>1</sub> t<sub>2</sub>}&gt; ⇒<br />
+      match <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub>, <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>2</sub> with<br />
+      | <span class="c">Some</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>11</sub>→T<sub>12</sub> <span style="letter-spacing:-.4em;">}</span>}&gt;, <span class="c">Some</span> T<sub>2</sub> ⇒<br />
+          if <span class="d">eqb_ty</span> T<sub>11</sub> T<sub>2</sub> then <span class="c">Some</span> T<sub>12</sub> else <span class="c">None</span><br />
+      | _,_ ⇒ <span class="c">None</span><br />
+      end<br />
+  | &lt;{true}&gt; ⇒<br />
+      <span class="c">Some</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{false}&gt; ⇒<br />
+      <span class="c">Some</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{if guard then t else f}&gt; ⇒<br />
+      match <span class="d">type_check</span> <span class="v">Gamma</span> guard with<br />
+      | <span class="c">Some</span> &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+          match <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span>, <span class="d">type_check</span> <span class="v">Gamma</span> f with<br />
+          | <span class="c">Some</span> T<sub>1</sub>, <span class="c">Some</span> T<sub>2</sub> ⇒<br />
+              if <span class="d">eqb_ty</span> T<sub>1</sub> T<sub>2</sub> then <span class="c">Some</span> T<sub>1</sub> else <span class="c">None</span><br />
+          | _,_ ⇒ <span class="c">None</span><br />
+          end<br />
+      | _ ⇒ <span class="c">None</span><br />
+      end<br />
+  end.<br /><hr class="doublespaceincode" />
+<span class="k">End</span> FirstTry.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab387"><sfseg n="11"></sfseg></h1><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> " x &lt;- e<sub>1</sub> ;; e<sub>2</sub>" := (match e<sub>1</sub> with<br />
+                              | <span class="c">Some</span> x ⇒ e<sub>2</sub><br />
+                              | <span class="c">None</span> ⇒ <span class="c">None</span><br />
+                              end)<br />
+         (right associativity, at level 60).<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Notation</span> " 'return' e "<br />
+  := (<span class="c">Some</span> e) (at level 60).<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> " 'fail' "<br />
+  := <span class="c">None</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Module</span> STLCChecker.<br />
+<span class="k">Import</span> STLCTypes.<br />
+</div>
+
+<div class="doc"><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">type_check</span> (Gamma : <span class="d">context</span>) (t : <span class="t">tm</span>) : <span class="t">option</span> <span class="t">ty</span> :=<br />
+  match <span class="v">t</span> with<br />
+  | <span class="c">tm_var</span> x ⇒<br />
+      match <span class="v">Gamma</span> x with<br />
+      | <span class="c">Some</span> T ⇒ return T<br />
+      | <span class="c">None</span>   ⇒ fail<br />
+      end<br />
+  | &lt;{\x:T<sub>2</sub>, t<sub>1</sub>}&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> (x <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>2</sub> ; <span class="v">Gamma</span>) t<sub>1</sub> ;;<br />
+      return &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>2</sub>→T<sub>1</sub> <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{t<sub>1</sub> t<sub>2</sub>}&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>2</sub> ;;<br />
+      match <span class="v">T<sub>1</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{ T<sub>11</sub>→T<sub>12</sub> <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+          if <span class="d">eqb_ty</span> T<sub>11</sub> <span class="v">T<sub>2</sub></span> then return T<sub>12</sub> else fail<br />
+      | _ ⇒ fail<br />
+      end<br />
+  | &lt;{ true }&gt; ⇒<br />
+      return &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{ false }&gt; ⇒<br />
+      return &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{ if guard then t<sub>1</sub> else t<sub>2</sub> }&gt; ⇒<br />
+      Tguard &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> guard ;;<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>2</sub> ;;<br />
+      match <span class="v">Tguard</span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{ Bool <span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+          if <span class="d">eqb_ty</span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> then return <span class="v">T<sub>1</sub></span> else fail<br />
+      | _ ⇒ fail<br />
+      end<br />
+  end.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab388"><sfseg n="15"></sfseg></h1><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Theorem</span> <span class="d">type_checking_sound</span> : ∀ Gamma t T,<br />
+  <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">T</span> → <span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span>.<br />
+
+<div class="proofscript">
+Proof with eauto.<br />
+  intros Gamma t. generalize dependent Gamma.<br />
+  induction t; intros Gamma T Htc; inversion Htc.<br />
+  - <span class="comment"><sfseg n="17"></sfseg></span> rename s into x. destruct (Gamma x) eqn:H.<br />
+    rename t into T'. inversion H<sub>0</sub>. subst. eauto. solve_by_invert.<br />
+  - <span class="comment"><sfseg n="18"></sfseg></span><br />
+    remember (<span class="d">type_check</span> Gamma t<sub>1</sub>) as TO<sub>1</sub>.<br />
+    destruct TO<sub>1</sub> as [T<sub>1</sub>|]; try solve_by_invert;<br />
+    destruct T<sub>1</sub> as [|T<sub>11</sub> T<sub>12</sub>]; try solve_by_invert;<br />
+    remember (<span class="d">type_check</span> Gamma t<sub>2</sub>) as TO<sub>2</sub>;<br />
+    destruct TO<sub>2</sub> as [T<sub>2</sub>|]; try solve_by_invert.<br />
+    destruct (<span class="d">eqb_ty</span> T<sub>11</sub> T<sub>2</sub>) eqn: Heqb.<br />
+    apply <span class="d">eqb_ty__eq</span> in Heqb.<br />
+    inversion H<sub>0</sub>; subst...<br />
+    inversion H<sub>0</sub>.<br />
+  - <span class="comment"><sfseg n="19"></sfseg></span><br />
+    rename s into x, t into T<sub>1</sub>.<br />
+    remember (x <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>1</sub> ; Gamma) as G'.<br />
+    remember (<span class="d">type_check</span> G' t<sub>0</sub>) as TO<sub>2</sub>.<br />
+    destruct TO<sub>2</sub>; try solve_by_invert.<br />
+    inversion H<sub>0</sub>; subst...<br />
+  - <span class="comment"><sfseg n="20"></sfseg></span> eauto.<br />
+  - <span class="comment"><sfseg n="21"></sfseg></span> eauto.<br />
+  - <span class="comment"><sfseg n="22"></sfseg></span><br />
+    remember (<span class="d">type_check</span> Gamma t<sub>1</sub>) as TOc.<br />
+    remember (<span class="d">type_check</span> Gamma t<sub>2</sub>) as TO<sub>1</sub>.<br />
+    remember (<span class="d">type_check</span> Gamma t<sub>3</sub>) as TO<sub>2</sub>.<br />
+    destruct TOc as [Tc|]; try solve_by_invert.<br />
+    destruct Tc; try solve_by_invert;<br />
+    destruct TO<sub>1</sub> as [T<sub>1</sub>|]; try solve_by_invert;<br />
+    destruct TO<sub>2</sub> as [T<sub>2</sub>|]; try solve_by_invert.<br />
+    destruct (<span class="d">eqb_ty</span> T<sub>1</sub> T<sub>2</sub>) eqn:Heqb;<br />
+    try solve_by_invert.<br />
+    apply <span class="d">eqb_ty__eq</span> in Heqb.<br />
+    inversion H<sub>0</sub>. subst. subst...<br />
+Qed.<br />
+</div>
+
+<br />
+<span class="k">Theorem</span> <span class="d">type_checking_complete</span> : ∀ Gamma t T,<br />
+  <span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span> → <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">T</span>.<br />
+
+<div class="proofscript">
+Proof with auto.<br />
+  intros Gamma t T Hty.<br />
+  induction Hty; simpl.<br />
+  - <span class="comment">(* T_Var *)</span> destruct (Gamma _) eqn:H<sub>0</sub>; assumption.<br />
+  - <span class="comment">(* T_Abs *)</span> rewrite IHHty...<br />
+  - <span class="comment">(* T_App *)</span><br />
+    rewrite IHHty1. rewrite IHHty2.<br />
+    rewrite (<span class="d">eqb_ty_refl</span> T<sub>2</sub>)...<br />
+  - <span class="comment">(* T_True *)</span> eauto.<br />
+  - <span class="comment">(* T_False *)</span> eauto.<br />
+  - <span class="comment">(* T_If *)</span> rewrite IHHty1. rewrite IHHty2.<br />
+    rewrite IHHty3. rewrite (<span class="d">eqb_ty_refl</span> T<sub>1</sub>)...<br />
+Qed.<br />
+</div>
+
+<br />
+<span class="k">End</span> STLCChecker.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab389"><sfseg n="23"></sfseg></h1><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> TypecheckerExtensions.<br />
+<span class="k">Import</span> MoreStlc.<br />
+<span class="k">Import</span> STLCExtended.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">eqb_ty</span> (T<sub>1</sub> T<sub>2</sub> : <span class="t">ty</span>) : <span class="t">bool</span> :=<br />
+  match <span class="v">T<sub>1</sub></span>,<span class="v">T<sub>2</sub></span> with<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="c">true</span><br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{Unit<span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{Unit<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="c">true</span><br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>11</sub> → T<sub>12</sub><span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>21</sub> → T<sub>22</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="d">andb</span> (<span class="d">eqb_ty</span> T<sub>11</sub> T<sub>21</sub>) (<span class="d">eqb_ty</span> T<sub>12</sub> T<sub>22</sub>)<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>11</sub> × T<sub>12</sub><span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>21</sub> × T<sub>22</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="d">andb</span> (<span class="d">eqb_ty</span> T<sub>11</sub> T<sub>21</sub>) (<span class="d">eqb_ty</span> T<sub>12</sub> T<sub>22</sub>)<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>11</sub> + T<sub>12</sub><span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>21</sub> + T<sub>22</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="d">andb</span> (<span class="d">eqb_ty</span> T<sub>11</sub> T<sub>21</sub>) (<span class="d">eqb_ty</span> T<sub>12</sub> T<sub>22</sub>)<br />
+  | &lt;<span style="letter-spacing:-.4em;">{</span>{List T<sub>11</sub><span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{List T<sub>21</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+      <span class="d">eqb_ty</span> T<sub>11</sub> T<sub>21</sub><br />
+  | _,_ ⇒<br />
+      <span class="c">false</span><br />
+  end.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">eqb_ty_refl</span> : ∀ T,<br />
+  <span class="d">eqb_ty</span> <span class="v">T</span> <span class="v">T</span> = <span class="c">true</span>.<br />
+Proof.<br />
+  intros T.<br />
+  induction T; simpl; auto;<br />
+    rewrite IHT1; rewrite IHT2; reflexivity. Qed.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">eqb_ty__eq</span> : ∀ T<sub>1</sub> T<sub>2</sub>,<br />
+  <span class="d">eqb_ty</span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> = <span class="c">true</span> → <span class="v">T<sub>1</sub></span> = <span class="v">T<sub>2</sub></span>.<br />
+Proof.<br />
+  intros T<sub>1</sub>.<br />
+  induction T<sub>1</sub>; intros T<sub>2</sub> Hbeq; destruct T<sub>2</sub>; inversion Hbeq;<br />
+    try reflexivity;<br />
+    try (rewrite <span class="d">andb_true_iff</span> in H<sub>0</sub>; inversion H<sub>0</sub> as [Hbeq1 Hbeq2];<br />
+         apply IHT1_1 in Hbeq1; apply IHT1_2 in Hbeq2; subst; auto);<br />
+    try (apply IHT1 in Hbeq; subst; auto).<br />
+ Qed.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab390"><sfseg n="25"></sfseg></h4></div>
+<div class="code">
+<span class="k">Fixpoint</span> <span class="d">type_check</span> (Gamma : <span class="d">context</span>) (t : <span class="t">tm</span>) : <span class="t">option</span> <span class="t">ty</span> :=<br />
+  match <span class="v">t</span> with<br />
+  | <span class="c">tm_var</span> x ⇒<br />
+      match <span class="v">Gamma</span> x with<br />
+      | <span class="c">Some</span> T ⇒ return T<br />
+      | <span class="c">None</span>   ⇒ fail<br />
+      end<br />
+  | &lt;{ \ x<sub>1</sub> : T<sub>1</sub>, t<sub>2</sub> }&gt; ⇒<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> (x<sub>1</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>1</sub> ; <span class="v">Gamma</span>) t<sub>2</sub> ;;<br />
+      return &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>1</sub> → T<sub>2</sub><span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{ t<sub>1</sub> t<sub>2</sub> }&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>2</sub> ;;<br />
+      match <span class="v">T<sub>1</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{T<sub>11</sub> → T<sub>12</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+          if <span class="d">eqb_ty</span> T<sub>11</sub> <span class="v">T<sub>2</sub></span> then return T<sub>12</sub> else fail<br />
+      | _ ⇒ fail<br />
+      end<br />
+  | <span class="c">tm_const</span> _ ⇒<br />
+      return &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+  | &lt;{ succ t<sub>1</sub> }&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      match <span class="v">T<sub>1</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒ return &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+      | _ ⇒ fail<br />
+      end<br />
+  | &lt;{ pred t<sub>1</sub> }&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      match <span class="v">T<sub>1</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒ return &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+      | _ ⇒ fail<br />
+      end<br />
+  | &lt;{ t<sub>1</sub> × t<sub>2</sub> }&gt; ⇒<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>2</sub> ;;<br />
+      match <span class="v">T<sub>1</sub></span>, <span class="v">T<sub>2</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;, &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒ return &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt;<br />
+      | _,_        ⇒ fail<br />
+      end<br />
+  | &lt;{ if<sub>0</sub> guard then t else f }&gt; ⇒<br />
+      Tguard &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> guard ;;<br />
+      T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span> ;;<br />
+      T<sub>2</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> f ;;<br />
+      match <span class="v">Tguard</span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{Nat<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒ if <span class="d">eqb_ty</span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> then return <span class="v">T<sub>1</sub></span> else fail<br />
+      | _ ⇒ fail<br />
+      end<br />
+<br />
+  <span class="comment"><sfseg n="26"></sfseg></span><br />
+  <br />
+  <span class="comment"><sfseg n="27"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="29"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  | &lt;{ case t<sub>0</sub> of | nil ⇒ t<sub>1</sub> | x<sub>21</sub> :: x<sub>22</sub> ⇒ t<sub>2</sub> }&gt; ⇒<br />
+      T<sub>0</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>0</sub> ;;<br />
+      match <span class="v">T<sub>0</sub></span> with<br />
+      | &lt;<span style="letter-spacing:-.4em;">{</span>{List T<span style="letter-spacing:-.4em;">}</span>}&gt; ⇒<br />
+          T<sub>1</sub> &lt;- <span class="d">type_check</span> <span class="v">Gamma</span> t<sub>1</sub> ;;<br />
+          T<sub>2</sub> &lt;- <span class="d">type_check</span> (x<sub>21</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T ; x<sub>22</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> &lt;<span style="letter-spacing:-.4em;">{</span>{List T<span style="letter-spacing:-.4em;">}</span>}&gt; ; <span class="v">Gamma</span>) t<sub>2</sub> ;;<br />
+          if <span class="d">eqb_ty</span> <span class="v">T<sub>1</sub></span> <span class="v">T<sub>2</sub></span> then return <span class="v">T<sub>1</sub></span> else fail<br />
+      | _ ⇒ fail<br />
+      end<br />
+  <span class="comment"><sfseg n="30"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="31"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="32"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="33"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  | _ ⇒ <span class="c">None</span>  <span class="comment"><sfseg n="34"></sfseg></span><br />
+  end.<br />
+<span class="comment"><sfseg n="35"></sfseg></span><br />
+<span class="k">Definition</span> <span class="d">manual_grade_for_type_check_defn</span> : <span class="t">option</span> (<span class="t">nat</span>×<span class="t">string</span>) := <span class="c">None</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="36"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Ltac</span> invert_typecheck Gamma t T :=<br />
+  remember (<span class="d">type_check</span> Gamma t) as TO;<br />
+  destruct TO as [T|];<br />
+  try solve_by_invert; try (inversion H<sub>0</sub>; eauto); try (subst; eauto).<br /><hr class="doublespaceincode" />
+<span class="k">Ltac</span> analyze T T<sub>1</sub> T<sub>2</sub> :=<br />
+  destruct T as [T<sub>1</sub> T<sub>2</sub>| |T<sub>1</sub> T<sub>2</sub>|T<sub>1</sub>| |T<sub>1</sub> T<sub>2</sub>]; try solve_by_invert.<br /><hr class="doublespaceincode" />
+<span class="k">Ltac</span> fully_invert_typecheck Gamma t T T<sub>1</sub> T<sub>2</sub> :=<br />
+  let TX := fresh T in<br />
+  remember (<span class="d">type_check</span> Gamma t) as TO;<br />
+  destruct TO as [TX|]; try solve_by_invert;<br />
+  destruct TX as [T<sub>1</sub> T<sub>2</sub>| |T<sub>1</sub> T<sub>2</sub>|T<sub>1</sub>| |T<sub>1</sub> T<sub>2</sub>];<br />
+  try solve_by_invert; try (inversion H<sub>0</sub>; eauto); try (subst; eauto).<br /><hr class="doublespaceincode" />
+<span class="k">Ltac</span> case_equality S T :=<br />
+  destruct (<span class="d">eqb_ty</span> S T) eqn: Heqb;<br />
+  inversion H<sub>0</sub>; apply <span class="d">eqb_ty__eq</span> in Heqb; subst; subst; eauto.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab391"><sfseg n="37"></sfseg></h4></div>
+<div class="code">
+<span class="k">Theorem</span> <span class="d">type_checking_sound</span> : ∀ Gamma t T,<br />
+  <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">T</span> →<br />
+  <span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span>.<br />
+Proof with eauto.<br />
+  intros Gamma t. generalize dependent Gamma.<br />
+  induction t; intros Gamma T Htc; inversion Htc.<br />
+  - <span class="comment"><sfseg n="17"></sfseg></span> rename s into x. destruct (Gamma x) eqn:H.<br />
+    rename t into T'. inversion H<sub>0</sub>. subst. eauto. solve_by_invert.<br />
+  - <span class="comment"><sfseg n="18"></sfseg></span><br />
+    invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub>.<br />
+    invert_typecheck Gamma t<sub>2</sub> T<sub>2</sub>.<br />
+    analyze T<sub>1</sub> T<sub>11</sub> T<sub>12</sub>.<br />
+    case_equality T<sub>11</sub> T<sub>2</sub>.<br />
+  - <span class="comment"><sfseg n="19"></sfseg></span><br />
+    rename s into x, t into T<sub>1</sub>.<br />
+    remember (x <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>1</sub> ; Gamma) as Gamma'.<br />
+    invert_typecheck Gamma' t<sub>0</sub> T<sub>0</sub>.<br />
+  - <span class="comment"><sfseg n="38"></sfseg></span> eauto.<br />
+  - <span class="comment"><sfseg n="39"></sfseg></span><br />
+    rename t into t<sub>1</sub>.<br />
+    fully_invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub> T<sub>11</sub> T<sub>12</sub>.<br />
+  - <span class="comment"><sfseg n="40"></sfseg></span><br />
+    rename t into t<sub>1</sub>.<br />
+    fully_invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub> T<sub>11</sub> T<sub>12</sub>.<br />
+  - <span class="comment"><sfseg n="41"></sfseg></span><br />
+    invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub>.<br />
+    invert_typecheck Gamma t<sub>2</sub> T<sub>2</sub>.<br />
+    analyze T<sub>1</sub> T<sub>11</sub> T<sub>12</sub>; analyze T<sub>2</sub> T<sub>21</sub> T<sub>22</sub>.<br />
+    inversion H<sub>0</sub>. subst. eauto.<br />
+  - <span class="comment"><sfseg n="42"></sfseg></span><br />
+    invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub>.<br />
+    invert_typecheck Gamma t<sub>2</sub> T<sub>2</sub>.<br />
+    invert_typecheck Gamma t<sub>3</sub> T<sub>3</sub>.<br />
+    destruct T<sub>1</sub>; try solve_by_invert.<br />
+    case_equality T<sub>2</sub> T<sub>3</sub>.<br />
+  <span class="comment"><sfseg n="26"></sfseg></span><br />
+  <span class="comment"><sfseg n="27"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="29"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  - <span class="comment"><sfseg n="43"></sfseg></span><br />
+    rename s into x<sub>31</sub>, s<sub>0</sub> into x<sub>32</sub>.<br />
+    fully_invert_typecheck Gamma t<sub>1</sub> T<sub>1</sub> T<sub>11</sub> T<sub>12</sub>.<br />
+    invert_typecheck Gamma t<sub>2</sub> T<sub>2</sub>.<br />
+    remember (x<sub>31</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> T<sub>11</sub> ; x<sub>32</sub> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:5%;"><span style="letter-spacing:-.2em;">⊢</span><span style="font-size:90%;">&gt;</span></span></span></span> &lt;<span style="letter-spacing:-.4em;">{</span>{List T<sub>11</sub><span style="letter-spacing:-.4em;">}</span>}&gt; ; Gamma) as Gamma'2.<br />
+    invert_typecheck Gamma'2 t<sub>3</sub> T<sub>3</sub>.<br />
+    case_equality T<sub>2</sub> T<sub>3</sub>.<br />
+  <span class="comment"><sfseg n="30"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="31"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="32"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="33"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab392"><sfseg n="44"></sfseg></h4></div>
+<div class="code">
+<span class="k">Theorem</span> <span class="d">type_checking_complete</span> : ∀ Gamma t T,<br />
+  <span class="t">has_type</span> <span class="v">Gamma</span> <span class="v">t</span> <span class="v">T</span> →<br />
+  <span class="d">type_check</span> <span class="v">Gamma</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">T</span>.<br />
+Proof.<br />
+  intros Gamma t T Hty.<br />
+  induction Hty; simpl;<br />
+    try (rewrite IHHty);<br />
+    try (rewrite IHHty1);<br />
+    try (rewrite IHHty2);<br />
+    try (rewrite IHHty3);<br />
+    try (rewrite (<span class="d">eqb_ty_refl</span> T<sub>0</sub>));<br />
+    try (rewrite (<span class="d">eqb_ty_refl</span> T<sub>1</sub>));<br />
+    try (rewrite (<span class="d">eqb_ty_refl</span> T<sub>2</sub>));<br />
+    try (rewrite (<span class="d">eqb_ty_refl</span> T<sub>3</sub>));<br />
+    eauto.<br />
+    - destruct (Gamma _); [assumption| solve_by_invert].<br />
+  <span class="comment"><sfseg n="45"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span> Admitted.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">End</span> TypecheckerExtensions.<br />
+</div>
+
+<div class="doc"><p><sfseg n="46"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> StepFunction.<br />
+<span class="k">Import</span> MoreStlc.<br />
+<span class="k">Import</span> STLCExtended.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab393"><sfseg n="47"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="48"></sfseg></span><br />
+<span class="k">Fixpoint</span> <span class="d">valuef</span> (t : <span class="t">tm</span>) : <span class="t">bool</span> :=<br />
+  match <span class="v">t</span> with<br />
+  | <span class="c">tm_var</span> _ ⇒ <span class="c">false</span><br />
+  | &lt;{ \ x : T, _ }&gt; ⇒ <span class="c">true</span><br />
+  | &lt;{ _ _ }&gt; ⇒ <span class="c">false</span><br />
+  | <span class="c">tm_const</span> _ ⇒ <span class="c">true</span><br />
+  | &lt;{ succ _ }&gt; | &lt;{ pred _ }&gt; | &lt;{ _ × _ }&gt; | &lt;{ if<sub>0</sub> _ then _ else _ }&gt; ⇒ <span class="c">false</span><br />
+  <span class="comment"><sfseg n="49"></sfseg></span><br />
+  <span class="comment"><sfseg n="27"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  | _ ⇒ <span class="c">false</span>  <span class="comment"><sfseg n="34"></sfseg></span><br />
+  end.<br />
+<span class="comment"><sfseg n="35"></sfseg></span><br />
+<span class="k">Definition</span> <span class="d">manual_grade_for_valuef_defn</span> : <span class="t">option</span> (<span class="t">nat</span>×<span class="t">string</span>) := <span class="c">None</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment"><sfseg n="50"></sfseg></span><br />
+<span class="k">Definition</span> <span class="d">assert</span> (b : <span class="t">bool</span>) (a : <span class="t">option</span> <span class="t">tm</span>) : <span class="t">option</span> <span class="t">tm</span> :=<br />
+  if <span class="v">b</span> then <span class="v">a</span> else <span class="c">None</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab394"><sfseg n="51"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="52"></sfseg></span><br />
+<span class="k">Fixpoint</span> <span class="d">stepf</span> (t : <span class="t">tm</span>) : <span class="t">option</span> <span class="t">tm</span> :=<br />
+  match <span class="v">t</span> with<br />
+  <span class="comment"><sfseg n="53"></sfseg></span><br />
+  | <span class="c">tm_var</span> x ⇒ <span class="c">None</span> <span class="comment"><sfseg n="54"></sfseg></span><br />
+  | &lt;{ \x<sub>1</sub>:T<sub>1</sub>, t<sub>2</sub> }&gt; ⇒ <span class="c">None</span> <span class="comment"><sfseg n="55"></sfseg></span><br />
+  | &lt;{ t<sub>1</sub> t<sub>2</sub> }&gt; ⇒<br />
+    match <span class="d">stepf</span> t<sub>1</sub>, <span class="d">stepf</span> t<sub>2</sub>, t<sub>1</sub> with<br />
+    | <span class="c">Some</span> t<sub>1</sub>', _, _ ⇒ <span class="c">Some</span> &lt;{ t<sub>1</sub>' t<sub>2</sub> }&gt;<br />
+    <span class="comment"><sfseg n="56"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">Some</span> t<sub>2</sub>', _ ⇒ <span class="d">assert</span> (<span class="d">valuef</span> t<sub>1</sub>) (<span class="c">Some</span> &lt;{ t<sub>1</sub> t<sub>2</sub>' }&gt;)<br />
+    <span class="comment"><sfseg n="57"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">None</span>, &lt;{ \x:T, t<sub>11</sub> }&gt; ⇒<br />
+      <span class="d">assert</span> (<span class="d">valuef</span> t<sub>2</sub>) (<span class="c">Some</span> &lt;{ [x:=t<sub>2</sub>]t<sub>11</sub> }&gt;)<br />
+    | _, _, _ ⇒ <span class="c">None</span><br />
+    end<br />
+  <span class="comment"><sfseg n="58"></sfseg></span><br />
+  | <span class="c">tm_const</span> _ ⇒ <span class="c">None</span> <span class="comment"><sfseg n="59"></sfseg></span><br />
+  | &lt;{ succ t<sub>1</sub> }&gt; ⇒<br />
+    match <span class="d">stepf</span> t<sub>1</sub>, t<sub>1</sub> with<br />
+    | <span class="c">Some</span> t<sub>1</sub>', _ ⇒ <span class="c">Some</span> &lt;{ succ t<sub>1</sub>' }&gt;<br />
+    <span class="comment"><sfseg n="56"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">tm_const</span> n ⇒ <span class="c">Some</span> (<span class="c">tm_const</span> (<span class="c">S</span> n))<br />
+    | <span class="c">None</span>, _ ⇒ <span class="c">None</span><br />
+    end<br />
+  | &lt;{ pred t<sub>1</sub> }&gt; ⇒<br />
+    match <span class="d">stepf</span> t<sub>1</sub>, t<sub>1</sub> with<br />
+    | <span class="c">Some</span> t<sub>1</sub>', _ ⇒ <span class="c">Some</span> &lt;{ pred t<sub>1</sub>' }&gt;<br />
+    <span class="comment"><sfseg n="56"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">tm_const</span> n ⇒ <span class="c">Some</span> (<span class="c">tm_const</span> (n - 1))<br />
+    | _, _ ⇒ <span class="c">None</span><br />
+    end<br />
+  | &lt;{ t<sub>1</sub> × t<sub>2</sub> }&gt;  ⇒<br />
+    match <span class="d">stepf</span> t<sub>1</sub>, <span class="d">stepf</span> t<sub>2</sub>, t<sub>1</sub>, t<sub>2</sub> with<br />
+    | <span class="c">Some</span> t<sub>1</sub>', _, _, _ ⇒ <span class="c">Some</span> &lt;{ t<sub>1</sub>' × t<sub>2</sub> }&gt;<br />
+    <span class="comment"><sfseg n="56"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">Some</span> t<sub>2</sub>', _, _ ⇒<br />
+      <span class="d">assert</span> (<span class="d">valuef</span> t<sub>1</sub>) (<span class="c">Some</span> &lt;{ t<sub>1</sub> × t<sub>2</sub>' }&gt;)<br />
+    | <span class="c">None</span>, <span class="c">None</span>, <span class="c">tm_const</span> n<sub>1</sub>, <span class="c">tm_const</span> n<sub>2</sub> ⇒ <span class="c">Some</span> (<span class="c">tm_const</span> (<span class="d">mult</span> n<sub>1</sub> n<sub>2</sub>))<br />
+    | _, _, _, _ ⇒ <span class="c">None</span><br />
+    end<br />
+  | &lt;{ if<sub>0</sub> guard then t else f }&gt; ⇒<br />
+    match <span class="d">stepf</span> guard, guard with<br />
+    | <span class="c">Some</span> guard', _ ⇒ <span class="c">Some</span> &lt;{ if<sub>0</sub> guard' then t else f }&gt;<br />
+    <span class="comment"><sfseg n="60"></sfseg></span><br />
+    | <span class="c">None</span>, <span class="c">tm_const</span> 0 ⇒ <span class="c">Some</span> <span class="v">t</span><br />
+    | <span class="c">None</span>, <span class="c">tm_const</span> (<span class="c">S</span> _) ⇒ <span class="c">Some</span> f<br />
+    | _, _ ⇒ <span class="c">None</span><br />
+    end<br />
+  <span class="comment"><sfseg n="26"></sfseg></span><br />
+  <span class="comment"><sfseg n="27"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="29"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  | &lt;{ case t<sub>0</sub> of | nil ⇒ t<sub>1</sub> | x<sub>21</sub> :: x<sub>22</sub> ⇒ t<sub>2</sub> }&gt; ⇒<br />
+    match <span class="d">stepf</span> t<sub>0</sub>, t<sub>0</sub> with<br />
+    | <span class="c">Some</span> t<sub>0</sub>', _ ⇒ <span class="c">Some</span> &lt;{ case t<sub>0</sub>' of | nil ⇒ t<sub>1</sub> | x<sub>21</sub> :: x<sub>22</sub> ⇒ t<sub>2</sub> }&gt;<br />
+    <span class="comment"><sfseg n="61"></sfseg></span><br />
+    | <span class="c">None</span>, &lt;{ nil T }&gt; ⇒ <span class="c">Some</span> t<sub>1</sub><br />
+    | <span class="c">None</span>, &lt;{ vh :: vt }&gt; ⇒<br />
+      <span class="d">assert</span> (<span class="d">valuef</span> vh) (<span class="d">assert</span> (<span class="d">valuef</span> vt)<br />
+        (<span class="c">Some</span> &lt;{ [x<sub>22</sub>:=vt]([x<sub>21</sub>:=vh]t<sub>2</sub>) }&gt; ))<br />
+    | <span class="c">None</span>, <span class="v">_</span> ⇒ <span class="c">None</span><br />
+    <span class="k">end</span><br />
+  <span class="comment"><sfseg n="30"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="31"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="32"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+  <span class="comment"><sfseg n="33"></sfseg></span><br />
+  <span class="comment"><sfseg n="28"></sfseg></span><br />
+   | <span class="v">_</span> ⇒ <span class="c">None</span>  <span class="comment"><sfseg n="34"></sfseg></span><br />
+  <span class="k">end</span>.<br />
+<span class="comment"><sfseg n="35"></sfseg></span><br />
+<span class="k">Definition</span> <span class="d">manual_grade_for_stepf_defn</span> : <span class="t">option</span> (<span class="t">nat</span>×<span class="t">string</span>) := <span class="c">None</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment"><sfseg n="62"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="comment"><sfseg n="63"></sfseg></span><br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab395"><sfseg n="64"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="65"></sfseg></span><br />
+<span class="k">Lemma</span> <span class="d">sound_valuef</span> : <span class="k">∀</span> t,<br />
+    <span class="d">valuef</span> <span class="v">t</span> = <span class="c">true</span> → <span class="t">value</span> <span class="v">t</span>.<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="28"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab396"><sfseg n="66"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="67"></sfseg></span><br />
+<span class="k">Lemma</span> <span class="d">complete_valuef</span> : <span class="k">∀</span> t,<br />
+    <span class="t">value</span> <span class="v">t</span> → <span class="d">valuef</span> <span class="v">t</span> = <span class="c">true</span>.<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="28"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment"><sfseg n="68"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="k">Tactic Notation</span> "auto_stepf" <span class="v">ident</span>(<span class="v">H</span>) :=<br />
+  <span class="comment"><sfseg n="69"></sfseg></span><br />
+  repeat<br />
+    <span class="k">match</span> <span class="k">type</span> <span class="k">of</span> <span class="v">H</span> <span class="k">with</span><br />
+    | (<span class="k">match</span> ?<span class="v">u</span> <span class="k">with</span> <span class="v">_</span> ⇒ <span class="v">_</span> <span class="k">end</span> = <span class="v">_</span>) ⇒<br />
+      <span class="k">let</span> <span class="v">e</span> := fresh "e" <span class="k">in</span><br />
+      destruct <span class="v">u</span> <span class="v">eqn</span>:<span class="v">e</span><br />
+    | (<span class="d">assert</span> ?<span class="v">u</span> <span class="v">_</span> = <span class="v">_</span>) ⇒<br />
+      <span class="comment"><sfseg n="70"></sfseg></span><br />
+      <span class="k">let</span> <span class="v">e</span> := fresh "e" <span class="k">in</span><br />
+      destruct <span class="v">u</span> <span class="v">eqn</span>:<span class="v">e</span>;<br />
+      simpl <span class="k">in</span> <span class="v">H</span>; <span class="comment"><sfseg n="71"></sfseg></span><br />
+      [apply sound_valuef <span class="k">in</span> <span class="v">e</span> | discriminate]<br />
+    <span class="k">end</span>;<br />
+  <span class="comment"><sfseg n="72"></sfseg></span><br />
+  (discriminate + (inversion <span class="v">H</span>; subst; auto)).<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab397"><sfseg n="73"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="74"></sfseg></span><br />
+<span class="k">Theorem</span> <span class="d">sound_stepf</span> : <span class="k">∀</span> t t',<br />
+    <span class="d">stepf</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">t'</span>  →  <span class="v">t</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t'</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros <span class="v">t</span>.<br />
+  induction <span class="v">t</span>; simpl; intros <span class="v">t'</span> <span class="v">H</span>;<br />
+    <span class="v">auto_stepf</span> <span class="v">H</span>.<br />
+ <span class="comment"><sfseg n="45"></sfseg></span><br />
+ <span class="comment"><sfseg n="28"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab398"><sfseg n="75"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="76"></sfseg></span><br />
+<span class="k">Lemma</span> <span class="d">value_stepf_nf</span> : <span class="k">∀</span> t,<br />
+    <span class="t">value</span> <span class="v">t</span> → <span class="d">stepf</span> <span class="v">t</span> = <span class="c">None</span>.<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="28"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab399"><sfseg n="77"></sfseg></h4></div>
+<div class="code">
+<span class="comment"><sfseg n="78"></sfseg></span><br />
+<span class="k">Theorem</span> <span class="d">complete_stepf</span> : <span class="k">∀</span> t t',<br />
+    <span class="v">t</span> <span class="nowrap"><span style="font-size:85%;"><span style="vertical-align:6%;"><span style="letter-spacing:-.2em;">-</span><span style="letter-spacing:-.2em;">-</span></span>&gt;</span></span> <span class="v">t'</span>  →  <span class="d">stepf</span> <span class="v">t</span> = <span class="c">Some</span> <span class="v">t'</span>.<br />
+<span class="k">Proof</span>.<br />
+  <span class="comment"><sfseg n="28"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">End</span> StepFunction.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab400"><sfseg n="79"></sfseg></h4><p><sfseg n="80"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> StlcImpl.<br />
+<span class="k">Import</span> StepFunction.<br /><hr class="doublespaceincode" />
+<span class="comment"><sfseg n="28"></sfseg></span><br />
+<span class="k">End</span> StlcImpl.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment">(* 2026-08-24 09:57 *)</span><br />
+</div>
+</main>

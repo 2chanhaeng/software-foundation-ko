@@ -1,0 +1,145 @@
+<chunk chapter="lf/IndProp" n="1" of="10">
+<seg id="1" kind="subtitle">Inductively Defined Propositions</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From LF Require Export Logic.
+</code-context>
+<seg id="2" kind="h1">Inductively Defined Propositions</seg>
+<seg id="3" kind="p">In the <c1>Logic</c1> chapter, we looked at several ways of writing propositions, including conjunction, disjunction, and existential quantification.</seg>
+<seg id="4" kind="p">In this chapter, we bring yet another new tool into the mix: <i>inductively defined propositions</i>.</seg>
+<seg id="5" kind="p">To begin, some examples...</seg>
+<seg id="6" kind="h2">Example: The Collatz Conjecture</seg>
+<seg id="7" kind="p">The <i>Collatz Conjecture</i> is a famous open problem in number theory.</seg>
+<seg id="8" kind="p">Its statement is quite simple. First, we define a function <c1>csf</c1> on numbers, as follows (where <c2>csf</c2> stands for "Collatz step function"):</seg>
+<code-context>
+Fixpoint div2 (n : nat) : nat :=
+
+  match n with
+
+    0 ⇒ 0
+
+  | 1 ⇒ 0
+
+  | S (S n) ⇒ S (div2 n)
+
+  end.
+
+Definition csf (n : nat) : nat :=
+
+  if even n then div2 n
+
+  else (3 × n) + 1.
+</code-context>
+<seg id="9" kind="p">Next, we look at what happens when we repeatedly apply <c1>csf</c1> to some given starting number. For example, <c2>csf 12</c2> is <c3>6</c3>, and <c4>csf 6</c4> is <c5>3</c5>, so by repeatedly applying <c6>csf</c6> we get the sequence <c7>12, 6, 3, 10, 5, 16, 8, 4, 2, 1</c7>.</seg>
+<seg id="10" kind="p">Similarly, if we start with <c1>19</c1>, we get the longer sequence <c2>19, 58, 29, 88, 44, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1</c2>.</seg>
+<seg id="11" kind="p">Both of these sequences eventually reach <c1>1</c1>. The question posed by Collatz was: Is the sequence starting from <i>any</i> positive natural number guaranteed to reach <c2>1</c2> eventually?</seg>
+<seg id="12" kind="p">To formalize this question in Rocq, we might try to define a recursive <i>function</i> that calculates the total number of steps that it takes for such a sequence to reach <c1>1</c1>.</seg>
+<code-context>
+Fail Fixpoint reaches1_in (n : nat) : nat :=
+
+  if n =? 1 then 0
+
+  else 1 + reaches1_in (csf n).
+</code-context>
+<seg id="13" kind="p">You can write this definition in a standard programming language. This definition is, however, rejected by Rocq's termination checker, since the argument to the recursive call, <c1>csf n</c1>, is not "obviously smaller" than <c2>n</c2>.</seg>
+<seg id="14" kind="p">Indeed, this isn't just a pointless limitation: functions in Rocq are required to be total, to ensure logical consistency.</seg>
+<seg id="15" kind="p">Moreover, we can't fix it by devising a more clever termination checker: deciding whether this particular function is total would be equivalent to settling the Collatz conjecture!</seg>
+<seg id="16" kind="p">Another idea could be to express the concept of "eventually reaches <c1>1</c1> in the Collatz sequence" as an <i>recursively defined property</i> of numbers <c2>Collatz_holds_for : nat → Prop</c2>.</seg>
+<code-context>
+Fail Fixpoint Collatz_holds_for (n : nat) : Prop :=
+
+  match n with
+
+  | 0 ⇒ False
+
+  | 1 ⇒ True
+
+  | _ ⇒ if even n then Collatz_holds_for (div2 n)
+
+                   else Collatz_holds_for ((3 × n) + 1)
+
+  end.
+</code-context>
+<seg id="17" kind="p">This recursive function is also rejected by the termination checker, since, while we could in principle convince Rocq that <c1>div2 n</c1> is smaller than <c2>n</c2>, we certainly can't convince it that <c3>(3 × n) + 1</c3> is smaller than <c4>n</c4>!</seg>
+<seg id="18" kind="p">Fortunately, there is another way to do it: We can express the concept "reaches <c1>1</c1> eventually in the Collatz sequence" as an <i>inductively defined property</i> of numbers. Intuitively, this property is defined by a set of rules:</seg>
+<seg id="19" kind="p">So there are three ways to prove that a number <c1>n</c1> eventually reaches 1 in the Collatz sequence:</seg>
+<seg id="20" kind="p"><c1>n</c1> is 1;</seg>
+<seg id="21" kind="p"><c1>n</c1> is even and <c2>div2 n</c2> eventually reaches 1;</seg>
+<seg id="22" kind="p"><c1>n</c1> is odd and <c2>(3 × n) + 1</c2> eventually reaches 1.</seg>
+<seg id="23" kind="p">We can prove that a number reaches 1 by constructing a (finite) derivation using these rules. For instance, here is the derivation proving that 12 reaches 1 (where we left out the evenness/oddness premises): <br/> <c1>-------------------- (Chf_one) Collatz_holds_for 1 -------------------- (Chf_even) Collatz_holds_for 2 -------------------- (Chf_even) Collatz_holds_for 4 -------------------- (Chf_even) Collatz_holds_for 8 -------------------- (Chf_even) Collatz_holds_for 16 -------------------- (Chf_odd) Collatz_holds_for 5 -------------------- (Chf_even) Collatz_holds_for 10 -------------------- (Chf_odd) Collatz_holds_for 3 -------------------- (Chf_even) Collatz_holds_for 6 -------------------- (Chf_even) Collatz_holds_for 12</c1></seg>
+<seg id="24" kind="p">Formally in Rocq, the <c1>Collatz_holds_for</c1> property is <i>inductively defined</i>:</seg>
+<code-context>
+Inductive Collatz_holds_for : nat → Prop :=
+
+  | Chf_one : Collatz_holds_for 1
+
+  | Chf_even (n : nat) : even n = true →
+
+                         Collatz_holds_for (div2 n) →
+
+                         Collatz_holds_for n
+
+  | Chf_odd (n : nat) :  even n = false →
+
+                         Collatz_holds_for ((3 × n) + 1) →
+
+                         Collatz_holds_for n.
+</code-context>
+<seg id="25" kind="p">What we've done here is to use Rocq's <c1>Inductive</c1> definition mechanism to characterize the property "Collatz holds for..." by stating three different ways in which it can hold: (1) Collatz holds for <c2>1</c2>, (2) if Collatz holds for <c3>div2 n</c3> and <c4>n</c4> is even then Collatz holds for <c5>n</c5>, and (3) if Collatz holds for <c6>(3 × n) + 1</c6> and <c7>n</c7> is odd then Collatz holds for <c8>n</c8>. This Rocq definition directly corresponds to the three rules we wrote informally above.</seg>
+<seg id="26" kind="p">For particular numbers, we can now prove that the Collatz sequence reaches <c1>1</c1> (we'll look more closely at how it works a bit later in the chapter):</seg>
+<code-context>
+Example Collatz_holds_for_12 : Collatz_holds_for 12.
+
+Proof.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_odd. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_odd. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_even. reflexivity. simpl.
+
+  apply Chf_one.
+
+Qed.
+</code-context>
+<seg id="27" kind="p">The Collatz conjecture then states that the sequence beginning from <i>any</i> positive number reaches <c1>1</c1>:</seg>
+<code-context>
+Conjecture collatz : ∀ n, n ≠ 0 → Collatz_holds_for n.
+</code-context>
+<seg id="28" kind="p">If you succeed in proving this conjecture, you've got a bright future as a number theorist! But don't spend too long on it -- it's been open since 1937.</seg>
+<seg id="29" kind="h2">Example: Binary relation for comparing numbers</seg>
+<seg id="30" kind="p">A binary <i>relation</i> on a set <c1>X</c1> has Rocq type <c2>X → X → Prop</c2>. This is a family of propositions parameterized by two elements of <c3>X</c3> -- i.e., a proposition about pairs of elements of <c4>X</c4>.</seg>
+<seg id="31" kind="p">For example, one familiar binary relation on <c1>nat</c1> is <c2>le : nat → nat → Prop</c2>, the less-than-or-equal-to relation, which can be inductively defined by the following two rules:</seg>
+<seg id="32" kind="p">These rules say that there are two ways to show that a number is less than or equal to another: either observe that they are the same number, or, if the second has the form <c1>S m</c1>, give evidence that the first is less than or equal to <c2>m</c2>.</seg>
+<seg id="33" kind="p">This corresponds to the following inductive definition in Rocq:</seg>
+<code-context>
+Inductive le : nat → nat → Prop :=
+
+  | le_n (n : nat)   : le n n
+
+  | le_S (n m : nat) : le n m → le n (S m).
+
+Notation "n &lt;= m" := (le n m) (at level 70).
+</code-context>
+<seg id="34" kind="p">This definition is a bit simpler and more elegant than the Boolean function <c1>leb</c1> we defined in <c2>Basics</c2>. As usual, <c3>le</c3> and <c4>leb</c4> are equivalent, and there is an exercise about that later.</seg>
+<code-context>
+Example le_3_5 : 3 ≤ 5.
+
+Proof.
+
+  apply le_S. apply le_S. apply le_n. Qed.
+</code-context>
+</chunk>

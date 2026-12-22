@@ -1,0 +1,1619 @@
+{
+ "volume": "vfa",
+ "chapter": "SearchTree",
+ "title_name": "SearchTree",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Binary Search Trees",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "We have implemented maps twice so far: with lists in <c1>Lists</c1>, and with higher-order functions in <c2>Maps</c2>. Those are simple but inefficient implementations: looking up the value bound to a given key takes time linear in the number of bindings, both in the worst and expected case.",
+   "table": {
+    "c1": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Lists.html\"><span class=\"inlineref\">Lists</span></a>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "If the type of keys can be totally ordered -- that is, it supports a well-behaved <c1>&lt;</c1> comparison -- then maps can be implemented with <i>binary search trees</i> (BSTs). Insert and lookup operations on BSTs take time proportional to the height of the tree. If the tree is balanced, the operations therefore take logarithmic time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">&lt;</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "If you don't recall BSTs or haven't seen them in a while, see Wikipedia or read any standard textbook; for example:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "Section 3.2 of <i>Algorithms, Fourth Edition</i>, by Sedgewick and Wayne, Addison Wesley 2011; or",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Chapter 12 of <i>Introduction to Algorithms, 3rd Edition</i>, by Cormen, Leiserson, and Rivest, MIT Press 2009.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "h1",
+   "src": "BST Implementation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "We use <c1>nat</c1> as the key type in our implementation of BSTs, since it has a convenient total order <c2>&lt;=?</c2> with lots of theorems and automation available.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">&lt;=?</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "<c1>E</c1> represents the empty map. <c2>T l k v r</c2> represents the map that binds <c3>k</c3> to <c4>v</c4>, along with all the bindings in <c5>l</c5> and <c6>r</c6>. No key may be bound more than once in the map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">T</span> <span class=\"inlinecode\">l</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">r</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">l</span>",
+    "c6": "<span class=\"inlinecode\">r</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "An example tree:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "pre",
+   "src": "      4 -&gt; \"four\"\n      /        \\\n     /          \\\n  2 -&gt; \"two\"   5 -&gt; \"five\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "<c1>empty_tree</c1> contains no bindings.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty_tree</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "<c1>bound k t</c1> is whether <c2>k</c2> is bound in <c3>t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "<c1>lookup d k t</c1> is the value bound to <c2>k</c2> in <c3>t</c3>, or is default value <c4>d</c4> if <c5>k</c5> is not bound in <c6>t</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">d</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">k</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">d</span>",
+    "c5": "<span class=\"inlinecode\">k</span>",
+    "c6": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "<c1>insert k v t</c1> is the map containing all the bindings of <c2>t</c2> along with a binding of <c3>k</c3> to <c4>v</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">k</span>",
+    "c4": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "Note that <c1>insert</c1> is a <i>functional</i> aka <i>persistent</i> implementation: <c2>t</c2> is not changed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "Here are some unit tests to check that BSTs behave the way we expect.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "Although we can spot-check the behavior of BST operations with unit tests like these, we of course should prove general theorems about their correctness. We will do that later in the chapter.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "h1",
+   "src": "BST Invariant",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "The implementations of <c1>lookup</c1> and <c2>insert</c2> assume that values of type <c3>tree</c3> obey the <i>BST invariant</i>: for any non-empty node with key <c4>k</c4>, all the values of the left subtree are less than <c5>k</c5> and all the values of the right subtree are greater than <c6>k</c6>. But that invariant is not part of the definition of <c7>tree</c7>. For example, the following tree is not a BST:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">insert</span>",
+    "c3": "<span class=\"inlinecode\">tree</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">k</span>",
+    "c6": "<span class=\"inlinecode\">k</span>",
+    "c7": "<span class=\"inlinecode\">tree</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "The <c1>insert</c1> function we wrote above would never produce such a tree, but we can still construct it by manually applying <c2>T</c2>. When we try to lookup <c3>2</c3> in that tree, we get the wrong answer, because <c4>lookup</c4> assumes <c5>2</c5> is in the left subtree:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span>",
+    "c2": "<span class=\"inlinecode\">T</span>",
+    "c3": "<span class=\"inlinecode\">2</span>",
+    "c4": "<span class=\"inlinecode\">lookup</span>",
+    "c5": "<span class=\"inlinecode\">2</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "So, let's formalize the BST invariant. Here's one way to do so. First, we define a helper <c1>ForallT</c1> to express that idea that a predicate holds at every node of a tree:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">ForallT</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "Second, we define the BST invariant:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "An empty tree is a BST.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "A non-empty tree is a BST if all its left nodes have a lesser key, its right nodes have a greater key, and the left and right subtrees are themselves BSTs.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "Let's check that <c1>BST</c1> correctly classifies a couple of example trees:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">BST</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard (empty_tree_BST)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준 (empty_tree_BST)"
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "Prove that the empty tree is a BST.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 30,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (insert_BST)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (insert_BST)"
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "Prove that <c1>insert</c1> produces a BST, assuming it is given one.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "Start by proving this helper lemma, which says that <c1>insert</c1> preserves any node predicate. Proceed by induction on <c2>t</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "Now prove the main theorem. Proceed by induction on the evidence that <c1>t</c1> is a BST.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "Since <c1>empty_tree</c1> and <c2>insert</c2> are the only operations that create BSTs, we are guaranteed that any <c3>tree</c3> is a BST -- unless it was constructed manually with <c4>T</c4>. It would therefore make sense to limit the use of <c5>T</c5> to only within the tree operations, rather than expose it. Coq, like OCaml and other functional languages, can do this with its module system. See <c6>ADT</c6> for details.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty_tree</span>",
+    "c2": "<span class=\"inlinecode\">insert</span>",
+    "c3": "<span class=\"inlinecode\">tree</span>",
+    "c4": "<span class=\"inlinecode\">T</span>",
+    "c5": "<span class=\"inlinecode\">T</span>",
+    "c6": "<a href=\"ADT.html\"><span class=\"inlineref\">ADT</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "h1",
+   "src": "Correctness of BST Operations",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "To prove the correctness of <c1>lookup</c1> and <c2>bound</c2>, we need specifications for them. We'll study two different techniques for that in this chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">bound</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The first is called <i>algebraic specification</i>. With it, we write down equations relating the results of operations. For example, we could write down equations like the following to specify the <c1>+</c1> and <c2>×</c2> operations:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">+</span>",
+    "c2": "<span class=\"inlinecode\">×</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "For BSTs, let's examine how <c1>lookup</c1> should interact with when applied to other operations. It is easy to see what needs to be true for <c2>empty_tree</c2>: looking up any value at all in the empty tree should fail and return the default value:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">empty_tree</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "What about non-empty trees? The only way to build a non-empty tree is by applying <c1>insert k v t</c1> to an existing tree <c2>t</c2>. So it suffices to describe the behavior of <c3>lookup</c3> on the result of an arbitrary <c4>insert</c4> operation. There are two cases. If we look up the same key that was just inserted, we should get the value that was inserted with it:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span> <span class=\"inlinecode\">k</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>",
+    "c4": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "If we look up a different key than was just inserted, the insert should not affect the answer -- which should be the same as if we did the lookup in the original tree before the insert occured:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "These three basic equations specify the correct behavior of maps. Let's prove that they hold.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "The basic method of that proof is to repeatedly <c1>bdestruct</c1> everything in sight, followed by generous use of <c2>lia</c2> and <c3>auto</c3>. Let's automate that.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bdestruct</span>",
+    "c2": "<span class=\"inlinecode\">lia</span>",
+    "c3": "<span class=\"inlinecode\">auto</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "The tactic immediately pays off in proving the third equation.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "Perhaps surprisingly, the proofs of these results do not depend on whether <c1>t</c1> satisfies the BST invariant. That's because <c2>lookup</c2> and <c3>insert</c3> follow the same path through the tree, so even if nodes are in the \"wrong\" place, they are consistently \"wrong\".",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">lookup</span>",
+    "c3": "<span class=\"inlinecode\">insert</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (bound_correct)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (bound_correct)"
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "Specify and prove the correctness of <c1>bound</c1>. State and prove three theorems, inspired by those we just proved for <c2>lookup</c2>. If you have the right theorem statements, the proofs should all be quite easy -- thanks to <c3>bdall</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound</span>",
+    "c2": "<span class=\"inlinecode\">lookup</span>",
+    "c3": "<span class=\"inlinecode\">bdall</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "comment",
+   "src": "(* Do not modify the following line: *)",
+   "table": {},
+   "auto": "(* 다음 줄은 수정하지 마세요: *)"
+  },
+  {
+   "id": 48,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard, optional (bound_default)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준, 선택 (bound_default)"
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "Prove that if <c1>bound</c1> returns <c2>false</c2>, then <c3>lookup</c3> returns the default value. Proceed by induction on the tree.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound</span>",
+    "c2": "<span class=\"inlinecode\">false</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "h1",
+   "src": "BSTs vs. Higher-order Functions (Optional)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "The three theorems we just proved for <c1>lookup</c1> should seem familiar: we proved equivalent theorems in <c2>Maps</c2> for maps defined as higher-order functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "<c1>lookup_empty</c1> and <c2>t_apply_empty</c2> both state that the empty map binds all keys to the default value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup_empty</span>",
+    "c2": "<span class=\"inlinecode\">t_apply_empty</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "<c1>lookup_insert_eq</c1> and <c2>t_update_eq</c2> both state that updating a map then looking for the updated key produces the updated value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup_insert_eq</span>",
+    "c2": "<span class=\"inlinecode\">t_update_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "<c1>lookup_insert_neq</c1> and <c2>t_update_neq</c2> both state that updating a map then looking for a different key produces the same value as the original map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup_insert_neq</span>",
+    "c2": "<span class=\"inlinecode\">t_update_neq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "In <c1>Maps</c1>, we also proved three other theorems about the behavior of functional maps on various combinations of updates and lookups:",
+   "table": {
+    "c1": "<a href=\"Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "p",
+   "src": "Let's prove analogues to these three theorems for search trees.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "Hint: you do not need to unfold the definitions of <c1>empty_tree</c1>, <c2>insert</c2>, or <c3>lookup</c3>. Instead, use <c4>lookup_insert_eq</c4> and <c5>lookup_insert_neq</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">empty_tree</span>",
+    "c2": "<span class=\"inlinecode\">insert</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>",
+    "c4": "<span class=\"inlinecode\">lookup_insert_eq</span>",
+    "c5": "<span class=\"inlinecode\">lookup_insert_neq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (lookup_insert_shadow)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (lookup_insert_shadow)"
+  },
+  {
+   "id": 59,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (lookup_insert_same)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (lookup_insert_same)"
+  },
+  {
+   "id": 60,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (lookup_insert_permute)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (lookup_insert_permute)"
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Our ability to prove these lemmas without reference to the underlying tree implementation demonstrates they hold for any map implementation that satisfies the three basic equations.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "p",
+   "src": "Each of these lemmas just proved was phrased as an equality between the results of looking up an arbitrary key <c1>k'</c1> in two maps. But the lemmas for the function-based maps were phrased as direct equalities between the maps themselves.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">k'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Could we state the tree lemmas with direct equalities? For <c1>insert_shadow</c1>, the answer is yes:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert_shadow</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "But the other two direct equalities on BSTs do not necessarily hold.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (direct_equalities_break)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (direct_equalities_break)"
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "Prove that the other equalities do not hold. Hint: find a counterexample first on paper, then use the <c1>∃</c1> tactic to instantiate the theorem on your counterexample. The simpler your counterexample, the simpler the rest of the proof will be.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">∃</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "h1",
+   "src": "Converting a BST to a List",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "Let's add a new operation to our BST: converting it to an <i>association list</i> that contains the key--value bindings from the tree stored as pairs. If that list is sorted by the keys, then any two trees that represent the same map would be converted to the same list. Here's a function that does so with an in-order traversal of the tree:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Here are three desirable properties for <c1>elements</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "1. The list has the same bindings as the tree.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "2. The list is sorted by keys.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "3. The list contains no duplicate keys.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "Let's formally specify and verify them.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "h2",
+   "src": "Part 1: Same Bindings",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "We want to show that a binding is in <c1>elements t</c1> iff it's in <c2>t</c2>. We'll prove the two directions of that bi-implication separately:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "<c1>elements</c1> is <i>complete</i>: if a binding is in <c2>t</c2> then it's in <c3>elements t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "<c1>elements</c1> is <i>correct</i>: if a binding is in <c2>elements t</c2> then it's in <c3>t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "Getting the specification of completeness right is a little tricky. It's tempting to start off with something too simple like this:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "The problem with that specification is how it handles the default element <c1>d</c1>: the specification would incorrectly require <c2>elements t</c2> to contain a binding <c3>(k, d)</c3> for all keys <c4>k</c4> unbound in <c5>t</c5>. That would force <c6>elements t</c6> to be infinitely long, since it would have to contain a binding for every natural number. We can observe this problem right away if we begin the proof:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">d</span>",
+    "c2": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">(k,</span> <span class=\"inlinecode\">d)</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "We have nothing to work with, since <c1>elements E</c1> is <c2>[]</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">[]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "The solution is to check first to see whether <c1>k</c1> is bound in <c2>t</c2>. Only bound keys need be in the list of elements:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">k</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (elements_complete)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (elements_complete)"
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "Prove that <c1>elements</c1> is complete. Proceed by induction on <c2>t</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "The specification for correctness likewise mentions that the key must be bound:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "Proving correctness requires more work than completeness.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "<c1>BST</c1> uses <c2>ForallT</c2> to say that all nodes in the left/right subtree have smaller/greater keys than the root. We need to relate <c3>ForallT</c3>, which expresses that all nodes satisfy a property, to <c4>Forall</c4>, which expresses that all list elements satisfy a property.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">BST</span>",
+    "c2": "<span class=\"inlinecode\">ForallT</span>",
+    "c3": "<span class=\"inlinecode\">ForallT</span>",
+    "c4": "<span class=\"inlinecode\">Forall</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "The standard library contains a helpful lemma about <c1>Forall</c1>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Forall</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (elements_preserves_forall)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (elements_preserves_forall)"
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "Prove that if a property <c1>P</c1> holds of every node in a tree <c2>t</c2>, then that property holds of every pair in <c3>elements t</c3>. Proceed by induction on <c4>t</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "There is a little mismatch between the type of <c1>P</c1> in <c2>ForallT</c2> and the type of the property accepted by <c3>Forall</c3>, so we have to <i>uncurry</i> <c4>P</c4> when we pass it to <c5>Forall</c5>. (See <c6>Poly</c6> for more about uncurrying.) The single quote used below is the Coq syntax for doing a pattern match in the function arguments.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span>",
+    "c2": "<span class=\"inlinecode\">ForallT</span>",
+    "c3": "<span class=\"inlinecode\">Forall</span>",
+    "c4": "<span class=\"inlinecode\">P</span>",
+    "c5": "<span class=\"inlinecode\">Forall</span>",
+    "c6": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Poly.html\"><span class=\"inlineref\">Poly</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard (elements_preserves_relation)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준 (elements_preserves_relation)"
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "Prove that if all the keys in <c1>t</c1> are in a relation <c2>R</c2> with a distinguished key <c3>k'</c3>, then any key <c4>k</c4> in <c5>elements t</c5> is also related by <c6>R</c6> to <c7>k'</c7>. For example, <c8>R</c8> could be <c9>&lt;</c9>, in which case the lemma says that if all the keys in <c10>t</c10> are less than <c11>k'</c11>, then all the keys in <c12>elements t</c12> are also less than <c13>k'</c13>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">R</span>",
+    "c3": "<span class=\"inlinecode\">k'</span>",
+    "c4": "<span class=\"inlinecode\">k</span>",
+    "c5": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">R</span>",
+    "c7": "<span class=\"inlinecode\">k'</span>",
+    "c8": "<span class=\"inlinecode\">R</span>",
+    "c9": "<span class=\"inlinecode\">&lt;</span>",
+    "c10": "<span class=\"inlinecode\">t</span>",
+    "c11": "<span class=\"inlinecode\">k'</span>",
+    "c12": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c13": "<span class=\"inlinecode\">k'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "Hint: you don't need induction. Immediately look for a way to use <c1>elements_preserves_forall</c1> and library theorem <c2>Forall_forall</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements_preserves_forall</span>",
+    "c2": "<span class=\"inlinecode\">Forall_forall</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard (elements_correct)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준 (elements_correct)"
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "Prove that <c1>elements</c1> is correct. Proceed by induction on the evidence that <c2>t</c2> is a BST.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "The inverses of completeness and correctness also should hold:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "inverse completeness: if a binding is not in <c1>t</c1> then it's not in <c2>elements t</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "p",
+   "src": "inverse correctness: if a binding is not in <c1>elements t</c1> then it's not in <c2>t</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "comment",
+   "src": "(* Let's prove that they do. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, advanced (elements_complete_inverse)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 고급 (elements_complete_inverse)"
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "This inverse doesn't require induction. Look for a way to use <c1>elements_correct</c1> to quickly prove the result.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements_correct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (elements_correct_inverse)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (elements_correct_inverse)"
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "Prove the inverse. First, prove this helper lemma by induction on <c1>t</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "Prove the main result. You don't need induction.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "h2",
+   "src": "Part 2: Sorted (Advanced)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "We want to show that <c1>elements</c1> is sorted by keys. We follow a proof technique contributed by Lydia Symmons et al.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced (sorted_app)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급 (sorted_app)"
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "Prove that inserting an intermediate value between two lists maintains sortedness. Proceed by induction on the evidence that <c1>l1</c1> is sorted.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">l<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced (sorted_elements)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급 (sorted_elements)"
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "The keys in an association list are the first elements of every pair:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "p",
+   "src": "Prove that <c1>elements t</c1> is sorted by keys. Proceed by induction on the evidence that <c2>t</c2> is a BST.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "h2",
+   "src": "Part 3: No Duplicates (Advanced and Optional)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "We want to show that <c1>elements t</c1> contains no duplicate key bindings. Tree <c2>t</c2> itself cannot contain any duplicates, so the list that <c3>elements</c3> produces shouldn't either. The standard library already contains a helpful inductive proposition, <c4>NoDup</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">elements</span>",
+    "c4": "<span class=\"inlinecode\">NoDup</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "p",
+   "src": "The library is missing a theorem, though, about <c1>NoDup</c1> and <c2>++</c2>. To state that theorem, we first need to formalize what it means for two lists to be disjoint:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">NoDup</span>",
+    "c2": "<span class=\"inlinecode\">++</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 115,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (NoDup_append)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (NoDup_append)"
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "Prove that if two lists are disjoint, appending them preserves <c1>NoDup</c1>. Hint: You might already have proved this theorem in an advanced exercise in <c2>IndProp</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">NoDup</span>",
+    "c2": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/IndProp.html\"><span class=\"inlineref\">IndProp</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced, optional (elements_nodup_keys)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급, 선택 (elements_nodup_keys)"
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "Prove that there are no duplicate keys in the list returned by <c1>elements</c1>. Proceed by induction on the evidence that <c2>t</c2> is a BST. Make use of library theorems about <c3>map</c3> as needed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">map</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "That concludes the proof of correctness of <c1>elements</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "h1",
+   "src": "A Faster <c1>elements</c1> Implementation",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "The implemention of <c1>elements</c1> is inefficient because of how it uses the <c2>++</c2> operator. On a balanced tree its running time is linearithmic, because it does a linear number of concatentations at each level of the tree. On an unbalanced tree it's quadratic time. Here's a tail-recursive implementation than runs in linear time, regardless of whether the tree is balanced:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">++</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard (fast_elements_eq_elements)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준 (fast_elements_eq_elements)"
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "Prove that <c1>fast_elements</c1> and <c2>elements</c2> compute the same function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fast_elements</span>",
+    "c2": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "Since the two implementations compute the same function, all the results we proved about the correctness of <c1>elements</c1> also hold for <c2>fast_elements</c2>. For example:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">fast_elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "p",
+   "src": "This corollary illustrates a general technique: prove the correctness of a simple, slow implementation; then prove that the slow version is functionally equivalent to a fast implementation. The proof of correctness for the fast implementation then comes \"for free\".",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "h1",
+   "src": "An Algebraic Specification of <c1>elements</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "The verification of <c1>elements</c1> we did above did not adhere to the algebraic specification approach, which would suggest that we look for equations of the form <br/> <c2>elements empty_tree = ... elements (insert k v t) = ... (elements t) ...</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>",
+    "c2": "<span class=\"inlinecode\">      elements empty_tree = ...<br />\n      elements (insert k v t) = ... (elements t) ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "The first of these is easy; we can trivially prove the following:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "But for the second equation, we have to express the result of inserting <c1>(k, v)</c1> into the elements list for <c2>t</c2>, accounting for ordering and the possibility that <c3>t</c3> may already contain a pair <c4>(k, v')</c4> which must be replaced. The following rather ugly function will do the trick:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">(k,</span> <span class=\"inlinecode\">v)</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">(k,</span> <span class=\"inlinecode\">v')</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "That's not satisfactory, because the definition of <c1>kvs_insert</c1> is so complex. Moreover, this equation doesn't tell us anything directly about the overall properties of <c2>elements t</c2> for a given tree <c3>t</c3>. Nonetheless, we can proceed with a rather ugly verification.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">kvs_insert</span>",
+    "c2": "<span class=\"inlinecode\">elements</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (kvs_insert_split)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (kvs_insert_split)"
+  },
+  {
+   "id": 132,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (kvs_insert_elements)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (kvs_insert_elements)"
+  },
+  {
+   "id": 133,
+   "kind": "h1",
+   "src": "Model-based Specifications",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "p",
+   "src": "At the outset, we mentioned studying two techniques for specifying the correctness of BST operations in this chapter. The first was algebraic specification.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "Another approach to proving correctness of search trees is to relate them to our existing implementation of functional partial maps, as developed in <c1>Maps</c1>. To prove the correctness of a search-tree algorithm, we can prove:",
+   "table": {
+    "c1": "<a href=\"https://softwarefoundations.cis.upenn.edu/lf-current/Maps.html\"><span class=\"inlineref\">Maps</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "Any search tree corresponds to some functional partial map, using a function or relation that we write down.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "p",
+   "src": "The <c1>lookup</c1> operation on trees gives the same result as the <c2>find</c2> operation on the corresponding map.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">lookup</span>",
+    "c2": "<span class=\"inlinecode\">find</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "p",
+   "src": "Given a tree and corresponding map, if we <c1>insert</c1> on the tree and <c2>update</c2> the map with the same key and value, the resulting tree and map are in correspondence.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">insert</span>",
+    "c2": "<span class=\"inlinecode\">update</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "This approach is sometimes called <i>model-based specification</i>: we show that our implementation of a data type corresponds to a more abstract <i>model</i> type that we already understand. To reason about programs that use the implementation, it suffices to reason about the behavior of the abstract type, which may be significantly easier. For example, we can take advantage of laws that we proved for the abstract type, like <c1>update_eq</c1> for functional maps, without having to prove them again for the concrete tree type.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">update_eq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "p",
+   "src": "We also need to be careful here, because the type of functional maps as defined in <c1>Maps</c1> do not actually behave quite like our tree-based maps. For one thing, functional maps can be defined on an infinite number of keys, and there is no mechanism for enumerating over the key set. To maintain correspondence with our finite trees, we need to make sure that we consider only functional maps built by finitely many applications of constructor functions (<c2>empty</c2> and <c3>update</c3>). Also, thanks to functional extensionality, functional maps obey stronger equality laws than our trees do (as we investigated in the <c4>direct_equalities</c4> exercise above), so we should not be misled into thinking that every fact we can prove about abstract maps necessarily holds for concrete ones.",
+   "table": {
+    "c1": "<a href=\"Maps.html\"><span class=\"inlineref\">Maps</span></a>",
+    "c2": "<span class=\"inlinecode\">empty</span>",
+    "c3": "<span class=\"inlinecode\">update</span>",
+    "c4": "<span class=\"inlinecode\">direct_equalities</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "Compared to the algebraic-specification approach described earlier in this chapter, the model-based approach can save some proof effort, especially if we already have a well-developed theory for the abstract model type. On the other hand, we have to give an explicit <i>abstraction</i> relation between trees and maps, and show that it is maintained by all operations. In the end, about the same amount of work is needed to show correctness, though the work shows up in different places depending on how the abstraction relation is defined.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "We now give a model-based specification for trees in terms of functional partial maps. It is based on a simple abstraction relation that builds a functional map element by element.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "p",
+   "src": "In general, model-based specifications may use an abstraction relation, allowing each concrete value to be related to multiple abstract values. But in this case a simple abstraction <i>function</i> will do, assigning a unique abstract value to each concrete one.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "One difference between trees and functional maps is that applying the latter returns an <c1>option V</c1> which might be <c2>None</c2>, whereas <c3>lookup</c3> returns a default value if key is not bound lookup fails. We can easily provide a function on functional partial maps having the latter behavior.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">option</span> <span class=\"inlinecode\">V</span>",
+    "c2": "<span class=\"inlinecode\">None</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "We also need a <c1>bound</c1> operation on maps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">bound</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "p",
+   "src": "We now prove that each operation preserves (or establishes) the abstraction function.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "The following lemmas will be useful, though you are not required to prove them. They can all be proved by induction on the list.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (in_fst)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (in_fst)"
+  },
+  {
+   "id": 149,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (in_map_of_list)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (in_map_of_list)"
+  },
+  {
+   "id": 150,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (not_in_map_of_list)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (not_in_map_of_list)"
+  },
+  {
+   "id": 151,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (bound_relate)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (bound_relate)"
+  },
+  {
+   "id": 152,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (lookup_relate)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (lookup_relate)"
+  },
+  {
+   "id": 153,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (insert_relate)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (insert_relate)"
+  },
+  {
+   "id": 154,
+   "kind": "comment",
+   "src": "(* clear everything not about l *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "comment",
+   "src": "(* Hint: proceed by induction on l. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "The previous three lemmas are in essence saying that the following diagrams commute.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "pre",
+   "src": "             bound k\n      t -------------------+\n      |                    |\n  Abs |                    |\n      V                    V\n      m -----------------&gt; b\n           map_bound k\n\n\n            lookup d k\n      t -----------------&gt; v\n      |                    |\n  Abs |                    | Some\n      V                    V\n      m -----------------&gt; Some v\n             find d k\n\n\n            insert k v\n      t -----------------&gt; t'\n      |                    |\n  Abs |                    | Abs\n      V                    V\n      m -----------------&gt; m'\n            update' k v",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "p",
+   "src": "Where we define: <br/> <c1>update' k v m = update m k v</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">      update' k v m = update m k v\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "Functional partial maps lack a way to extract or iterate over their elements, so we cannot give an analogous abstract operation for <c1>elements</c1>. Instead, we can prove this trivial little lemma.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "h1",
+   "src": "An Alternative Abstraction Relation (Optional, Advanced)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "There is often more than one way to specify a suitable abstraction relation between given concrete and abstract datatypes. The following exercises explore another way to relate search trees to functional partial maps without using <c1>elements</c1> as an intermediate step.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "p",
+   "src": "We extend our definition of functional partial maps by adding a new primitive for combining two partial maps, which we call <c1>union</c1>. Our intention is that it only be used to combine maps with disjoint key sets; to keep the operation symmetric, we make the result be undefined on any key they have in common.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">union</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "p",
+   "src": "We can prove some simple properties of lookup and update on unions, which will prove useful later.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (union_collapse)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (union_collapse)"
+  },
+  {
+   "id": 165,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, optional (union_update)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 선택 (union_update)"
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "We can now write a direct conversion function from trees to maps based on the structure of the tree, and prove a basic property preservation result.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (map_of_tree_prop)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (map_of_tree_prop)"
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "Finally, we define our new abstraction function, and prove the same lemmas as before.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (bound_relate')",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (bound_relate')"
+  },
+  {
+   "id": 170,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (lookup_relate')",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (lookup_relate')"
+  },
+  {
+   "id": 171,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced, optional (insert_relate')",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급, 선택 (insert_relate')"
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "The <c1>elements_relate</c1> lemma, which was trivial for our previous <c2>Abs</c2> function, is considerably harder this time. We suggest starting with an auxiliary lemma.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">elements_relate</span>",
+    "c2": "<span class=\"inlinecode\">Abs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, advanced, optional (map_of_list_app)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 고급, 선택 (map_of_list_app)"
+  },
+  {
+   "id": 174,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, advanced, optional (elements_relate')",
+   "table": {},
+   "auto": "연습문제: 별 4개, 고급, 선택 (elements_relate')"
+  },
+  {
+   "id": 175,
+   "kind": "h1",
+   "src": "Efficiency of Search Trees",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "All the theory we've developed so far has been about correctness. But the reason we use binary search trees is that they are efficient. That is, if there are <c1>N</c1> elements in a (reasonably well balanced) BST, each insertion or lookup takes about <c2>log N</c2> time.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">N</span>",
+    "c2": "<span class=\"inlinecode\">log</span> <span class=\"inlinecode\">N</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "p",
+   "src": "What could go wrong?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "1. The search tree might not be balanced. In that case, each insertion or lookup will take as much as linear time.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "SOLUTION: use an algorithm that ensures the trees stay balanced. We'll do that in <c1>Redblack</c1>.",
+   "table": {
+    "c1": "<a href=\"Redblack.html\"><span class=\"inlineref\">Redblack</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "2. Our keys are natural numbers, and Coq's <c1>nat</c1> type takes linear time per comparison. That is, computing (j &lt;? k) takes time proportional to the value of <c2>k-j</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>",
+    "c2": "<span class=\"inlinecode\">k-j</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "SOLUTION: represent keys by a data type that has a more efficient comparison operator. We used <c1>nat</c1> in this chapter because it's something easy to work with.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">nat</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "3. There's no notion of running time in Coq. That is, we can't say what it means that a Coq function \"takes N steps to evaluate.\" Therefore, we can't prove that binary search trees are efficient.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "p",
+   "src": "SOLUTION 1: Don't prove (in Coq) that they're efficient; just prove that they are correct. Prove things about their efficiency the old-fashioned way, on pencil and paper.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "SOLUTION 2: Prove in Coq some facts about the height of the trees, which have direct bearing on their efficiency. We'll explore that in <c1>Redblack</c1>.",
+   "table": {
+    "c1": "<a href=\"Redblack.html\"><span class=\"inlineref\">Redblack</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "p",
+   "src": "SOLUTION 3: Apply bleeding-edge frameworks for reasoning about run-time of programs represented in Coq.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "4. Our functions in Coq are models of implementations in \"real\" programming languages. What if the real implementations differ from the Coq models?",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "SOLUTION: Use Coq's <c1>extraction</c1> feature to derive the real implementation (in Ocaml or Haskell) automatically from the Coq function. Or, use Coq's <c2>Compute</c2> or <c3>Eval native_compute</c3> feature to compile and run the programs efficiently inside Coq. We'll explore <c4>extraction</c4> in <c5>Extract</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">extraction</span>",
+    "c2": "<span class=\"inlinecode\">Compute</span>",
+    "c3": "<span class=\"inlinecode\">Eval</span> <span class=\"inlinecode\">native_compute</span>",
+    "c4": "<span class=\"inlinecode\">extraction</span>",
+    "c5": "<a href=\"Extract.html\"><span class=\"inlineref\">Extract</span></a>"
+   },
+   "auto": null
+  }
+ ]
+}

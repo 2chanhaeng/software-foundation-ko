@@ -1,0 +1,259 @@
+<chunk chapter="plf/Smallstep" n="1" of="5">
+<seg id="1" kind="subtitle">Small-step Operational Semantics</seg>
+<code-context>
+Set Warnings "-notation-overridden".
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import EqNat.
+
+From Stdlib Require Import Init.Nat.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import List. Import ListNotations.
+
+From PLF Require Import Maps.
+
+From PLF Require Import Imp.
+
+Definition FILL_IN_HERE := &lt;{True}&gt;.
+</code-context>
+<seg id="2" kind="p">The evaluators we have seen so far (for <c1>aexp</c1>s, <c2>bexp</c2>s, commands, ...) have been formulated in a "big-step" style: they specify how a given expression can be evaluated to its final value (or a how command plus a store can be evaluated to a final store) "all in one big step."</seg>
+<seg id="3" kind="p">This style is simple and natural for many purposes -- indeed, Gilles Kahn, who popularized it, called it <i>natural semantics</i>. But there are some things it does not do well. In particular, it does not give us a convenient way of talking about <i>concurrent</i> programming languages, where the semantics of a program -- the essence of how it behaves -- includes not just which input states get mapped to which output states, but also the intermediate states that it passes through along the way; this is crucial, since these states can also be observed by concurrently executing code.</seg>
+<seg id="4" kind="p">Another shortcoming of the big-step style is more technical but equally critical in many situations.</seg>
+<seg id="5" kind="p">Suppose we want to define a variant of Imp where variables could hold <i>either</i> numbers <i>or</i> lists of numbers. In the syntax of this extended language, it will be possible to write strange expressions like <c1>2 + nil</c1>, and our semantics for arithmetic expressions will then need to say something about how such expressions behave. One possibility is to maintain the convention that every arithmetic expression evaluates to some number by choosing some way of viewing a list as a number -- e.g., by specifying that a list should be interpreted as <c2>0</c2> when it occurs in a context expecting a number. But this would be a bit of a hack.</seg>
+<seg id="6" kind="p">A much more natural approach is simply to say that the behavior of the expression <c1>2+nil</c1> is <i>undefined</i> -- i.e., it doesn't evaluate to any result at all. And we can easily do this: we just have to formulate <c2>aeval</c2> and <c3>beval</c3> as <c4>Inductive</c4> propositions rather than <c5>Fixpoint</c5>s, so that we can make them partial functions instead of total ones.</seg>
+<seg id="7" kind="p">Now, however, we encounter a serious deficiency. In this language, a command might fail to map a given starting state to any ending state for <i>two quite different reasons</i>: either because the execution gets into an infinite loop or because, at some point, the program tries to do an operation that makes no sense, such as adding a number to a list, so that none of the evaluation rules can be applied.</seg>
+<seg id="8" kind="p">These two outcomes -- nontermination vs. getting stuck in an erroneous configuration -- should not be confused. In particular, we want to <i>allow</i> the first (because permitting the possibility of infinite loops is the price we pay for the convenience of programming with general looping constructs like <c1>while</c1>) but <i>prevent</i> the second (which is just wrong), for example by adding some form of <i>typechecking</i> to the language. Indeed, this will be a major topic in the rest of the course. As a first step, we need a way of presenting the semantics that allows us to distinguish nontermination from erroneous "stuck states."</seg>
+<seg id="9" kind="p">So, for lots of reasons, we'd like to have a finer-grained way of defining and reasoning about program behaviors. This is the topic of the present chapter. Our goal is to replace the "big-step" <c1>eval</c1> relation with a "small-step" relation that specifies, for a given program, how its atomic steps of computation are performed.</seg>
+<seg id="10" kind="h1">A Toy Language</seg>
+<seg id="11" kind="p">To save space in the discussion, let's start with an incredibly simple language containing just constants and addition. (We use single letters -- <c1>C</c1> and <c2>P</c2> (for Constant and Plus) -- as constructor names, for brevity.) At the end of the chapter, we'll see how to apply the same techniques to the full Imp language.</seg>
+<code-context>
+Inductive tm : Type :=
+
+  | C : nat → tm         (* Constant *)
+
+  | P : tm → tm → tm. (* Plus *)
+</code-context>
+<seg id="12" kind="comment">(* Constant *)</seg>
+<seg id="13" kind="comment">(* Plus *)</seg>
+<seg id="14" kind="p">Here is a standard evaluator for this language, written in the big-step style that we've been using up to this point.</seg>
+<code-context>
+Fixpoint evalF (t : tm) : nat :=
+
+  match t with
+
+  | C n ⇒ n
+
+  | P t1 t2 ⇒ evalF t1 + evalF t2
+
+  end.
+</code-context>
+<seg id="15" kind="p">Here is the same evaluator, written in exactly the same style, but formulated as an inductively defined relation. We use the notation <c1>t ==&gt; n</c1> for "<c2>t</c2> evaluates to <c3>n</c3>."</seg>
+<code-context>
+Reserved Notation " t '==&gt;' n " (at level 50, left associativity).
+
+Inductive eval : tm → nat → Prop :=
+
+  | E_C : ∀ n,
+
+      C n ==&gt; n
+
+  | E_P : ∀ t1 t2 n1 n2,
+
+      t1 ==&gt; n1 →
+
+      t2 ==&gt; n2 →
+
+      P t1 t2 ==&gt; (n1 + n2)
+
+
+
+where " t '==&gt;' n " := (eval t n).
+
+Module SimpleArith1.
+</code-context>
+<seg id="16" kind="p">Now, here is the corresponding <i>small-step</i> evaluation relation.</seg>
+<code-context>
+Reserved Notation " t '--&gt;' t' " (at level 40).
+
+Inductive step : tm → tm → Prop :=
+
+  | ST_PCC : ∀ n1 n2,
+
+      P (C n1) (C n2) --&gt; C (n1 + n2)
+
+  | ST_P1 : ∀ t1 t1' t2,
+
+      t1 --&gt; t1' →
+
+      P t1 t2 --&gt; P t1' t2
+
+  | ST_P2 : ∀ n1 t2 t2',
+
+      t2 --&gt; t2' →
+
+      P (C n1) t2 --&gt; P (C n1) t2'
+
+
+
+  where " t '--&gt;' t' " := (step t t').
+</code-context>
+<seg id="17" kind="p">Things to notice:</seg>
+<seg id="18" kind="p">We are defining a single reduction step, in which just one <c1>P</c1> node is replaced by its value.</seg>
+<seg id="19" kind="p">Each step finds the <i>leftmost</i> <c1>P</c1> node that is ready to go (both of its operands are constants) and rewrites it in place. The first rule tells how to rewrite this <c2>P</c2> node itself; the other two rules tell how to find it.</seg>
+<seg id="20" kind="p">A term that is just a constant cannot take a step.</seg>
+<seg id="21" kind="p">Let's pause and check a couple of examples of reasoning with the <c1>step</c1> relation...</seg>
+<seg id="22" kind="p">If <c1>t1</c1> can take a step to <c2>t1'</c2>, then <c3>P t1 t2</c3> steps to <c4>P t1' t2</c4>:</seg>
+<code-context>
+Example test_step_1 :
+
+      P
+
+        (P (C 1) (C 3))
+
+        (P (C 2) (C 4))
+
+      --&gt;
+
+      P
+
+        (C 4)
+
+        (P (C 2) (C 4)).
+
+
+
+Proof.
+
+  apply ST_P1. apply ST_PCC. Qed.
+</code-context>
+<seg id="24" kind="p">Right-hand sides of sums can take a step only when the left-hand side is finished: if <c1>t2</c1> can take a step to <c2>t2'</c2>, then <c3>P (C n) t2</c3> steps to <c4>P (C n) t2'</c4>:</seg>
+<code-context>
+Example test_step_2 :
+
+      P
+
+        (C 0)
+
+        (P
+
+          (C 2)
+
+          (P (C 1) (C 3)))
+
+      --&gt;
+
+      P
+
+        (C 0)
+
+        (P
+
+          (C 2)
+
+          (C 4)).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End SimpleArith1.
+</code-context>
+<seg id="26" kind="h1">Relations</seg>
+<seg id="27" kind="p">We will be working with several different single-step relations, so it is helpful to generalize a bit and state a few definitions and theorems about relations in general. (The optional chapter <c1>Rel.v</c1> in <i>Logical Foundations</i> develops some of these ideas in a bit more detail; reviewing that chapter may be useful if the treatment here feels too terse.)</seg>
+<seg id="28" kind="p">A <i>binary relation</i> on a set <c1>X</c1> is a family of propositions parameterized by two elements of <c2>X</c2> -- i.e., a proposition about pairs of elements of <c3>X</c3>.</seg>
+<code-context>
+Definition relation (X : Type) := X → X → Prop.
+</code-context>
+<seg id="29" kind="p">Our main examples of such relations in this chapter will be the single-step reduction relation, <c1>--&gt;</c1>, and its multi-step variant, <c2>--&gt;*</c2>, defined below, but there are many other examples -- e.g., the "equals," "less than," "less than or equal to," and "is the square of" relations on numbers, and the "prefix of" relation on lists and strings.</seg>
+<seg id="30" kind="p">One simple property of the <c1>--&gt;</c1> relation is that, like the big-step evaluation relation for Imp, it is <i>deterministic</i>.</seg>
+<seg id="31" kind="p"><i>Theorem</i>: For each <c1>t</c1>, there is at most one <c2>t'</c2> such that <c3>t</c3> steps to <c4>t'</c4> (<c5>t --&gt; t'</c5> is provable).</seg>
+<seg id="32" kind="p"><i>Proof sketch</i>: We show that if <c1>x</c1> steps to both <c2>y1</c2> and <c3>y2</c3>, then <c4>y1</c4> and <c5>y2</c5> are equal, by induction on a derivation of <c6>step x y1</c6>. There are several cases to consider, depending on the last rule used in this derivation and the last rule in the given derivation of <c7>step x y2</c7>.</seg>
+<seg id="33" kind="p">If both are <c1>ST_PCC</c1>, the result is immediate.</seg>
+<seg id="34" kind="p">The cases when both derivations end with <c1>ST_P1</c1> or <c2>ST_P2</c2> follow by the induction hypothesis.</seg>
+<seg id="35" kind="p">It cannot happen that one is <c1>ST_PCC</c1> and the other is <c2>ST_P1</c2> or <c3>ST_P2</c3>, since this would imply that <c4>x</c4> has the form <c5>P t1 t2</c5> where both <c6>t1</c6> and <c7>t2</c7> are constants (by <c8>ST_PCC</c8>) <i>and</i> one of <c9>t1</c9> or <c10>t2</c10> has the form <c11>P _</c11>.</seg>
+<seg id="36" kind="p">Similarly, it cannot happen that one is <c1>ST_P1</c1> and the other is <c2>ST_P2</c2>, since this would imply that <c3>x</c3> has the form <c4>P t1 t2</c4> where <c5>t1</c5> has both the form <c6>P t11 t12</c6> and the form <c7>C n</c7>. <c8>☐</c8></seg>
+<seg id="37" kind="p">Formally:</seg>
+<code-context>
+Definition deterministic {X : Type} (R : relation X) :=
+
+  ∀ x y1 y2 : X, R x y1 → R x y2 → y1 = y2.
+
+Module SimpleArith2.
+
+Import SimpleArith1.
+
+Theorem step_deterministic:
+
+  deterministic step.
+
+Proof.
+
+  unfold deterministic. intros x y1 y2 Hy1.
+
+  generalize dependent y2.
+
+  induction Hy1; intros y2 Hy2.
+
+  - (* ST_PCC *) inversion Hy2; subst.
+
+    + (* ST_PCC *) reflexivity.
+
+    + (* ST_P1 *) inversion H2.
+
+    + (* ST_P2 *) inversion H2.
+
+  - (* ST_P1 *) inversion Hy2; subst.
+
+    + (* ST_PCC *)
+
+      inversion Hy1.
+
+    + (* ST_P1 *)
+
+      apply IHHy1 in H2. rewrite H2. reflexivity.
+
+    + (* ST_P2 *)
+
+      inversion Hy1.
+
+  - (* ST_P2 *) inversion Hy2; subst.
+
+    + (* ST_PCC *)
+
+      inversion Hy1.
+
+    + (* ST_P1 *) inversion H2.
+
+    + (* ST_P2 *)
+
+      apply IHHy1 in H2. rewrite H2. reflexivity.
+
+Qed.
+
+End SimpleArith2.
+</code-context>
+<seg id="38" kind="p">There is some annoying repetition in this proof. Each use of <c1>inversion Hy2</c1> results in three subcases, only one of which is relevant (the one that matches the current case in the induction on <c2>Hy1</c2>). The other two subcases need to be dismissed by finding the contradiction among the hypotheses and doing inversion on it.</seg>
+<seg id="39" kind="p">The following custom tactic, called <c1>solve_by_inverts</c1>, can be helpful in such cases. It will solve the goal if it can be solved by inverting some hypothesis; otherwise, it fails.</seg>
+<code-context>
+Ltac solve_by_inverts n :=
+
+  match goal with | H : ?T ⊢ _ ⇒
+
+  match type of T with Prop ⇒
+
+    solve [
+
+      inversion H;
+
+      match n with S (S (?n')) ⇒ subst; solve_by_inverts (S n') end ]
+
+  end end.
+</code-context>
+<seg id="40" kind="p">The details of how this works are not important, but it illustrates the power of Rocq's <c1>Ltac</c1> language for programmatically defining special-purpose tactics. It looks through the current proof state for a hypothesis <c2>H</c2> (the first <c3>match</c3>) of type <c4>Prop</c4> (the second <c5>match</c5>) such that performing inversion on <c6>H</c6> (followed by a recursive invocation of the same tactic, if its argument <c7>n</c7> is greater than one) completely solves the current goal. If no such hypothesis exists, it fails.</seg>
+</chunk>

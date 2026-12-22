@@ -1,0 +1,106 @@
+<chunk chapter="qc/QuickChickInterface" n="3" of="3">
+<seg id="82" kind="h1">Automatic Instance Derivation</seg>
+<seg id="83" kind="p">QuickChick allows the automatic derivation of typeclass instances for simple types: <br/> <c1>Derive &lt;class&gt; for T.</c1> Here <c2>&lt;class&gt;</c2> must be one of <c3>GenSized</c3>, <c4>Shrink</c4>, <c5>Arbitrary</c5>, or <c6>Show</c6>, and <c7>T</c7> must be an inductive defined datatype (think Haskell/OCaml).</seg>
+<seg id="84" kind="p">To derive multiple classes at once, write: <br/> <c1>Derive (&lt;class&gt;,...,&lt;class&gt;) for T.</c1></seg>
+<seg id="85" kind="p">QuickChick also allows for the automatic derivation of generators satisfying preconditions in the form of inductive relations:</seg>
+<seg id="86" kind="p">Derive ArbitrarySizedSuchThat for (fun x =&gt; P x<sub>1</sub> ... x .... xn).</seg>
+<seg id="87" kind="p">&lt;P&gt; must be an inductively defined relation. &lt;x&gt; is the function to be generated. &lt;x<sub>1</sub>...xn&gt; are (implicitly universally quantified) variable names.</seg>
+<seg id="88" kind="p">QuickChick also allows automatic derivations of proofs of correctness of its derived generators! For more, look at:</seg>
+<seg id="89" kind="p">A paper on deriving QuickChick generators for a large class of inductive relations. <a1>https://lemonidas.github.io/pdf/GeneratingGoodGenerators.pdf</a1></seg>
+<seg id="90" kind="p">Leo's PhD dissertation. <a1>https://lemonidas.github.io/pdf/Leo-PhD-Thesis.pdf</a1></seg>
+<seg id="91" kind="p">examples/DependentTest.v</seg>
+<seg id="92" kind="h1">Top-level Commands and Settings</seg>
+<seg id="93" kind="p">QuickChick provides a series of toplevel commands to sample generators, test properties, and derive useful typeclass instances.</seg>
+<seg id="94" kind="p">The <c1>Sample</c1> command samples a generator. The argument <c2>g</c2> needs to have type <c3>G A</c3> for some showable type <c4>A</c4>. <br/> <c5>Sample g.</c5></seg>
+<seg id="95" kind="p">The main testing command, <c1>QuickChick</c1>, runs a test. The argument <c2>prop</c2> must belong to a type that is an instance of <c3>Checkable</c3>. <br/> <c4>QuickChick prop.</c4></seg>
+<seg id="96" kind="p">QuickChick uses arguments to customize execution.</seg>
+<code-context>
+Record Args :=
+
+  MkArgs
+
+    {
+
+      (* Re-execute a test. *)
+
+      (* Default: None *)
+
+      replay     : option (RandomSeed × nat);
+
+      (* Maximum number of successful tests to run. *)
+
+      (* Default: 10000 *)
+
+      maxSuccess : nat;
+
+      (* Maximum number of discards to accept. *)
+
+      (* Default: 20000 *)
+
+      maxDiscard : nat;
+
+      (* Maximum number of shrinks to perform before terminating. *)
+
+      (* Default : 1000 *)
+
+      maxShrinks : nat;
+
+      (* Maximum size of terms to generate (depth). *)
+
+      (* Default : 7 *)
+
+      maxSize    : nat;
+
+      (* Verbosity. Note: Doesn't do much... *)
+
+      (* Default true. *)
+
+      chatty     : bool
+
+    }.
+</code-context>
+<seg id="97" kind="comment">(* Re-execute a test. *)</seg>
+<seg id="98" kind="comment">(* Default: None *)</seg>
+<seg id="99" kind="comment">(* Maximum number of successful tests to run. *)</seg>
+<seg id="100" kind="comment">(* Default: 10000 *)</seg>
+<seg id="101" kind="comment">(* Maximum number of discards to accept. *)</seg>
+<seg id="102" kind="comment">(* Default: 20000 *)</seg>
+<seg id="103" kind="comment">(* Maximum number of shrinks to perform before terminating. *)</seg>
+<seg id="104" kind="comment">(* Default : 1000 *)</seg>
+<seg id="105" kind="comment">(* Maximum size of terms to generate (depth). *)</seg>
+<seg id="106" kind="comment">(* Default : 7 *)</seg>
+<seg id="107" kind="comment">(* Verbosity. Note: Doesn't do much... *)</seg>
+<seg id="108" kind="comment">(* Default true. *)</seg>
+<seg id="109" kind="p">Instead of record updates, you should overwrite extraction constants. <br/> <c1>Extract Constant defNumTests ⇒ "10000". Extract Constant defNumDiscards ⇒ "(2 * defNumTests)". Extract Constant defNumShrinks ⇒ "1000". Extract Constant defSize ⇒ "7".</c1></seg>
+<seg id="110" kind="h1">The <c1>quickChick</c1> Command-Line Tool</seg>
+<seg id="111" kind="p">QuickChick comes with a command-line tool that supports:</seg>
+<seg id="112" kind="p">Batch processing, compilation and execution of tests</seg>
+<seg id="113" kind="p">Mutation testing</seg>
+<seg id="114" kind="p">Sectioning of tests and mutants</seg>
+<seg id="115" kind="p">Comments that begin with an exclamation mark are special to the QuickChick command-line tool parser and signify a test, a section, or a mutant.</seg>
+<seg id="116" kind="h2">Test Annotations</seg>
+<seg id="117" kind="p">A test annotation is just a <c1>QuickChick</c1> command wrapped inside a comment with an exclamation mark. <br/> <c2>(*! QuickChick prop. *)</c2> Only tests that are annotated this way will be processed. Only property names are allowed.</seg>
+<seg id="118" kind="h2">Mutant Annotations</seg>
+<seg id="119" kind="p">A mutant annotation consists of 4 components. First an anottation that signifies the beginning of the mutant <c1>! *)</c1>. That is followed by the actual code. Then, we can include an optional annotation (in a comment with double exclamation marks) that corresponds to the mutant names. Finally, we can add a list of mutations inside normal annotated comments. Each mutant should be able to be syntactically substituted in for the normal code.</seg>
+<seg id="120" kind="h2">Section Annotations</seg>
+<seg id="121" kind="p">To organize larger developments better, we can group together different tests and mutants in sections. A section annotation is a single annotation that defines the beginning of the section (which lasts until the next section or the end of the file). <br/> <c1>(*! Section section-name *)</c1> Optionally, one can include an extends clause <br/> <c2>(*! Section section-name *)(*! extends other-section-name *)</c2> This signifies that the section being defined also contains all tests and mutants from <c3>other-section-name</c3>.</seg>
+<seg id="122" kind="h2">Command-Line Tool Flags</seg>
+<seg id="123" kind="p">The QuickChick command line tool can be passed the following options:</seg>
+<seg id="124" kind="p"><c1>-s &lt;section&gt;</c1>: Specify which sections properties and mutants to test</seg>
+<seg id="125" kind="p"><c1>-v</c1>: Verbose mode for debugging</seg>
+<seg id="126" kind="p"><c1>-failfast</c1>: Stop as soon as a problem is detected</seg>
+<seg id="127" kind="p"><c1>-color</c1>: Use colors on an ANSI-compatible terminal</seg>
+<seg id="128" kind="p"><c1>-cmd &lt;command&gt;</c1>: What compile command is used to compile the current directory if it is not <c2>make</c2></seg>
+<seg id="129" kind="p"><c1>-top &lt;name&gt;</c1>: Specify the name of the top-level logical module. That should be the same as the <c2>-Q</c2> or <c3>-R</c3> directive in <c4>_CoqProject</c4> or <c5>Top</c5> which is the default</seg>
+<seg id="130" kind="p"><c1>-ocamlbuild &lt;args&gt;</c1>: Any arguments necessary to pass to ocamlbuild when compiling the extracted code (e.g. linked libraries)</seg>
+<seg id="131" kind="p"><c1>-nobase</c1>: Pass this option to not test the base mutant</seg>
+<seg id="132" kind="p"><c1>-m &lt;number&gt;</c1>: Pass this to only test a mutant with a specific id number</seg>
+<seg id="133" kind="p"><c1>-tag &lt;name&gt;</c1>: Pass this to only test a mutant with a specific tag</seg>
+<seg id="134" kind="p"><c1>-include &lt;name&gt;</c1>: Specify a to include in the compilation</seg>
+<seg id="135" kind="p"><c1>-exclude &lt;names&gt;</c1>: Specify files to be excluded from compilation. Must be the last argument passed.</seg>
+<code-context>
+End QuickChickSig.
+
+(* 2026-08-24 10:31 *)
+</code-context>
+</chunk>

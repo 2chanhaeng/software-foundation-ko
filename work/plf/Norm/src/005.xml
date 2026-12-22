@@ -1,0 +1,286 @@
+<chunk chapter="plf/Norm" n="5" of="6">
+<seg id="171" kind="h2"><c1>St</c1> and <c2>Sv</c2> Predicates</seg>
+<seg id="172" kind="p">Examining this failed attempt, we can see the need for a stronger induction hypothesis that talks about the behavior of the <i>bodies</i> of abstractions (after substitution of a suitable argument). This is similar to what we did in the normalization proof, and we will again use a logical predicate for this purpose.</seg>
+<seg id="173" kind="p">As before, our logical predicate <c1>St</c1> will be a type-indexed predicate over closed terms. Any term in <c2>St</c2> should be safe, but moreover, if the term evaluates to an abstraction, the result of applying that abstraction (to a safe value) should also be safe, and so on. (Similar considerations apply to pairs; as before, we leave this case to you.) This leads us to invent another logical predicate <c3>Sv</c3> to characterize these "strongly safe" values. The definitions of <c4>St</c4> and <c5>Sv</c5> need to be mutually recursive, so we would want to write them like this:</seg>
+<seg id="174" kind="p">Unfortunately, Rocq rejects these definitions because it cannot convince itself that they are they are structurally recursive (on <c1>T</c1>) as we have claimed. To get around that problem, we use a standard trick of inlining the definition of <c2>St</c2> into <c3>Sv</c3>, obtaining the definitions below.</seg>
+<seg id="176" kind="p">Fix the product case for this definition. Note: you can skip this exercise until you are ready to start extending the later proofs.</seg>
+<code-context>
+Fixpoint Sv (T:ty) (t:tm) {struct T}  : Prop :=
+
+  closed t ∧
+
+    (match T with
+
+     | &lt;{ Bool }&gt; ⇒ (t = &lt;{ true }&gt; ∨ t = &lt;{ false }&gt; )
+
+     | &lt;{ T1 → T2 }&gt; ⇒
+
+         ∃ x t2, t = &lt;{ \x:T1,t2 }&gt; ∧
+
+                 (∀ s, Sv T1 s →
+
+                        (∀ t', &lt;{ [x := s] t2 }&gt; --&gt;* t' →
+
+                               step_normal_form t' →
+
+                               Sv T2 t'))
+
+
+
+   (* ... edit the next line when dealing with products *)
+
+   | &lt;{ T1 × T2 }&gt; ⇒ False    (* FILL IN HERE *)
+
+     end).
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_Sv_products : option (nat×string) := None.
+
+☐
+</code-context>
+<code-context>
+Definition St (T:ty) (t: tm) : Prop :=
+
+  ∀ t', t --&gt;* t' → step_normal_form t' → Sv T t'.
+</code-context>
+<seg id="177" kind="p"><c1>Sv T</c1> and <c2>St T</c2> are sometimes called the "value interpretation" and "term (or expression) interpretation" of type <c3>T</c3>. They characterize the values and terms that <i>behave like</i> members of that type should.</seg>
+<seg id="178" kind="p">Note that these predicates do <i>not</i> require (syntactic) well-typedness. This is unusual for a logical predicates proof, but it is appropriate here, since after all we are trying to prove type safety from new principles. If we did require well-typedness, we could still make the proof go through, but only with the help of the <c1>substitution_preserves_typing</c1> lemma, which is the main result needed to prove preservation. With the approach we take here, we don't need either progress or preservation.</seg>
+<seg id="179" kind="p">We do, however, explicitly require that <c1>Sv</c1> contain only closed terms. (The proof works if we impose the same requirement on <c2>St</c2>, but it brings no benefit.)</seg>
+<seg id="180" kind="p">We start with a few simple consequences of these definitions:</seg>
+<seg id="182" kind="p">Once you have defined the product case for <c1>Sv</c1>, complete this proof that terms in <c2>Sv</c2> are values.</seg>
+<code-context>
+Lemma Sv_val : ∀ {T t}, Sv T t → value t.
+
+
+
+Proof.
+
+  induction T; intros.
+
+  - inv H. destruct H1; subst; auto.
+
+  - inv H. destruct H1  as [x [t2 [E _]]]; subst; auto.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="183" kind="p">Terms in <c1>Sv</c1> are also in <c2>St</c2>.</seg>
+<code-context>
+Lemma Sv_St : ∀ {T t}, Sv T t → St T t.
+
+
+
+Proof.
+
+  intros.
+
+  unfold St.
+
+  intros. pose proof (Sv_val H). eapply value__normal in H2.
+
+  inv H0; auto.
+
+  exfalso; eapply H2. eexists;  eauto.
+
+Qed.
+</code-context>
+<seg id="184" kind="p">We have successfully captured safety in <c1>St</c1>. (This is sometimes called an "adequacy" theorem for <c2>St</c2>.)</seg>
+<code-context>
+Lemma St_safe: ∀ {T t}, St T t → safe t.
+
+
+
+Proof.
+
+  intros.
+
+  unfold safe.
+
+  intros.
+
+  unfold St in H.
+
+  eapply Sv_val; eauto.
+
+Qed.
+</code-context>
+<seg id="185" kind="p">As in the normalization proof, we will need to deal with open terms by defining closing substitutions. The instantiation machinery works for <c1>Sv</c1> just as it did for <c2>N</c2>.</seg>
+<code-context>
+Lemma Sv_closed: R_closed Sv.
+
+
+
+Proof.
+
+  unfold R_closed.
+
+  intros. destruct T; destruct H; auto.
+
+Qed.
+</code-context>
+<seg id="186" kind="h2">Semantic Typing</seg>
+<seg id="187" kind="p">To state our main result succinctly, we define the notion of "semantic type" for arbitrary open terms, written <c1>Gamma |= T</c1> ∈ <c2>t</c2>. Our main goal will then be to prove that <c3>Gamma ⊢ T</c3> ∈ <c4>t → Gamma |= T</c4> ∈ <c5>t</c5>.</seg>
+<code-context>
+Definition has_semantic_type (Gamma: context) (t:tm) (T:ty) : Prop :=
+
+  ∀ (c:tass), Gamma = tass_context c →
+
+              ∀ (e:env), instantiation Sv Sv_closed c e →
+
+                         St T (msubst e t).
+
+Notation "Gamma '|==' t '∈' T" := (has_semantic_type Gamma t T) (at level 40,
+
+                                          t custom stlc, T custom stlc at level 0).
+</code-context>
+<seg id="188" kind="h3">Semantic Typing Examples</seg>
+<seg id="189" kind="p">Before proceeding to the proof that syntactic typing implies semantic typing, we might stop to wonder whether the converse of this also holds, i.e. whether syntactic and semantic typing are exactly the same thing. It turns out they are not, as we illustrate by giving a couple of examples of terms that are not syntactically well-typed, but which "behave" correctly and are therefore semantically well-typed,</seg>
+<code-context>
+Module Examples.
+</code-context>
+<seg id="190" kind="p">First a handy lemma.</seg>
+<code-context>
+  Lemma empty_context : ∀ {R RC c e},
+
+      instantiation R RC c e →
+
+      tass_context c = empty →
+
+      e = nil.
+
+
+
+  Proof.
+
+    intros.
+
+    destruct c.
+
+    - inv H. auto.
+
+    - exfalso.
+
+      unfold tass_context in H0.
+
+      simpl in H0. destruct p.
+
+      assert (((s) ⊢&gt; t; (mupdate empty c) s) = empty s) by (rewrite H0; auto).
+
+      rewrite update_eq in H1. rewrite apply_empty in H1. inv H1.
+
+  Qed.
+</code-context>
+<seg id="191" kind="p">In the first example, the two arms of the conditional have different types, but the expression reduces to a <c1>Bool</c1> value.</seg>
+<code-context>
+  Remark hst_ex1 : empty |== &lt;{ if true then false else (false,false) }&gt; \in Ty_Bool.
+
+
+
+  Proof.
+
+    unfold has_semantic_type.
+
+    intros.
+
+    erewrite empty_context; eauto.
+
+    simpl.
+
+    unfold St.
+
+    intros.
+
+    inv H1.
+
+    + unfold step_normal_form in H2. exfalso; apply H2; eauto.
+
+    + inv H3.
+
+      × inv H4.
+
+        -- unfold Sv. split.
+
+           ++ unfold closed. intros. intro. inv H1.
+
+           ++ right; auto.
+
+        -- inv H1.
+
+      × inv H8.
+
+  Qed.
+</code-context>
+<seg id="192" kind="p">In the second example, the term doesn't reduce to a value at all (in fact, it reduces to itself!). So not only is it syntactically ill-typed; the normalization theorem tells us that there is no possible choice of types on the variable bindings that would <i>make</i> it syntactically well-typed. But we can give it any semantic type we like.</seg>
+<code-context>
+  Definition x : string := "x".
+
+  Hint Unfold x : core.
+
+  Remark hst_ex2: ∀ T, empty |== &lt;{ (\ x : Bool, (x x)) (\x : Bool, (x x)) }&gt; \in T.
+
+
+
+  Proof.
+
+    unfold has_semantic_type.
+
+    intros.
+
+    erewrite empty_context; eauto.
+
+    simpl.
+
+    unfold St.
+
+    intros.
+
+    remember &lt;{ (\ x : Bool, (x x)) (\ x : Bool, (x x)) }&gt; as t.
+
+    induction H1.
+
+    + subst x0. unfold step_normal_form in H2. exfalso; apply H2. eexists. eauto.
+
+    + subst x0. inv H1.
+
+      × simpl in H3. simpl &lt;{ [x := \ x : Bool, x x] x x }&gt;  in IHmulti.
+
+        eauto.
+
+      × inv H7.
+
+      × inv H8.
+
+  Qed.
+
+
+
+
+
+End Examples.
+</code-context>
+<seg id="193" kind="h2">More Properties of Substitution and Instantiation</seg>
+<seg id="194" kind="p">Now we turn to the syntactic <c1>--&gt;</c1> semantic proof. As usual, we start with a few technical preliminaries.</seg>
+<seg id="195" kind="p">First, we will want an additional basic fact about instantiations (over any relational predicate). Given an instantiation relating context <c1>Gamma</c1> and environment <c2>e</c2>, if <c3>t</c3> is well-typed under <c4>Gamma</c4>, applying <c5>msubst e</c5> to <c6>t</c6> yields a closed term.</seg>
+<code-context>
+Lemma instantiation_closes: ∀ R RC c e,
+
+    instantiation R RC c e →
+
+    ∀ t T, tass_context c |-- t \in T →
+
+    closed (msubst e t).
+
+
+
+Proof.
+
+  (* Hint: this proof is fairly straightforward once you have found
+
+     a suitable generalization of the induction hypothesis. *)
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="197" kind="comment">(* Hint: this proof is fairly straightforward once you have found
+
+     a suitable generalization of the induction hypothesis. *)</seg>
+</chunk>

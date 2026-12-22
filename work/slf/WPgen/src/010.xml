@@ -1,0 +1,199 @@
+<chunk chapter="slf/WPgen" n="10" of="10">
+<seg id="294" kind="p">First, we describe the tactic <c1>xfun S</c1>, where <c2>S</c2> describes the specification of the local function. A typical call is of the form <c3>xfun (fun (f:val) ⇒ ∀ ..., triple (f ..) .. ..)</c3>. The tactic <c4>xfun S</c4> generates two subgoals. The first one requires the user to establish the specification <c5>S</c5> for the function. The second one requires the user to prove that the rest of the program is correct, in a context where the local function can be assumed to satisfy the specification <c6>S</c6>. The definition of <c7>xfun S</c7> appears next. It is not required to understand the details. An example use case appears further on.</seg>
+<code-context>
+Lemma xfun_spec_lemma : ∀ (S:val→Prop) H Q Fof,
+
+  (∀ vf,
+
+    (∀ vx H' Q', (H' ==&gt; Fof vx Q') → triple (trm_app vf vx) H' Q') →
+
+    S vf) →
+
+  (∀ vf, S vf → (H ==&gt; Q vf)) →
+
+  H ==&gt; wpgen_fun Fof Q.
+
+Proof using.
+
+  introv M1 M2. unfold wpgen_fun. xsimpl. intros vf N.
+
+  applys M2. applys M1. introv K. rewrite &lt;- wp_equiv.
+
+  applys himpl_trans_r K. applys N.
+
+Qed.
+
+Tactic Notation "xfun" constr(S) :=
+
+  xseq_xlet_if_needed; xstruct_if_needed; applys xfun_spec_lemma S.
+</code-context>
+<seg id="295" kind="p">Second, we describe the tactic <c1>xfun</c1> with no argument. It applies to a goal of the form <c2>H ==&gt; wpgen_fun Fof Q</c2>. The tactic <c3>xfun</c3> simply provides an hypothesis about the local function. The user may subsequently exploit this hypothesis for reasoning about a call to that function, just like if the code of the function was inlined at its call site. In practice, the use of <c4>xfun</c4> without argument is most relevant for local functions that are invoked exactly once. For example, higher-order iterators such as <c5>List.iter</c5> or <c6>List.map</c6> are typically invoked with an ad-hoc functions that appears exactly once.</seg>
+<code-context>
+Lemma xfun_nospec_lemma : ∀ H Q Fof,
+
+  (∀ vf,
+
+     (∀ vx H' Q', (H' ==&gt; Fof vx Q') → triple (trm_app vf vx) H' Q') →
+
+     (H ==&gt; Q vf)) →
+
+  H ==&gt; wpgen_fun Fof Q.
+
+Proof using.
+
+  introv M. unfold wpgen_fun. xsimpl. intros vf N. applys M.
+
+  introv K. rewrite &lt;- wp_equiv. applys himpl_trans_r K. applys N.
+
+Qed.
+
+Tactic Notation "xfun" :=
+
+  xseq_xlet_if_needed; xstruct_if_needed; applys xfun_nospec_lemma.
+</code-context>
+<seg id="296" kind="p">A generalization of <c1>xfun</c1> that handles recursive functions may be defined following exactly the same pattern. Details may be found in the file <c2>LibSepReference.v</c2></seg>
+<seg id="297" kind="p">This completes our presentation of a version of <c1>wpgen</c1> that recursively processes the local definition of non-recursive functions. A practical example is presented next.</seg>
+<seg id="298" kind="h3">6. Example Revisited with the New <c1>wpgen</c1></seg>
+<code-context>
+Module ExampleLocalFunWpgenRec.
+
+Import DemoPrograms ExampleLocalFunWpgen.
+</code-context>
+<seg id="299" kind="p">We import here the definitions from <c1>LibSepReference</c1>, which provides the a definition of <c2>wpgen</c2> that recurse in function bodies exactly as defined in subsection 4 above, and which defines all the other x-tactics as previously but for this recursive version of [wpgen].</seg>
+<code-context>
+Import LibSepReference.
+
+Open Scope wp_scope.
+</code-context>
+<seg id="300" kind="p">Consider again the example program <c1>myincr</c1>, whose code is:</seg>
+<seg id="301" kind="p">We first illustrate a call to <c1>xfun</c1> with an explicit specification. Here, the function <c2>f</c2> is specified as incrementing the reference <c3>p</c3>. Observe that the body function of the function <c4>f</c4> is verified only once. The reasoning about the two calls to the function <c5>f</c5> that appears in the code are done with respect to the specification that we provide as argument to <c6>xfun</c6> in the proof script.</seg>
+<code-context>
+Lemma triple_incrtwice : ∀ (p:loc) (n:int),
+
+  triple (trm_app incrtwice p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+2)).
+
+Proof using.
+
+  xwp.
+
+  xfun (fun (f:val) ⇒ ∀ (m:int),
+
+    triple (f())
+
+      (p ~~&gt; m)
+
+      (fun _ ⇒ p ~~&gt; (m+1))); intros f Hf.
+
+  { intros.
+
+    applys Hf. (* Hf is the name of the hypothesis on the body of f *)
+
+    clear Hf.
+
+    xapp. (* exploits triple_incr *) xsimpl. }
+
+  xapp. (* exploits Hf. *)
+
+  xapp. (* exploits Hf. *)
+
+  xsimpl. math.
+
+Qed.
+</code-context>
+<seg id="302" kind="comment">(* Hf is the name of the hypothesis on the body of f *)</seg>
+<seg id="303" kind="comment">(* exploits triple_incr *)</seg>
+<seg id="304" kind="comment">(* exploits Hf. *)</seg>
+<seg id="305" kind="p">We next illustrate a call to <c1>xfun</c1> without argument. The "generic specification" that comes as hypothesis about the local function is a proposition that describes the behavior of the function in terms of the weakest-precondition of its body. When reasoning about a call to the function, one can invoke this generic specification. The effect is equivalent to that of inlining the code of the function at its call site. The example shown below contains two calls to the function <c2>f</c2>. The script invokes <c3>xfun</c3> without argument. Then, each of the two calls to <c4>f</c4> executes a call to <c5>incr</c5>. Thus the proof script involves two calls to <c6>xapp</c6> that each exploit the specification <c7>triple_incr</c7>.</seg>
+<code-context>
+Lemma triple_incrtwice' : ∀ (p:loc) (n:int),
+
+  triple (trm_app incrtwice p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+2)).
+
+Proof using.
+
+  xwp.
+
+  xfun; intros f Hf.
+
+  xapp. (* exploits Hf *)
+
+  xapp. (* exploits triple_incr *)
+
+  xapp. (* exploits Hf *)
+
+  xapp. (* exploits triple_incr *)
+
+  xsimpl. math.
+
+Qed.
+</code-context>
+<seg id="306" kind="comment">(* exploits Hf *)</seg>
+<seg id="307" kind="h3">7. Exercise on a Local Recursive Function</seg>
+<seg id="308" kind="p">Consider a program that uses a local function to encode a for-loop. This program generalizes the <c1>repeat</c1> program presented in the chapter <c2>Repr</c2>. The loop function takes as argument the loop bounds <c3>a</c3> and <c4>b</c4>, as well a function <c5>f</c5> describing the body of the loop. A locally defined, recursive function named <c6>g</c6> is used to execute <c7>f i</c7> for every integer value of <c8>i</c8> in the range from <c9>a</c9> inclusive to <c10>b</c10> exclusive.</seg>
+<code-context>
+Definition forloop : val :=
+
+  &lt;{ fun 'a 'b 'f ⇒
+
+       let 'g = (fix_ 'g 'i ⇒
+
+          let 'c = 'i &lt; 'b in
+
+          if 'c then
+
+            'f 'i ;
+
+            let 'j = 'i + 1 in
+
+            'g 'j
+
+          end) in
+
+       'g 'a }&gt;.
+</code-context>
+<seg id="309" kind="p">Like for the function <c1>repeat</c1>, the specification of <c2>forloop</c2> is expressed using an invariant, named <c3>I</c3>, of type <c4>int→hprop</c4>. The hypothesis on <c5>f</c5> asserts that a call to <c6>f i</c6> takes a state satisfying <c7>I i</c7> to a state satisfying <c8>I (i+1)</c8>. For simplicity, we specify the function only in the case where <c9>a ≤ b</c9>.</seg>
+<seg id="311" kind="p">Verify the function <c1>forloop</c1>. Hint: provide the specification of <c2>g</c2> to <c3>xfun</c3>. To set up the induction, use the sequence: <c4>intros i. induction_wf IH: (upto b) i. intros Hi.</c4>. Besides, the tactics <c5>math_rewrite</c5> is helpful at one point in the proof.</seg>
+<code-context>
+Lemma triple_forloop : ∀ (I:int→hprop) (a b:int) (f:val),
+
+  a ≤ b →
+
+  (∀ i, a ≤ i ≤ b →
+
+    triple (f i)
+
+      (I i)
+
+      (fun u ⇒ I (i+1))) →
+
+  triple (forloop a b f)
+
+    (I a)
+
+    (fun r ⇒ I b).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ExampleLocalFunWpgenRec.
+
+End WPgenRec.
+</code-context>
+<seg id="312" kind="h2">Historical Notes</seg>
+<seg id="313" kind="p">Many verification tools for Hoare Logic are based on weakest-precondition generators. Typically, a tool takes as input source code annotated with specifications and invariants and produces a logical formula that entails the correctness of the program. This logical formula is typically expressed in first-order logic and is discharged using automated tools such as SMT solvers.</seg>
+<seg id="314" kind="p">In contrast, the weakest-precondition generator presented in this chapter applies to un-annotated code. It thus produces a logical formula that does not depend at all on the specifications and invariants. Such formula, which can be constructed in a systematic manner, is called a "characteristic formula" in the literature. The notion of characteristic formulae was introduced in work by <c1>[Hennessy and Milner 1985]</c1> on process calculi. It was first applied to program logics by <c2>[Honda, Berger, and Yoshida 2006]</c2> and to Separation Logic in the PhD work of <c3>[Charguéraud 2010]</c3>, which led to CFML.</seg>
+<seg id="315" kind="p">In general, a characteristic formula provides not just a sound but also a complete description of the semantics of a program. In Charguéraud's PhD thesis, completeness is established on paper, and a mechanized proof in Rocq is provided only for the simple IMP language. Even if a result of the form <c1>wp t Q ==&gt; wpgen t Q</c1> were proved in Rocq, such a completeness result would be relatively unsatisfying. Indeed, this entailment asserts that if a program admits a behavior, then the program logic can be used to establish that this program admits that behavior. Yet, this statement does not capture the existence of a <i>pretty</i> Separation Logic proof featuring local reasoning that is, allowing for maximal usage of the frame rule.</seg>
+<code-context>
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

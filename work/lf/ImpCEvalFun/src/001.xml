@@ -1,0 +1,509 @@
+<chunk chapter="lf/ImpCEvalFun" n="1" of="2">
+<seg id="1" kind="subtitle">An Evaluation Function for Imp</seg>
+<seg id="2" kind="p">We saw in the <c1>Imp</c1> chapter how a naive approach to defining a function representing evaluation for Imp runs into difficulties. There, we adopted the solution of changing from a functional to a relational definition of evaluation. In this optional chapter, we consider strategies for getting the functional approach to work.</seg>
+<seg id="3" kind="h1">A Broken Evaluator</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import PeanoNat.
+
+Import Nat.
+
+From Stdlib Require Import EqNat.
+
+From LF Require Import Imp Maps.
+
+Local Open Scope com_scope.
+</code-context>
+<seg id="4" kind="p">Here was our first try at an evaluation function for commands, omitting <c1>while</c1>.</seg>
+<code-context>
+Fixpoint ceval_step1 (st : state) (c : com) : state :=
+
+  match c with
+
+    | &lt;{ skip }&gt; ⇒
+
+        st
+
+    | &lt;{ l := a1 }&gt; ⇒
+
+        (l !-&gt; aeval st a1 ; st)
+
+    | &lt;{ c1 ; c2 }&gt; ⇒
+
+        let st' := ceval_step1 st c1 in
+
+        ceval_step1 st' c2
+
+    | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+        if (beval st b)
+
+          then ceval_step1 st c1
+
+          else ceval_step1 st c2
+
+    | &lt;{ while b1 do c1 end }&gt; ⇒
+
+        st  (* bogus *)
+
+  end.
+</code-context>
+<seg id="5" kind="comment">(* bogus *)</seg>
+<seg id="6" kind="p">As we remarked in chapter <c1>Imp</c1>, in a traditional functional programming language like ML or Haskell we could write the while case as follows:</seg>
+<seg id="7" kind="pre">    | while b1 do c1 end =&gt;
+        if (beval st b1) then
+          ceval_step1 st &lt;{ c1; while b1 do c1 end }&gt;
+        else st</seg>
+<seg id="8" kind="p">Rocq doesn't accept such a definition (<c1>Error: Cannot guess decreasing argument of fix</c1>) because the function we want to define is not guaranteed to terminate. Indeed, the changed <c2>ceval_step1</c2> function applied to the <c3>loop</c3> program from <c4>Imp.v</c4> would never terminate. Since Rocq is not just a functional programming language, but also a consistent logic, any potentially non-terminating function needs to be rejected. Here is an invalid(!) Rocq program showing what would go wrong if Rocq allowed non-terminating recursive functions:</seg>
+<seg id="9" kind="pre">     Fixpoint loop_false (n : nat) : False := loop_false n.</seg>
+<seg id="10" kind="p">That is, propositions like <c1>False</c1> would become provable (e.g., <c2>loop_false 0</c2> would be a proof of <c3>False</c3>), which would be a disaster for Rocq's logical consistency.</seg>
+<seg id="11" kind="p">Thus, because it doesn't terminate on all inputs, the full version of <c1>ceval_step1</c1> cannot be written in Rocq -- at least not without one additional trick...</seg>
+<seg id="12" kind="h1">A Step-Indexed Evaluator</seg>
+<seg id="13" kind="p">The trick we need is to pass an <i>additional</i> parameter to the evaluation function that tells it how long to run. Informally, we start the evaluator with a certain amount of "gas" in its tank, and we allow it to run until either it terminates in the usual way <i>or</i> it runs out of gas, at which point we simply stop evaluating and say that the final result is the empty memory. (We could also say that the result is the current state at the point where the evaluator runs out of gas -- it doesn't really matter because the result is going to be wrong in either case!)</seg>
+<code-context>
+Fixpoint ceval_step2 (st : state) (c : com) (i : nat) : state :=
+
+  match i with
+
+  | O ⇒ empty_st
+
+  | S i' ⇒
+
+    match c with
+
+      | &lt;{ skip }&gt; ⇒
+
+          st
+
+      | &lt;{ l := a1 }&gt; ⇒
+
+          (l !-&gt; aeval st a1 ; st)
+
+      | &lt;{ c1 ; c2 }&gt; ⇒
+
+          let st' := ceval_step2 st c1 i' in
+
+          ceval_step2 st' c2 i'
+
+      | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+          if (beval st b)
+
+            then ceval_step2 st c1 i'
+
+            else ceval_step2 st c2 i'
+
+      | &lt;{ while b1 do c1 end }&gt; ⇒
+
+          if (beval st b1)
+
+          then let st' := ceval_step2 st c1 i' in
+
+               ceval_step2 st' c i'
+
+          else st
+
+    end
+
+  end.
+</code-context>
+<seg id="14" kind="p"><i>Note</i>: It is tempting to think that the index <c1>i</c1> here is counting the "number of steps of evaluation." But if you look closely you'll see that this is not the case: for example, in the rule for sequencing, the same <c2>i</c2> is passed to both recursive calls. Understanding the exact way that <c3>i</c3> is treated will be important in the proof of <c4>ceval__ceval_step</c4>, which is given as an exercise below.</seg>
+<seg id="15" kind="p">One thing that is not so nice about this evaluator is that we can't tell, from its result, whether it stopped because the program terminated normally or because it ran out of gas. Our next version returns an <c1>option state</c1> instead of just a <c2>state</c2>, so that we can distinguish between normal and abnormal termination.</seg>
+<code-context>
+Fixpoint ceval_step3 (st : state) (c : com) (i : nat)
+
+                    : option state :=
+
+  match i with
+
+  | O ⇒ None
+
+  | S i' ⇒
+
+    match c with
+
+      | &lt;{ skip }&gt; ⇒
+
+          Some st
+
+      | &lt;{ l := a1 }&gt; ⇒
+
+          Some (l !-&gt; aeval st a1 ; st)
+
+      | &lt;{ c1 ; c2 }&gt; ⇒
+
+          match (ceval_step3 st c1 i') with
+
+          | Some st' ⇒ ceval_step3 st' c2 i'
+
+          | None ⇒ None
+
+          end
+
+      | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+          if (beval st b)
+
+            then ceval_step3 st c1 i'
+
+            else ceval_step3 st c2 i'
+
+      | &lt;{ while b1 do c1 end }&gt; ⇒
+
+          if (beval st b1)
+
+          then match (ceval_step3 st c1 i') with
+
+               | Some st' ⇒ ceval_step3 st' c i'
+
+               | None ⇒ None
+
+               end
+
+          else Some st
+
+    end
+
+  end.
+</code-context>
+<seg id="16" kind="p">We can improve the readability of this version by introducing a bit of auxiliary notation to hide the plumbing involved in repeatedly matching against optional states.</seg>
+<code-context>
+Notation "'LETOPT' x &lt;== e1 'IN' e2"
+
+   := (match e1 with
+
+         | Some x ⇒ e2
+
+         | None ⇒ None
+
+       end)
+
+   (right associativity, at level 60).
+
+Fixpoint ceval_step (st : state) (c : com) (i : nat)
+
+                    : option state :=
+
+  match i with
+
+  | O ⇒ None
+
+  | S i' ⇒
+
+    match c with
+
+      | &lt;{ skip }&gt; ⇒
+
+          Some st
+
+      | &lt;{ l := a1 }&gt; ⇒
+
+          Some (l !-&gt; aeval st a1 ; st)
+
+      | &lt;{ c1 ; c2 }&gt; ⇒
+
+          LETOPT st' &lt;== ceval_step st c1 i' IN
+
+          ceval_step st' c2 i'
+
+      | &lt;{ if b then c1 else c2 end }&gt; ⇒
+
+          if (beval st b)
+
+            then ceval_step st c1 i'
+
+            else ceval_step st c2 i'
+
+      | &lt;{ while b1 do c1 end }&gt; ⇒
+
+          if (beval st b1)
+
+          then LETOPT st' &lt;== ceval_step st c1 i' IN
+
+               ceval_step st' c i'
+
+          else Some st
+
+    end
+
+  end.
+
+Definition test_ceval (st:state) (c:com) :=
+
+  match ceval_step st c 500 with
+
+  | None    ⇒ None
+
+  | Some st ⇒ Some (st X, st Y, st Z)
+
+  end.
+
+Example example_test_ceval :
+
+     test_ceval empty_st
+
+
+
+     &lt;{ X := 2;
+
+        if (X ≤ 1)
+
+        then Y := 3
+
+        else Z := 4
+
+        end }&gt;
+
+
+
+     = Some (2, 0, 4).
+
+… (생략: 코드 25자)
+</code-context>
+<seg id="18" kind="p">Write an Imp program that sums the numbers from <c1>1</c1> to <c2>X</c2> (inclusive -- i.e., <c3>1 + 2 + ... + X</c3>) in the variable <c4>Y</c4>. Make sure your solution satisfies the test that follows.</seg>
+<code-context>
+Definition pup_to_n : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+Example pup_to_n_1 :
+
+  test_ceval (X !-&gt; 5) pup_to_n
+
+  = Some (0, 15, 0).
+
+(* FILL IN HERE *) Admitted.
+
+(* 
+
+Proof. reflexivity. Qed.
+
+*)
+
+☐
+</code-context>
+<seg id="21" kind="comment">(* 
+
+Proof. reflexivity. Qed.
+
+*)</seg>
+<seg id="23" kind="p">Write an <c1>Imp</c1> program that sets <c2>Z</c2> to <c3>0</c3> if <c4>X</c4> is even and sets <c5>Z</c5> to <c6>1</c6> otherwise. Use <c7>test_ceval</c7> to test your program.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="24" kind="h1">Relational vs. Step-Indexed Evaluation</seg>
+<seg id="25" kind="p">As for arithmetic and boolean expressions, we'd hope that the two alternative definitions of evaluation would actually amount to the same thing in the end. This section shows that this is the case.</seg>
+<code-context>
+Theorem ceval_step__ceval: ∀ c st st',
+
+      (∃ i, ceval_step st c i = Some st') →
+
+      st =[ c ]=&gt; st'.
+
+
+
+Proof.
+
+  intros c st st' H.
+
+  inversion H as [i E].
+
+  clear H.
+
+  generalize dependent st'.
+
+  generalize dependent st.
+
+  generalize dependent c.
+
+  induction i as [| i' ].
+
+  - (* i = 0 -- contradictory *)
+
+    intros c st st' H. discriminate H.
+
+  - (* i = S i' *)
+
+    intros c st st' H.
+
+    destruct c;
+
+           simpl in H; inversion H; subst; clear H.
+
+      + (* skip *) apply E_Skip.
+
+      + (* := *) apply E_Asgn. reflexivity.
+
+      + (* ; *)
+
+        destruct (ceval_step st c1 i') eqn:Heqr1.
+
+        × (* Evaluation of r1 terminates normally *)
+
+          apply E_Seq with s.
+
+            apply IHi'. rewrite Heqr1. reflexivity.
+
+            apply IHi'. assumption.
+
+        × (* Otherwise -- contradiction *)
+
+          discriminate H1.
+
+      + (* if *)
+
+        destruct (beval st b) eqn:Heqr.
+
+        × (* r = true *)
+
+          apply E_IfTrue. rewrite Heqr. reflexivity.
+
+          apply IHi'. assumption.
+
+        × (* r = false *)
+
+          apply E_IfFalse. rewrite Heqr. reflexivity.
+
+          apply IHi'. assumption.
+
+… (생략: 코드 495자)
+</code-context>
+<seg id="26" kind="comment">(* i = 0 -- contradictory *)</seg>
+<seg id="27" kind="comment">(* skip *)</seg>
+<seg id="28" kind="comment">(* Evaluation of r1 terminates normally *)</seg>
+<seg id="29" kind="comment">(* Otherwise -- contradiction *)</seg>
+<seg id="30" kind="comment">(* if *)</seg>
+<seg id="31" kind="comment">(* r = true *)</seg>
+<seg id="32" kind="comment">(* r = false *)</seg>
+<seg id="33" kind="comment">(* while *)</seg>
+<seg id="34" kind="comment">(* r1 = Some s *)</seg>
+<seg id="35" kind="comment">(* r1 = None *)</seg>
+<seg id="37" kind="p">Write an informal proof of <c1>ceval_step__ceval</c1>, following the usual template. (The template for case analysis on an inductively defined value should look the same as for induction, except that there is no induction hypothesis.) Make your proof communicate the main ideas to a human reader; do not simply transcribe the steps of the formal proof.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_ceval_step__ceval_inf : option (nat×string) := None.
+
+☐
+</code-context>
+<code-context>
+Theorem ceval_step_more: ∀ i1 i2 st st' c,
+
+  i1 ≤ i2 →
+
+  ceval_step st c i1 = Some st' →
+
+  ceval_step st c i2 = Some st'.
+
+Proof.
+
+induction i1 as [|i1']; intros i2 st st' c Hle Hceval.
+
+  - (* i1 = 0 *)
+
+    simpl in Hceval. discriminate Hceval.
+
+  - (* i1 = S i1' *)
+
+    destruct i2 as [|i2']. inversion Hle.
+
+    assert (Hle': i1' ≤ i2') by lia.
+
+    destruct c.
+
+    + (* skip *)
+
+      simpl in Hceval. inversion Hceval.
+
+      reflexivity.
+
+    + (* := *)
+
+      simpl in Hceval. inversion Hceval.
+
+      reflexivity.
+
+    + (* ; *)
+
+      simpl in Hceval. simpl.
+
+      destruct (ceval_step st c1 i1') eqn:Heqst1'o.
+
+      × (* st1'o = Some *)
+
+        apply (IHi1' i2') in Heqst1'o; try assumption.
+
+        rewrite Heqst1'o.
+
+        apply (IHi1' i2') in Hceval; try assumption.
+
+      × (* st1'o = None *)
+
+        discriminate Hceval.
+
+    + (* if *)
+
+      simpl in Hceval. simpl.
+
+      destruct (beval st b); apply (IHi1' i2') in Hceval;
+
+        assumption.
+
+    + (* while *)
+
+      simpl in Hceval. simpl.
+
+      destruct (beval st b); try assumption.
+
+      destruct (ceval_step st c i1') eqn: Heqst1'o.
+
+      × (* st1'o = Some *)
+
+… (생략: 코드 200자)
+</code-context>
+<seg id="39" kind="comment">(* st1'o = Some *)</seg>
+<seg id="40" kind="comment">(* st1'o = None *)</seg>
+<seg id="41" kind="comment">(* i1'o = None *)</seg>
+<seg id="43" kind="p">Finish the following proof. You'll need <c1>ceval_step_more</c1> in a few places, as well as some basic facts about <c2>≤</c2> and <c3>plus</c3>.</seg>
+<code-context>
+Theorem ceval__ceval_step: ∀ c st st',
+
+      st =[ c ]=&gt; st' →
+
+      ∃ i, ceval_step st c i = Some st'.
+
+Proof.
+
+  intros c st st' Hce.
+
+  induction Hce.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem ceval_and_ceval_step_coincide: ∀ c st st',
+
+      st =[ c ]=&gt; st'
+
+  ↔ ∃ i, ceval_step st c i = Some st'.
+
+Proof.
+
+  intros c st st'.
+
+  split. apply ceval__ceval_step. apply ceval_step__ceval.
+
+Qed.
+</code-context>
+</chunk>

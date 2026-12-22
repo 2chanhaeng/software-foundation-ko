@@ -1,0 +1,71 @@
+<chunk chapter="plf/UseAuto" n="1" of="8">
+<seg id="1" kind="subtitle">Theory and Practice of Automation in Rocq Proofs</seg>
+<code-context>
+(* Chapter written and maintained by Arthur Chargueraud *)
+</code-context>
+<seg id="2" kind="comment">(* Chapter written and maintained by Arthur Chargueraud *)</seg>
+<seg id="3" kind="p">In a machine-checked proof, every single detail has to be justified. This can result in huge proof scripts. Fortunately, Rocq comes with a proof-search mechanism and with several decision procedures that enable the system to automatically synthesize simple pieces of proof. Automation is very powerful when set up appropriately. The purpose of this chapter is to explain the basics of how automation works in Rocq.</seg>
+<seg id="4" kind="p">The chapter is organized in two parts. The first part focuses on a general mechanism called "proof search." In short, proof search consists in naively trying to apply lemmas and assumptions in all possible ways. The second part describes "decision procedures", which are tactics that are very good at solving proof obligations that fall in some particular fragments of the logic of Rocq.</seg>
+<seg id="5" kind="p">Many of the examples used in this chapter consist of small lemmas that have been made up to illustrate particular aspects of automation. These examples are completely independent from the rest of the Software Foundations course. This chapter also contains some bigger examples which are used to explain how to use automation in realistic proofs. These examples are taken from other chapters of the course (mostly from STLC), and the proofs that we present make use of the tactics from the library <c1>LibTactics.v</c1>, which is presented in the chapter <c2>UseTactics</c2>.</seg>
+<code-context>
+From Stdlib Require Import Arith.
+
+Set Warnings "-parsing".
+
+From PLF Require Import Maps.
+
+From PLF Require Import Smallstep.
+
+From PLF Require Import LibTactics.
+
+From PLF Require Stlc.
+
+From PLF Require Imp.
+
+From Stdlib Require Import List.
+</code-context>
+<seg id="6" kind="h1">Basic Features of Proof Search</seg>
+<seg id="7" kind="p">The idea of proof search is to replace a sequence of tactics applying lemmas and assumptions with a call to a single tactic, for example <c1>auto</c1>. This form of proof automation saves a lot of effort. It typically leads to much shorter proof scripts, and to scripts that are typically more robust to change. If one makes a little change to a definition, a proof that exploits automation probably won't need to be modified at all. Of course, using too much automation is a bad idea. When a proof script no longer records the main arguments of a proof, it becomes difficult to fix it when it gets broken after a change in a definition. Overall, a reasonable use of automation is generally a big win, as it saves a lot of time both in building proof scripts and in subsequently maintaining those proof scripts.</seg>
+<seg id="8" kind="h2">Strength of Proof Search</seg>
+<seg id="9" kind="p">We are going to study four proof-search tactics: <c1>auto</c1>, <c2>eauto</c2>, <c3>iauto</c3> and <c4>jauto</c4>. The tactics <c5>auto</c5> and <c6>eauto</c6> are builtin in Rocq. The tactic <c7>iauto</c7> is a shorthand for the builtin tactic <c8>try solve [intuition eauto]</c8>. The tactic <c9>jauto</c9> is defined in the library <c10>LibTactics</c10>, and simply performs some preprocessing of the goal before calling <c11>eauto</c11>. The goal of this chapter is to explain the general principles of proof search and to give rule of thumbs for guessing which of the four tactics mentioned above is best suited for solving a given goal.</seg>
+<seg id="10" kind="p">Proof search is a compromise between efficiency and expressiveness, that is, a tradeoff between how complex goals the tactic can solve and how much time the tactic requires for terminating. The tactic <c1>auto</c1> builds proofs only by using the basic tactics <c2>reflexivity</c2>, <c3>assumption</c3>, and <c4>apply</c4>. The tactic <c5>eauto</c5> can also exploit <c6>eapply</c6>. The tactic <c7>jauto</c7> extends <c8>eauto</c8> by being able to open conjunctions and existentials that occur in the context. The tactic <c9>iauto</c9> is able to deal with conjunctions, disjunctions, and negation in a quite clever way; however it is not able to open existentials from the context. Also, <c10>iauto</c10> usually becomes very slow when the goal involves several disjunctions.</seg>
+<seg id="11" kind="p">Note that proof search tactics never perform any rewriting step (tactics <c1>rewrite</c1>, <c2>subst</c2>), nor any case analysis on an arbitrary data structure or property (tactics <c3>destruct</c3> and <c4>inversion</c4>), nor any proof by induction (tactic <c5>induction</c5>). So, proof search is really intended to automate the final steps from the various branches of a proof. It is not able to discover the overall structure of a proof.</seg>
+<seg id="12" kind="h2">Basics</seg>
+<seg id="13" kind="p">The tactic <c1>auto</c1> is able to solve a goal that can be proved using a sequence of <c2>intros</c2>, <c3>apply</c3>, <c4>assumption</c4>, and <c5>reflexivity</c5>. Two examples follow. The first one shows the ability for <c6>auto</c6> to call <c7>reflexivity</c7> at any time. In fact, calling <c8>reflexivity</c8> is always the first thing that <c9>auto</c9> tries to do.</seg>
+<code-context>
+Lemma solving_by_reflexivity :
+
+  2 + 3 = 5.
+
+Proof. auto. Qed.
+</code-context>
+<seg id="14" kind="p">The second example illustrates a proof where a sequence of two calls to <c1>apply</c1> are needed. The goal is to prove that if <c2>Q n</c2> implies <c3>P n</c3> for any <c4>n</c4> and if <c5>Q n</c5> holds for any <c6>n</c6>, then <c7>P 2</c7> holds.</seg>
+<code-context>
+Lemma solving_by_apply : ∀ (P Q : nat→Prop),
+
+  (∀ n, Q n → P n) →
+
+  (∀ n, Q n) →
+
+  P 2.
+
+Proof. auto. (* info_auto *) Qed.
+</code-context>
+<seg id="15" kind="p">If we are interested to see which proof <c1>auto</c1> came up with, one possibility is to look at the generated proof-term, using the command:</seg>
+<seg id="16" kind="p">The proof term is:</seg>
+<seg id="17" kind="p">This essentially means that <c1>auto</c1> applied the hypothesis <c2>H</c2> (the first one), and then applied the hypothesis <c3>H0</c3> (the second one).</seg>
+<seg id="18" kind="p">A more practical approach is to invoke the tactic <c1>info_auto</c1>, which reveals the proof script that <c2>auto</c2> used to complete the proof.</seg>
+<seg id="19" kind="p">The tactic <c1>auto</c1> can invoke <c2>apply</c2> but not <c3>eapply</c3>. So, <c4>auto</c4> cannot exploit lemmas whose instantiation cannot be directly deduced from the proof goal. To exploit such lemmas, one needs to invoke the tactic <c5>eauto</c5>, which is able to call <c6>eapply</c6>.</seg>
+<seg id="20" kind="p">In the following example, the first hypothesis asserts that <c1>P n</c1> is true when <c2>Q m</c2> is true for some <c3>m</c3>, and the goal is to prove that <c4>Q 1</c4> implies <c5>P 2</c5>. This implication follows directly from the hypothesis by instantiating <c6>m</c6> as the value <c7>1</c7>. The following proof script shows that <c8>eauto</c8> successfully solves the goal, whereas <c9>auto</c9> is not able to do so.</seg>
+<code-context>
+Lemma solving_by_eapply : ∀ (P Q : nat→Prop),
+
+  (∀ n m, Q m → P n) →
+
+  Q 1 →
+
+  P 2.
+
+Proof. auto. eauto. Qed.
+</code-context>
+</chunk>

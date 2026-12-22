@@ -1,0 +1,423 @@
+<chunk chapter="lf/Imp" n="5" of="8">
+<seg id="166" kind="h2">Notations</seg>
+<seg id="167" kind="p">To make Imp programs easier to read and write, we introduce some notations and implicit coercions.</seg>
+<seg id="168" kind="p">You do not need to understand exactly what these declarations do.</seg>
+<seg id="169" kind="p">Briefly, though:</seg>
+<seg id="170" kind="p">The <c1>Coercion</c1> declaration stipulates that a function (or constructor) can be implicitly used by the type system to coerce a value of the input type to a value of the output type. For instance, the coercion declaration for <c2>AId</c2> allows us to use plain strings when an <c3>aexp</c3> is expected; the string will implicitly be wrapped with <c4>AId</c4>.</seg>
+<seg id="171" kind="p"><c1>Declare Custom Entry com</c1> tells Rocq to create a new "custom grammar" for parsing Imp expressions and programs. The first notation declaration after this tells Rocq that anything between <c2>&lt;{</c2> and <c3>}&gt;</c3> should be parsed using the Imp grammar. Again, it is not necessary to understand the details, but it is important to recognize that we are defining <i>new</i> interpretations for some familiar operators like <c4>+</c4>, <c5>-</c5>, <c6>×</c6>, <c7>=</c7>, <c8>≤</c8>, etc., when they occur between <c9>&lt;{</c9> and <c10>}&gt;</c10>.</seg>
+<code-context>
+Coercion AId : string &gt;-&gt; aexp.
+
+Coercion ANum : nat &gt;-&gt; aexp.
+
+Declare Custom Entry com.
+
+Declare Scope com_scope.
+
+Notation "&lt;{ e }&gt;" := e
+
+  (e custom com, format "'[hv' &lt;{ '/  ' '[v' e ']' '/' }&gt; ']'") : com_scope.
+
+Notation "( x )" := x (in custom com, x at level 99).
+
+Notation "x" := x (in custom com at level 0, x constr at level 0).
+
+Notation "f x .. y" := (.. (f x) .. y)
+
+                  (in custom com at level 0, only parsing,
+
+                  f constr at level 0, x constr at level 1,
+
+                      y constr at level 1).
+
+Notation "x + y"   := (APlus x y) (in custom com at level 50, left associativity).
+
+Notation "x - y"   := (AMinus x y) (in custom com at level 50, left associativity).
+
+Notation "x * y"   := (AMult x y) (in custom com at level 40, left associativity).
+
+Notation "'true'"  := true (at level 1).
+
+Notation "'true'"  := BTrue (in custom com at level 0).
+
+Notation "'false'" := false (at level 1).
+
+Notation "'false'" := BFalse (in custom com at level 0).
+
+Notation "x &lt;= y"  := (BLe x y) (in custom com at level 70, no associativity).
+
+Notation "x &gt; y"   := (BGt x y) (in custom com at level 70, no associativity).
+
+… (생략: 코드 348자)
+</code-context>
+<seg id="172" kind="p">We can now write <c1>3 + (X × 2)</c1> instead of <c2>APlus 3 (AMult X 2)</c2>, and <c3>true &amp;&amp; ~(X ≤ 4)</c3> instead of <c4>BAnd true (BNot (BLe X 4))</c4>.</seg>
+<code-context>
+Definition example_aexp : aexp := &lt;{ 3 + (X × 2) }&gt;.
+
+Definition example_bexp : bexp := &lt;{ true &amp;&amp; ¬(X ≤ 4) }&gt;.
+</code-context>
+<seg id="173" kind="h2">Evaluation</seg>
+<seg id="174" kind="p">The arith and boolean evaluators must now be extended to handle variables in the obvious way, taking a state <c1>st</c1> as an extra argument:</seg>
+<code-context>
+Fixpoint aeval (st : state) (* &lt;--- NEW *)
+
+               (a : aexp) : nat :=
+
+  match a with
+
+  | ANum n ⇒ n
+
+  | AId x ⇒ st x                                (* &lt;--- NEW *)
+
+  | &lt;{a1 + a2}&gt; ⇒ (aeval st a1) + (aeval st a2)
+
+  | &lt;{a1 - a2}&gt; ⇒ (aeval st a1) - (aeval st a2)
+
+  | &lt;{a1 × a2}&gt; ⇒ (aeval st a1) × (aeval st a2)
+
+  end.
+
+Fixpoint beval (st : state) (* &lt;--- NEW *)
+
+               (b : bexp) : bool :=
+
+  match b with
+
+  | &lt;{true}&gt;      ⇒ true
+
+  | &lt;{false}&gt;     ⇒ false
+
+  | &lt;{a1 = a2}&gt;   ⇒ (aeval st a1) =? (aeval st a2)
+
+  | &lt;{a1 ≠ a2}&gt;  ⇒ negb ((aeval st a1) =? (aeval st a2))
+
+  | &lt;{a1 ≤ a2}&gt;  ⇒ (aeval st a1) &lt;=? (aeval st a2)
+
+  | &lt;{a1 &gt; a2}&gt;   ⇒ negb ((aeval st a1) &lt;=? (aeval st a2))
+
+  | &lt;{¬ b1}&gt;      ⇒ negb (beval st b1)
+
+  | &lt;{b1 &amp;&amp; b2}&gt;  ⇒ andb (beval st b1) (beval st b2)
+
+  end.
+</code-context>
+<seg id="175" kind="p">We can use our notation for total maps in the specific case of states -- i.e., we write the empty state as <c1>(__ !-&gt; 0)</c1>.</seg>
+<code-context>
+Definition empty_st := (__ !-&gt; 0).
+</code-context>
+<seg id="176" kind="p">Also, we can add a notation for a "singleton state" with just one variable bound to a value.</seg>
+<code-context>
+Notation "x '!-&gt;' v" := (x !-&gt; v ; empty_st) (at level 100, right associativity).
+
+Example aexp1 :
+
+    aeval (X !-&gt; 5) &lt;{ 3 + (X × 2) }&gt;
+
+  = 13.
+
+
+
+Proof. reflexivity. Qed.
+
+
+Example aexp2 :
+
+    aeval (X !-&gt; 5 ; Y !-&gt; 4) &lt;{ Z + (X × Y) }&gt;
+
+  = 20.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example bexp1 :
+
+    beval (X !-&gt; 5) &lt;{ true &amp;&amp; ¬(X ≤ 4) }&gt;
+
+  = true.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="177" kind="h1">Commands</seg>
+<seg id="178" kind="p">Now we are ready to define the syntax and behavior of Imp <i>commands</i> (or <i>statements</i>).</seg>
+<seg id="179" kind="h2">Syntax</seg>
+<seg id="180" kind="p">Informally, commands <c1>c</c1> are described by the following BNF grammar. <br/> <c2>c := skip | x := a | c ; c | if b then c else c end | while b do c end</c2></seg>
+<seg id="181" kind="p">Here is the formal definition of the abstract syntax of commands:</seg>
+<code-context>
+Inductive com : Type :=
+
+  | CSkip
+
+  | CAsgn (x : string) (a : aexp)
+
+  | CSeq (c1 c2 : com)
+
+  | CIf (b : bexp) (c1 c2 : com)
+
+  | CWhile (b : bexp) (c : com).
+</code-context>
+<seg id="182" kind="p">As we did for expressions, we can use a few <c1>Notation</c1> declarations to make reading and writing Imp programs more convenient.</seg>
+<code-context>
+Notation "'skip'"  := CSkip
+
+  (in custom com at level 0) : com_scope.
+
+Notation "x := y"  := (CAsgn x y)
+
+  (in custom com at level 0, x constr at level 0, y at level 85, no associativity,
+
+    format "x  :=  y") : com_scope.
+
+Notation "x ; y" := (CSeq x y)
+
+  (in custom com at level 90,
+
+    right associativity,
+
+    format "'[v' x ; '/' y ']'") : com_scope.
+
+Notation "'if' x 'then' y 'else' z 'end'" := (CIf x y z)
+
+  (in custom com at level 89, x at level 99, y at level 99, z at level 99,
+
+    format "'[v' 'if'  x  'then' '/  ' y '/' 'else' '/  ' z '/' 'end' ']'") : com_scope.
+
+Notation "'while' x 'do' y 'end'" := (CWhile x y)
+
+  (in custom com at level 89, x at level 99, y at level 99,
+
+    format "'[v' 'while'  x  'do' '/  ' y '/' 'end' ']'") : com_scope.
+</code-context>
+<seg id="183" kind="p">For example, here is the factorial function again, written as a formal Rocq definition. When this command terminates, the variable <c1>Y</c1> will contain the factorial of the initial value of <c2>X</c2>.</seg>
+<code-context>
+Definition fact_in_coq : com :=
+
+  &lt;{ Z := X;
+
+     Y := 1;
+
+     while Z ≠ 0 do
+
+       Y := Y × Z;
+
+       Z := Z - 1
+
+     end }&gt;.
+</code-context>
+<seg id="184" kind="h2">Desugaring Notations</seg>
+<seg id="185" kind="p">Rocq offers a rich set of features to manage the increasing complexity of the objects we work with, such as coercions and notations. However, their heavy usage can make it hard to understand what the expressions we enter actually mean. In such situations it is often instructive to "turn off" those features to get a more elementary picture of things, using the following commands:</seg>
+<seg id="186" kind="p"><c1>Unset Printing Notations</c1> (undo with <c2>Set Printing Notations</c2>)</seg>
+<seg id="187" kind="p"><c1>Set Printing Coercions</c1> (undo with <c2>Unset Printing Coercions</c2>)</seg>
+<seg id="188" kind="p"><c1>Set Printing All</c1> (undo with <c2>Unset Printing All</c2>)</seg>
+<seg id="189" kind="p">These commands can also be used in the middle of a proof, to elaborate the current goal and context.</seg>
+<code-context>
+Unset Printing Notations.
+
+Print fact_in_coq.
+
+(* ===&gt;
+
+   fact_in_coq =
+
+   CSeq (CAsgn Z X)
+
+        (CSeq (CAsgn Y (S O))
+
+              (CWhile (BNot (BEq Z O))
+
+                      (CSeq (CAsgn Y (AMult Y Z))
+
+                            (CAsgn Z (AMinus Z (S O))))))
+
+        : com *)
+
+Set Printing Notations.
+
+Print example_bexp.
+
+(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (X &lt;= 4))}&gt; *)
+
+Set Printing Coercions.
+
+Print example_bexp.
+
+(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (AId X &lt;= ANum 4))}&gt; *)
+
+Print fact_in_coq.
+
+(* ===&gt;
+
+  fact_in_coq =
+
+  &lt;{ Z := (AId X);
+
+     Y := (ANum 1);
+
+     while ~ (AId Z) = (ANum 0) do
+
+       Y := (AId Y) * (AId Z);
+
+       Z := (AId Z) - (ANum 1)
+
+     end }&gt;
+
+       : com *)
+
+Unset Printing Coercions.
+</code-context>
+<seg id="190" kind="comment">(* ===&gt;
+
+   fact_in_coq =
+
+   CSeq (CAsgn Z X)
+
+        (CSeq (CAsgn Y (S O))
+
+              (CWhile (BNot (BEq Z O))
+
+                      (CSeq (CAsgn Y (AMult Y Z))
+
+                            (CAsgn Z (AMinus Z (S O))))))
+
+        : com *)</seg>
+<seg id="191" kind="comment">(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (X &lt;= 4))}&gt; *)</seg>
+<seg id="192" kind="comment">(* ===&gt; example_bexp = &lt;{(true &amp;&amp; ~ (AId X &lt;= ANum 4))}&gt; *)</seg>
+<seg id="193" kind="comment">(* ===&gt;
+
+  fact_in_coq =
+
+  &lt;{ Z := (AId X);
+
+     Y := (ANum 1);
+
+     while ~ (AId Z) = (ANum 0) do
+
+       Y := (AId Y) * (AId Z);
+
+       Z := (AId Z) - (ANum 1)
+
+     end }&gt;
+
+       : com *)</seg>
+<seg id="194" kind="h2"><c1>Locate</c1> Again</seg>
+<seg id="195" kind="h3">Finding identifiers</seg>
+<seg id="196" kind="p">When used with an identifier, the <c1>Locate</c1> prints the full path to every value in scope with the same name. This is useful to troubleshoot problems due to variable shadowing.</seg>
+<code-context>
+Locate aexp.
+
+(* ===&gt;
+
+     Inductive LF.Imp.aexp
+
+     Inductive LF.Imp.AExp.aexp
+
+       (shorter name to refer to it in current context is AExp.aexp)
+
+     Inductive LF.Imp.aevalR_division.aexp
+
+       (shorter name to refer to it in current context is aevalR_division.aexp)
+
+     Inductive LF.Imp.aevalR_extended.aexp
+
+       (shorter name to refer to it in current context is aevalR_extended.aexp)
+
+*)
+</code-context>
+<seg id="197" kind="comment">(* ===&gt;
+
+     Inductive LF.Imp.aexp
+
+     Inductive LF.Imp.AExp.aexp
+
+       (shorter name to refer to it in current context is AExp.aexp)
+
+     Inductive LF.Imp.aevalR_division.aexp
+
+       (shorter name to refer to it in current context is aevalR_division.aexp)
+
+     Inductive LF.Imp.aevalR_extended.aexp
+
+       (shorter name to refer to it in current context is aevalR_extended.aexp)
+
+*)</seg>
+<seg id="198" kind="h3">Finding notations</seg>
+<seg id="199" kind="p">When faced with an unknown notation, you can use <c1>Locate</c1> with a string containing one of its symbols to see its possible interpretations.</seg>
+<code-context>
+Locate "&amp;&amp;".
+
+(* ===&gt;
+
+    Notation
+
+      "x &amp;&amp; y" := BAnd x y (default interpretation)
+
+      "x &amp;&amp; y" := andb x y : bool_scope (default interpretation)
+
+*)
+
+Locate ";".
+
+(* ===&gt;
+
+    Notation
+
+      "x '⊢&gt;' v ';' m" := (update m x v) (default interpretation)
+
+      "x ; y" := (CSeq x y) (default interpretation)
+
+      "x '!-&gt;' v ';' m" := (t_update m x v) (default interpretation)
+
+      " x ; y ; .. ; z " := cons x (cons y .. (cons z nil) ..) : list_scope
+
+      (default interpretation) *)
+
+Locate "while".
+
+(* ===&gt;
+
+    Notation
+
+      "'while' x 'do' y 'end'" :=
+
+          (CWhile x y) (default interpretation)
+
+*)
+</code-context>
+<seg id="200" kind="comment">(* ===&gt;
+
+    Notation
+
+      "x &amp;&amp; y" := BAnd x y (default interpretation)
+
+      "x &amp;&amp; y" := andb x y : bool_scope (default interpretation)
+
+*)</seg>
+<seg id="201" kind="comment">(* ===&gt;
+
+    Notation
+
+      "x '⊢&gt;' v ';' m" := (update m x v) (default interpretation)
+
+      "x ; y" := (CSeq x y) (default interpretation)
+
+      "x '!-&gt;' v ';' m" := (t_update m x v) (default interpretation)
+
+      " x ; y ; .. ; z " := cons x (cons y .. (cons z nil) ..) : list_scope
+
+      (default interpretation) *)</seg>
+<seg id="202" kind="comment">(* ===&gt;
+
+    Notation
+
+      "'while' x 'do' y 'end'" :=
+
+          (CWhile x y) (default interpretation)
+
+*)</seg>
+</chunk>

@@ -1,0 +1,267 @@
+<chunk chapter="vfa/Perm" n="2" of="3">
+<seg id="56" kind="h2">A Tactic for Boolean Destruction</seg>
+<seg id="57" kind="p">We're now going to build a tactic that you'll want to <i>use</i>, but you won't need to understand the details of how to <i>build</i> it yourself.</seg>
+<seg id="58" kind="p">Let's put several of these <c1>reflect</c1> lemmas into a Hint database. We call it <c2>bdestruct</c2>, because we'll use it in our boolean-destruction tactic:</seg>
+<code-context>
+Hint Resolve ltb_reflect leb_reflect gtb_reflect geb_reflect eqb_reflect : bdestruct.
+</code-context>
+<seg id="59" kind="p">Here is the tactic, the body of which you do not need to understand. Invoking <c1>bdestruct</c1> on Boolean expression <c2>b</c2> does the same kind of reasoning we did above: reflection and destruction. It also attempts to simplify negations involving inequalities in hypotheses.</seg>
+<code-context>
+Ltac bdestruct X :=
+
+
+
+  let H := fresh in let e := fresh "e" in
+
+   evar (e: Prop);
+
+   assert (H: reflect e X); subst e;
+
+    [ auto with bdestruct
+
+    | destruct H as [H|H];
+
+       [ | try first [apply not_lt in H | apply not_le in H]]].
+</code-context>
+<seg id="60" kind="p">This tactic makes quick, easy-to-read work of our running example.</seg>
+<code-context>
+Example reflect_example2: ∀ a,
+
+    (if a &lt;? 5 then a else 2) &lt; 6.
+
+Proof.
+
+  intros.
+
+  bdestruct (a &lt;? 5);  (* instead of: destruct (ltb_reflect a 5). *)
+
+  lia.
+
+Qed.
+</code-context>
+<seg id="61" kind="comment">(* instead of: destruct (ltb_reflect a 5). *)</seg>
+<seg id="62" kind="h2">Finishing the <c1>maybe_swap</c1> Proof</seg>
+<seg id="63" kind="p">Now that we have <c1>bdestruct</c1>, we can finish the proof of <c2>maybe_swap</c2>'s idempotence.</seg>
+<code-context>
+Theorem maybe_swap_idempotent: ∀ al,
+
+    maybe_swap (maybe_swap al) = maybe_swap al.
+
+Proof.
+
+  intros [ | a [ | b al]]; simpl; try reflexivity.
+
+  bdestruct (a &gt;? b); simpl.
+</code-context>
+<seg id="64" kind="p">Note how <c1>a &gt; b</c1> is a hypothesis, rather than <c2>a &gt;? b = true</c2>.</seg>
+<code-context>
+  - bdestruct (b &gt;? a); simpl.
+
+    + 
+</code-context>
+<seg id="65" kind="p"><c1>lia</c1> can take care of the contradictory propositional inequalities.</seg>
+<code-context>
+      lia.
+
+    + reflexivity.
+
+  - bdestruct (a &gt;? b); simpl.
+
+    + lia.
+
+    + reflexivity.
+
+Qed.
+</code-context>
+<seg id="66" kind="p">When proving theorems about a program that uses Boolean comparisons, use <c1>bdestruct</c1> followed by <c2>lia</c2>, rather than <c3>destruct</c3> followed by application of various theorems about Boolean operators.</seg>
+<seg id="67" kind="h1">Permutations</seg>
+<seg id="68" kind="p">Another useful fact about <c1>maybe_swap</c1> is that it doesn't add or remove elements from the list: it only reorders them. That is, the output list is a permutation of the input. List <c2>al</c2> is a <i>permutation</i> of list <c3>bl</c3> if the elements of <c4>al</c4> can be reordered to get the list <c5>bl</c5>. Note that reordering does not permit adding or removing duplicate elements.</seg>
+<seg id="69" kind="p">Coq's <c1>Permutation</c1> library has an inductive definition of permutations.</seg>
+<code-context>
+Print Permutation.
+
+(*
+
+ Inductive Permutation {A : Type} : list A -&gt; list A -&gt; Prop :=
+
+  | perm_nil : Permutation  
+
+  | perm_skip : forall (x : A) (l l' : list A),
+
+                Permutation l l' -&gt;
+
+                Permutation (x :: l) (x :: l')
+
+  | perm_swap : forall (x y : A) (l : list A),
+
+                Permutation (y :: x :: l) (x :: y :: l)
+
+  | perm_trans : forall l l' l'' : list A,
+
+                 Permutation l l' -&gt;
+
+                 Permutation l' l'' -&gt;
+
+                 Permutation l l''.
+
+ *)
+</code-context>
+<seg id="70" kind="comment">(*
+
+ Inductive Permutation {A : Type} : list A -&gt; list A -&gt; Prop :=
+
+  | perm_nil : Permutation  
+
+  | perm_skip : forall (x : A) (l l' : list A),
+
+                Permutation l l' -&gt;
+
+                Permutation (x :: l) (x :: l')
+
+  | perm_swap : forall (x y : A) (l : list A),
+
+                Permutation (y :: x :: l) (x :: y :: l)
+
+  | perm_trans : forall l l' l'' : list A,
+
+                 Permutation l l' -&gt;
+
+                 Permutation l' l'' -&gt;
+
+                 Permutation l l''.
+
+ *)</seg>
+<seg id="71" kind="p">You might wonder, "is that really the right definition?" And indeed, it's important that we get a right definition, because <c1>Permutation</c1> is going to be used in our specifications of searching and sorting algorithms. If we have the wrong specification, then all our proofs of "correctness" will be useless.</seg>
+<seg id="72" kind="p">It's not obvious that this is indeed the right specification of permutations. (It happens to be, but that's not obvious.) To gain confidence that we have the right specification, let's use it prove some properties that permutations ought to have.</seg>
+<seg id="74" kind="p">Think of some desirable properties of the <c1>Permutation</c1> relation and write them down informally in English, or a mix of Coq and English. Here are four to get you started:</seg>
+<seg id="75" kind="p">1. If <c1>Permutation al bl</c1>, then <c2>length al = length bl</c2>.</seg>
+<seg id="76" kind="p">2. If <c1>Permutation al bl</c1>, then <c2>Permutation bl al</c2>.</seg>
+<seg id="77" kind="p">3. <c1>[1;1]</c1> is NOT a permutation of <c2>[1;2]</c2>.</seg>
+<seg id="78" kind="p">4. <c1>[1;2;3;4]</c1> IS a permutation of <c2>[3;4;2;1]</c2>.</seg>
+<seg id="79" kind="p">YOUR TASK: Add three more properties. Write them here:</seg>
+<seg id="80" kind="p">Now, let's examine all the theorems in the Coq library about permutations:</seg>
+<code-context>
+Search Permutation. (* Browse through the results of this query! *)
+</code-context>
+<seg id="81" kind="comment">(* Browse through the results of this query! *)</seg>
+<seg id="82" kind="p">Which of the properties that you wrote down above have already been proved as theorems by the Coq library developers? Answer here:</seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_Permutation_properties : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="84" kind="p">Let's use the permutation theorems in the library to prove the following theorem.</seg>
+<code-context>
+Example butterfly: ∀ b u t e r f l y : nat,
+
+  Permutation ([b;u;t;t;e;r]++[f;l;y]) ([f;l;u;t;t;e;r]++[b;y]).
+
+Proof.
+
+  intros.
+</code-context>
+<seg id="85" kind="p">Let's group <c1>[u;t;t;e;r]</c1> together on both sides. Tactic <c2>change t with u</c2> replaces <c3>t</c3> with <c4>u</c4>. Terms <c5>t</c5> and <c6>u</c6> must be <i>convertible</i>, here meaning that they evaluate to the same term.</seg>
+<code-context>
+  change [b;u;t;t;e;r] with ([b]++[u;t;t;e;r]).
+
+  change [f;l;u;t;t;e;r] with ([f;l]++[u;t;t;e;r]).
+</code-context>
+<seg id="86" kind="p">We don't actually need to know the list elements in <c1>[u;t;t;e;r]</c1>. Let's forget about them and just remember them as a variable named <c2>utter</c2>.</seg>
+<code-context>
+  remember [u;t;t;e;r] as utter. clear Hequtter.
+</code-context>
+<seg id="87" kind="p">Likewise, let's group <c1>[f;l]</c1> and remember it as a variable.</seg>
+<code-context>
+  change [f;l;y] with ([f;l]++[y]).
+
+  remember [f;l] as fl. clear Heqfl.
+</code-context>
+<seg id="88" kind="p">Next, let's cancel <c1>fl</c1> from both sides. In order to do that, we need to bring it to the beginning of each list. For the right list, that follows easily from the associativity of <c2>++</c2>.</seg>
+<code-context>
+  replace ((fl ++ utter) ++ [b;y]) with (fl ++ utter ++ [b;y])
+
+    by apply app_assoc.
+</code-context>
+<seg id="89" kind="p">But for the left list, we can't just use associativity. Instead, we need to reason about permutations and use some library theorems.</seg>
+<code-context>
+  apply perm_trans with (fl ++ [y] ++ ([b] ++ utter)).
+
+  - replace (fl ++ [y] ++ [b] ++ utter) with ((fl ++ [y]) ++ [b] ++ utter).
+
+    + apply Permutation_app_comm.
+
+    + rewrite &lt;- app_assoc. reflexivity.
+
+  - 
+</code-context>
+<seg id="90" kind="p">A library theorem will now help us cancel <c1>fl</c1>.</seg>
+<code-context>
+    apply Permutation_app_head.
+</code-context>
+<seg id="91" kind="p">Next let's cancel <c1>utter</c1>.</seg>
+<code-context>
+    apply perm_trans with (utter ++ [y] ++ [b]).
+
+    + replace ([y] ++ [b] ++ utter) with (([y] ++ [b]) ++ utter).
+
+      × apply Permutation_app_comm.
+
+      × rewrite app_assoc. reflexivity.
+
+    + apply Permutation_app_head.
+</code-context>
+<seg id="92" kind="p">Finally we're left with just <c1>y</c1> and <c2>b</c2>.</seg>
+<code-context>
+      apply perm_swap.
+
+Qed.
+</code-context>
+<seg id="93" kind="p">That example illustrates a general method for proving permutations involving cons <c1>::</c1> and append <c2>++</c2>:</seg>
+<seg id="94" kind="p">Identify some portion appearing in both sides.</seg>
+<seg id="95" kind="p">Bring that portion to the front on each side using lemmas such as <c1>Permutation_app_comm</c1> and <c2>perm_swap</c2>, with generous use of <c3>perm_trans</c3>.</seg>
+<seg id="96" kind="p">Use <c1>Permutation_app_head</c1> to cancel an appended head. You can also use <c2>perm_skip</c2> to cancel a single element.</seg>
+<seg id="98" kind="p">Use the permutation rules in the library to prove the following theorem. The following <c1>Check</c1> commands are a hint about useful lemmas. You don't need all of them, and depending on your approach you will find some lemmas to be more useful than others. Use <c2>Search</c2> to find others, if you like.</seg>
+<code-context>
+Check perm_skip.
+
+Check perm_trans.
+
+Check Permutation_refl.
+
+Check Permutation_app_comm.
+
+Check app_assoc.
+
+Check app_nil_r.
+
+Check app_comm_cons.
+
+Example permut_example: ∀ (a b: list nat),
+
+  Permutation (5 :: 6 :: a ++ b) ((5 :: b) ++ (6 :: a ++ [])).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="101" kind="p">Prove that <c1>[1;1]</c1> is not a permutation of <c2>[1;2]</c2>. Hints are given as <c3>Check</c3> commands.</seg>
+<code-context>
+Check Permutation_cons_inv.
+
+Check Permutation_length_1_inv.
+
+Example not_a_permutation:
+
+  ¬ Permutation [1;1] [1;2].
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

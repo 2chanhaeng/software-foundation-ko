@@ -1,0 +1,199 @@
+<chunk chapter="plf/Norm" n="6" of="6">
+<seg id="198" kind="h2">Inversion lemmas about multistepping</seg>
+<seg id="199" kind="p">The other preliminaries are inspired by the <c1>admit</c1>s that appeared in our initial, unsuccessful attempt to prove safety. We need a family of lemmas that invert the normalizing multistep relation. These are straightforward but rather tedious.</seg>
+<seg id="200" kind="p">First, some basic facts about decidability of values and stepping. Note that in classical logic these lemmas follow directly from the law of excluded middle, but in Rocq's constructive logic setting we have to prove them. For the second lemma, the constructive proof gives us a useful result term <c1>t'</c1>. Think about using a custom tactic to help automate this proof.</seg>
+<code-context>
+Lemma value_dec : ∀ t, value t ∨ ¬ value t.
+
+
+
+Proof.
+
+  induction t; try (right; intro X; inv X; fail); try (left; auto; fail).
+
+  destruct IHt1; destruct IHt2;
+
+    try (right; intro X; inv X; contradiction);
+
+    try (left; auto; fail).
+
+Qed.
+</code-context>
+<code-context>
+Lemma nf_dec : ∀ t, step_normal_form t ∨ ∃ t', t --&gt; t'.
+
+
+
+Proof with eauto.
+
+(* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="202" kind="p">Now we can proceed to the inversion lemmas themselves. All the proofs are extremely similar.</seg>
+<code-context>
+Lemma norm_App1 : ∀ {t1 t2 t'},
+
+    &lt;{ t1 t2 }&gt; --&gt;* t' → step_normal_form t' →
+
+    ∃ t1', t1 --&gt;* t1'
+
+                ∧ step_normal_form t1'
+
+                ∧ &lt;{ t1' t2 }&gt; --&gt;* t'.
+
+
+
+Proof.
+
+  intros until 1.
+
+  remember &lt;{ t1 t2 }&gt; as t.
+
+  generalize dependent t1.
+
+  induction H; intros; subst x.
+
+  - ∃ t1.
+
+    split; [|split]; eauto.
+
+    intros [t' P]; eauto.
+
+  - destruct (nf_dec t1) as [P|[t1' P]]; eauto.
+
+    edestruct (IHmulti t1') as [t1'' [P1 [P2 P3]]]; eauto.
+
+    eapply step_deterministic; eauto.
+
+Qed.
+</code-context>
+<code-context>
+Lemma norm_App2 : ∀ {v1 t2 t'},
+
+    &lt;{ v1 t2 }&gt; --&gt;* t' → value v1 →
+
+    step_normal_form t' →
+
+    ∃ t2', t2 --&gt;* t2'
+
+                ∧ step_normal_form t2'
+
+                ∧ &lt;{ v1 t2' }&gt; --&gt;* t'.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="204" kind="p">Add similar lemmas for other term forms as needed in the main proof below.</seg>
+<seg id="205" kind="h2">Syntactic Typing implies Semantic Typing</seg>
+<seg id="207" kind="p">Finally we reach the main lemma. Again, the conditional and product cases are left for you.</seg>
+<code-context>
+Lemma syntactic_type_semantic : ∀ {Gamma t T},
+
+    Gamma |-- t \in T →
+
+    Gamma |== t \in T.
+
+
+
+Proof.
+
+  unfold has_semantic_type.
+
+  intros Gamma t T HT.
+
+  induction HT; intros c E e V; try rewrite E in *; clear E.
+
+  - (* T_Var *)
+
+    eapply Sv_St.
+
+    eapply instantiation_msubst; eauto.
+
+  - (* T_Abs *)
+
+    unfold St.
+
+    rewrite msubst_abs.
+
+    intros.
+
+    inv H; [| inv H1].
+
+    unfold Sv; fold Sv; split.
+
+    + rewrite &lt;- msubst_abs. eapply instantiation_closes; eauto.
+
+    + eexists. eexists. split; [eauto|].
+
+      intros s H.
+
+      pose proof (Sv_closed _ _ H).
+
+      pose proof (instantiation_env_closed V).
+
+      intros.
+
+      rewrite &lt;- msubst_subst in H3; auto.
+
+      replace (msubst e &lt;{ [x := s] t1 }&gt;)
+
+           with (msubst ((x,s)::e) t1) in H3 by auto.
+
+      eapply (IHHT ((x,T2)::c)); eauto.
+
+      constructor; auto. eapply Sv_val; eauto.
+
+  - (* T_App *)
+
+    pose proof (IHHT1 _ eq_refl _ V).
+
+    pose proof (IHHT2 _ eq_refl _ V).
+
+    unfold St.
+
+    rewrite msubst_app.
+
+    intros.
+
+    destruct (norm_App1 H1 H2) as [t1' [S1 [S2 S3]]].
+
+    pose proof (H _ S1 S2).
+
+    inv H3. destruct H5 as [x [t11 [E P]]].
+
+    subst t1'.
+
+… (생략: 코드 417자)
+</code-context>
+<seg id="208" kind="h2">Safety Theorem</seg>
+<seg id="209" kind="p">Putting everything tegether, we obtain our alternative proof of type soundness.</seg>
+<code-context>
+Theorem type_soundness : ∀ t T, empty |-- t \in T → safe t.
+
+
+
+Proof.
+
+  intros.
+
+  eapply St_safe.
+
+  eapply syntactic_type_semantic in H.
+
+  unfold has_semantic_type in H.
+
+  assert (empty = mupdate empty nil) by reflexivity.
+
+  eapply (H nil H0 nil). eauto.
+
+Qed.
+
+
+
+
+
+(* 2026-08-24 09:57 *)
+</code-context>
+</chunk>

@@ -1,0 +1,276 @@
+<chunk chapter="vc/Verif_reverse" n="2" of="3">
+<code-context>
+Check field_compatible_nullval.
+
+  (* = forall (CS : compspecs) (t : type) (f : list gfield) (P : Type),
+
+       field_compatible t f nullval -&gt; P *)
+
+  eapply field_compatible_nullval; eauto.
+
+ + (*The case  a::sigma=[] → p=nullval is easy, by inversion: *)
+
+   inversion H2.
+
+Qed.
+</code-context>
+<seg id="57" kind="comment">(* = forall (CS : compspecs) (t : type) (f : list gfield) (P : Type),
+
+       field_compatible t f nullval -&gt; P *)</seg>
+<seg id="58" kind="comment">(*The case  a::sigma=[] → p=nullval is easy, by inversion: *)</seg>
+<seg id="59" kind="p">Now we add this lemma to the Hint database called <c1>saturate_local</c1></seg>
+<code-context>
+#[export] Hint Resolve listrep_local_facts : saturate_local.
+</code-context>
+<seg id="60" kind="h3">Valid pointers, and the <c1>valid_pointer</c1> Hint database</seg>
+<seg id="61" kind="p">In the C language, you can do a pointer comparison such as <c1>p!=NULL</c1> or <c2>p==q</c2> only if <c3>p</c3> is a <i>valid pointer</i>, that is, either NULL or actually pointing within an allocated object. One way to prove that <c4>p</c4> is valid is if, for example, <c5>data_at Tsh t_list (h,y) p</c5>, meaning that <c6>p</c6> is pointing at a list cell. There is a hint database <c7>valid_pointer</c7> from which the predicate <c8>valid_pointer p</c8> can be proved automatically. For example:</seg>
+<code-context>
+Lemma struct_list_valid_pointer_example:
+
+  ∀ h y p,
+
+   data_at Tsh t_list (h,y) p |-- valid_pointer p.
+
+Proof.
+
+  intros.
+
+  auto with valid_pointer.
+
+Qed.
+</code-context>
+<seg id="62" kind="p">However, the hint database does not know about user-defined separation-logic predicates (<c1>mpred</c1>) such as <c2>listrep</c2>; for example:</seg>
+<code-context>
+Lemma listrep_valid_pointer_example:
+
+ ∀ sigma p,
+
+   listrep sigma p |-- valid_pointer p.
+
+Proof.
+
+ intros.
+
+ auto with valid_pointer.
+</code-context>
+<seg id="63" kind="p">Notice that <c1>auto with...</c1> did not solve the proof goal</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="64" kind="p">Therefore, we should prove the appropriate lemma, and add it to the Hint database.</seg>
+<code-context>
+Lemma listrep_valid_pointer:
+
+  ∀ sigma p,
+
+   listrep sigma p |-- valid_pointer p.
+
+Proof.
+
+ intros.
+</code-context>
+<seg id="65" kind="p">The main point is to unfold listrep.</seg>
+<code-context>
+ unfold listrep.
+</code-context>
+<seg id="66" kind="p">Now we can prove it by case analysis on sigma; we don't even need induction.</seg>
+<code-context>
+ destruct sigma; simpl.
+
+- 
+</code-context>
+<seg id="67" kind="p">The nil case is easy:</seg>
+<code-context>
+  hint.
+
+  entailer!.
+
+- 
+</code-context>
+<seg id="68" kind="p">The cons case</seg>
+<code-context>
+  Intros y.
+</code-context>
+<seg id="69" kind="p">Now this solves using the Hint database <c1>valid_pointer</c1>, because the <c2>data_at Tsh t_list (v,y) p</c2> on the left is enough to prove the goal.</seg>
+<code-context>
+  auto with valid_pointer.
+
+Qed.
+</code-context>
+<seg id="70" kind="p">Now we add this lemma to the Hint database</seg>
+<code-context>
+#[export] Hint Resolve listrep_valid_pointer : valid_pointer.
+</code-context>
+<seg id="71" kind="h2">Specification of the <c1>reverse</c1> function.</seg>
+<seg id="72" kind="p">A <c1>funspec</c1> characterizes the precondition required for calling the function and the postcondition guaranteed by the function.</seg>
+<code-context>
+Definition reverse_spec : ident × funspec :=
+
+ DECLARE _reverse
+
+  WITH sigma : list val, p: val
+
+  PRE  [ tptr t_list ]
+
+     PROP ()  PARAMS (p)  SEP (listrep sigma p)
+
+  POST [ (tptr t_list) ]
+
+    EX q:val,
+
+     PROP ()  RETURN (q)  SEP (listrep(rev sigma) q).
+</code-context>
+<seg id="73" kind="p">The WITH clause says, there is a value <c1>sigma: list val</c1> and a value <c2>p: val</c2>, visible in both the precondition and the postcondition.</seg>
+<seg id="74" kind="p">The PREcondition says,</seg>
+<seg id="75" kind="p">There is one function-parameter, whose C type is "pointer to struct list"</seg>
+<seg id="76" kind="p">PARAMS: The parameter contains the Rocq value <c1>p</c1>;</seg>
+<seg id="77" kind="p">SEP: in memory at address <c1>p</c1> there is a linked list representing <c2>sigma</c2>.</seg>
+<seg id="78" kind="p">The POSTcondition says,</seg>
+<seg id="79" kind="p">the function returns a value whose C type is "pointer to struct list"; and</seg>
+<seg id="80" kind="p">there exists a value <c1>q: val</c1>, such that</seg>
+<seg id="81" kind="p">RETURN: the function's return value is <c1>q</c1></seg>
+<seg id="82" kind="p">SEP: in memory at address <c1>q</c1> there is a linked list representing <c2>rev sigma</c2>.</seg>
+<seg id="83" kind="p">The global function spec characterizes the preconditions/postconditions of all the functions that your proved-correct program will call. Normally you include all the functions here, but in this tutorial example we include only one.</seg>
+<code-context>
+Definition Gprog : funspecs := [ reverse_spec ].
+</code-context>
+<seg id="84" kind="h2">Proof of the <c1>reverse</c1> function</seg>
+<seg id="85" kind="p">For each function definition in the C program, prove that the function-body (in this case, f_reverse) satisfies its specification (in this case, reverse_spec).</seg>
+<code-context>
+Lemma body_reverse: semax_body Vprog Gprog f_reverse reverse_spec.
+
+Proof.
+</code-context>
+<seg id="86" kind="p">The start_function tactic "opens up" a semax_body proof goal into a Hoare triple.</seg>
+<code-context>
+start_function.
+</code-context>
+<seg id="87" kind="p">As usual, the current assertion (precondition) is derived from the PRE clause of the function specification, <c1>reverse_spec</c1>, and the current command <c2>w=0; ...more...</c2> is the function body of <c3>f_reverse</c3>.</seg>
+<seg id="88" kind="p">The first statement (command) in the function-body is the assignment statement <c1>w=NULL;</c1>, where <c2>NULL</c2> is a C <c3>#define</c3> that exands to "cast 0 to void-pointer", <c4>(void × )0</c4>, here ugly-printed as <c5>(tptr tvoid)(0)</c5>. To apply the separation-logic assignment rule to this command, simply use the tactic <c6>forward</c6> :</seg>
+<code-context>
+forward. (* w = NULL; *)
+</code-context>
+<seg id="89" kind="comment">(* w = NULL; *)</seg>
+<seg id="90" kind="p">The new <c1>semax</c1> judgment is for the rest of the function body <i>after</i> the command <c2>w=NULL</c2>. The precondition of this <c3>semax</c3> is actually the postcondition of the <c4>w=NULL</c4> statement. It's much like the precondition of <c5>w=NULL</c5>, but contains the additional LOCAL fact, <c6>temp _w (Vint (Int.repr 0))</c6>, that is, the variable <c7>_w</c7> contains <c8>nullval</c8>.</seg>
+<seg id="91" kind="p">We can view the Hoare-logic proof of this program as a "symbolic execution", where the symbolic states are assertions. We can symbolically execute the next command by saying <c1>forward</c1> again.</seg>
+<code-context>
+forward. (* v = p; *)
+</code-context>
+<seg id="92" kind="p">Examine the precondition, and notice that now we have the additional fact, <c1>temp _v p</c1>.</seg>
+<seg id="93" kind="p">We cannot take the next step using <c1>forward</c1> ...</seg>
+<code-context>
+Fail forward.
+</code-context>
+<seg id="94" kind="p">... because the next command is a <c1>while</c1> loop.</seg>
+<seg id="95" kind="h2">The loop invariant</seg>
+<seg id="96" kind="p">To prove a while-loop, you must supply a loop invariant, such as <br/> <c1>(EX s1 ... PROP(...)LOCAL(...)SEP(...).</c1></seg>
+<code-context>
+forward_while
+
+   (EX s1: list val, EX s2 : list val,
+
+    EX w: val, EX v: val,
+
+     PROP (sigma = rev s1 ++ s2)
+
+     LOCAL (temp _w w; temp _v v)
+
+     SEP (listrep s1 w; listrep s2 v)).
+</code-context>
+<seg id="97" kind="p">The forward_while tactic leaves four subgoals, which we mark with - (the Rocq "bullet")</seg>
+<code-context>
+- (* Prove that (current) precondition implies the loop invariant *)
+
+hint.
+</code-context>
+<seg id="98" kind="comment">(* Prove that (current) precondition implies the loop invariant *)</seg>
+<seg id="99" kind="p">On the left-hand side of this entailment is the precondition (that we had already established by forward symbolic execution to this point) for the entire while-loop. On the right-hand side is the loop invariant, that we just gave to the <c1>forward_while</c1> tactic. Because the right-hand side has four existentials, a good proof strategy is to choose values for them, using the <c2>Exists</c2> tactic.</seg>
+<code-context>
+Exists (@nil val) sigma nullval p.
+</code-context>
+<seg id="100" kind="p">Now we have a quantifier-free proof goal; let us see whether <c1>entailer!</c1> can solve some parts of it.</seg>
+<code-context>
+entailer!.
+</code-context>
+<seg id="101" kind="p">Indeed, the <c1>entailer!</c1> did a fine job. What's left is a property of our user-defined <c2>listrep</c2> predicate: <c3>emp |-- listrep [] nullval</c3>.</seg>
+<code-context>
+unfold listrep.
+</code-context>
+<seg id="102" kind="p">Now that the user-defined predicate is unfolded, <c1>entailer!</c1> can solve the residual entailment.</seg>
+<code-context>
+entailer!.
+
+- (* Prove that loop invariant implies typechecking of loop condition *)
+
+hint.
+</code-context>
+<seg id="103" kind="comment">(* Prove that loop invariant implies typechecking of loop condition *)</seg>
+<seg id="104" kind="p">The second subgoal of <c1>forward_while</c1> is to prove that the loop-test condition can execute without crashing. Consider, for example, the C-language while loop, <c2>while (a[i]&gt;0) ...</c2>, where the value of <c3>i</c3> might exceed the bounds of the array. Then this would be a "buffer overrun", and is "undefined behavior" ("stuck") in the C semantics. We must prove that, given the current precondition (in this case, the loop invariant), the loop test is not "undefined behavior." This proof goal takes the form, <c4>current-precondition |-- tc_expr Delta e</c4>, where <c5>e</c5> is the loop-test expression. You can pronounce <c6>tc_expr</c6> as "type-check expression", since the Verifiable C type-checker ensures that such expressions are safe (sometimes with a subgoal for you to prove).</seg>
+<seg id="105" kind="p">Fortunately, in most cases the <c1>entailer!</c1> solves <c2>tc_expr</c2> goals completely automatically:</seg>
+<code-context>
+entailer!.
+
+- (* Prove that loop body preserves invariant *)
+
+hint.
+</code-context>
+<seg id="106" kind="comment">(* Prove that loop body preserves invariant *)</seg>
+<seg id="107" kind="p">As usual in any Hoare logic (including Separation Logic), we need to prove that the loop body preserves the loop invariant, more precisely,</seg>
+<seg id="108" kind="p">{Inv /\ Test} body {Inv}</seg>
+<seg id="109" kind="p">where Test is the loop-test condition. Here, the loop-test condition in the original C code is <c1>(v)</c1>, and its manifestation above the line is the hypothesis <c2>HRE: isptr v</c2>, meaning that <c3>v</c3> is a (non-null) pointer.</seg>
+<seg id="110" kind="p">The loop invariant was <c1>EX s1:_, EX s2:_, EX w:_, EX v:_, ...</c1>, and here all the existentially quantified variables on the left side of the entailment have been moved above the line: <c2>s1, s2: val</c2> and <c3>w,v: val</c3>.</seg>
+<seg id="111" kind="p">The PROP part of the loop invariant was <c1>sigma = rev s1 ++ s2</c1>, and it has also been moved above the line, as hypothesis <c2>H</c2>.</seg>
+<seg id="112" kind="p">So now we would like to do forward-symbolic execution through the four assignment statements in the loop body.</seg>
+<code-context>
+Fail forward.
+</code-context>
+<seg id="113" kind="p">But we cannot go forward through <c1>t=v→tail;</c1> because that would require a SEP conjunct in the precondition of the form <c2>data_at sh t_list (_,_) v</c2>, and there is no such conjunct. Actually, there is such a conjunct, but it is hiding inside <c3>listrep s2 v</c3>. That is, there is such a conjunct as long as <c4>s2</c4> is not <c5>nil</c5>. Let's do case analysis on s<sub>2</sub>:</seg>
+<code-context>
+destruct s2 as [ | h r].
+
+ + (* s2=nil *)
+
+
+
+   
+</code-context>
+<seg id="114" kind="comment">(* s2=nil *)</seg>
+<seg id="115" kind="p">Suppose <c1>s2=nil</c1>. If we unfold <c2>listrep</c2> . . .</seg>
+<code-context>
+   unfold listrep at 2.
+</code-context>
+<seg id="116" kind="p">then we learn that <c1>v=nullval</c1>. To move this fact (or any proposition) from the precondition to above-the-line, we use <c2>Intros</c2>:</seg>
+<code-context>
+   Intros.
+</code-context>
+<seg id="117" kind="p">Now, above the line, we have <c1>v=nullval</c1> and <c2>isptr v</c2>; this is a contradiction.</seg>
+<code-context>
+   subst. contradiction.
+
+ + (* s2=h::r *)
+
+
+
+   
+</code-context>
+<seg id="118" kind="p">Suppose <c1>s2=h::r</c1>. We can unfold/fold the <c2>listrep</c2> conjunct for <c3>h::r</c3>; if you don't remember why we do <c4>unfold/fold</c4>, then replace the semicolon (between the fold and the unfold) with a period and see what happens.</seg>
+<code-context>
+   unfold listrep at 2; fold listrep.
+</code-context>
+<seg id="119" kind="p">By the definition of <c1>listrep</c1>, at address <c2>v</c2> there must exist a value <c3>y</c3> and a list cell containing (h,y). So let us move <c4>y</c4> above the line:</seg>
+<code-context>
+   Intros y.
+</code-context>
+<seg id="120" kind="p">Now we have the appropriate SEP conjuncts to be able to go <c1>forward</c1> through the loop body</seg>
+<code-context>
+   forward. (* t = v-&gt;tail *)
+
+   forward. (* v-&gt;tail = w; *)
+
+   forward. (* w = v; *)
+
+   forward. (* v = t; *)
+</code-context>
+<seg id="121" kind="comment">(* t = v-&gt;tail *)</seg>
+<seg id="122" kind="comment">(* v-&gt;tail = w; *)</seg>
+</chunk>

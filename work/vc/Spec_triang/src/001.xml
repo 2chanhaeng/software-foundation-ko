@@ -1,0 +1,134 @@
+<chunk chapter="vc/Spec_triang" n="1" of="1">
+<seg id="1" kind="subtitle">VSU specification of the Triang module</seg>
+<seg id="2" kind="p">We will now write the ASI (abstract specification interface) of the <c1>triang2</c1> module.</seg>
+<seg id="3" kind="h3">triang2.h</seg>
+<seg id="4" kind="pre">#include &lt;stddef.h&gt;
+int triang (int n);</seg>
+<seg id="5" kind="p">This header file suggests that the <c1>triang</c1> module exports just one function, that computes the triangular number of its input, that is, 1+2+...+n.</seg>
+<seg id="6" kind="h3">triang2.c</seg>
+<seg id="7" kind="pre">#include &lt;stddef.h&gt;
+#include "stdlib.h"
+#include "stack2.h"
+#include "triang2.h"
+
+void push_increasing (struct stack *st, int n) {
+  int i=0;
+  while (i&lt;n) { i++; push(st,i); }
+}
+
+int pop_and_add (struct stack *st, int n) {
+  int i=0;
+  int t, s=0;
+  while (i&lt;n) { t=pop(st); s += t; i++; }
+  return s;
+}
+
+int triang(int n) {
+  struct stack *st;
+  int i,t,s;
+  st = newstack();
+  push_increasing(st, n);
+  s = pop_and_add(st, n);
+  return s;
+}  </seg>
+<seg id="8" kind="p">In the file <c1>triang2.c</c1>, the functions <c2>push_increasing</c2> and <c3>pop_and_add</c3> are identical to the ones in <c4>Verif_stack</c4>. These are <i>internal</i> functions to the module, not exported. In a typical C program, you might make these functions <i>static</i> to restrict visibility, but we won't do that here, for two reasons:</seg>
+<seg id="9" kind="p">We will use VSU's specification facilities to enforce locality in the proof;</seg>
+<seg id="10" kind="p">One might build the <c1>triang</c1> module from more than one .c file, with the different .c files referencing "internal" functions from each other. In this case, <i>static</i> won't work in C, but our VSU can still specify the module structure.</seg>
+<seg id="11" kind="h1">Let's verify!</seg>
+<code-context>
+Require Import VST.floyd.proofauto.
+
+Require Import VC.triang2.
+
+Require Import VC.Spec_stdlib.
+
+Require Import VC.Spec_stack.
+</code-context>
+<seg id="12" kind="h2">Abstract Predicate Declaration (APD)</seg>
+<seg id="13" kind="p">This module does not use any abstract data types in its external interface. The only type used in <c1>int triang (int n)</c1> is the <c2>int</c2> type. So this module does not need any APDs at all.</seg>
+<seg id="14" kind="p">Conversely, a module whose API uses more than one abstract data type might have more than one APD. There is no 1-1 matching between APDs and ASIs.</seg>
+<seg id="15" kind="h2">Abstract Specification Interface (ASI)</seg>
+<seg id="16" kind="p">As usual, we make a Section to introduce the APD parameters</seg>
+<code-context>
+Section TriangASI.
+</code-context>
+<seg id="17" kind="p">We need to mention the MallocFreeAPD because the <c1>triang</c1> function uses <c2>mem_mgr</c2> in its pre and postconditions.</seg>
+<code-context>
+Variable M: MallocFreeAPD.
+</code-context>
+<seg id="18" kind="p">Although the <i>implementation</i> of this module uses the StackAPD, that use is purely internal, and does not need to be mentioned in the external interface specification.</seg>
+<seg id="20" kind="p">Adjust this funspec until it properly specifies the triang function. Suggestion: the PROP clause of the precondition could very reasonably limit the size of the input to approximately the square root of the maxium integer, so that the triangular number does not overflow.</seg>
+<code-context>
+Definition triang_spec : ident × funspec :=
+
+ DECLARE _triang
+
+ WITH gv: globals (*... more WITH variables... *)
+
+(* FILL IN HERE *)
+
+ PRE [ 
+
+(* FILL IN HERE *)
+
+       ] 
+
+    PROP (
+
+(* FILL IN HERE *)
+
+     ) 
+
+    PARAMS( 
+
+(* FILL IN HERE *)
+
+     ) 
+
+    GLOBALS(gv) 
+
+    SEP (mem_mgr M gv)
+
+ POST [ tint ] 
+
+    (* Suggestion: this postcondition does not need an EX, but you 
+
+       may add one if you wish to. *)
+
+    PROP ( 
+
+(* FILL IN HERE *)
+
+    )
+
+    RETURN (
+
+(* FILL IN HERE *)
+
+    ) 
+
+    SEP (mem_mgr M gv).
+</code-context>
+<seg id="21" kind="comment">(*... more WITH variables... *)</seg>
+<seg id="23" kind="comment">(* Suggestion: this postcondition does not need an EX, but you 
+
+       may add one if you wish to. *)</seg>
+<seg id="24" kind="p">If you don't get this quite right, you will notice it either when you prove <c1>VSU_triang</c1> (verification of <c2>triang.c</c2>) or when you prove <c3>VSU_main</c3> (verification of the client). In that case, just come back here and adjust the funspec.</seg>
+<seg id="25" kind="p">Because the functions <c1>push_increasing</c1> and <c2>pop_and_add</c2> are not exported from the module -- they are used only internally by <c3>triang</c3>, their funspecs need not be mentioned here.</seg>
+<seg id="26" kind="h3">Completing the Triang ASI</seg>
+<seg id="27" kind="p">Now the "Triang Abstract Specification Interface" is just a list of the exported funspecs</seg>
+<code-context>
+Definition TriangASI : funspecs := [  triang_spec ].
+
+End TriangASI.
+</code-context>
+<seg id="28" kind="p">And remember that StackASI is parameterized by the Variables of the Section:</seg>
+<code-context>
+Check TriangASI. (*   : MallocFreeAPD -&gt; funspecs *)
+</code-context>
+<seg id="29" kind="comment">(*   : MallocFreeAPD -&gt; funspecs *)</seg>
+<seg id="30" kind="h2">Next Chapter: <c1>Spec_stdlib</c1></seg>
+<code-context>
+(* 2026-08-24 10:27 *)
+</code-context>
+</chunk>

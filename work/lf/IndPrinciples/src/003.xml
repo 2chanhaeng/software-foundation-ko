@@ -1,0 +1,140 @@
+<chunk chapter="lf/IndPrinciples" n="3" of="4">
+<seg id="76" kind="h1">Induction Principles for Propositions</seg>
+<seg id="77" kind="p">Inductive definitions of propositions also cause Rocq to generate induction priniciples. For example, recall our proposition <c1>ev</c1> from <c2>IndProp</c2>:</seg>
+<code-context>
+Print ev.
+
+(* ===&gt;
+
+
+
+  Inductive ev : nat -&gt; Prop :=
+
+  | ev_0 : ev 0
+
+  | ev_SS : forall n : nat, ev n -&gt; ev (S (S n)))
+
+
+
+*)
+
+Check ev_ind :
+
+  ∀ P : nat → Prop,
+
+    P 0 →
+
+    (∀ n : nat, ev n → P n → P (S (S n))) →
+
+    ∀ n : nat, ev n → P n.
+</code-context>
+<seg id="78" kind="comment">(* ===&gt;
+
+
+
+  Inductive ev : nat -&gt; Prop :=
+
+  | ev_0 : ev 0
+
+  | ev_SS : forall n : nat, ev n -&gt; ev (S (S n)))
+
+
+
+*)</seg>
+<seg id="79" kind="p">In English, <c1>ev_ind</c1> says: Suppose <c2>P</c2> is a property of natural numbers. To show that <c3>P n</c3> holds whenever <c4>n</c4> is even, it suffices to show:</seg>
+<seg id="80" kind="p"><c1>P</c1> holds for <c2>0</c2>,</seg>
+<seg id="81" kind="p">for any <c1>n</c1>, if <c2>n</c2> is even and <c3>P</c3> holds for <c4>n</c4>, then <c5>P</c5> holds for <c6>S (S n)</c6>.</seg>
+<seg id="82" kind="p">As expected, we can apply <c1>ev_ind</c1> directly instead of using <c2>induction</c2>. For example, we can use it to show that <c3>ev'</c3> (the slightly awkward alternate definition of evenness that we saw in an exercise in the <c4>IndProp</c4> chapter) is equivalent to the cleaner inductive definition <c5>ev</c5>:</seg>
+<code-context>
+Inductive ev' : nat → Prop :=
+
+  | ev'_0 : ev' 0
+
+  | ev'_2 : ev' 2
+
+  | ev'_sum n m (Hn : ev' n) (Hm : ev' m) : ev' (n + m).
+
+Theorem ev_ev' : ∀ n, ev n → ev' n.
+
+Proof.
+
+  apply ev_ind.
+
+  - (* ev_0 *)
+
+    apply ev'_0.
+
+  - (* ev_SS *)
+
+    intros m Hm IH.
+
+    apply (ev'_sum 2 m).
+
+    + apply ev'_2.
+
+    + apply IH.
+
+Qed.
+</code-context>
+<seg id="83" kind="p">The precise form of an <c1>Inductive</c1> definition can affect the induction principle Rocq generates.</seg>
+<code-context>
+Inductive le1 : nat → nat → Prop :=
+
+  | le1_n : ∀ n, le1 n n
+
+  | le1_S : ∀ n m, (le1 n m) → (le1 n (S m)).
+
+Notation "m &lt;=1 n" := (le1 m n) (at level 70).
+</code-context>
+<seg id="84" kind="p">This definition can be streamlined a little by observing that the left-hand argument <c1>n</c1> is the same everywhere in the definition, so we can actually make it a "general parameter" to the whole definition, rather than an argument to each constructor.</seg>
+<code-context>
+Inductive le2 (n:nat) : nat → Prop :=
+
+  | le2_n : le2 n n
+
+  | le2_S m (H : le2 n m) : le2 n (S m).
+
+Notation "m &lt;=2 n" := (le2 m n) (at level 70).
+</code-context>
+<seg id="85" kind="p">The second one is better, even though it looks less symmetric. Why? Because it gives us a simpler induction principle.</seg>
+<code-context>
+Check le1_ind :
+
+  ∀ P : nat → nat → Prop,
+
+    (∀ n : nat, P n n) →
+
+    (∀ n m : nat, n &lt;=1 m → P n m → P n (S m)) →
+
+    ∀ n n0 : nat, n &lt;=1 n0 → P n n0.
+
+Check le2_ind :
+
+  ∀ (n : nat) (P : nat → Prop),
+
+    P n →
+
+    (∀ m : nat, n &lt;=2 m → P m → P (S m)) →
+
+    ∀ n0 : nat, n &lt;=2 n0 → P n0.
+</code-context>
+<seg id="86" kind="h1">Another Form of Induction Principles on Propositions (Optional)</seg>
+<seg id="87" kind="p">The induction principle that Rocq generated for <c1>ev</c1> was parameterized on a natural number <c2>n</c2>. It could have additionally been parameterized on the evidence that <c3>n</c3> was even, which would have led to this induction principle: <br/> <c4>∀ P : (∀ n : nat, ev'' n → Prop), P O ev_0 → (∀ (m : nat) (E : ev'' m), P m E → P (S (S m)) (ev_SS m E)) → ∀ (n : nat) (E : ev'' n), P n E</c4></seg>
+<seg id="88" kind="p">... because:</seg>
+<seg id="89" kind="p">Since <c1>ev</c1> is indexed by a number <c2>n</c2> (every <c3>ev</c3> object <c4>E</c4> is a piece of evidence that some particular number <c5>n</c5> is even), the proposition <c6>P</c6> is parameterized by both <c7>n</c7> and <c8>E</c8> -- that is, the induction principle can be used to prove assertions involving both an even number and the evidence that it is even.</seg>
+<seg id="90" kind="p">Since there are two ways of giving evidence of evenness (<c1>even</c1> has two constructors), applying the induction principle generates two subgoals:</seg>
+<seg id="91" kind="p">We must prove that <c1>P</c1> holds for <c2>O</c2> and <c3>ev_0</c3>.</seg>
+<seg id="92" kind="p">We must prove that, whenever <c1>m</c1> is an even number and <c2>E</c2> is an evidence of its evenness, if <c3>P</c3> holds of <c4>m</c4> and <c5>E</c5>, then it also holds of <c6>S (S m)</c6> and <c7>ev_SS m E</c7>.</seg>
+<seg id="93" kind="p">If these subgoals can be proved, then the induction principle tells us that <c1>P</c1> is true for <i>all</i> even numbers <c2>n</c2> and evidence <c3>E</c3> of their evenness.</seg>
+<seg id="94" kind="p">This is more flexibility than we normally need or want: it is giving us a way to prove logical assertions where the assertion involves properties of some piece of <i>evidence</i> of evenness, while all we really care about is proving properties of <i>numbers</i> that are even -- we are interested in assertions about numbers, not about evidence. It would therefore be more convenient to have an induction principle for proving propositions <c1>P</c1> that are parameterized just by <c2>n</c2> and whose conclusion establishes <c3>P</c3> for all even numbers <c4>n</c4>: <br/> <c5>∀ P : nat → Prop, ... → ∀ n : nat, even n → P n</c5> That is why Rocq actually generates the induction principle <c6>ev_ind</c6> that we saw before.</seg>
+<seg id="95" kind="h1">Formal vs. Informal Proofs by Induction</seg>
+<seg id="96" kind="p">Question: What is the relation between a formal proof of a proposition <c1>P</c1> and an informal proof of the same proposition <c2>P</c2>?</seg>
+<seg id="97" kind="p">Answer: The latter should <i>teach</i> the reader everything they would need to understand to be able to produce the former.</seg>
+<seg id="98" kind="p">Question: How much detail does that require?</seg>
+<seg id="99" kind="p">Unfortunately, there is no single right answer; rather, there is a range of choices.</seg>
+<seg id="100" kind="p">At one end of the spectrum, we can essentially give the reader the whole formal proof (i.e., the "informal" proof will amount to just transcribing the formal one into words). This may give the reader the ability to reproduce the formal one for themselves, but it probably doesn't <i>teach</i> them anything much.</seg>
+<seg id="101" kind="p">At the other end of the spectrum, we can say "The theorem is true and you can figure out why for yourself if you think about it hard enough." This is also not a good teaching strategy, because often writing the proof requires one or more significant insights into the thing we're proving, and most readers will give up before they rediscover all the same insights as we did.</seg>
+<seg id="102" kind="p">In the middle is the golden mean -- a proof that includes all of the essential insights (saving the reader the hard work that we went through to find the proof in the first place) plus high-level suggestions for the more routine parts to save the reader from spending too much time reconstructing these (e.g., what the IH says and what must be shown in each case of an inductive proof), but not so much detail that the main ideas are obscured.</seg>
+<seg id="103" kind="p">Since we've spent much of this chapter looking "under the hood" at formal proofs by induction, now is a good moment to talk a little about <i>informal</i> proofs by induction.</seg>
+<seg id="104" kind="p">In the real world of mathematical communication, written proofs range from extremely longwinded and pedantic to extremely brief and telegraphic. Although the ideal is somewhere in between, while one is getting used to the style it is better to start out at the pedantic end. Also, during the learning phase, it is probably helpful to have a clear standard to compare against. With this in mind, we offer two templates -- one for proofs by induction over <i>data</i> (i.e., where the thing we're doing induction on lives in <c1>Type</c1>) and one for proofs by induction over <i>evidence</i> (i.e., where the inductively defined thing lives in <c2>Prop</c2>).</seg>
+</chunk>

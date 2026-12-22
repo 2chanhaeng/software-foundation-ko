@@ -1,0 +1,537 @@
+<chunk chapter="secf/StaticIFC" n="2" of="8">
+<seg id="48" kind="h1">Type system for labeling expressions</seg>
+<seg id="49" kind="p">We will build IFC type systems that prevent all explicit and implicit flows in order to statically enforce noninterference.</seg>
+<seg id="50" kind="p">Let's start with a simple component of such type systems, an IFC type system for arithmetic expressions: our typing judgement <c1>L ⊢a- a</c1> ∈ <c2>l</c2> specifies the label <c3>l</c3> of an arithmetic expression <c4>a</c4> in terms of the labels of the variables it reads.</seg>
+<seg id="51" kind="p">In particular, <c1>L ⊢a- a</c1> ∈ <c2>public</c2> says that expression <c3>a</c3> only reads public variables, so it computes a public value. <c4>L ⊢a- a</c4> ∈ <c5>secret</c5> says that expression <c6>a</c6> reads some secret variable, so it computes a value that may depend on secrets.</seg>
+<seg id="52" kind="p">Here are some examples:</seg>
+<seg id="53" kind="p">For a constant <c1>n</c1> the label is <c2>public</c2>, so <c3>L ⊢a- n</c3> ∈ <c4>public</c4>.</seg>
+<seg id="54" kind="p">For a variable <c1>X</c1> we just look up its label in L, so <c2>L ⊢a- X</c2> ∈ <c3>(L X)</c3>.</seg>
+<seg id="55" kind="p">Given variable <c1>X1</c1> with label <c2>l1</c2> and variable <c3>X2</c3> with label <c4>l2</c4>, what should be the label of <c5>X1 + X2</c5> though?</seg>
+<seg id="56" kind="h2">Combining labels</seg>
+<seg id="57" kind="p">We need a way to combine the labels of two sub-expressions, which we call the <i>join</i> (or least upper bound) of the two labels:</seg>
+<code-context>
+Definition join (l1 l2 : label) : label :=
+
+  match l1 with
+
+  | public ⇒ l2
+
+  | secret ⇒ secret
+
+  end.
+</code-context>
+<seg id="58" kind="p">If we add up two expressions <c1>e1</c1> labeled <c2>l1</c2> and <c3>e2</c3> labeled <c4>l2</c4>, the result of the addition will be labeled <c5>join l1 l2</c5>, which is public iff <c6>l1</c6> is public <i>and</i> <c7>l2</c7> is public:</seg>
+<code-context>
+Lemma join_public_iff : ∀ {l1 l2},
+
+  join l1 l2 = public ↔ l1 = public ∧ l2 = public.
+
+
+
+Proof.
+
+  intros [|] [|]; split; intros H; try discriminate H;
+
+    try destruct H; auto.
+
+Qed.
+</code-context>
+<seg id="59" kind="p">The <c1>join</c1> operation is commutative, associative, and idempotent, so the labels together with <c2>join</c2> form a <i>join-semilattice</i>.</seg>
+<code-context>
+Lemma join_commutative : ∀ {l1 l2},
+
+  join l1 l2 = join l2 l1.
+
+Proof. intros l1 l2. destruct l1; destruct l2; reflexivity. Qed.
+
+Lemma join_assoc : ∀ {l1 l2 l3},
+
+  join l1 (join l2 l3) = join (join l1 l2) l3.
+
+Proof. intros l1 l2 l3. destruct l1; reflexivity. Qed.
+
+Lemma join_idem : ∀ {l},
+
+  join l l = l.
+
+Proof. intros [|]; reflexivity. Qed.
+
+Lemma join_public : ∀ {l1 l2},
+
+  join l1 l2 = public → l1 = public ∧ l2 = public.
+
+Proof. intros l1 l2 H. apply join_public_iff. apply H. Qed.
+
+Lemma join_public_l : ∀ {l},
+
+  join public l = l.
+
+Proof. reflexivity. Qed.
+
+Lemma join_public_r : ∀ {l},
+
+  join l public = l.
+
+Proof. intros l. rewrite join_commutative. reflexivity. Qed.
+
+Lemma join_secret_l : ∀ {l},
+
+  join secret l = secret.
+
+Proof. reflexivity. Qed.
+
+Lemma join_secret_r : ∀ {l},
+
+  join l secret = secret.
+
+Proof. intros l. rewrite join_commutative. reflexivity. Qed.
+</code-context>
+<seg id="60" kind="h2">Typing of arithmetic expressions</seg>
+<seg id="61" kind="p">We now define a set of rules for the IFC typing relation for arithmetic expressions <c1>L ⊢a- a</c1> ∈ <c2>l</c2>, which we read as follows: "given the label map <c3>L</c3> expression <c4>a</c4> has label <c5>l</c5>:"</seg>
+<code-context>
+Reserved Notation "L '⊢a-' a ∈ l" (at level 40).
+
+Inductive aexp_has_label (L:label_map) : aexp → label → Prop :=
+
+  | T_Num : ∀ n,
+
+       L ⊢a- (ANum n) \in public
+
+  | T_Id : ∀ X,
+
+       L ⊢a- (AId X) \in (L X)
+
+  | T_Plus : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢a- &lt;{ a1 + a2 }&gt; \in (join l1 l2)
+
+  | T_Minus : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢a- &lt;{ a1 - a2 }&gt; \in (join l1 l2)
+
+  | T_Mult : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢a- &lt;{ a1 × a2 }&gt; \in (join l1 l2)
+
+
+
+where "L '⊢a-' a '∈' l" := (aexp_has_label L a l).
+</code-context>
+<seg id="62" kind="h2">Computing labels of arithmetic expressions</seg>
+<seg id="63" kind="p">Beyond <i>specifying</i> when an expression has a certain label as an inductive relation, we can also easily <i>compute</i> the label of an expression:</seg>
+<code-context>
+Fixpoint label_of_aexp (L:label_map) (a:aexp) : label :=
+
+  match a with
+
+  | ANum n ⇒ public
+
+  | AId X ⇒ L X
+
+  | &lt;{ a1 + a2 }&gt;
+
+  | &lt;{ a1 - a2 }&gt;
+
+  | &lt;{ a1 × a2 }&gt; ⇒ join (label_of_aexp L a1) (label_of_aexp L a2)
+
+  end.
+
+Lemma label_of_aexp_sound : ∀ L a,
+
+    L ⊢a- a \in label_of_aexp L a.
+
+
+
+Proof. intros L a. induction a; constructor; eauto. Qed.
+
+
+
+
+
+Lemma label_of_aexp_unique : ∀ L a l,
+
+  L ⊢a- a \in l →
+
+  l = label_of_aexp L a.
+
+
+
+Proof.
+
+  intros L a l H. induction H; simpl in *; subst; auto.
+
+Qed.
+</code-context>
+<seg id="64" kind="h2">Noninterference by typing for arithmetic expressions</seg>
+<code-context>
+Theorem noninterferent_aexp : ∀ {L s1 s2 a},
+
+  pub_equiv L s1 s2 →
+
+  L ⊢a- a \in public →
+
+  aeval s1 a = aeval s2 a.
+
+
+
+Proof.
+
+  intros L s1 s2 a Heq Ht. remember public as l.
+
+  induction Ht; simpl.
+
+  - reflexivity.
+
+  - apply Heq. apply Heql.
+
+  - destruct (join_public Heql) as [H1 H2].
+
+    rewrite (IHHt1 H1). rewrite (IHHt2 H2). reflexivity.
+
+  - destruct (join_public Heql) as [H1 H2].
+
+    rewrite (IHHt1 H1). rewrite (IHHt2 H2). reflexivity.
+
+  - destruct (join_public Heql) as [H1 H2].
+
+    rewrite (IHHt1 H1). rewrite (IHHt2 H2). reflexivity.
+
+Qed.
+</code-context>
+<seg id="65" kind="h2">Typing of Boolean expressions</seg>
+<code-context>
+Reserved Notation "L '⊢b-' b ∈ l" (at level 40).
+
+Inductive bexp_has_label (L:label_map) : bexp → label → Prop :=
+
+  | T_True :
+
+       L ⊢b- &lt;{ true }&gt; \in public
+
+  | T_False :
+
+       L ⊢b- &lt;{ false }&gt; \in public
+
+  | T_Eq : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢b- &lt;{ a1 = a2 }&gt; \in (join l1 l2)
+
+  | T_Neq : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢b- &lt;{ a1 ≠ a2 }&gt; \in (join l1 l2)
+
+  | T_Le : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢b- &lt;{ a1 ≤ a2 }&gt; \in (join l1 l2)
+
+  | T_Gt : ∀ a1 l1 a2 l2,
+
+       L ⊢a- a1 \in l1 →
+
+       L ⊢a- a2 \in l2 →
+
+       L ⊢b- &lt;{ a1 &gt; a2 }&gt; \in (join l1 l2)
+
+  | T_Not : ∀ b l,
+
+       L ⊢b- b \in l →
+
+       L ⊢b- &lt;{ ¬b }&gt; \in l
+
+  | T_And : ∀ b1 l1 b2 l2,
+
+       L ⊢b- b1 \in l1 →
+
+       L ⊢b- b2 \in l2 →
+
+       L ⊢b- &lt;{ b1 &amp;&amp; b2 }&gt; \in (join l1 l2)
+
+
+
+where "L '⊢b-' b '∈' l" := (bexp_has_label L b l).
+</code-context>
+<seg id="66" kind="h2">Computing labels of boolean expressions</seg>
+<code-context>
+Fixpoint label_of_bexp (L:label_map) (a:bexp) : label :=
+
+  match a with
+
+  | &lt;{ true }&gt; | &lt;{ false }&gt; ⇒ public
+
+  | &lt;{ a1 = a2 }&gt;
+
+  | &lt;{ a1 ≠ a2 }&gt;
+
+  | &lt;{ a1 ≤ a2 }&gt;
+
+  | &lt;{ a1 &gt; a2 }&gt; ⇒ join (label_of_aexp L a1) (label_of_aexp L a2)
+
+  | &lt;{ ¬b }&gt; ⇒ label_of_bexp L b
+
+  | &lt;{ b1 &amp;&amp; b2 }&gt; ⇒ join (label_of_bexp L b1) (label_of_bexp L b2)
+
+  end.
+
+Lemma label_of_bexp_sound : ∀ L b,
+
+    L ⊢b- b \in label_of_bexp L b.
+
+Proof.
+
+  intros L b. induction b; constructor;
+
+    eauto using label_of_aexp_sound. Qed.
+
+Lemma label_of_bexp_unique : ∀ L b l,
+
+  L ⊢b- b \in l →
+
+  l = label_of_bexp L b.
+
+
+
+Proof.
+
+  intros L a l H.
+
+  induction H as [ | | a1 l1 a2 l2 H1 H2
+
+                     | a1 l1 a2 l2 H1 H2
+
+                     | a1 l1 a2 l2 H1 H2
+
+                     | a1 l1 a2 l2 H1 H2
+
+                     | b l H1
+
+                     | b1 l1 b2 l2 H1 H2];
+
+  try apply label_of_aexp_unique in H1;
+
+  try apply label_of_aexp_unique in H2; subst; reflexivity.
+
+Qed.
+</code-context>
+<seg id="67" kind="h2">Noninterference by typing for Boolean expressions</seg>
+<code-context>
+Theorem noninterferent_bexp : ∀ {L s1 s2 b},
+
+  pub_equiv L s1 s2 →
+
+  L ⊢b- b \in public →
+
+  beval s1 b = beval s2 b.
+
+
+
+Proof.
+
+  intros L s1 s2 b Heq Ht. remember public as l.
+
+  induction Ht; simpl; try reflexivity;
+
+    try (destruct (join_public Heql) as [H1 H2];
+
+         rewrite H1 in *; rewrite H2 in *).
+
+  - rewrite (noninterferent_aexp Heq H).
+
+    rewrite (noninterferent_aexp Heq H0).
+
+    reflexivity.
+
+  - rewrite (noninterferent_aexp Heq H).
+
+    rewrite (noninterferent_aexp Heq H0).
+
+    reflexivity.
+
+  - rewrite (noninterferent_aexp Heq H).
+
+    rewrite (noninterferent_aexp Heq H0).
+
+    reflexivity.
+
+  - rewrite (noninterferent_aexp Heq H).
+
+    rewrite (noninterferent_aexp Heq H0).
+
+    reflexivity.
+
+  - rewrite (IHHt Heql). reflexivity.
+
+  - rewrite (IHHt1 Logic.eq_refl).
+
+    rewrite (IHHt2 Logic.eq_refl). reflexivity.
+
+Qed.
+</code-context>
+<seg id="68" kind="h1">Restrictive type system preventing branching on secrets</seg>
+<seg id="69" kind="p">For commands, we start with a simple type system that doesn't allow any branching on secrets, which is so strong that on its own it prevents all implicit flows.</seg>
+<seg id="70" kind="p">For preventing explicit flows for assignments, we need to define when it is okay for information to flow from an expression with label <c1>l1</c1> to a variable with label <c2>l2</c2>.</seg>
+<code-context>
+Definition can_flow (la lx : label) : bool :=
+
+  match la, lx with
+
+  | secret, public ⇒ false
+
+  | _, _ ⇒ true
+
+  end.
+</code-context>
+<seg id="71" kind="p"><c1>can_flow la lx</c1> is only <c2>false</c2> when <c3>la = secret</c3> and <c4>lx = public</c4>, which disallows that the value of secret expressions be assigned to public variables. This allows public information to flow everywhere, and secret information to flow to secret variables.</seg>
+<seg id="72" kind="p">Formally, <c1>can_flow l1 l2</c1> holds precisely when the source label <c2>l1</c2> is public or the target label <c3>l2</c3> is secret. We use this characterization below to case split on why an assignment was accepted by our type systems:</seg>
+<code-context>
+Lemma can_flow_true_iff : ∀ {l1 l2},
+
+  can_flow l1 l2 = true ↔ l1 = public ∨ l2 = secret.
+
+Proof.
+
+  intros l1 l2. split.
+
+  - intros H. destruct l1.
+
+    + left. reflexivity.
+
+    + right. destruct l2.
+
+      × discriminate H.
+
+      × reflexivity.
+
+  - intros [H | H]; subst.
+
+    + reflexivity.
+
+    + destruct l1; reflexivity.
+
+Qed.
+
+Lemma can_flow_secret_l : ∀ {l},
+
+  can_flow secret l = true → l = secret.
+
+Proof.
+
+  intros l H. destruct l.
+
+  - discriminate H.
+
+  - reflexivity.
+
+Qed.
+
+Lemma can_flow_refl : ∀ {l},
+
+  can_flow l l = true.
+
+Proof. intros [|]; reflexivity. Qed.
+
+Lemma can_flow_trans : ∀ {l1 l2 l3},
+
+  can_flow l1 l2 = true →
+
+  can_flow l2 l3 = true →
+
+  can_flow l1 l3 = true.
+
+Proof. intros l1 l2 l3 H12 H23.
+
+  destruct l1; destruct l2; simpl in *; auto. discriminate H12. Qed.
+
+Lemma can_flow_join_1 : ∀ {l1 l2 l},
+
+  can_flow (join l1 l2) l = true →
+
+  can_flow l1 l = true.
+
+Proof. intros l1 l2 l. destruct l1; [reflexivity | auto ]. Qed.
+
+Lemma can_flow_join_2 : ∀ {l1 l2 l},
+
+  can_flow (join l1 l2) l = true →
+
+  can_flow l2 l = true.
+
+Proof. intros l1 l2 l. destruct l1; auto. destruct l2; auto. Qed.
+
+Lemma can_flow_join_l : ∀ {l1 l2 l},
+
+… (생략: 코드 524자)
+</code-context>
+<seg id="73" kind="p">For commands we use the previous relations to define a <c1>cf_well_typed</c1> relation inductively using the following rules:</seg>
+<seg id="74" kind="p">Intuitively, explicit flows are prevented by the <c1>can_flow</c1> requirement in the assignment rule and implicit flows are prevented by the requirement that the boolean condition of <c2>if</c2> and <c3>while</c3> has to be a public expression.</seg>
+<code-context>
+Reserved Notation "L '⊢cf-' c" (at level 40).
+
+Inductive cf_well_typed (L:label_map) : com → Prop :=
+
+  | CFWT_Com :
+
+      L ⊢cf- &lt;{ skip }&gt;
+
+  | CFWT_Asgn : ∀ X a la,
+
+      L ⊢a- a \in la →
+
+      can_flow la (L X) = true →
+
+      L ⊢cf- &lt;{ X := a }&gt;
+
+  | CFWT_Seq : ∀ c1 c2,
+
+      L ⊢cf- c1 →
+
+      L ⊢cf- c2 →
+
+      L ⊢cf- &lt;{ c1 ; c2 }&gt;
+
+  | CFWT_If : ∀ b c1 c2,
+
+      L ⊢b- b \in public →
+
+      L ⊢cf- c1 →
+
+      L ⊢cf- c2 →
+
+      L ⊢cf- &lt;{ if b then c1 else c2 end }&gt;
+
+  | CFWT_While : ∀ b c1,
+
+      L ⊢b- b \in public →
+
+      L ⊢cf- c1 →
+
+      L ⊢cf- &lt;{ while b do c1 end }&gt;
+
+
+
+where "L '⊢cf-' c" := (cf_well_typed L c).
+</code-context>
+</chunk>

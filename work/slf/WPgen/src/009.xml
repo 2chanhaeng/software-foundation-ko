@@ -1,0 +1,125 @@
+<chunk chapter="slf/WPgen" n="9" of="10">
+<seg id="267" kind="h2">Evaluation of <c1>wpgen</c1> Recursively inside Local Functions</seg>
+<code-context>
+Module WPgenRec.
+
+Implicit Types vx vf : val.
+</code-context>
+<seg id="268" kind="h3">1. Motivation for <c1>wpgen</c1> to Recurse in Local Functions</seg>
+<seg id="269" kind="p">So far in the chapter, in the definition of <c1>wpgen</c1>, we have treated the constructions <c2>trm_fun</c2> and <c3>trm_fix</c3> as terms directly constructing a value, following the same pattern as for the construction <c4>trm_val</c4>. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x t1) | trm_fix f x t1 ⇒ Q (val_fix f x t1) ... end.</c5> This section explains how to extend the definition of <c6>wpgen</c6> to make it recurse inside the body of the function definitions. Doing so does not increase expressiveness, because the user had the possibility of manually requesting the computation of <c7>wpgen</c7> on a function value of the form <c8>val_fun</c8> or <c9>val_fix</c9>. However, having <c10>wpgen</c10> automatically recurse into function bodies simplifies and improves the efficiency of the implementation of the <c11>xfun</c11> tactic.</seg>
+<seg id="270" kind="p">The new definition of <c1>wpgen</c1> takes the shape shown below, for well-suited definitions of <c2>wpgen_fun</c2> and <c3>wpgen_fix</c3> yet to be introduced. In the code snippet below, <c4>vx</c4> denotes a value to which the function may be applied, and <c5>vf</c5> denotes the value associated with the function itself. This value is involved where the function defined by <c6>trm_fix f x t1</c6> invokes itself recursively inside its body <c7>t1</c7>. <br/> <c8>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with | trm_val v ⇒ wpgen_val v | trm_fun x t1 ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t1) | trm_fix f x t1 ⇒ wpgen_fix (fun vf vx ⇒ wpgen ((f,vf)::(x,vx)::E) t1) ... end.</c8></seg>
+<seg id="271" kind="h3">2. A New Definition of <c1>wpgen</c1> that Recurses in Local Functions</seg>
+<seg id="272" kind="p">For simplicity, let us assume for now the substitution context <c1>E</c1> to be empty and ignore the presence of the predicate <c2>mkstruct</c2>. Our first task is to provide a definition for <c3>wpgen (trm_fun x t1) Q</c3>, expressed in terms of <c4>wpgen t1</c4>.</seg>
+<seg id="273" kind="p">Let <c1>vf</c1> denote the function <c2>val_fun x t1</c2>, which the term <c3>trm_fun x t1</c3> evaluates to. The heap predicate <c4>wpgen (trm_fun x t1) Q</c4> should assert that that the postcondition <c5>Q</c5> holds of the result value <c6>vf</c6>, i.e., that <c7>Q vf</c7> should hold.</seg>
+<seg id="274" kind="p">Rather than specifying that <c1>vf</c1> is equal to <c2>val_fun x t1</c2> as we were doing previously, we would like to specify that <c3>vf</c3> denotes a function whose body admits <c4>wpgen t1</c4> as weakest precondition. To that end, we define the heap predicate <c5>wpgen (trm_fun x t1) Q</c5> to be of the form <c6>\∀ vf, \[P vf] \−∗ Q vf</c6> for a carefully crafted predicate <c7>P</c7> that describes the behavior of the function by means of its weakest precondition. This predicate <c8>P</c8> is defined further on.</seg>
+<seg id="275" kind="p">The universal quantification on <c1>vf</c1> is intended to hide away from the user the fact that <c2>vf</c2> actually denotes <c3>val_fun x t1</c3>. It would be correct to replace <c4>\∀ vf, ...</c4> with <c5>let vf := val_fun x t1 in ...</c5>, yet we are purposely trying to abstract away from the syntax of <c6>t1</c6>, hence the universal quantification of <c7>vf</c7>.</seg>
+<seg id="276" kind="p">In the heap predicate <c1>\∀ vf, \[P vf] \−∗ Q vf</c1>, the magic wand features a left-hand side of the form <c2>\[P vf]</c2> intended to provide to the user the knowledge of the weakest precondition of the body <c3>t1</c3> of the function, in such a way that the user is able to derive the specification aimed for the local function <c4>vf</c4>.</seg>
+<seg id="277" kind="p">Concretely, the proposition <c1>P vf</c1> should enable the user establishing properties of applications of the form <c2>trm_app vf vx</c2>, where <c3>vf</c3> denotes the function and <c4>vx</c4> denotes an argument to which the function is applied.</seg>
+<seg id="278" kind="p">To figure out the details of the statement of <c1>P</c1>, it is useful to recall from chapter <c2>WPgen</c2> the statement of the lemma <c3>triple_app_fun_from_wpgen</c3>, which we used for reasoning about top-level functions.</seg>
+<code-context>
+Parameter triple_app_fun_from_wpgen : ∀ vf vx x t1 H' Q',
+
+  vf = val_fun x t1 →
+
+  H' ==&gt; wpgen ((x,vx)::nil) t1 Q' →
+
+  triple (trm_app vf vx) H' Q'.
+</code-context>
+<seg id="279" kind="p">The lemma above enables establishing a triple for an application <c1>trm_app vf vx</c1> with precondition <c2>H'</c2> and postcondition <c3>Q'</c3>, from the premise <c4>H' ==&gt; wgen ((x,vx)::nil) t1 Q'</c4>.</seg>
+<seg id="280" kind="p">It therefore makes sense, in our definition of the predicate <c1>wpgen (trm_fun x t1) Q</c1>, which we said would take the form <c2>\∀ vf, \[P vf] \−∗ Q vf</c2>, to define <c3>P vf</c3> as: <br/> <c4>∀ vx H' Q', (H' ==&gt; wpgen ((x,vx)::nil) t1 Q') → triple (trm_app vf vx) H' Q'</c4> Overall, the definition of <c5>wpgen E t</c5> is as follows. Note that the occurence of <c6>nil</c6> is replaced with <c7>E</c7> to account for the case of a nonempty context. <br/> <c8>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with ... | trm_fun x t1 ⇒ fun Q ⇒ let P vf := (∀ vx H' Q', H' ==&gt; wpgen ((x,vx)::E) t1 Q' → triple (trm_app vf vx) H' Q') in \∀ vf, \[P vf] \−∗ Q vf ... end.</c8></seg>
+<seg id="281" kind="p">The actual definition of <c1>wpgen</c1> exploits an intermediate definition called <c2>wpgen_fun</c2>, as shown below: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with ... | trm_fun x t1 ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t1) ... end.</c3> where <c4>wpgen_fun</c4> could be defined as follows:</seg>
+<code-context>
+Definition wpgen_fun' (Fof:val→formula) : formula := fun Q ⇒
+
+  \∀ vf, \[∀ vx H' Q',
+
+                  H' ==&gt; Fof vx Q' →
+
+                  triple (trm_app vf vx) H' Q']
+
+              \−∗ Q vf.
+</code-context>
+<seg id="282" kind="p">In the definition above, the assumption about <c1>vf</c1>, enclosed above in brackets, can be slightly simplfied, by using <c2>wp</c2> instead of <c3>triple</c3>, allowing to eliminate <c4>H'</c4>. This observation leads to a more concise definition of <c5>wpgen_fun</c5>.</seg>
+<code-context>
+Definition wpgen_fun (Fof:val→formula) : formula := fun Q ⇒
+
+  \∀ vf, \[∀ vx Q', Fof vx Q' ==&gt; wp (trm_app vf vx) Q'] \−∗ Q vf.
+</code-context>
+<seg id="284" kind="p">Prove that <c1>wpgen_fun'</c1> is equivalent to <c2>wpgen_fun</c2>.</seg>
+<code-context>
+Lemma wpgen_fun_eq :
+
+  wpgen_fun = wpgen_fun'.
+
+Proof using.
+
+  unfold wpgen_fun, wpgen_fun'. applys fun_ext_2.
+
+  intros Fof Q. applys himpl_antisym.
+
+ { applys himpl_hforall_r. intros vf. xchange (hforall_specialize vf).
+
+   xsimpl. intros M. rewrite hwand_hpure_l. xsimpl.
+
+   introv. rewrite wp_equiv. applys M. xsimpl. }
+
+ (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="285" kind="p">Like for other auxiliary functions associated with <c1>wpgen</c1>, we introduce a custom notation for <c2>wpgen_fun</c2>. Here, we let <c3>Fun x := F</c3> stand for <c4>wpgen_fun (fun x ⇒ F)</c4>.</seg>
+<code-context>
+Notation "'Fun' x ':=' F1" :=
+
+  ((wpgen_fun (fun x ⇒ F1)))
+
+  (at level 69, x name, right associativity,
+
+  format "'[v' '[' 'Fun'  x  ':='  F1  ']' ']'").
+</code-context>
+<seg id="286" kind="h3">3. Treatment of Recursive Functions</seg>
+<seg id="287" kind="p">The formula produced by <c1>wpgen</c1> for a recursive function <c2>trm_fix f x t1</c2> is almost the same as for a non-recursive function. The main difference is that we need to add a binding in the context from the name <c3>f</c3> to the value <c4>vf</c4>. Like for <c5>trm_fun</c5>, the heap predicate <c6>wpgen (trm_fix f x t1) Q</c6> is of the form <c7>\∀ vf, \[P vf] \−∗ Q vf</c7>. The predicate <c8>P</c8> is similar to that for <c9>trm_fun</c9>, the only difference is that the context <c10>E</c10> needs to be extended not with one but with two bindings: one for the argument, and one for the function. Concretely, <c11>P</c11> is defined as: <br/> <c12>∀ vx H' Q', H' ==&gt; wpgen ((f,vf)::(x,vx)::E) t1 Q' → triple (trm_app vf vx) H' Q'</c12> Like for <c13>wpgen_fun</c13>, we can make the definition more concise by eliminating <c14>H'</c14>. Concretely, we define:</seg>
+<code-context>
+Definition wpgen_fix (Fof:val→val→formula) : formula := fun Q ⇒
+
+  \∀ vf, \[∀ vx Q', Fof vf vx Q' ==&gt; wp (trm_app vf vx) Q'] \−∗ Q vf.
+</code-context>
+<seg id="288" kind="p">Then we integrate this definition is <c1>wpgen</c1> as shown below. <br/> <c2>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with | .. | trm_fix f x t1 ⇒ wpgen_fix (fun vf v ⇒ wpgen ((f,vf)::(x,v)::E) t1) | .. end</c2></seg>
+<seg id="289" kind="p">Here again, we introduce a piece of notation for <c1>wpgen_fix</c1>. We let <c2>Fix f x := F</c2> stand for <c3>wpgen_fix (fun f x ⇒ F)</c3>.</seg>
+<code-context>
+Notation "'Fix' f x ':=' F1" :=
+
+  ((wpgen_fix (fun f x ⇒ F1)))
+
+  (at level 69, f name, x name, right associativity,
+
+  format "'[v' '[' 'Fix'  f  x  ':='  F1  ']' ']'").
+</code-context>
+<seg id="290" kind="h3">4. Final Definition of <c1>wpgen</c1>, with Processing a Local Functions</seg>
+<seg id="291" kind="p">The final definition of <c1>wpgen</c1>, including the recursive processing of local function definitions, appears below. Note that we here aim at supporting only local functions with one argument. The proper treatment of n-ary local functions would require a nested recursive function for accumulating the list of arguments involved in each local function. It is beyond the scope of this course.</seg>
+<code-context>
+Fixpoint wpgen (E:ctx) (t:trm) : formula :=
+
+  mkstruct match t with
+
+  | trm_val v ⇒ wpgen_val v
+
+  | trm_var x ⇒ wpgen_var E x
+
+  | trm_fun x t1 ⇒ wpgen_fun (fun v ⇒ wpgen ((x,v)::E) t1)
+
+  | trm_fix f x t1 ⇒ wpgen_fix (fun vf v ⇒ wpgen ((f,vf)::(x,v)::E) t1)
+
+  | trm_app t1 t2 ⇒ wpgen_app (isubst E t)
+
+  | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2)
+
+  | trm_let x t1 t2 ⇒ wpgen_let (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2)
+
+  | trm_if t0 t1 t2 ⇒ wpgen_if (isubst E t0) (wpgen E t1) (wpgen E t2)
+
+  end.
+</code-context>
+<seg id="292" kind="h3">5. Tactic for Reasoning About Functions</seg>
+<seg id="293" kind="p">This section refines the tactic <c1>fun</c1>, to reflect on the fact that the new definition of <c2>wpgen</c2> removes the need for the user to invoke <c3>xwp</c3> by hand for reasoning about the body of local functions. The tactic <c4>xfun</c4> presented here may be invoked either with or without providing a specification for the local function. If no specification is provided, the formula associated with the local function is taken as specification. This formula corresponds to the "most general specification" of the function. Exploiting this formula has a similar effect as inlining the code of the local function.</seg>
+</chunk>

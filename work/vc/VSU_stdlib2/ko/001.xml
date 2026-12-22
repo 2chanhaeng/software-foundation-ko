@@ -1,0 +1,71 @@
+<seg id="1">C로 작성한 malloc/free/exit</seg>
+<seg id="2">malloc, free, exit를 외부 함수로 공리화했던 <c1>VSU_stdlib</c1>과 달리, 이 장에서는 이 함수들을 평범한 C 함수로 만들고 그 정확성을 증명합니다. 이 장에서는 모듈 전용인 전역 변수를 다루는 방법을 보여 줍니다.</seg>
+<seg id="3">C 코드에는 <c1>stdlib.h</c1> 인터페이스가 있고, 이를 구현하는 두 가지 대안 <c2>stdlib.c</c2>와 <c3>stdlib2.c</c3>가 있는데, 둘은 서로 꽤 독립적입니다.</seg>
+<seg id="4">증명 쪽에는 명세 <c1>Spec_stdlib.MallocFreeASI</c1>(즉 "malloc-free 추상 명세 인터페이스(Abstract Specification Interface)")가 있고, 증명까지 갖춘 두 가지 대안 구현 <c2>VSU_stdlib.MallocFreeVSU</c2>와 <c3>VSU_stdlib2.MallocFreeVSU</c3>가 있습니다.</seg>
+<seg id="5">이 장에서 만드는 것은 그중 두 번째 VSU입니다.</seg>
+<seg id="6">C 프로그램</seg>
+<seg id="7">다음이 우리의 C 프로그램입니다. 변수 <c1>pool, pool_index, freelist</c1>는 모듈 안에서 전역이지만, 모듈 전용으로 쓰려는 것이라 모듈의 클라이언트가 직접 조작해서는 안 된다는 점에 주목하세요. 게다가 이 변수들에는 의미 있는 초기 상태를 나타내는 초깃값(<c2>pool_index=0, freelist=NULL</c2>, 그리고 암묵적으로 0으로 초기화되는 <c3>pool</c3>)이 있습니다.</seg>
+<seg id="8">/* stdlib2.c */
+#include &lt;stddef.h&gt;
+#include "stdlib.h"
+
+struct cell {struct cell *a, *b, *c, *d;};
+
+#define N 80000
+
+struct cell pool[N];
+int pool_index = 0;
+struct cell *freelist=NULL;
+
+void *malloc (size_t n) {
+  struct cell *p;
+  if (n&gt;sizeof(struct cell)) return NULL;
+  if (freelist) {
+    p = freelist;
+    freelist = p-&gt;a;
+  } else if (pool_index &lt; N) {
+    p = pool+pool_index++;
+  } else p=NULL;
+  return (void* ) p;
+}
+
+void free (void *p) {
+  struct cell *pp = p;
+  if (pp==NULL) return;
+  pp-&gt;a = freelist;
+  freelist=pp;
+}
+
+void exit (int n) {
+  while (1) ;
+}</seg>
+<seg id="9">보다시피 malloc은 크기가 0부터 sizeof(struct cell)까지, 즉 최대 네 워드 길이인 블록을 할당할 수 있습니다. 그보다 큰 malloc 요청은 NULL을 반환하는데, 이는 malloc으로서 적법한 동작입니다. 또한 풀의 최대 크기는 N=80000이며, 이를 넘어서면 malloc은 NULL을 반환합니다.</seg>
+<seg id="10">exit() 함수는 무한 루프를 돌기 때문에, 부분 정확성을 다루는 우리의 호어 논리에서 사후 조건 False를 만족합니다.</seg>
+<seg id="11">늘 쓰는 상투적인 준비 코드</seg>
+<seg id="12">평소처럼 표현 관계를 정의합니다. 먼저 자유 리스트에 대한 것인데, 이는 <c1>VSU_stack</c1>에서와 거의 같은 그냥 연결 리스트입니다.</seg>
+<seg id="14">malloc_token</seg>
+<seg id="15">사용자가 <c1>p = malloc(7);</c1>을 실행한다고 해 봅시다. 그러면 <c2>p</c2>는 새로 할당된 7바이트짜리 블록을 가리킵니다. 그렇다면 <c3>malloc_token(p)</c3>는 무엇을 나타낼까요?</seg>
+<seg id="16">보통은 <c1>free(p)</c1>가 블록의 크기를 알아낼 방법이 있어야 합니다. 주소 p 바로 앞에 크기를 담은 헤더 워드를 두는 식으로 할 수 있습니다(다른 방법도 있기는 합니다). 보통은 이 헤더 워드가 malloc_token이 나타내는 것의 일부입니다. 하지만 이 구현에서는 모든 블록의 크기가 같으므로 그런 헤더가 필요 없습니다.</seg>
+<seg id="17">메모리 관리자의 자유 리스트에 있는 블록은 모두 크기가 sizeof(tcell)인데, 이는 <c1>sizeof(size_t)=4</c1>일 때 16바이트이고 <c2>sizeof(size_t)=8</c2>일 때 32바이트입니다. <c3>malloc(7)</c3>이 블록을 두 조각으로 나누면, malloc_token은 두 번째 조각, 즉 블록에서 오프셋 7부터 끝까지의 부분을 나타냅니다. 아래 정의에 나오는 <c4>memory_block</c4>이 바로 그것입니다.</seg>
+<seg id="18">또한 malloc_token에는 주소 <c1>p</c1>에 관한 명제적 사실 세 가지가 들어 있어서, <c2>free()</c2> 함수가 나뉜 블록의 두 부분을 다시 합치는 데 도움을 줍니다.</seg>
+<seg id="20">다음 세 줄은 불투명한 상수를 정의하는데, 그럼에도 rep_lia는 이 상수를 펼칠 수 있습니다. VC.pdf의 65장 "Opaque Constants"를 보세요.</seg>
+<seg id="21">여담 (건너뛰어도 됩니다)</seg>
+<seg id="22">누군가 소스 프로그램 stdlib2.c를 고쳐서 80000 대신 다른 상수를 넣었다고 해 봅시다. 그러면 검증 스크립트가 알아서 맞춰 바뀌기를 바랄 것입니다. <c1>Definition N : Z := ...</c1> 줄을 고쳐서 상수를 마법처럼 자동으로 찾아내도록 해 봅시다.</seg>
+<seg id="23">첫 단계는 상수를 찾는 것입니다. CompCert clightgen이 stdlib2.c로부터 만들어 낸 stdlib2.v에서 변수 정의 v_pool을 찾아볼 수 있습니다. 이제 <c1>gvar_info(v_pool)</c1>에서 숫자 80000이 어디에 나타나는지 보세요.</seg>
+<seg id="24">(*   = Tarray
+
+         (Tstruct 57 {| attr_volatile := false; attr_alignas := None |})
+
+         80000
+
+         {| attr_volatile := false; attr_alignas := None |}
+
+     : type *)</seg>
+<seg id="25">그 숫자를 자동으로 추출하기는 쉽습니다.</seg>
+<seg id="26">다음과 같은 <c1>N</c1>의 정의는 잘 동작하지 않습니다. N이 상수가 아니라 match 식이 되기 때문입니다.</seg>
+<seg id="27">(* N' = match gvar_info v_pool with Tarray _ n _ =&gt; n | _ =&gt; 0 end *)</seg>
+<seg id="28">그러니 대신 다음 Rocq 요령을 씁니다.</seg>
+<seg id="29">이제 N''은 버리고, 두 가지 요령을 합쳐 봅시다.</seg>
+<seg id="30">명시적으로 재작성하지 않는 한 펼쳐지지 않는 상수를 정의하는 <c1>opaque_constant</c1>, 그리고</seg>
+<seg id="31">프로그램 자체에서 상수의 값을 추출하는 것.</seg>
+<seg id="32">여담 끝. 건너뛰어서 다행이지 않나요?</seg>

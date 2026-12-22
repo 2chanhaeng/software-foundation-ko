@@ -1,0 +1,188 @@
+<chunk chapter="slf/WPgen" n="8" of="10">
+<seg id="232" kind="p">We are ready, at last, to show an elegant proof script for <c1>incrtwice</c1>.</seg>
+<code-context>
+Lemma triple_incrtwice_with_xfun : ∀ (p:loc) (n:int),
+
+  triple (incrtwice p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+2)).
+
+Proof using.
+
+  xwp.
+</code-context>
+<seg id="233" kind="p">The key step is to invoke <c1>xfun</c1> by providing the desired specification for the local function <c2>f</c2>.</seg>
+<code-context>
+  xfun (fun (f:val) ⇒ ∀ (m:int),
+
+    triple &lt;{ f () }&gt; (p ~~&gt; m) (fun _ ⇒ p ~~&gt; (m+1))).
+</code-context>
+<seg id="234" kind="p">The verification of the local function <c1>f</c1> is similar to that of any top-level function.</seg>
+<code-context>
+  { xwp. xapp. xsimpl. }
+</code-context>
+<seg id="235" kind="p">There remains to assign a name to the function and its specification.</seg>
+<code-context>
+  intros f Sf.
+</code-context>
+<seg id="236" kind="p">The rest of the proof is the same as before.</seg>
+<code-context>
+  xapp.
+
+  xapp.
+
+  xsimpl.
+
+  math.
+
+Qed.
+</code-context>
+<seg id="237" kind="p">In summary, we have presented the tactic <c1>xfun</c1> for reasoning about local functions using the exact same mechanisms as for reasoning about top-level functions. The only difference is that the specification is not provided by the user as a lemma, but as an argument to <c2>xfun</c2>. Using the tactic <c3>xfun</c3> leads to modular proofs, whereby the body of the local function is only processed once by the user.</seg>
+<seg id="238" kind="h3">3. Exercises on Local Functions</seg>
+<seg id="239" kind="p">This section presents an exercice involving the verification of a program featuring a simple local functions, which consists of the 'successor' function.</seg>
+<code-context>
+Definition succtwice : val :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'f = (fun_ 'm ⇒ 'm + 1) in
+
+       let 'a = 'f 'n in
+
+       'f 'a }&gt;.
+</code-context>
+<seg id="241" kind="p">Verify the function <c1>succtwice</c1> using <c2>xletval</c2> and <c3>xappfun</c3>, without using <c4>xfun</c4>.</seg>
+<code-context>
+Lemma triple_succtwice_using_xletval : ∀ (n:int),
+
+  triple (succtwice n)
+
+    \[]
+
+    (fun r ⇒ \[r = n + 2]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="243" kind="p">Verify the function <c1>succtwice</c1> using <c2>xfun</c2>.</seg>
+<code-context>
+Lemma triple_succtwice_using_xfun : ∀ (n:int),
+
+  triple (succtwice n)
+
+    \[]
+
+    (fun r ⇒ \[r = n + 2]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="244" kind="p">A more challenging exercise, named <c1>forloop</c1>, may be found near the end of the chapter. It can be resolved using the tactic <c2>xfun</c2>, even without reading all the text from the 'optional material' section.</seg>
+<code-context>
+End ExampleLocalFunWpgen.
+</code-context>
+<seg id="245" kind="h2">Proof Structure and Proof Automation</seg>
+<seg id="246" kind="p">When looking at a proof of the form <c1>xwp. xapp. xapp. xapp. xsimpl.</c1>, where the application of tactics is fully directed by the code to be verified, one might wander why we do not take x-tactics one step further in terms of automation. Concretely, why not introduce a tactic for repeatedly applying the relevant x-tactics as far as possible?</seg>
+<seg id="247" kind="p">Such a tactic -- let's call it <c1>xgo</c1> -- can indeed be defined, and can prove handy for proving short programs compactly. However, it often turns out to be counterproductive when verifying nontrivial programs. Let us explain why.</seg>
+<seg id="248" kind="p">In a nontrivial proof, calls to x-tactics do not appear in sequence: they are interleaved with conventional Rocq tactics for discharging side conditions. Typically, when reasoning about a function whose specification contains preconditions, <c1>xapp</c1> generates one subgoal for each precondition. Now, suppose that we have a sequence made of 3 such function calls. The proof script would look like: <br/> <c2>xapp. { prove_side_1_1. } { prove_side_1_2. } xapp. { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. } xapp. { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }</c2></seg>
+<seg id="249" kind="p">If we use <c1>xgo</c1> instead of 3 calls to <c2>xapp</c2>, we replace 3 calls to <c3>xapp</c3> with a single call to <c4>xgo</c4>, which may seem at first sight like to be improvement. However, the proof script now looks like: <br/> <c5>xgo. { prove_side_1_1. } { prove_side_1_2. } { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. } { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }</c5></seg>
+<seg id="250" kind="p">With <c1>xgo</c1>, all the side-conditions are produced at once. Why is this a problem? Well suppose that either the code or the specifications of the functions being called are later modified. When we re-play the proof script with <c2>xgo</c2>, a number of proof obligations will be added, others will be removed. The user will have no obvious way of associating proof obligations with the function call they arise from. In summary, in nontrivial proofs, the use of <c3>xgo</c3> just to make the proof script a tiny bit more concise makes proof scripts much harder to maintain.</seg>
+<seg id="251" kind="p">One way to make proof script more concise without harming maintainability is to use a tactic call <c1>xstep</c1>. A call to <c2>xstep n</c2> invokes <c3>n</c3> times in a row the relevant x-tactic, with only the last of these x-tactics being allowed to produce subgoals. With <c4>xstep n</c4>, we are able to factorize consecutive calls to certain x-tactics, yet we are forced to keep all the x-tactics that participate in structuring the proof scripts.</seg>
+<seg id="252" kind="p">A useful generalization is the tactic <c1>xstep* n</c1>, which is like <c2>xstep n</c2> except that the x-tactics before the last one are allowed to produce subgoals as long as these subgoals are all solved by automation. The tactic <c3>xgo*</c3> can now be defined as <c4>xstep* n</c4> for the maximal possible value of <c5>n</c5>, with a check that all the code has been processed, i.e., that the point of a <c6>xsimpl</c6> has been reached. Examples of usage of <c7>xstep</c7> and <c8>xgo</c8> are beyond the scope of this course.</seg>
+<seg id="253" kind="h1">Optional Material</seg>
+<seg id="254" kind="h2">Additional Tactics <c1>xconseq</c1> and <c2>xframe</c2></seg>
+<seg id="255" kind="p">The tactic <c1>xconseq</c1> applies the weakening rule; from the perspective of the user, it replaces the current postcondition with a stronger one. Optionally, the tactic can be passed an explicit argument, using the syntax <c2>xconseq Q</c2>.</seg>
+<seg id="256" kind="p">The tactic is implemented by applying the lemma <c1>xconseq_lemma</c1>, stated below.</seg>
+<code-context>
+Lemma xconseq_lemma : ∀ Q1 Q2 H F,
+
+  H ==&gt; mkstruct F Q1 →
+
+  Q1 ===&gt; Q2 →
+
+  H ==&gt; mkstruct F Q2.
+</code-context>
+<seg id="258" kind="p">Prove the <c1>xconseq_lemma</c1>.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Tactic Notation "xconseq" :=
+
+  applys xconseq_lemma.
+
+Tactic Notation "xconseq" constr(Q) :=
+
+  applys xconseq_lemma Q.
+</code-context>
+<seg id="259" kind="p">The tactic <c1>xframe</c1> enables applying the frame rule on a formula produced by <c2>wpgen</c2>. The syntax <c3>xframe H</c3> is used to specify the heap predicate to keep, and the syntax <c4>xframe_out H</c4> is used to specify the heap predicate to frame out---everything else is kept.</seg>
+<code-context>
+Lemma xframe_lemma : ∀ H1 H2 H Q Q1 F,
+
+  H ==&gt; H1 \* H2 →
+
+  H1 ==&gt; mkstruct F Q1 →
+
+  Q1 \*+ H2 ===&gt; Q →
+
+  H ==&gt; mkstruct F Q.
+</code-context>
+<seg id="261" kind="p">Prove the <c1>xframe_lemma</c1>. Exploit the properties of <c2>mkstruct</c2>; do not try to unfold the definition of <c3>mkstruct</c3>.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Tactic Notation "xframe" constr(H) :=
+
+  eapply (@xframe_lemma H); [ xsimpl | | ].
+
+Tactic Notation "xframe_out" constr(H) :=
+
+  eapply (@xframe_lemma _ H); [ xsimpl | | ].
+</code-context>
+<seg id="262" kind="p">Let's illustrate the use of <c1>xframe</c1> on an example.</seg>
+<code-context>
+Module ProofsWithStructuralXtactics.
+
+Import ExamplePrograms.
+
+Open Scope wpgen_scope.
+
+Lemma triple_incr_frame : ∀ (p q:loc) (n m:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n \* q ~~&gt; m)
+
+    (fun _ ⇒ (p ~~&gt; (n+1)) \* (q ~~&gt; m)).
+
+Proof using.
+
+  xwp.
+</code-context>
+<seg id="263" kind="p">Instead of calling <c1>xapp</c1>, we put aside <c2>q ~~&gt; m</c2> and focus on <c3>p ~~&gt; n</c3>.</seg>
+<code-context>
+  xframe (p ~~&gt; n). (* equivalent to xframe_out (q ~~&gt; m). *)
+</code-context>
+<seg id="264" kind="comment">(* equivalent to xframe_out (q ~~&gt; m). *)</seg>
+<seg id="265" kind="p">Then we can work in a smaller state that mentions only <c1>p ~~&gt; n</c1>.</seg>
+<code-context>
+  xapp. xapp. xapp.
+</code-context>
+<seg id="266" kind="p">Finally we check the check that the current state augmented with the framed predicate <c1>q ~~&gt; m</c1> matches with the claimed postcondition.</seg>
+<code-context>
+  xsimpl.
+
+Qed.
+
+End ProofsWithStructuralXtactics.
+</code-context>
+</chunk>

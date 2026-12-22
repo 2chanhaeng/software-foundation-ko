@@ -1,0 +1,353 @@
+<chunk chapter="plf/PE" n="1" of="4">
+<seg id="1" kind="subtitle">Partial Evaluation</seg>
+<code-context>
+(* Chapter written and maintained by Chung-chieh Shan *)
+</code-context>
+<seg id="2" kind="comment">(* Chapter written and maintained by Chung-chieh Shan *)</seg>
+<seg id="3" kind="p">The <c1>Equiv</c1> chapter introduced constant folding as an example of a program transformation and proved that it preserves the meaning of programs. Constant folding operates on manifest constants such as <c2>ANum</c2> expressions. For example, it simplifies the command <c3>Y := 3 + 1</c3> to the command <c4>Y := 4</c4>. However, it does not propagate known constants along data flow. For example, it does not simplify the sequence <br/> <c5>X := 3; Y := X + 1</c5> to <br/> <c6>X := 3; Y := 4</c6> because it forgets that <c7>X</c7> is <c8>3</c8> by the time it gets to <c9>Y</c9>.</seg>
+<seg id="4" kind="p">We might naturally want to enhance constant folding so that it propagates known constants and uses them to simplify programs. Doing so constitutes a rudimentary form of <i>partial evaluation</i>. As we will see, partial evaluation is so called because it is like running a program, except only part of the program can be evaluated because only part of the input to the program is known. For example, we can only simplify the program <br/> <c1>X := 3; Y := (X + 1) - Y</c1> to <br/> <c2>X := 3; Y := 4 - Y</c2> without knowing the initial value of <c3>Y</c3>.</seg>
+<code-context>
+From PLF Require Import Maps.
+
+From Stdlib Require Import Bool.
+
+From Stdlib Require Import Arith.
+
+From Stdlib Require Import EqNat.
+
+From Stdlib Require Import PeanoNat. Import Nat.
+
+From Stdlib Require Import Lia.
+
+From Stdlib Require Import FunctionalExtensionality.
+
+From Stdlib Require Import List.
+
+Import ListNotations.
+
+Set Warnings "-parsing".
+
+From PLF Require Import Smallstep.
+
+From PLF Require Import Imp.
+</code-context>
+<seg id="5" kind="h1">Generalizing Constant Folding</seg>
+<seg id="6" kind="p">The starting point of partial evaluation is to represent our partial knowledge about the state. For example, between the two assignments above, the partial evaluator may know only that <c1>X</c1> is <c2>3</c2> and nothing about any other variable.</seg>
+<seg id="7" kind="h2">Partial States</seg>
+<seg id="8" kind="p">Conceptually speaking, we can think of such partial states as the type <c1>string → option nat</c1> (as opposed to the type <c2>string → nat</c2> of concrete, full states). However, in addition to looking up and updating the values of individual variables in a partial state, we may also want to compare two partial states to see if and where they differ, to handle conditional control flow. It is not possible to compare two arbitrary functions in this way, so we represent partial states in a more concrete format: as a list of <c3>string × nat</c3> pairs.</seg>
+<code-context>
+Definition pe_state := list (string × nat).
+</code-context>
+<seg id="9" kind="p">The idea is that a variable (of type <c1>string</c1>) appears in the list if and only if we know its current <c2>nat</c2> value. The <c3>pe_lookup</c3> function thus interprets this concrete representation. (If the same variable appears multiple times in the list, the first occurrence wins, but we will define our partial evaluator to never construct such a <c4>pe_state</c4>.)</seg>
+<code-context>
+Fixpoint pe_lookup (pe_st : pe_state) (V:string) : option nat :=
+
+  match pe_st with
+
+  | [] ⇒ None
+
+  | (V',n')::pe_st ⇒ if String.eqb V V' then Some n'
+
+                      else pe_lookup pe_st V
+
+  end.
+</code-context>
+<seg id="10" kind="p">For example, <c1>empty_pe_state</c1> represents complete ignorance about every variable -- the function that maps every identifier to <c2>None</c2>.</seg>
+<code-context>
+Definition empty_pe_state : pe_state := [].
+</code-context>
+<seg id="11" kind="p">More generally, if the <c1>list</c1> representing a <c2>pe_state</c2> does not contain some identifier, then that <c3>pe_state</c3> must map that identifier to <c4>None</c4>. Before we prove this fact, we first define a useful tactic for reasoning with <c5>string</c5> equality. The tactic <br/> <c6>compare V V'</c6> means to reason by cases over <c7>String.eqb V V'</c7>. In the case where <c8>V = V'</c8>, the tactic substitutes <c9>V</c9> for <c10>V'</c10> throughout.</seg>
+<code-context>
+Tactic Notation "compare" ident(i) ident(j) :=
+
+  let H := fresh "Heq" i j in
+
+  destruct (String.eqb_spec i j) as [H|H];
+
+  [ subst j | ].
+
+Theorem pe_domain: ∀ pe_st V n,
+
+  pe_lookup pe_st V = Some n →
+
+  In V (map (@fst _ _) pe_st).
+
+Proof. intros pe_st V n H. induction pe_st as [| [V' n'] pe_st].
+
+  - (*  *) inversion H.
+
+  - (* :: *) simpl in H. simpl. compare V V'; auto. Qed.
+</code-context>
+<seg id="12" kind="p">In what follows, we will make heavy use of the <c1>In</c1> property from the standard library, also defined in <c2>Logic.v</c2>:</seg>
+<code-context>
+Print In.
+
+(* ===&gt; Fixpoint In {A:Type} (a: A) (l:list A) : Prop :=
+
+           match l with
+
+           |  =&gt; False
+
+           | b :: m =&gt; b = a \/ In a m
+
+            end
+
+        : forall A : Type, A -&gt; list A -&gt; Prop *)
+</code-context>
+<seg id="13" kind="comment">(* ===&gt; Fixpoint In {A:Type} (a: A) (l:list A) : Prop :=
+
+           match l with
+
+           |  =&gt; False
+
+           | b :: m =&gt; b = a \/ In a m
+
+            end
+
+        : forall A : Type, A -&gt; list A -&gt; Prop *)</seg>
+<seg id="14" kind="p">Besides the various lemmas about <c1>In</c1> that we've already come across, the following one (taken from the standard library) will also be useful:</seg>
+<code-context>
+Check filter_In.
+
+(* ===&gt; filter_In : forall (A : Type) (f : A -&gt; bool) (x : A) (l : list A),
+
+            In x (filter f l) &lt;-&gt; In x l /\ f x = true  *)
+</code-context>
+<seg id="15" kind="comment">(* ===&gt; filter_In : forall (A : Type) (f : A -&gt; bool) (x : A) (l : list A),
+
+            In x (filter f l) &lt;-&gt; In x l /\ f x = true  *)</seg>
+<seg id="16" kind="p">If a type <c1>A</c1> has an operator <c2>eqb</c2> for testing equality of its elements, we can compute a boolean <c3>inb eqb a l</c3> for testing whether <c4>In a l</c4> holds or not.</seg>
+<code-context>
+Fixpoint inb {A : Type} (eqb : A → A → bool) (a : A) (l : list A) :=
+
+  match l with
+
+  | [] ⇒ false
+
+  | a'::l' ⇒ eqb a a' || inb eqb a l'
+
+  end.
+</code-context>
+<seg id="17" kind="p">It is easy to relate <c1>inb</c1> to <c2>In</c2> with the <c3>reflect</c3> property:</seg>
+<code-context>
+Lemma inbP : ∀ A : Type, ∀ eqb : A→A→bool,
+
+  (∀ a1 a2, reflect (a1 = a2) (eqb a1 a2)) →
+
+  ∀ a l, reflect (In a l) (inb eqb a l).
+
+Proof.
+
+  intros A eqb beqP a l.
+
+  induction l as [|a' l' IH].
+
+  - constructor. intros [].
+
+  - simpl. destruct (beqP a a').
+
+    + subst. constructor. left. reflexivity.
+
+    + simpl. destruct IH; constructor.
+
+      × right. trivial.
+
+      × intros [H1 | H2]; congruence.
+
+Qed.
+</code-context>
+<seg id="18" kind="h2">Arithmetic Expressions</seg>
+<seg id="19" kind="p">Partial evaluation of <c1>aexp</c1> is straightforward -- it is basically the same as constant folding, <c2>fold_constants_aexp</c2>, except that sometimes the partial state tells us the current value of a variable and we can replace it by a constant expression.</seg>
+<code-context>
+Fixpoint pe_aexp (pe_st : pe_state) (a : aexp) : aexp :=
+
+  match a with
+
+  | ANum n ⇒ ANum n
+
+  | AId i ⇒ match pe_lookup pe_st i with (* &lt;----- NEW *)
+
+             | Some n ⇒ ANum n
+
+             | None ⇒ AId i
+
+             end
+
+  | &lt;{ a1 + a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ ANum (n1 + n2)
+
+      | (a1', a2') ⇒ &lt;{ a1' + a2' }&gt;
+
+      end
+
+  | &lt;{ a1 - a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ ANum (n1 - n2)
+
+      | (a1', a2') ⇒ &lt;{ a1' - a2' }&gt;
+
+      end
+
+  | &lt;{ a1 × a2 }&gt; ⇒
+
+      match (pe_aexp pe_st a1, pe_aexp pe_st a2) with
+
+      | (ANum n1, ANum n2) ⇒ ANum (n1 × n2)
+
+      | (a1', a2') ⇒ &lt;{ a1' × a2' }&gt;
+
+      end
+
+  end.
+</code-context>
+<seg id="20" kind="comment">(* &lt;----- NEW *)</seg>
+<seg id="21" kind="p">This partial evaluator folds constants but does not apply the associativity of addition.</seg>
+<code-context>
+Example test_pe_aexp1:
+
+  pe_aexp [(X,3)] &lt;{X + 1 + Y}&gt;
+
+  = &lt;{4 + Y}&gt;.
+
+
+
+Proof. reflexivity. Qed.
+
+
+
+
+
+Example text_pe_aexp2:
+
+  pe_aexp [(Y,3)] &lt;{X + 1 + Y}&gt;
+
+  = &lt;{X + 1 + 3}&gt;.
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="22" kind="p">Now, in what sense is <c1>pe_aexp</c1> correct? It is reasonable to define the correctness of <c2>pe_aexp</c2> as follows: whenever a full state <c3>st:state</c3> is <i>consistent</i> with a partial state <c4>pe_st:pe_state</c4> (in other words, every variable to which <c5>pe_st</c5> assigns a value is assigned the same value by <c6>st</c6>), evaluating <c7>a</c7> and evaluating <c8>pe_aexp pe_st a</c8> in <c9>st</c9> yields the same result. This statement is indeed true.</seg>
+<code-context>
+Definition pe_consistent (st:state) (pe_st:pe_state) :=
+
+  ∀ V n, Some n = pe_lookup pe_st V → st V = n.
+
+Theorem pe_aexp_correct_weak: ∀ st pe_st, pe_consistent st pe_st →
+
+  ∀ a, aeval st a = aeval st (pe_aexp pe_st a).
+
+Proof. unfold pe_consistent. intros st pe_st H a.
+
+  induction a; simpl;
+
+    try reflexivity;
+
+    try (destruct (pe_aexp pe_st a1);
+
+         destruct (pe_aexp pe_st a2);
+
+         rewrite IHa1; rewrite IHa2; reflexivity).
+
+  (* Compared to fold_constants_aexp_sound,
+
+     the only interesting case is AId *)
+
+  - (* AId *)
+
+    remember (pe_lookup pe_st x) as l. destruct l.
+
+    + (* Some *) rewrite H with (n:=n) by apply Heql. reflexivity.
+
+    + (* None *) reflexivity.
+
+Qed.
+</code-context>
+<seg id="23" kind="comment">(* Compared to fold_constants_aexp_sound,
+
+     the only interesting case is AId *)</seg>
+<seg id="24" kind="comment">(* AId *)</seg>
+<seg id="25" kind="comment">(* Some *)</seg>
+<seg id="26" kind="comment">(* None *)</seg>
+<seg id="27" kind="p">However, we will soon want our partial evaluator to remove assignments. For example, it will simplify <br/> <c1>X := 3; Y := X - Y; X := 4</c1> to just <br/> <c2>Y := 3 - Y; X := 4</c2> by delaying the assignment to <c3>X</c3> until the end. To accomplish this simplification, we need the result of partial evaluating <br/> <c4>pe_aexp [(X,3)] (X - Y)</c4> to be equal to <c5>3 - Y</c5> and <i>not</i> the original expression <c6>X - Y</c6>. After all, it would be incorrect, not just inefficient, to transform <br/> <c7>X := 3; Y := X - Y; X := 4</c7> to <br/> <c8>Y := X - Y; X := 4</c8> even though the output expressions <c9>3 - Y</c9> and <c10>X - Y</c10> both satisfy the correctness criterion that we just proved. Indeed, if we were to just define <c11>pe_aexp pe_st a = a</c11> then the theorem <c12>pe_aexp_correct_weak</c12> would already trivially hold.</seg>
+<seg id="28" kind="p">Instead, we want to prove that the <c1>pe_aexp</c1> is correct in a stronger sense: evaluating the expression produced by partial evaluation (<c2>aeval st (pe_aexp pe_st a)</c2>) must not depend on those parts of the full state <c3>st</c3> that are already specified in the partial state <c4>pe_st</c4>. To be more precise, let us define a function <c5>pe_override</c5>, which updates <c6>st</c6> with the contents of <c7>pe_st</c7>. In other words, <c8>pe_override</c8> carries out the assignments listed in <c9>pe_st</c9> on top of <c10>st</c10>.</seg>
+<code-context>
+Fixpoint pe_update (st:state) (pe_st:pe_state) : state :=
+
+  match pe_st with
+
+  | [] ⇒ st
+
+  | (V,n)::pe_st ⇒ t_update (pe_update st pe_st) V n
+
+  end.
+
+Example test_pe_update:
+
+  pe_update (Y !-&gt; 1) [(X,3);(Z,2)]
+
+  = (X !-&gt; 3 ; Z !-&gt; 2 ; Y !-&gt; 1).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="29" kind="p">Although <c1>pe_update</c1> operates on a concrete <c2>list</c2> representing a <c3>pe_state</c3>, its behavior is defined entirely by the <c4>pe_lookup</c4> interpretation of the <c5>pe_state</c5>.</seg>
+<code-context>
+(* A handy consequence of eqb_neq *)
+
+Theorem false_eqb_string : ∀ x y : string,
+
+   x ≠ y → String.eqb x y = false.
+
+Proof.
+
+  intros x y. rewrite String.eqb_neq.
+
+  intros H. apply H. Qed.
+
+Theorem pe_update_correct: ∀ st pe_st V0,
+
+  pe_update st pe_st V0 =
+
+  match pe_lookup pe_st V0 with
+
+  | Some n ⇒ n
+
+  | None ⇒ st V0
+
+  end.
+
+Proof. intros. induction pe_st as [| [V n] pe_st]. reflexivity.
+
+  simpl in ×. unfold t_update.
+
+  compare V0 V; auto. rewrite String.eqb_refl; auto. rewrite false_eqb_string; auto. Qed.
+</code-context>
+<seg id="30" kind="comment">(* A handy consequence of eqb_neq *)</seg>
+<seg id="31" kind="p">We can relate <c1>pe_consistent</c1> to <c2>pe_update</c2> in two ways. First, overriding a state with a partial state always gives a state that is consistent with the partial state. Second, if a state is already consistent with a partial state, then overriding the state with the partial state gives the same state.</seg>
+<code-context>
+Theorem pe_update_consistent: ∀ st pe_st,
+
+  pe_consistent (pe_update st pe_st) pe_st.
+
+Proof. intros st pe_st V n H. rewrite pe_update_correct.
+
+  destruct (pe_lookup pe_st V); inversion H. reflexivity. Qed.
+
+Theorem pe_consistent_update: ∀ st pe_st,
+
+  pe_consistent st pe_st → ∀ V, st V = pe_update st pe_st V.
+
+Proof. intros st pe_st H V. rewrite pe_update_correct.
+
+  remember (pe_lookup pe_st V) as l. destruct l; auto. Qed.
+</code-context>
+<seg id="32" kind="p">Now we can state and prove that <c1>pe_aexp</c1> is correct in the stronger sense that will help us define the rest of the partial evaluator.</seg>
+<seg id="33" kind="p">Intuitively, running a program using partial evaluation is a two-stage process. In the first, <i>static</i> stage, we partially evaluate the given program with respect to some partial state to get a <i>residual</i> program. In the second, <i>dynamic</i> stage, we evaluate the residual program with respect to the rest of the state. This dynamic state provides values for those variables that are unknown in the static (partial) state. Thus, the residual program should be equivalent to <i>prepending</i> the assignments listed in the partial state to the original program.</seg>
+</chunk>

@@ -1,0 +1,724 @@
+<chunk chapter="slf/LibSepReference" n="6" of="8">
+<seg id="197" kind="h2">Additional Tooling for <c1>xapp</c1></seg>
+<seg id="198" kind="p"><c1>xapp*</c1> is a convenient notation for <c2>xapp; auto_star</c2>. <c3>xapp* E</c3> is a convenient notation for <c4>xapp E; auto_star</c4>.</seg>
+<code-context>
+Tactic Notation "xapp" "*" :=
+
+  xapp; auto_star.
+
+Tactic Notation "xapp" "*" constr(E) :=
+
+  xapp E; auto_star.
+</code-context>
+<seg id="199" kind="p"><c1>xapp_debug</c1> is a tactic to help debugging a call to <c2>xapp</c2>.</seg>
+<code-context>
+Tactic Notation "xapp_debug" :=
+
+  let step msg := (idtac msg; match goal with ⊢ ?H ⇒ idtac H end) in
+
+  xapp_pre;
+
+  step "============= goal after [xapp_pre] ==============";
+
+  first
+
+  [ applys xapp_lemma;
+
+     [ step "============= triple for [xapp_apply_spec] ==============";
+
+       first [ xapp_apply_spec; fail 1
+
+             | idtac "=====================================================";
+
+               idtac "===&gt; [xapp_apply_spec] failed!";
+
+               idtac "===&gt; [eauto with triple] could not solve find a specification";
+
+               idtac "===&gt; try [xapp_view. eapply myspec.] or [xapp myspec]. ";
+
+               idtac "===&gt; if side-conditions are not solved by [eauto], [xapp] won't work."]
+
+     | idtac ]
+
+  | applys xapp_lemma;
+
+    [ xapp_apply_spec
+
+    | step "============= entailment for [xapp_simpl] ==============";
+
+       xapp_simpl  ] ].
+</code-context>
+<seg id="200" kind="h2">Notations for Triples and <c1>wpgen</c1></seg>
+<code-context>
+Declare Scope wp_scope.
+</code-context>
+<seg id="201" kind="p">Notation for printing proof obligations arising from <c1>wpgen</c1>.</seg>
+<code-context>
+Notation "'PRE' H 'CODE' F 'POST' Q" :=
+
+  (H ==&gt; (mkstruct F) Q)
+
+  (at level 8, H at level 0, F, Q at level 0,
+
+   format "'[v' 'PRE'  H  '/' 'CODE'  F '/' 'POST'  Q ']'") : wp_scope.
+
+Notation "` F" :=
+
+  (mkstruct F)
+
+  (at level 10,
+
+   format "` F") : wp_scope.
+</code-context>
+<seg id="202" kind="p">Custom grammar for the display of characteristic formulae.</seg>
+<code-context>
+Declare Custom Entry wp.
+
+Notation "&lt;[ e ]&gt;" :=
+
+  e
+
+  (at level 0, e custom wp at level 99) : wp_scope.
+
+Notation "` F" :=
+
+  (mkstruct F)
+
+  (in custom wp at level 10,
+
+   format "` F") : wp_scope.
+
+Notation "( x )" :=
+
+  x
+
+  (in custom wp,
+
+   x at level 99) : wp_scope.
+
+Notation "{ x }" :=
+
+  x
+
+  (in custom wp at level 0,
+
+   x constr,
+
+   only parsing) : wp_scope.
+
+Notation "x" :=
+
+  x
+
+  (in custom wp at level 0,
+
+   x constr at level 0) : wp_scope.
+
+Notation "'Fail'" :=
+
+  ((wpgen_fail))
+
+  (in custom wp at level 69) : wp_scope.
+
+Notation "'Val' v" :=
+
+  ((wpgen_val v))
+
+  (in custom wp at level 69) : wp_scope.
+
+Notation "'Let' x ':=' F1 'in' F2" :=
+
+  ((wpgen_let F1 (fun x ⇒ F2)))
+
+  (in custom wp at level 69,
+
+   x name, (* NOTE: For compilation with Rocq 8.12, replace "name" with "ident",
+
+               here and in the next 3 occurrences in the rest of the section. *)
+
+   F1 custom wp at level 99,
+
+   F2 custom wp at level 99,
+
+   right associativity,
+
+  format "'[v' '[' 'Let'  x  ':='  F1  'in' ']' '/' '[' F2 ']' ']'") : wp_scope.
+
+Notation "'Seq' F1 ; F2" :=
+
+  ((wpgen_seq F1 F2))
+
+  (in custom wp at level 68,
+
+   F1 custom wp at level 99,
+
+… (생략: 코드 1079자)
+</code-context>
+<seg id="203" kind="comment">(* NOTE: For compilation with Rocq 8.12, replace "name" with "ident",
+
+               here and in the next 3 occurrences in the rest of the section. *)</seg>
+<seg id="204" kind="h2">Notation for Concrete Terms</seg>
+<seg id="205" kind="p">The custom grammar for <c1>trm</c1> is defined in <c2>LibSepVar</c2>.</seg>
+<code-context>
+Declare Scope val_scope.
+</code-context>
+<seg id="206" kind="p">Terms</seg>
+<code-context>
+Notation "&lt;{ e }&gt;" :=
+
+  e
+
+  (at level 0, e custom trm at level 99) : trm_scope.
+
+Notation "( x )" :=
+
+  x
+
+  (in custom trm, x at level 99) : trm_scope.
+
+Notation "'begin' e 'end'" :=
+
+  e
+
+  (in custom trm, e custom trm at level 99, only parsing) : trm_scope.
+
+Notation "{ x }" :=
+
+  x
+
+  (in custom trm, x constr) : trm_scope.
+
+Notation "x" := x
+
+  (in custom trm at level 0,
+
+   x constr at level 0) : trm_scope.
+
+Notation "t1 t2" := (trm_app t1 t2)
+
+  (in custom trm at level 30,
+
+   left associativity,
+
+   only parsing) : trm_scope.
+
+Notation "'if' t0 'then' t1 'else' t2" :=
+
+  (trm_if t0 t1 t2)
+
+  (in custom trm at level 69,
+
+   t0 custom trm at level 99,
+
+   t1 custom trm at level 99,
+
+   t2 custom trm at level 99,
+
+   left associativity,
+
+   format "'[v' '[' 'if'  t0  'then'  ']' '/' '['   t1 ']' '/' 'else' '/' '['   t2 ']' ']'") : trm_scope.
+
+Notation "'if' t0 'then' t1 'end'" :=
+
+  (trm_if t0 t1 (trm_val val_unit))
+
+  (in custom trm at level 69,
+
+   t0 custom trm at level 99, (* at level 0 ? *)
+
+   t1 custom trm at level 99,
+
+   left associativity,
+
+   format "'[v' '[' 'if'  t0  'then'  ']' '/' '['   t1 ']' '/' 'end' ']'") : trm_scope.
+
+Notation "t1 ';' t2" :=
+
+… (생략: 코드 3346자)
+</code-context>
+<seg id="207" kind="comment">(* at level 0 ? *)</seg>
+<seg id="208" kind="comment">(* Let-functions *)</seg>
+<seg id="209" kind="comment">(* On-the-fly functions, as values *)</seg>
+<seg id="210" kind="comment">(* On-the-fly functions, as terms *)</seg>
+<seg id="211" kind="p">Notation for Primitive Operations.</seg>
+<code-context>
+Notation "'ref'" :=
+
+  (trm_val (val_prim val_ref))
+
+  (in custom trm at level 0, only parsing) : trm_scope.
+
+Notation "'free'" :=
+
+  (trm_val (val_prim val_free))
+
+  (in custom trm at level 0, only parsing) : trm_scope.
+
+Notation "'not'" :=
+
+  (trm_val (val_prim val_neg))
+
+  (in custom trm at level 0, only parsing) : trm_scope.
+
+Notation "! t" :=
+
+  (val_get t)
+
+  (in custom trm at level 67,
+
+   t custom trm at level 99) : trm_scope.
+
+Notation "t1 := t2" :=
+
+  (val_set t1 t2)
+
+  (in custom trm at level 67) : trm_scope.
+
+Notation "t1 + t2" :=
+
+  (val_add t1 t2)
+
+  (in custom trm at level 58) : trm_scope.
+
+Notation "'- t" :=
+
+  (val_opp t)
+
+  (in custom trm at level 57,
+
+   t custom trm at level 99) : trm_scope.
+
+Notation "t1 - t2" :=
+
+  (val_sub t1 t2)
+
+  (in custom trm at level 58) : trm_scope.
+
+Notation "t1 * t2" :=
+
+  (val_mul t1 t2)
+
+  (in custom trm at level 57) : trm_scope.
+
+Notation "t1 / t2" :=
+
+  (val_div t1 t2)
+
+  (in custom trm at level 57) : trm_scope.
+
+Notation "t1 'mod' t2" :=
+
+  (val_mod t1 t2)
+
+  (in custom trm at level 57) : trm_scope.
+
+Notation "t1 = t2" :=
+
+  (val_eq t1 t2)
+
+  (in custom trm at level 58) : trm_scope.
+
+Notation "t1 &lt;&gt; t2" :=
+
+  (val_neq t1 t2)
+
+… (생략: 코드 2039자)
+</code-context>
+<seg id="212" kind="comment">(* TESTING
+
+Module TestingNotation.
+
+Local Open Scope val_scope.
+
+Local Open Scope trm_scope.
+
+
+
+Definition test_app1 t1 t2 : trm :=
+
+  &lt;{ t1 t2 }&gt;.
+
+
+
+Definition test_app2 t1 t2 t3 : trm :=
+
+  &lt;{ t1 t2 t3 }&gt;.
+
+
+
+Definition test_fun1 x1 t : val :=
+
+  &lt;{ fun x1 =&gt; t }&gt;.
+
+
+
+Definition test_fun2 x1 x2 t : val :=
+
+  &lt;{ fun x1 x2 =&gt; t }&gt;.
+
+
+
+Definition test_fun3 x1 x2 x3 t : val :=
+
+  &lt;{ fun x1 x2 x3 =&gt; t }&gt;.
+
+
+
+Definition test_fix1 f x1 t : val :=
+
+  &lt;{ fun f x1 =&gt; t }&gt;.
+
+
+
+Definition test_fix2 f x1 x2 t : val :=
+
+  &lt;{ fun f x1 x2 =&gt; t }&gt;.
+
+
+
+Definition test_fix3 f x1 x2 x3 t : val :=
+
+  &lt;{ fun f x1 x2 x3 =&gt; t }&gt;.
+
+
+
+Definition test_trmfun_1 f x1 : trm :=
+
+  &lt;{ fun_ f x1 =&gt; x1 }&gt;.
+
+
+
+Definition test_trmfun_2 f x1 x2 : trm :=
+
+  &lt;{ fun_ f x1 x2 =&gt; x1 }&gt;.
+
+
+
+Definition test_trmfun_3 f x1 x2 x3 : trm :=
+
+  &lt;{ fun_ f x1 x2 x3 =&gt; x1 }&gt;.
+
+
+
+Definition test_trmfix1 f x1 t : trm :=
+
+  &lt;{ fix_ f x1 =&gt; t }&gt;.
+
+
+
+Definition test_trmfix2 f x1 x2 t : trm :=
+
+  &lt;{ fix_ f x1 x2 =&gt; t }&gt;.
+
+
+
+Definition test_trmfix3 f x1 x2 x3 t : trm :=
+
+  &lt;{ fix_ f x1 x2 x3 =&gt; t }&gt;.
+
+
+
+Definition test_letfun_1 f x1 t : trm :=
+
+  &lt;{ let f x1 = x1 in t }&gt;.
+
+
+
+Definition test_letfun_2 f x1 x2 t : trm :=
+
+  &lt;{ let f x1 x2 = x1 in t }&gt;.
+
+
+
+Definition test_letfun_3 f x1 x2 x3 t : trm :=
+
+  &lt;{ let f x1 x2 x3 = x1 in t }&gt;.
+
+
+
+Definition test_letfix_1 f x1 t : trm :=
+
+  &lt;{ let rec f x1 = x1 in t }&gt;.
+
+
+
+Definition test_letfix_2 f x1 x2 t : trm :=
+
+  &lt;{ let rec f x1 x2 = x1 in t }&gt;.
+
+
+
+Definition test_letfix_3 f x1 x2 x3 t : trm :=
+
+  &lt;{ let rec f x1 x2 x3 = x1 in t }&gt;.
+
+
+
+Print test_app1.
+
+Print test_app2.
+
+Print test_trmfix3.
+
+Print test_fun3.
+
+
+
+End TestingNotation.
+
+*)</seg>
+<seg id="213" kind="h2">Scopes, Coercions and Notations for Concrete Programs</seg>
+<code-context>
+Module ProgramSyntax.
+
+Export NotationForVariables.
+
+Module Vars := DefinitionsForVariables.
+
+Close Scope fmap_scope.
+
+Open Scope string_scope.
+
+Open Scope val_scope.
+
+Open Scope trm_scope.
+
+Open Scope wp_scope.
+
+Coercion string_to_var (x:string) : var := x.
+
+End ProgramSyntax.
+</code-context>
+<seg id="214" kind="h1">Additional Separation Logic Operators</seg>
+<seg id="215" kind="h2">Disjunction: Definition and Properties of <c1>hor</c1></seg>
+<code-context>
+Definition hor (H1 H2 : hprop) : hprop :=
+
+  \∃ (b:bool), if b then H1 else H2.
+
+Lemma hor_sym : ∀ H1 H2,
+
+  hor H1 H2 = hor H2 H1.
+
+Proof using.
+
+  intros. unfold hor. applys himpl_antisym.
+
+  { applys himpl_hexists_l. intros b.
+
+    applys himpl_hexists_r (neg b). destruct* b. }
+
+  { applys himpl_hexists_l. intros b.
+
+    applys himpl_hexists_r (neg b). destruct* b. }
+
+Qed.
+
+Lemma himpl_hor_r_l : ∀ H1 H2,
+
+  H1 ==&gt; hor H1 H2.
+
+Proof using. intros. unfolds hor. ∃* true. Qed.
+
+Lemma himpl_hor_r_r : ∀ H1 H2,
+
+  H2 ==&gt; hor H1 H2.
+
+Proof using. intros. unfolds hor. ∃* false. Qed.
+
+Lemma himpl_hor_l : ∀ H1 H2 H3,
+
+  H1 ==&gt; H3 →
+
+  H2 ==&gt; H3 →
+
+  hor H1 H2 ==&gt; H3.
+
+Proof using.
+
+  introv M1 M2. unfolds hor. applys himpl_hexists_l. intros b. case_if*.
+
+Qed.
+
+Lemma triple_hor : ∀ t H1 H2 Q,
+
+  triple t H1 Q →
+
+  triple t H2 Q →
+
+  triple t (hor H1 H2) Q.
+
+Proof using.
+
+  introv M1 M2. unfold hor. applys triple_hexists.
+
+  intros b. destruct* b.
+
+Qed.
+</code-context>
+<seg id="216" kind="h2">Conjunction: Definition and Properties of <c1>hand</c1></seg>
+<code-context>
+Definition hand (H1 H2 : hprop) : hprop :=
+
+  \∀ (b:bool), if b then H1 else H2.
+
+Lemma hand_sym : ∀ H1 H2,
+
+  hand H1 H2 = hand H2 H1.
+
+Proof using.
+
+  intros. unfold hand. applys himpl_antisym.
+
+  { applys himpl_hforall_r. intros b.
+
+    applys himpl_hforall_l (neg b). destruct* b. }
+
+  { applys himpl_hforall_r. intros b.
+
+    applys himpl_hforall_l (neg b). destruct* b. }
+
+Qed.
+
+Lemma himpl_hand_l_r : ∀ H1 H2,
+
+  hand H1 H2 ==&gt; H1.
+
+Proof using. intros. unfolds hand. applys* himpl_hforall_l true. Qed.
+
+Lemma himpl_hand_l_l : ∀ H1 H2,
+
+  hand H1 H2 ==&gt; H2.
+
+Proof using. intros. unfolds hand. applys* himpl_hforall_l false. Qed.
+
+Lemma himpl_hand_r : ∀ H1 H2 H3,
+
+  H1 ==&gt; H2 →
+
+  H1 ==&gt; H3 →
+
+  H1 ==&gt; hand H2 H3.
+
+Proof using.
+
+  introv M1 M2. unfold hand. applys himpl_hforall_r. intros b. case_if*.
+
+Qed.
+
+Lemma triple_hand_l : ∀ t H1 H2 Q,
+
+  triple t H1 Q →
+
+  triple t (hand H1 H2) Q.
+
+Proof using. introv M1. unfold hand. applys¬triple_hforall true. Qed.
+
+Lemma triple_hand_r : ∀ t H1 H2 Q,
+
+  triple t H2 Q →
+
+  triple t (hand H1 H2) Q.
+
+Proof using. introv M1. unfold hand. applys¬triple_hforall false. Qed.
+</code-context>
+<seg id="217" kind="h1">Generalization to N-ary Functions</seg>
+<seg id="218" kind="h2">Smart Constructors for N-ary Functions and Applications</seg>
+<code-context>
+Definition vars : Type := list var.
+
+Definition vals : Type := list val.
+
+Definition trms : Type := list trm.
+</code-context>
+<seg id="219" kind="p"><c1>trm_apps f ts</c1> builds the application of the function <c2>f</c2> to the list of terms <c3>ts</c3>.</seg>
+<code-context>
+Fixpoint trm_apps (f:trm) (ts:trms) : trm :=
+
+  match ts with
+
+  | nil ⇒ f
+
+  | ti::ts' ⇒ trm_apps (trm_app f ti) ts'
+
+  end.
+</code-context>
+<seg id="220" kind="p"><c1>trm_funs xs t</c1> builds a term describing a function that expects arguments with names <c2>xs</c2>, and that has <c3>t</c3> for body.</seg>
+<code-context>
+Fixpoint trm_funs (xs:vars) (t:trm) : trm :=
+
+  match xs with
+
+  | nil ⇒ t
+
+  | x1::xs' ⇒ trm_fun x1 (trm_funs xs' t)
+
+  end.
+</code-context>
+<seg id="221" kind="p"><c1>val_funs xs t</c1> is similar to <c2>trm_funs xs t</c2> but produces a value.</seg>
+<code-context>
+Definition val_funs (xs:vars) (t:trm) : val :=
+
+  match xs with
+
+  | nil ⇒ arbitrary
+
+  | x1::xs' ⇒ val_fun x1 (trm_funs xs' t)
+
+  end.
+</code-context>
+<seg id="222" kind="p"><c1>trm_fixs f xs t</c1> builds a term describing a recursive function named <c2>f</c2> that expects arguments with names <c3>xs</c3>, and that has <c4>t</c4> for body.</seg>
+<code-context>
+Definition trm_fixs (f:var) (xs:vars) (t:trm) : trm :=
+
+  match xs with
+
+  | nil ⇒ arbitrary
+
+  | x1::xs' ⇒ trm_fix f x1 (trm_funs xs' t)
+
+  end.
+</code-context>
+<seg id="223" kind="p"><c1>val_fixs xs t</c1> is similar to <c2>trm_fixs xs t</c2> but produces a value.</seg>
+<code-context>
+Definition val_fixs (f:var) (xs:vars) (t:trm) : val :=
+
+  match xs with
+
+  | nil ⇒ arbitrary
+
+  | x1::xs' ⇒ val_fix f x1 (trm_funs xs' t)
+
+  end.
+</code-context>
+<seg id="224" kind="p"><c1>var_funs xs n</c1> asserts that <c2>xs</c2> is a nonempty list made of <c3>n</c3> distinct variable names.</seg>
+<code-context>
+Definition var_funs (xs:vars) (n:nat) : Prop :=
+
+     LibList.noduplicates xs
+
+  ∧ length xs = n
+
+  ∧ xs ≠ nil.
+</code-context>
+<seg id="225" kind="p"><c1>trms_vals vs</c1> converts a list of values <c2>vs</c2> into a list of terms made of the corresponding values, each converted using <c3>trm_val</c3>.</seg>
+<code-context>
+Coercion trms_vals (vs:vals) : trms :=
+
+  LibList.map trm_val vs.
+
+Lemma trms_vals_nil :
+
+  trms_vals nil = nil.
+
+Proof using. auto. Qed.
+
+Lemma trms_vals_cons : ∀ v vs,
+
+  trms_vals (v :: vs) = trm_val v :: trms_vals vs.
+
+Proof using. intros. unfold trms_vals. rew_listx*. Qed.
+
+#[local] Hint Rewrite trms_vals_nil trms_vals_cons : rew_listx.
+</code-context>
+</chunk>

@@ -1,0 +1,266 @@
+<chunk chapter="plf/UseAuto" n="4" of="8">
+<seg id="86" kind="h2">Adding Hints</seg>
+<seg id="87" kind="p">By default, <c1>auto</c1> (and <c2>eauto</c2>) only tries to apply the hypotheses that appear in the proof context. There are three possibilities for telling <c3>auto</c3> to exploit a lemma that have been proved previously: either add the lemma as a on-the-fly hint with <c4>auto using lemma</c4>; or add the lemma as an assumption just before calling <c5>auto</c5>; or add the lemma as a hint, so that it can be used by every calls to <c6>auto</c6>.</seg>
+<seg id="88" kind="p">The first and second possibilities are useful to have <c1>auto</c1> exploit a lemma that only serves at this particular point. Note: to add a lemma as an hypothesis, one can type <c2>generalize mylemma; intro</c2>, or simply <c3>lets: mylemma</c3>, if using <c4>LibTactics.v</c4>.</seg>
+<seg id="89" kind="p">The third possibility is useful for lemmas that need to be exploited accross several lemmas. The syntax for adding a lemma as a hint is <c1>Hint Resolve mylemma</c1>. For example:</seg>
+<code-context>
+Lemma nat_le_refl : ∀ (x:nat), x ≤ x.
+
+Proof. apply le_n. Qed.
+
+Local Hint Resolve nat_le_refl : core.
+</code-context>
+<seg id="90" kind="p">The standard library adds a few lemmas in the hint database. For example, the <c1>eq_sym</c1> lemma, which characterizes symmetry of equality, is registered in module <c2>Rocq.Init.Logic</c2> via the line <c3>Hint Immediate eq_sym not_eq_sym: core.</c3>. There <c4>Hint Immediate</c4> is used instead of <c5>Hint Resolve</c5> to limit the search depth after symmetry is exploited. In practice, <c6>auto</c6> is able to prove a result such as the following one.</seg>
+<code-context>
+Lemma solving_by_symmetry : ∀ n,
+
+  n = 5 →
+
+  5 = n.
+
+Proof. info_auto. Qed.
+</code-context>
+<seg id="91" kind="p">A convenient shorthand for adding all the constructors of an inductive datatype as hints is the command <c1>Hint Constructors mydatatype</c1>.</seg>
+<seg id="92" kind="p">Warning: some lemmas, such as transitivity results, should not be added as hints as they would very badly affect the performance of proof search. The description of this problem and the presentation of a general work-around for transitivity lemmas appear further on.</seg>
+<seg id="93" kind="h2">Integration of Automation in Tactics</seg>
+<seg id="94" kind="p">The library "LibTactics" introduces a convenient feature for invoking automation after calling a tactic. In short, it suffices to add the symbol star (<c1>×</c1>) to the name of a tactic. For example, <c2>apply× H</c2> is equivalent to <c3>apply H; auto_star</c3>, where <c4>auto_star</c4> is a tactic that can be defined as needed.</seg>
+<seg id="95" kind="p">The definition of <c1>auto_star</c1>, which determines the meaning of the star symbol, can be modified whenever needed. Simply write: <br/> <c2>Ltac auto_star ::= a_new_definition.</c2> Observe the use of <c3>::=</c3> instead of <c4>:=</c4>, which indicates that the tactic is being rebound to a new definition. So, the default definition is as follows.</seg>
+<code-context>
+Ltac auto_star ::= try solve [ jauto ].
+</code-context>
+<seg id="96" kind="p">Nearly all standard Rocq tactics and all the tactics from "LibTactics" can be called with a star symbol. For example, one can invoke <c1>subst×</c1>, <c2>destruct× H</c2>, <c3>inverts× H</c3>, <c4>lets× I: H x</c4>, <c5>specializes× H x</c5>, and so on... There are two notable exceptions. The tactic <c6>auto×</c6> is just another name for the tactic <c7>auto_star</c7>. And the tactic <c8>apply× H</c8> calls <c9>eapply H</c9> (or the more powerful <c10>applys H</c10> if needed), and then calls <c11>auto_star</c11>. Note that there is no <c12>eapply× H</c12> tactic, use <c13>apply× H</c13> instead.</seg>
+<seg id="97" kind="p">In large developments, it can be convenient to use two degrees of automation. Typically, one would use a fast tactic, like <c1>auto</c1>, and a slower but more powerful tactic, like <c2>jauto</c2>. To allow for a smooth coexistence of the two form of automation, <c3>LibTactics.v</c3> also defines a "tilde" version of tactics, like <c4>apply¬ H</c4>, <c5>destruct¬ H</c5>, <c6>subst¬</c6>, <c7>auto¬</c7> and so on. The meaning of the tilde symbol is described by the <c8>auto_tilde</c8> tactic, whose default implementation is <c9>auto</c9>.</seg>
+<code-context>
+Ltac auto_tilde ::= auto.
+</code-context>
+<seg id="98" kind="p">In the examples that follow, only <c1>auto_star</c1> is needed.</seg>
+<seg id="99" kind="p">An alternative, possibly more efficient version of auto_star is the following: <br/> <c1>Ltac auto_star ::= try solve [ eassumption | auto | jauto ].</c1> With the above definition, <c2>auto_star</c2> first tries to solve the goal using the assumptions; if it fails, it tries using <c3>auto</c3>, and if this still fails, then it calls <c4>jauto</c4>. Even though <c5>jauto</c5> is strictly stronger than <c6>eassumption</c6> and <c7>auto</c7>, it makes sense to call these tactics first, because, when the succeed, they save a lot of time, and when they fail to prove the goal, they fail very quickly..</seg>
+<seg id="100" kind="h1">Example Proofs using Automation</seg>
+<seg id="101" kind="p">Let's see how to use proof search in practice on the main theorems of the "Software Foundations" course, proving in particular results such as determinism, preservation and progress.</seg>
+<seg id="102" kind="h2">Determinism</seg>
+<code-context>
+Module DeterministicImp.
+
+  Import Imp.
+</code-context>
+<seg id="103" kind="p">Recall the original proof of the determinism lemma for the IMP language, shown below.</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  intros c st st1 st2 E1 E2.
+
+  generalize dependent st2.
+
+  induction E1; intros st2 E2; inversion E2; subst.
+
+  - (* E_Skip *) reflexivity.
+
+  - (* E_Asgn *) reflexivity.
+
+  - (* E_Seq *)
+
+    assert (st' = st'0) as EQ1.
+
+    { (* Proof of assertion *) apply IHE1_1; assumption. }
+
+    subst st'0.
+
+    apply IHE1_2. assumption.
+
+  (* E_IfTrue *)
+
+  - (* b1 reduces to true *)
+
+    apply IHE1. assumption.
+
+  - (* b1 reduces to false (contradiction) *)
+
+    rewrite H in H5. inversion H5.
+
+  (* E_IfFalse *)
+
+  - (* b1 reduces to true (contradiction) *)
+
+    rewrite H in H5. inversion H5.
+
+  - (* b1 reduces to false *)
+
+      apply IHE1. assumption.
+
+  (* E_WhileFalse *)
+
+  - (* b1 reduces to true *)
+
+    reflexivity.
+
+  - (* b1 reduces to false (contradiction) *)
+
+    rewrite H in H2. inversion H2.
+
+  (* E_WhileTrue *)
+
+  - (* b1 reduces to true (contradiction) *)
+
+    rewrite H in H4. inversion H4.
+
+  - (* b1 reduces to false *)
+
+    assert (st' = st'0) as EQ1.
+
+    { (* Proof of assertion *) apply IHE1_1; assumption. }
+
+    subst st'0.
+
+    apply IHE1_2. assumption.
+
+Qed.
+</code-context>
+<seg id="104" kind="comment">(* Proof of assertion *)</seg>
+<seg id="105" kind="comment">(* b1 reduces to true *)</seg>
+<seg id="106" kind="comment">(* b1 reduces to false (contradiction) *)</seg>
+<seg id="107" kind="comment">(* b1 reduces to true (contradiction) *)</seg>
+<seg id="108" kind="comment">(* b1 reduces to false *)</seg>
+<seg id="109" kind="p">Exercise: rewrite this proof using <c1>auto</c1> whenever possible. (The solution uses <c2>auto</c2> 9 times.)</seg>
+<code-context>
+Theorem ceval_deterministic': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  (* FILL IN HERE *) admit.
+
+Admitted.
+</code-context>
+<seg id="111" kind="p">In fact, using automation is not just a matter of calling <c1>auto</c1> in place of one or two other tactics. Using automation is about rethinking the organization of sequences of tactics so as to minimize the effort involved in writing and maintaining the proof. This process is eased by the use of the tactics from <c2>LibTactics.v</c2>. So, before trying to optimize the way automation is used, let's first rewrite the proof of determinism:</seg>
+<seg id="112" kind="p">use <c1>introv H</c1> instead of <c2>intros x H</c2>,</seg>
+<seg id="113" kind="p">use <c1>gen x</c1> instead of <c2>generalize dependent x</c2>,</seg>
+<seg id="114" kind="p">use <c1>inverts H</c1> instead of <c2>inversion H; subst</c2>,</seg>
+<seg id="115" kind="p">use <c1>tryfalse</c1> to handle contradictions, and get rid of the cases where <c2>beval st b1 = true</c2> and <c3>beval st b1 = false</c3> both appear in the context.</seg>
+<code-context>
+Theorem ceval_deterministic'': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. gen st2.
+
+  induction E1; intros; inverts E2; tryfalse.
+
+  - auto.
+
+  - auto.
+
+  - assert (st' = st'0). auto. subst. auto.
+
+  - auto.
+
+  - auto.
+
+  - auto.
+
+  - assert (st' = st'0). auto. subst. auto.
+
+Qed.
+</code-context>
+<seg id="116" kind="p">To obtain a nice clean proof script, we have to remove the calls <c1>assert (st' = st'0)</c1>. Such a tactic call is not nice because it refers to some variables whose name has been automatically generated. This kind of tactics tend to be very brittle. The tactic <c2>assert (st' = st'0)</c2> is used to assert the conclusion that we want to derive from the induction hypothesis. So, rather than stating this conclusion explicitly, we are going to ask Rocq to instantiate the induction hypothesis, using automation to figure out how to instantiate it. The tactic <c3>forwards</c3>, described in <c4>LibTactics.v</c4> precisely helps with instantiating a fact. So, let's see how it works out on our example.</seg>
+<code-context>
+Theorem ceval_deterministic''': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  (* Let's replay the proof up to the assert tactic. *)
+
+  introv E1 E2. gen st2.
+
+  induction E1; intros; inverts E2; tryfalse.
+
+  - auto.
+
+  - auto.
+
+  (* We duplicate the goal for comparing different proofs. *)
+
+  - dup 4.
+
+  (* The old proof: *)
+
+  + assert (st' = st'0). apply IHE1_1. apply H1.
+
+    (* produces H: st' = st'0. *) skip.
+
+  (* The new proof, without automation: *)
+
+  + forwards: IHE1_1. apply H1.
+
+    (* produces H: st' = st'0. *) skip.
+
+  (* The new proof, with automation: *)
+
+  + forwards: IHE1_1. eauto.
+
+    (* produces H: st' = st'0. *) skip.
+
+  (* The new proof, with integrated automation: *)
+
+  + forwards*: IHE1_1.
+
+    (* produces H: st' = st'0. *) skip.
+
+Abort.
+</code-context>
+<seg id="117" kind="comment">(* Let's replay the proof up to the assert tactic. *)</seg>
+<seg id="118" kind="comment">(* We duplicate the goal for comparing different proofs. *)</seg>
+<seg id="119" kind="comment">(* The old proof: *)</seg>
+<seg id="120" kind="comment">(* produces H: st' = st'0. *)</seg>
+<seg id="121" kind="comment">(* The new proof, without automation: *)</seg>
+<seg id="122" kind="comment">(* The new proof, with automation: *)</seg>
+<seg id="123" kind="comment">(* The new proof, with integrated automation: *)</seg>
+<seg id="124" kind="p">To polish the proof script, it remains to factorize the calls to <c1>auto</c1>, using the star symbol. The proof of determinism can then be rewritten in just 4 lines, including no more than 10 tactics.</seg>
+<code-context>
+Theorem ceval_deterministic'''': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1  →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. gen st2.
+
+  induction E1; intros; inverts× E2; tryfalse.
+
+  - forwards*: IHE1_1. subst×.
+
+  - forwards*: IHE1_1. subst×.
+
+Qed.
+
+End DeterministicImp.
+</code-context>
+</chunk>

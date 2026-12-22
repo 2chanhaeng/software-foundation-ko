@@ -1,0 +1,419 @@
+<chunk chapter="secf/Noninterference" n="5" of="7">
+<code-context>
+Lemma interferent_insecure_com2 :
+
+  ¬noninterferent_no_while LXP insecure_com2.
+
+Proof.
+
+
+
+  (* The same proof as for insecure_com1 does the job *)
+
+  unfold noninterferent_no_while, noninterferent_state, insecure_com1.
+
+  intro Hc.
+
+  (* Choose s1 and s2 that are pub_equiv but have different secret inputs. *)
+
+  set (s1 := (X !-&gt; 0 ; Y !-&gt; 0)).
+
+  set (s2 := (X !-&gt; 0 ; Y !-&gt; 1)).
+
+  specialize (Hc s1 s2).
+
+  assert (PEq: pub_equiv LXP s1 s2).
+
+  { clear Hc. intros x H. apply LXP_public in H. subst. reflexivity. }
+
+
+
+  specialize (Hc PEq X LXPX).
+
+  (* Computing reveals that X in insecure_com2 depends on the initial Y. *)
+
+  simpl in Hc. unfold s1, s2, t_update in Hc. simpl in Hc.
+
+  (* Contradiction: LHS gives X = 0, RHS gives X = 1,
+
+                    but Hc claims they're equal. *)
+
+  discriminate Hc.
+
+Qed.
+</code-context>
+<seg id="170" kind="comment">(* The same proof as for insecure_com1 does the job *)</seg>
+<seg id="171" kind="comment">(* Choose s1 and s2 that are pub_equiv but have different secret inputs. *)</seg>
+<seg id="172" kind="comment">(* Computing reveals that X in insecure_com2 depends on the initial Y. *)</seg>
+<seg id="173" kind="comment">(* Contradiction: LHS gives X = 0, RHS gives X = 1,
+
+                    but Hc claims they're equal. *)</seg>
+<code-context>
+Definition insecure_com_implicit :=
+
+  &lt;{ if Y = 42 then
+
+       X := X - 1 (* &lt;- bad implicit flow! *)
+
+     else
+
+       Y := 2 × Y
+
+     end }&gt;.
+
+Lemma interferent_insecure_com_implicit :
+
+  ¬noninterferent_no_while LXP insecure_com_implicit.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="175" kind="p">We will return to explicit and implicit flows in the <c1>StaticIFC</c1> chapter.</seg>
+<seg id="176" kind="h1">Optional: SME for Imp programs without loops</seg>
+<seg id="177" kind="p">We can use <c1>sme_state</c1> on such insecure programs to obtain a noninterferent state transformer which runs programs 2 times, once on a state where the secrets are zeroed out and once on the original input state, and then merging the final states.</seg>
+<code-context>
+Print sme_state.
+
+(*  fun f L s =&gt; merge_states (f (split_state s L public)) (f s) L. *)
+
+Definition sme_no_while (c:com) : label_map → state → state :=
+
+  sme_state (cinterp c).
+</code-context>
+<seg id="178" kind="comment">(*  fun f L s =&gt; merge_states (f (split_state s L public)) (f s) L. *)</seg>
+<seg id="179" kind="p">The result of applying <c1>sme_no_while</c1> to a program is not a program, but a state transformer.</seg>
+<seg id="180" kind="p">We prove noninterference and transparency for the state transformers obtained by <c1>sme_no_while</c1> using our noninterference and transparency theorems about <c2>sme_state</c2>:</seg>
+<code-context>
+Theorem noninterferent_sme_no_while : ∀ c L,
+
+  noninterferent_state L (sme_no_while c L).
+
+Proof. intros c p. apply noninterferent_sme_state. Qed.
+
+Theorem transparent_sme_no_while : ∀ c L,
+
+    noninterferent_state L (cinterp c) →
+
+    ∀ s, cinterp c s = sme_no_while c L s.
+
+Proof.
+
+  unfold sme_no_while. intros c L NI.
+
+  apply transparent_sme_state. apply NI.
+
+Qed.
+</code-context>
+<seg id="181" kind="p">Perhaps more interesting is to look at how <c1>sme_no_while</c1> changes the behavior of some insecure commands:</seg>
+<code-context>
+Print insecure_com1. (* &lt;{ X := Y + 1; Y := X - 1 + Y * 2 }&gt; *)
+
+Definition secure_com1 : com :=
+
+  &lt;{ X := 1; (* no explicit flow *)
+
+     Y := Y×3 (* but Y has to be computed in a different way *) }&gt;.
+
+Lemma sme_insecure_com1 :
+
+  sme_no_while insecure_com1 LXP = cinterp secure_com1.
+
+
+
+Proof.
+
+  apply functional_extensionality. intros st.
+
+  unfold sme_no_while, sme_state, insecure_com1, secure_com1. simpl.
+
+  (* Both runs update the secret Y; the merge keeps the secret run's. *)
+
+  rewrite merge_states_update_sec; try reflexivity.
+
+  (* Both runs update the public X; the merge keeps the public run's. *)
+
+  rewrite merge_states_update_pub; try reflexivity.
+
+  (* Merging the public projection with st gives back st. *)
+
+  rewrite merge_state_pub_equiv; try apply pub_equiv_split_state.
+
+  (* Both sides update X then Y over st.  The values of X
+
+     agree definitionally (they are both 1), so f_equal leaves
+
+     only the values of Y, which we show are the same in the two runs: *)
+
+  f_equal.
+
+  repeat rewrite t_update_eq.
+
+  repeat (rewrite t_update_neq; try (intro c; discriminate)).
+
+  lia.
+
+Qed.
+</code-context>
+<seg id="182" kind="comment">(* no explicit flow *)</seg>
+<seg id="183" kind="comment">(* but Y has to be computed in a different way *)</seg>
+<seg id="184" kind="comment">(* Both runs update the secret Y; the merge keeps the secret run's. *)</seg>
+<seg id="185" kind="comment">(* Both runs update the public X; the merge keeps the public run's. *)</seg>
+<seg id="186" kind="comment">(* Merging the public projection with st gives back st. *)</seg>
+<seg id="187" kind="comment">(* Both sides update X then Y over st.  The values of X
+
+     agree definitionally (they are both 1), so f_equal leaves
+
+     only the values of Y, which we show are the same in the two runs: *)</seg>
+<seg id="188" kind="p">The example above shows that the effect of applying <c1>sme_no_while</c1> is hard to predict statically and it is not just a simple syntactic transformation of the original command.</seg>
+<seg id="189" kind="p">Here is another example of that:</seg>
+<code-context>
+Definition insecure_com2' : com :=
+
+  &lt;{ if Y = 0 then
+
+       X := 42  (* &lt;- bad implicit flow! *)
+
+     else
+
+       X := X + 1 (* &lt;- bad implicit flow! *)
+
+     end }&gt;.
+
+Definition secure_com2' : com :=
+
+  &lt;{ X := 42 (* &lt;- no implicit flow (no branching) *) }&gt;.
+
+Lemma sme_insecure_com2' :
+
+  sme_no_while insecure_com2' LXP = cinterp secure_com2'.
+
+
+
+Proof.
+
+  apply functional_extensionality. intros st.
+
+  unfold sme_no_while, sme_state, insecure_com2', secure_com2'. simpl.
+
+  (* The public run takes the then branch (it sees Y = 0); the secret
+
+     run branches on st Y.  Either way both runs update X, and the
+
+     merge keeps the public run's value 42. *)
+
+  destruct (st Y =? 0)%nat.
+
+  - rewrite merge_states_update_pub; [|reflexivity].
+
+    rewrite merge_state_pub_equiv; [reflexivity|].
+
+    apply pub_equiv_split_state.
+
+  - rewrite merge_states_update_pub; [|reflexivity].
+
+    rewrite merge_state_pub_equiv; [reflexivity|].
+
+    apply pub_equiv_split_state.
+
+Qed.
+</code-context>
+<seg id="190" kind="comment">(* &lt;- no implicit flow (no branching) *)</seg>
+<seg id="191" kind="comment">(* The public run takes the then branch (it sees Y = 0); the secret
+
+     run branches on st Y.  Either way both runs update X, and the
+
+     merge keeps the public run's value 42. *)</seg>
+<seg id="192" kind="p">For simplicity, above we looked at a modified <c1>insecure_com2'</c1>. What about the effect of <c2>sme_no_while</c2> on the <i>original</i> <c3>insecure_com2</c3>?</seg>
+<code-context>
+Print insecure_com2.
+
+  (* &lt;{ if Y = 0 then *)
+
+  (*      Y := 42  &lt;- updating Y here *)
+
+  (*    else *)
+
+  (*      X := X+1 &lt;- bad implicit flow! *)
+
+  (*    end }&gt;. *)
+</code-context>
+<seg id="193" kind="comment">(* &lt;{ if Y = 0 then *)</seg>
+<seg id="194" kind="comment">(*      Y := 42  &lt;- updating Y here *)</seg>
+<seg id="195" kind="comment">(*    else *)</seg>
+<seg id="196" kind="comment">(*      X := X+1 &lt;- bad implicit flow! *)</seg>
+<seg id="197" kind="comment">(*    end }&gt;. *)</seg>
+<seg id="198" kind="p">This is more challenging, but it turns out there is a general and systematic way to characterize the effect of <c1>sme_no_while</c1> as a single program. We borrow ideas from <i>self-composition</i> <c2>[Barthe et al 2004]</c2> and construct one program that captures two executions of the original program. In our case the two executions are the ones performed by <c3>sme_no_while</c3>: first a secret execution on the unmodified initial state and then a public execution with zeroed out secret variables. Finally, we merge the results of these two executions.</seg>
+<code-context>
+Definition pX := "pX"%string.
+
+Definition pY := "pY"%string.
+
+Definition secure_com2 :=
+
+  &lt;{ (* we save a copy of the initial values of public variables *)
+
+     pX := X;
+
+     (* we run the original program to simulate the secret run *)
+
+     if Y = 0 then Y := 42
+
+              else X := X+1 end; (* &lt;- X later overwritten *)
+
+     (* for the public run we zero the p-version of secret variables *)
+
+     pY := 0;
+
+     (* we simulate the effect of the public run using the p variables *)
+
+     if pY = 0 then pY := 42
+
+               else pX := pX+1 end; (* &lt;- the branching is on pY *)
+
+     (* we merge the results of the two runs *)
+
+     X := pX
+
+}&gt;.
+</code-context>
+<seg id="199" kind="comment">(* we save a copy of the initial values of public variables *)</seg>
+<seg id="200" kind="comment">(* we run the original program to simulate the secret run *)</seg>
+<seg id="201" kind="comment">(* &lt;- X later overwritten *)</seg>
+<seg id="202" kind="comment">(* for the public run we zero the p-version of secret variables *)</seg>
+<seg id="203" kind="comment">(* we simulate the effect of the public run using the p variables *)</seg>
+<seg id="204" kind="comment">(* &lt;- the branching is on pY *)</seg>
+<seg id="205" kind="comment">(* we merge the results of the two runs *)</seg>
+<seg id="206" kind="p">Because in our simple Imp language we have no way to restore the <c1>pX</c1> and <c2>pY</c2> variables to their original state, the equivalence lemma below needs to account for the fact that their values will be different. We do this by reusing our old friend <c3>pub_equiv</c3>:</seg>
+<code-context>
+Definition psecret := (pX !-&gt; secret; pY !-&gt; secret; __ !-&gt; public).
+
+Lemma sme_insecure_com2 : ∀ st,
+
+    pub_equiv psecret (sme_no_while insecure_com2 LXP st)
+
+                      (cinterp secure_com2 st).
+
+
+
+Proof.
+
+  intros st.
+
+  (* The left side collapses directly: the public run takes the then
+
+     branch and updates the secret Y, and the merge keeps secret
+
+     variables from the secret run and public ones from the public run.
+
+     We reuse the merge_states_update_× lemmas. *)
+
+  assert (HL : sme_no_while insecure_com2 LXP st
+
+               = if (st Y =? 0)%nat then (Y !-&gt; 42; st) else st).
+
+  { unfold sme_no_while, sme_state, insecure_com2. simpl.
+
+    destruct (st Y =? 0)%nat.
+
+    - rewrite merge_states_update_sec; [|reflexivity].
+
+      rewrite merge_state_pub_equiv; [reflexivity|].
+
+      apply pub_equiv_split_state.
+
+    - rewrite merge_states_update_sec_fst; [|reflexivity].
+
+      rewrite merge_states_update_pub_snd; [|reflexivity].
+
+      rewrite merge_state_pub_equiv; [reflexivity|].
+
+      apply pub_equiv_split_state. }
+
+  rewrite HL.
+
+  (* It remains to compare with secure_com2, which also writes
+
+… (생략: 코드 1049자)
+</code-context>
+<seg id="207" kind="comment">(* The left side collapses directly: the public run takes the then
+
+     branch and updates the secret Y, and the merge keeps secret
+
+     variables from the secret run and public ones from the public run.
+
+     We reuse the merge_states_update_× lemmas. *)</seg>
+<seg id="208" kind="comment">(* It remains to compare with secure_com2, which also writes
+
+     the auxiliary secret variables pX and pY.  This part is an
+
+     ordinary variable-by-variable check. *)</seg>
+<seg id="209" kind="comment">(* The interpreter's inner branch also tests st Y (read via pX := X). *)</seg>
+<seg id="210" kind="comment">(* Both sides now branch on st Y =? 0; check each variable. *)</seg>
+<seg id="211" kind="p">By optimizing the <c1>secure_com2</c1> program above quite a bit we can finally figure out what <c2>sme_no_while</c2> does for <c3>insecure_com2</c3>:</seg>
+<code-context>
+Definition secure_com2_simple :=
+
+  &lt;{ if Y = 0 then
+
+       Y := 42
+
+     else
+
+       skip (* &lt;- implicit flow gone *)
+
+     end
+
+}&gt;.
+
+Lemma sme_insecure_com2_simple :
+
+  sme_no_while insecure_com2 LXP = cinterp secure_com2_simple.
+
+
+
+Proof.
+
+  apply functional_extensionality. intros st.
+
+  unfold sme_no_while, sme_state, insecure_com2, secure_com2_simple. simpl.
+
+  (* The public run always takes the then branch (it sees Y = 0) and
+
+     updates the secret Y; the secret run branches on st Y. *)
+
+  destruct (st Y =? 0)%nat.
+
+  - (* Both runs update the secret Y; the merge keeps the secret run's. *)
+
+    rewrite merge_states_update_sec; [|reflexivity].
+
+    rewrite merge_state_pub_equiv; [reflexivity|].
+
+    apply pub_equiv_split_state.
+
+  - (* The public run updated the secret Y (dropped by the merge) and
+
+       the secret run updated the public X (also dropped), leaving st. *)
+
+    rewrite merge_states_update_sec_fst; [|reflexivity].
+
+    rewrite merge_states_update_pub_snd; [|reflexivity].
+
+    rewrite merge_state_pub_equiv; [reflexivity|].
+
+    apply pub_equiv_split_state.
+
+Qed.
+</code-context>
+<seg id="212" kind="comment">(* &lt;- implicit flow gone *)</seg>
+<seg id="213" kind="comment">(* The public run always takes the then branch (it sees Y = 0) and
+
+     updates the secret Y; the secret run branches on st Y. *)</seg>
+<seg id="214" kind="comment">(* The public run updated the secret Y (dropped by the merge) and
+
+       the secret run updated the public X (also dropped), leaving st. *)</seg>
+<seg id="215" kind="p">As mentioned above, to construct <c1>secure_com2</c1> we used ideas from self-composition <c2>[Barthe et al 2004]</c2>. Self-composition and the more general concept of a <i>product program</i> <c3>[Barthe et al 2011]</c3> are generally useful techniques of their own (e.g., for reducing relational properties proved by Relational Hoare Logic to regular properties proved by standard Hoare Logic), but we will not discuss them here any further.</seg>
+</chunk>

@@ -1,0 +1,335 @@
+<chunk chapter="slf/Hprop" n="2" of="3">
+<seg id="41" kind="h2">Extensionality for Heap Predicates</seg>
+<seg id="42" kind="p">To work in Separation Logic, it is extremely convenient to be able to state equalities between heap predicates. For example, we wish to establish the associativity property for the star operator in the form of an equality:</seg>
+<code-context>
+Parameter hstar_assoc_statement : ∀ H1 H2 H3,
+
+  ((H1 \* H2) \* H3) = (H1 \* (H2 \* H3)).
+</code-context>
+<seg id="43" kind="p">How can we prove a goal of the form <c1>H1 = H2</c1> when <c2>H1</c2> and <c3>H2</c3> have type <c4>hprop</c4>, that is, <c5>heap→Prop</c5>? Intuitively, <c6>H</c6> and <c7>H'</c7> are equal if and only if they characterize exactly the same set of heaps, that is, if <c8>∀ (h:heap), H1 h ↔ H2 h</c8>.</seg>
+<seg id="44" kind="p">This reasoning principle, a specific form of extensionality property, is not available by default in Rocq. But we can safely assume it if we extend the logic of Rocq with a standard axiom called "predicate extensionality".</seg>
+<code-context>
+Axiom predicate_extensionality : ∀ (A:Type) (P Q:A→Prop),
+
+  (∀ x, P x ↔ Q x) →
+
+  P = Q.
+</code-context>
+<seg id="45" kind="p">By specializing <c1>P</c1> and <c2>Q</c2> above to the type <c3>hprop</c3>, we obtain exactly the desired extensionality principle.</seg>
+<code-context>
+Lemma hprop_eq : ∀ (H1 H2:hprop),
+
+  (∀ (h:heap), H1 h ↔ H2 h) →
+
+  H1 = H2.
+
+Proof using. apply predicate_extensionality. Qed.
+</code-context>
+<seg id="46" kind="p">More information about extensionality axioms may be found near the end of this chapter.</seg>
+<seg id="47" kind="h2">Fundamental Properties of Operators</seg>
+<seg id="48" kind="p">By exploiting extensionality, the following properties of Separation Logic operators can be established (they are proved further on in the chapter).</seg>
+<seg id="49" kind="p">(1) The star operator is associative.</seg>
+<code-context>
+Parameter hstar_assoc : ∀ H1 H2 H3,
+
+  (H1 \* H2) \* H3 = H1 \* (H2 \* H3).
+</code-context>
+<seg id="50" kind="p">(2) The star operator is commutative.</seg>
+<code-context>
+Parameter hstar_comm : ∀ H1 H2,
+
+   H1 \* H2 = H2 \* H1.
+</code-context>
+<seg id="51" kind="p">(3) The empty heap predicate is a neutral element for the star.</seg>
+<seg id="52" kind="p">Because star is commutative, it is equivalent to state that <c1>hempty</c1> is a left or a right neutral element for <c2>hstar</c2>. We choose, arbitrarily, to state the left-neutrality property.</seg>
+<code-context>
+Parameter hstar_hempty_l : ∀ H,
+
+  \[] \* H = H.
+</code-context>
+<seg id="53" kind="p">(4) Existentials can be "extruded" out of stars, that is: <c1>(\∃ x, J x) \* H</c1> is equivalent to <c2>\∃ x, (J x \* H)</c2>.</seg>
+<code-context>
+Parameter hstar_hexists : ∀ A (J:A→hprop) H,
+
+  (\∃ x, J x) \* H = \∃ x, (J x \* H).
+</code-context>
+<seg id="54" kind="p">(5) Pure facts can be extruded out of stars.</seg>
+<code-context>
+Parameter hstar_hpure_l : ∀ P H h,
+
+  (\[P] \* H) h = (P ∧ H h).
+</code-context>
+<seg id="55" kind="h2">Postconditions: Type, Syntax, and Extensionality</seg>
+<seg id="56" kind="p">A specification takes the form <c1>triple t H Q</c1>, where <c2>t</c2> is a term, <c3>H</c3> is a precondition of type <c4>hprop</c4>, and <c5>Q</c5> is a postcondition.</seg>
+<seg id="57" kind="p">For example, a read at location <c1>p</c1>, written <c2>!p</c2> in OCaml, is specified as: <c3>triple &lt;{ !p }&gt; (p ~~&gt; v) (fun r ⇒ (p ~~&gt; v) \* \[r = v])</c3>.</seg>
+<seg id="58" kind="p">In general, a postcondition has type <c1>val → hprop</c1>, which is equivalent to <c2>val → heap → Prop</c2>. The postcondition thereby capture the properties of both the output value and the output state.</seg>
+<code-context>
+Implicit Type Q : val → hprop.
+</code-context>
+<seg id="59" kind="p">One common operation is augmenting a postcondition with a description of another piece of state. This operation is written as <c1>Q \*+ H</c1>, which is just a convenient notation for <c2>fun x ⇒ (Q x \* H)</c2>. We will use this operator in particular in the statement of the frame rule in the next chapter.</seg>
+<code-context>
+Notation "Q \*+ H" := (fun x ⇒ hstar (Q x) H) (at level 40).
+</code-context>
+<seg id="60" kind="p">Intuitively, in order to prove that two postconditions <c1>Q1</c1> and <c2>Q2</c2> are equal, it suffices to show that the heap predicates <c3>Q1 v</c3> and <c4>Q2 v</c4> are equal for any value <c5>v</c5>.</seg>
+<seg id="61" kind="p">Again, the extensionality property that we need is not built into Rocq. We need another axiom called "functional extensionality".</seg>
+<code-context>
+Axiom functional_extensionality : ∀ A B (f g:A→B),
+
+  (∀ x, f x = g x) →
+
+  f = g.
+</code-context>
+<seg id="62" kind="p">The desired equality property for postconditions follows directly from this axiom.</seg>
+<code-context>
+Lemma qprop_eq : ∀ (Q1 Q2:val→hprop),
+
+  (∀ (v:val), Q1 v = Q2 v) →
+
+  Q1 = Q2.
+
+Proof using. apply functional_extensionality. Qed.
+</code-context>
+<seg id="63" kind="h2">Introduction and Inversion Lemmas for Basic Operators</seg>
+<seg id="64" kind="p">This section presents a collection of lemmas capturing the properties of the definitions of heap predicates. They include "introduction lemmas" for proving goals of the form <c1>H h</c1>, and "inversion lemmas" for extracting information from hypotheses of the form <c2>H h</c2>. These lemmas will be exploited pervasively in the next chapters for establishing reasoning rules.</seg>
+<code-context>
+Implicit Types P : Prop.
+
+Implicit Types v : val.
+</code-context>
+<seg id="65" kind="p">The introduction lemmas show how to prove goals of the form <c1>H h</c1>, for various forms of the heap predicate <c2>H</c2>.</seg>
+<code-context>
+Lemma hempty_intro :
+
+  \[] Fmap.empty.
+
+Proof using.
+</code-context>
+<seg id="66" kind="p">The tactic <c1>hnf</c1>, for "head normal form", unfolds the head constants.</seg>
+<code-context>
+  hnf. auto.
+
+Qed.
+
+Lemma hpure_intro : ∀ P,
+
+  P →
+
+  \[P] Fmap.empty.
+
+Proof using. introv M. hnf. auto. Qed.
+
+Lemma hsingle_intro : ∀ p v,
+
+  (p ~~&gt; v) (Fmap.single p v).
+
+Proof using. intros. hnf. auto. Qed.
+
+Lemma hstar_intro : ∀ H1 H2 h1 h2,
+
+  H1 h1 →
+
+  H2 h2 →
+
+  Fmap.disjoint h1 h2 →
+
+  (H1 \* H2) (h1 \u h2).
+
+Proof using. intros. ∃* h1 h2. Qed.
+
+Lemma hexists_intro : ∀ A (x:A) (J:A→hprop) h,
+
+  J x h →
+
+  (\∃ x, J x) h.
+
+Proof using. introv M. hnf. eauto. Qed.
+</code-context>
+<seg id="67" kind="p">The inversion lemmas show how to extract information from hypotheses of the form <c1>H h</c1>, for various forms of the heap predicate <c2>H</c2>.</seg>
+<code-context>
+Lemma hempty_inv : ∀ h,
+
+  \[] h →
+
+  h = Fmap.empty.
+
+Proof using. introv M. hnf in M. auto. Qed.
+
+Lemma hpure_inv : ∀ P h,
+
+  \[P] h →
+
+  P ∧ h = Fmap.empty.
+
+Proof using. introv M. hnf in M. autos*. Qed.
+
+Lemma hsingle_inv: ∀ p v h,
+
+  (p ~~&gt; v) h →
+
+  h = Fmap.single p v.
+
+Proof using. introv M. hnf in M. auto. Qed.
+
+Lemma hstar_inv : ∀ H1 H2 h,
+
+  (H1 \* H2) h →
+
+  ∃ h1 h2, H1 h1 ∧ H2 h2 ∧ Fmap.disjoint h1 h2 ∧ h = h1 \u h2.
+
+Proof using. introv M. hnf in M. eauto. Qed.
+
+Lemma hexists_inv : ∀ A (J:A→hprop) h,
+
+  (\∃ x, J x) h →
+
+  ∃ x, J x h.
+
+Proof using. introv M. hnf in M. eauto. Qed.
+</code-context>
+<seg id="68" kind="h2">Proofs of Fundamental Properties</seg>
+<seg id="69" kind="p">The fundamental properties of Separation Logic operators were stated earlier in this chapter. This section presents their proofs. To avoid name conflicts, we wrap the new statements in a module.</seg>
+<code-context>
+Module HpropProofs.
+</code-context>
+<seg id="70" kind="h3">Extraction of Existential Quantifiers</seg>
+<seg id="71" kind="p">Let us prove that <c1>(\∃ x, J x) \* H</c1> is equivalent to <c2>\∃ x, (J x \* H)</c2>.</seg>
+<seg id="72" kind="p">Note that, somewhat confusingly, Rocq displays none of the parentheses. You may want to use <c1>Set Printing Parentheses</c1> to more easily follow through the proof.</seg>
+<code-context>
+Lemma hstar_hexists : ∀ A (J:A→hprop) H,
+
+  (\∃ x, J x) \* H = \∃ x, (J x \* H).
+
+Proof using.
+</code-context>
+<seg id="73" kind="p">First, we exploit extensionality, using <c1>hprop_eq</c1> or <c2>himpl_antisym</c2>.</seg>
+<code-context>
+  intros. apply hprop_eq. split.
+</code-context>
+<seg id="74" kind="p">Then we reveal the definitions of <c1>==&gt;</c1>, <c2>hexists</c2> and <c3>hstar</c3>.</seg>
+<code-context>
+  { intros (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (x&amp;M1). ∃* x h1 h2. }
+
+  { intros (x&amp;M). destruct M as (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U). ∃ h1 h2.
+
+    splits¬. ∃* x. }
+
+Qed.
+</code-context>
+<seg id="75" kind="h3">Neutral of Separating Conjunction</seg>
+<seg id="77" kind="p">Prove that the empty heap predicate is a neutral element for the star. You will need to exploit the fact that the union with an empty map is the identity, as captured by lemma <c1>Fmap.union_empty_l</c1>. <br/> <c2>Check Fmap.union_empty_l : ∀ h, Fmap.empty \u h = h.</c2></seg>
+<code-context>
+Lemma hstar_hempty_l : ∀ H,
+
+  \[] \* H = H.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="79" kind="h3">Commutativity of Separating Conjunction</seg>
+<seg id="80" kind="p">We next aim to prove the commutativity of the star operator, i.e., that <c1>H1 \* H2</c1> is equivalent to <c2>H2 \* H1</c2>. By symmetry, it suffices to prove the entailment in one direction, e.g., <c3>H1 \* H2 ==&gt; H2 \* H1</c3>. The symmetry argument for any binary operator on heap predicates is captured by the lemma <c4>hprop_op_comm</c4> shown below.</seg>
+<code-context>
+Lemma hprop_op_comm : ∀ (op:hprop→hprop→hprop),
+
+  (∀ H1 H2 h, op H1 H2 h → op H2 H1 h) →
+
+  (∀ H1 H2, op H1 H2 = op H2 H1).
+
+Proof using. introv M. intros. apply hprop_eq. split; apply M. Qed.
+</code-context>
+<seg id="81" kind="p">To prove commutativity of star, we need to exploit the fact that the union of two finite maps with disjoint domains commutes. This fact is captured by a lemma coming from the finite map library. <br/> <c1>Check Fmap.union_comm_of_disjoint : ∀ h1 h2, Fmap.disjoint h1 h2 → h1 \u h2 = h2 \u h1.</c1> The commutativity result is then proved as follows.</seg>
+<code-context>
+Lemma hstar_comm : ∀ H1 H2,
+
+   H1 \* H2 = H2 \* H1.
+
+Proof using.
+
+  (* Exploit symmetry. *)
+
+  apply hprop_op_comm.
+
+  (* Unfold the definition of star. *)
+
+  introv (h1&amp;h2&amp;M1&amp;M2&amp;D&amp;U).
+
+  ∃ h2 h1. subst. splits¬.
+
+  (* Exploit commutativity of disjoint union *)
+
+  { rewrite Fmap.union_comm_of_disjoint; auto. }
+
+Qed.
+</code-context>
+<seg id="82" kind="comment">(* Exploit symmetry. *)</seg>
+<seg id="83" kind="comment">(* Unfold the definition of star. *)</seg>
+<seg id="84" kind="comment">(* Exploit commutativity of disjoint union *)</seg>
+<seg id="85" kind="h3">Associativity of Separating Conjunction</seg>
+<seg id="86" kind="p">Associativity of star is slightly more tedious to derive. We need to exploit the associativity of union on finite maps, as well as lemmas about the disjointness of a map with the result of the union of two maps. <br/> <c1>Check Fmap.union_assoc : ∀ h1 h2 h3, (h1 \u h2) \u h3 = h1 \u (h2 \u h3). Check Fmap.disjoint_union_eq_l : ∀ h1 h2 h3, Fmap.disjoint (h2 \u h3) h1 = (Fmap.disjoint h1 h2 ∧ Fmap.disjoint h1 h3). Check Fmap.disjoint_union_eq_r : ∀ h1 h2 h3, Fmap.disjoint h1 (h2 \u h3) = (Fmap.disjoint h1 h2 ∧ Fmap.disjoint h1 h3).</c1></seg>
+<seg id="88" kind="p">Complete the right-to-left part of the proof of associativity of the star operator.</seg>
+<code-context>
+Lemma hstar_assoc : ∀ H1 H2 H3,
+
+  (H1 \* H2) \* H3 = H1 \* (H2 \* H3).
+
+Proof using.
+
+  intros. apply hprop_eq. split.
+
+  { intros (h'&amp;h3&amp;M1&amp;M2&amp;D&amp;U). destruct M1 as (h1&amp;h2&amp;M3&amp;M4&amp;D'&amp;U').
+
+    subst h'. rewrite Fmap.disjoint_union_eq_l in D.
+
+    ∃ h1 (h2 \u h3). splits.
+
+    { apply M3. }
+
+    { ∃* h2 h3. }
+
+    { rewrite* @Fmap.disjoint_union_eq_r. }
+
+    { rewrite* @Fmap.union_assoc in U. } }
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="89" kind="p">The lemma showing that <c1>hempty</c1> is a right neutral can be derived from the fact that <c2>hempty</c2> is a left neutral, plus commutativity.</seg>
+<code-context>
+Lemma hstar_hempty_r : ∀ H,
+
+  H \* \[] = H.
+
+Proof using.
+
+  intros. rewrite hstar_comm. rewrite hstar_hempty_l. auto.
+
+Qed.
+</code-context>
+<seg id="91" kind="p">The commutativity and associativity results combine into one result that is sometimes convenient to exploit in proofs.</seg>
+<code-context>
+Lemma hstar_comm_assoc : ∀ H1 H2 H3,
+
+  H1 \* H2 \* H3 = H2 \* H1 \* H3.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="92" kind="h3">Extracting Pure Facts from Separating Conjunctions</seg>
+<seg id="93" kind="p">The lemma <c1>hstar_hpure_l</c1> stated below explains how to extract a pure fact from an assertion. It asserts that the proposition <c2>(\[P] \* H) h</c2> is equivalent to <c3>P ∧ H h</c3>. This lemma will also be used pervasively in proofs in subsequent chapters.</seg>
+<seg id="95" kind="p">Prove that a heap <c1>h</c1> satisfies <c2>\[P] \* H</c2> if and only if <c3>P</c3> is true and <c4>h</c4> satisfies <c5>H</c5>. The proof requires two lemmas on finite maps from <c6>LibSepFmap.v</c6>: <br/> <c7>Check Fmap.union_empty_l : ∀ h, Fmap.empty \u h = h. Check Fmap.disjoint_empty_l : ∀ h, Fmap.disjoint Fmap.empty h.</c7> Note that <c8>auto</c8> can apply <c9>Fmap.disjoint_empty_l</c9> automatically.</seg>
+<seg id="96" kind="p">Hint: begin the proof by appyling <c1>propositional_extensionality</c1>.</seg>
+<code-context>
+Lemma hstar_hpure_l : ∀ P H h,
+
+  (\[P] \* H) h = (P ∧ H h).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End HpropProofs.
+</code-context>
+</chunk>

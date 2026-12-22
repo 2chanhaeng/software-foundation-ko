@@ -1,0 +1,178 @@
+<chunk chapter="slf/Repr" n="2" of="7">
+<seg id="36" kind="h2">In-place Concatenation of Two Mutable Lists</seg>
+<seg id="37" kind="p">The function <c1>append</c1> expects two arguments: a pointer <c2>p1</c2> to a nonempty list, and a pointer <c3>p2</c3> to another list, possibly empty. The function updates the last cell from the first list in such a way that its tail points to the head cell of <c4>p2</c4>. After this operation, the pointer <c5>p1</c5> points to a list that corresponds to the concatenation of the two input lists.</seg>
+<code-context>
+Definition append : val :=
+
+  &lt;{ fix 'f 'p1 'p2 ⇒
+
+       let 'q1 = 'p1`.tail in
+
+       let 'b = ('q1 = null) in
+
+       if 'b
+
+         then 'p1`.tail := 'p2
+
+         else 'f 'q1 'p2 }&gt;.
+</code-context>
+<seg id="38" kind="p">The append function is specified and verified as shown below. The proof pattern is representative of that of many list-manipulating functions, so it is essential that you take the time to play through every step of this proof. Several exercises will require a very similar proof pattern.</seg>
+<code-context>
+Lemma triple_append : ∀ (L1 L2:list val) (p1 p2:loc),
+
+  p1 ≠ null →
+
+  triple (append p1 p2)
+
+    (MList L1 p1 \* MList L2 p2)
+
+    (fun _ ⇒ MList (L1++L2) p1).
+
+Proof using.
+</code-context>
+<seg id="39" kind="p">The TLC tactic <c1>introv</c1> is very convenient for providing explicit names for hypotheses without having to provide names for the variables already named in the lemma statement.</seg>
+<code-context>
+  introv N.
+</code-context>
+<seg id="40" kind="p">The induction principle provides a hypothesis for the tail of <c1>L1</c1>. The predicate <c2>list_sub L1' L1</c2> asserts that <c3>L1</c3> decomposes as <c4>x::L1'</c4> for some <c5>x</c5>.</seg>
+<code-context>
+  gen p1. induction_wf IH: list_sub L1. intros. xwp.
+</code-context>
+<seg id="41" kind="p">To begin the proof, we reveal the head cell of <c1>p1</c1>, exploiting the assumption that <c2>p1 ≠ null</c2>.</seg>
+<code-context>
+  xchange (MList_if p1). case_if.
+</code-context>
+<seg id="42" kind="p">Using <c1>xpull</c1>, we extract the existentially quantified variables: we let <c2>q1</c2> denote the tail of <c3>p1</c3>, <c4>x</c4> the head element of <c5>L1</c5>, and <c6>L1'</c6> the tail of <c7>L1</c7>.</seg>
+<code-context>
+  xpull.
+</code-context>
+<seg id="43" kind="p">The tactic <c1>intros →</c1> is a shorthand for <c2>intros E; rewrite E; clear E</c2>.</seg>
+<code-context>
+  intros x q1 L1' →.
+</code-context>
+<seg id="44" kind="p">We then reason about the if statement.</seg>
+<code-context>
+  xapp. xapp. xif; intros Cq1.
+</code-context>
+<seg id="45" kind="p">If <c1>q1</c1> is null, then <c2>L1'</c2> is empty.</seg>
+<code-context>
+  { xchange (MList_if q1). case_if. xpull.
+
+    intros →.
+</code-context>
+<seg id="46" kind="p">In this case, we reason about the assignment, then we fold back the head cell. To that end, we exploit the tactic <c1>xchange &lt;- MList_cons</c1>, which is similar to <c2>xchange MList_cons</c2> but exploits the equality asserted by <c3>MList_cons</c3> in the reverse direction.</seg>
+<code-context>
+    xapp. xchange &lt;- MList_cons.
+</code-context>
+<seg id="47" kind="p">Above, the tactic <c1>xchange</c1> discharges the goal because the LHS, after the operation, matches the RHS. To see the details, change the line of script to: <c2>xapp. eapply himpl_trans. xchange &lt;- MList_cons. apply himpl_refl.</c2></seg>
+<code-context>
+    }
+</code-context>
+<seg id="48" kind="p">Otherwise, if <c1>q1</c1> is not null, we reason about the recursive call using the induction hypothesis; then we re-fold the head cell.</seg>
+<code-context>
+  { xapp. xchange &lt;- MList_cons. }
+
+Qed.
+</code-context>
+<seg id="49" kind="h2">Smart Constructors for Linked Lists</seg>
+<seg id="50" kind="p">We next introduce two smart constructors for linked lists, called <c1>mnil</c1> and <c2>mcons</c2>. The operation <c3>mnil()</c3> creates an empty list. Its implementation simply returns the value <c4>null</c4>. Its specification asserts that the return value is a pointer <c5>p</c5> such that <c6>MList nil p</c6>. In the specification below, recall that <c7>funloc p ⇒ H</c7> is a notation for <c8>fun (r:val) ⇒ \∃ (p:loc), \[r = val_loc p] \* H</c8>.</seg>
+<code-context>
+Definition mnil : val :=
+
+  &lt;{ fun 'u ⇒
+
+       null }&gt;.
+</code-context>
+<seg id="51" kind="p">Note: in theory, we could present <c1>mnil</c1> as a constant rather than as a function that takes unit as argument. However, viewing it as a function like all the other example programs helps keep the framework minimal.</seg>
+<code-context>
+Lemma triple_mnil :
+
+  triple (mnil ())
+
+    \[]
+
+    (funloc p ⇒ MList nil p).
+
+Proof using.
+
+  xwp.
+</code-context>
+<seg id="52" kind="p">We are requested to prove that, under the empty precondition, the value <c1>null</c1> satisfies the postcondition <c2>fun (r:val) ⇒ \∃ (p:loc), \[r = val_loc p] \* (MList nil p)</c2>. As the tactic <c3>xval</c3> shows, this is equivalent to proving that the precondition <c4>\[]</c4> entails <c5>∃ p, \[null = val_loc p] \* (MList nil p))</c5>.</seg>
+<code-context>
+  xval.
+</code-context>
+<seg id="53" kind="p">To conclude the proof, it suffices to instantiate <c1>p</c1> with <c2>null</c2>, and to argue that <c3>MList nil null</c3> can created out of thin air. This is indeed true because <c4>MList nil null</c4> is equivalent to <c5>\[]</c5>. The first step is to obtain an explicit statement of this equivalence, in the form of an hypothesis named <c6>E</c6>. By instantiating the lemma <c7>MList_nil</c7>, which asserts that <c8>∀ p, MList nil p = \[p = null]</c8>, we obtain the equality <c9>MList nil null = \[null = null]</c9>.</seg>
+<code-context>
+  generalize (MList_nil null). intros E.
+</code-context>
+<seg id="54" kind="p">Then, we invoke <c1>xchange &lt;- E</c1>. In exchange for proving <c2>null = null</c2>, this tactic replaces the empty heap predicate <c3>\[]</c3> with <c4>MList nil null</c4>.</seg>
+<code-context>
+  xchange &lt;- E. { auto. }
+</code-context>
+<seg id="55" kind="p">At this stage, the tactic <c1>xsimpl</c1> is able to automatically instantiate <c2>p</c2> with <c3>null</c3>, and <c4>auto</c4> checks that <c5>null = null</c5>.</seg>
+<code-context>
+   xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="56" kind="p">The proof above can be greatly shortened by using the tactic <c1>xchanges</c1>, which is a shorthand for <c2>xchange &lt;- E</c2> followed by <c3>xsimpl</c3>. In fact, we even use <c4>xchanges* &lt;- E</c4>, to invoke <c5>xchanges &lt;- E</c5> followed by <c6>eauto</c6>.</seg>
+<code-context>
+Lemma triple_mnil' :
+
+  triple (mnil ())
+
+    \[]
+
+    (funloc p ⇒ MList nil p).
+
+Proof using. xwp. xval. xchanges* &lt;- (MList_nil null). Qed.
+
+#[global] Hint Resolve triple_mnil : triple.
+</code-context>
+<seg id="57" kind="p">Observe that the specification <c1>triple_mnil</c1> does not mention the <c2>null</c2> pointer anywhere. Hence, this specification abstracts away from the implementation details of how mutable lists are represented internally.</seg>
+<seg id="58" kind="p">The operation <c1>mcons x q</c1> creates a fresh list cell, with <c2>x</c2> in the head field and <c3>q</c3> in the tail. Its implementation allocates and initializes a fresh record made of two fields. The allocation operation leverages the allocation construct written <c4>`{ head := 'x; tail := 'q }</c4> in the code. This construct is in fact a notation for a primitive operation called <c5>val_new_hrecord_2</c5>. The details of record constructions are explained in the chapter <c6>Record</c6>. There is no need to understand the details at this stage.</seg>
+<code-context>
+Definition mcons : val :=
+
+  &lt;{ fun 'x 'q ⇒
+
+       `{ head := 'x; tail := 'q } }&gt;.
+</code-context>
+<seg id="59" kind="p">The operation <c1>mcons</c1> admits two specifications. The first one says that it produces a record described with a record heap predicate.</seg>
+<code-context>
+Lemma triple_mcons : ∀ x q,
+
+  triple (mcons x q)
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ head := x ; tail := q }).
+</code-context>
+<seg id="60" kind="p">To prove this lemma, we need to know that the record allocation operation is in fact a notation for a call to <c1>val_new_hrecord_2</c1>, hence we need to invoke a library lemma called <c2>triple_new_hrecord_2</c2> for reasoning about this call. (Don't worry: this proof pattern will not appear in exercises!)</seg>
+<code-context>
+Proof using. xwp. xapp triple_new_hrecord_2; auto. xsimpl*. Qed.
+</code-context>
+<seg id="61" kind="p">The second specification asserts that <c1>mcons</c1> can be used to extend a mutable list. It assumes that the argument <c2>q</c2> comes with a list representation of the form <c3>Mlist q L</c3>, and it specifies that the function <c4>mcons</c4> produces the representation predicate <c5>Mlist p (x::L)</c5>. This second specification is derivable from the first one, by folding the representation predicate <c6>MList</c6> using the tactic <c7>xchange</c7>.</seg>
+<code-context>
+Lemma triple_mcons' : ∀ L x q,
+
+  triple (mcons x q)
+
+    (MList L q)
+
+    (funloc p ⇒ MList (x::L) p).
+
+Proof using.
+
+  intros. xapp triple_mcons.
+
+  intros p. xchange &lt;- MList_cons. xsimpl*.
+
+Qed.
+</code-context>
+<seg id="62" kind="p">In practice, this second specification is more often useful than the first one, hence we register it in the database for <c1>xapp</c1>. It remains possible to invoke <c2>xapp triple_mcons</c2> to exploit the first specification, where needed.</seg>
+<code-context>
+#[global] Hint Resolve triple_mcons' : triple.
+</code-context>
+<seg id="63" kind="p">In what follows, we consider several classic operations on mutable lists, each illustrating an idiomatic proof pattern.</seg>
+</chunk>

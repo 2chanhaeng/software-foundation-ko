@@ -1,0 +1,288 @@
+<chunk chapter="slf/WPsem" n="2" of="4">
+<seg id="31" kind="h2">Structural Rules in Weakest-Precondition Style</seg>
+<seg id="32" kind="p">We next present reformulations of the frame rule and the rule of consequence in <i>weakest-precondition style</i>.</seg>
+<seg id="33" kind="p">Given a term <c1>t</c1> and a postcondition <c2>Q</c2>, we say that "<c3>t</c3> produces <c4>Q</c4>" if <c5>t</c5> terminates and produces a output value and an output state that, together, satisfy the postcondition <c6>Q</c6>.</seg>
+<seg id="34" kind="h3">The Frame Rule</seg>
+<seg id="35" kind="p">The frame rule for <c1>wp</c1> asserts that <c2>(wp t Q) \* H</c2> entails <c3>wp t (Q \*+ H)</c3>. This statement can be read as follows: if you own both a piece of state satisfying <c4>H</c4> and a piece of state in which the execution of <c5>t</c5> produces <c6>Q</c6>, then you own a piece of state in which the execution of <c7>t</c7> produces <c8>Q \*+ H</c8>, that is, produces both <c9>Q</c9> and <c10>H</c10>.</seg>
+<code-context>
+Lemma wp_frame : ∀ t H Q,
+
+  (wp t Q) \* H ==&gt; wp t (Q \*+ H).
+</code-context>
+<seg id="36" kind="p">The lemma is proved by exploiting the frame property on <c1>eval</c1>. (It could also be derived using <c2>wp_equiv</c2> and <c3>triple_frame</c3>, but the point here is to derive properties of <c4>wp</c4> without mentioning <c5>triple</c5>.)</seg>
+<code-context>
+Proof using.
+
+  intros. unfold wp. intros h HF.
+
+  lets (h1&amp;h2&amp;M1&amp;M2&amp;MD&amp;MU): hstar_inv HF.
+
+  subst. applys eval_conseq.
+
+  { applys eval_frame M1 MD. }
+
+  { xsimpl. intros h' →. applys M2. }
+
+Qed.
+</code-context>
+<seg id="37" kind="p">Looking at the entaileent expressed by <c1>wp_frame</c1>, the reader may wander whether the reverse entailment holds, that is, if <c2>wp t (Q \*+ H)</c2> entails <c3>(wp t Q) \* H</c3>. This reverse entailment does not hold in general. Consider the following counterexample term <c4>t</c4>, defined as <c5>let p = ref 1 in 0</c5>. This term returns <c6>0</c6> and produces a dangling reference cell that can be described as <c7>\∃ p, (p ~~&gt; 1)</c7>. Let <c8>Q</c8> be <c9>fun r ⇒ \[r = 0]</c9> and <c10>H</c10> be <c11>\∃ p, (p ~~&gt; 1)</c11>. The term <c12>t</c12>, executed in the empty heap, terminates with postcondition <c13>Q \*+ H</c13>. Therefore, the predicate <c14>wp t (Q \*+ H)</c14> holds of the empty heap. However, <c15>(wp t Q) \* H</c15> does not hold of the empty heap, because <c16>H</c16>, which describes one memory cell, cannot be carved out of the empty heap. We conclude that <c17>wp t (Q \*+ H)</c17> does not entail <c18>(wp t Q) \* H</c18> in general.</seg>
+<seg id="38" kind="p">The connection between <c1>wp_frame</c1> and the rule <c2>triple_frame</c2> is not be totally obvious. Recall the statement of the frame rule for triples. <br/> <c3>triple t H1 Q → triple t (H1 \* H) (Q \*+ H)</c3> Let us replace the pattern <c4>triple t H Q</c4> with the pattern <c5>H ==&gt; wp t Q</c5>, following the characteristic equivalence <c6>wp_equiv</c6>. We obtain the statement shown below.</seg>
+<code-context>
+Lemma wp_frame_trans : ∀ t H1 Q H,
+
+  H1 ==&gt; wp t Q →
+
+  (H1 \* H) ==&gt; wp t (Q \*+ H).
+</code-context>
+<seg id="39" kind="p">If we exploit transitivity of entailment to eliminate <c1>H1</c1>, then we obtain exactly <c2>wp_frame</c2>, as illustrated by the proof script below.</seg>
+<code-context>
+Proof using. introv M. xchange M. applys* wp_frame. Qed.
+</code-context>
+<seg id="40" kind="h3">The Rule of Consequence</seg>
+<seg id="41" kind="p">The rule of consequence for <c1>wp</c1> is a covariance property: it asserts that <c2>wp t Q</c2> is covariant in <c3>Q</c3>. In other words, if <c4>Q1</c4> entails <c5>Q2</c5>, then <c6>wp t Q1</c6> entails <c7>wp t Q2</c7>.</seg>
+<code-context>
+Lemma wp_conseq : ∀ t Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  wp t Q1 ==&gt; wp t Q2.
+
+Proof using. unfold wp. introv M. intros s Hs. applys* eval_conseq. Qed.
+</code-context>
+<seg id="42" kind="p">Here again, the connection with the corresponding reasoning rule for triples is not totally obvious. Recall the statement of the rule of consequence. <br/> <c1>triple t H1 Q1 → H2 ==&gt; H1 → Q1 ===&gt; Q2 → triple t H2 Q2</c1> Let us replace <c2>triple t H Q</c2> with <c3>H ==&gt; wp t Q</c3> to obtain the following statement:</seg>
+<code-context>
+Lemma wp_conseq_trans : ∀ t H1 H2 Q1 Q2,
+
+  H1 ==&gt; wp t Q1 →
+
+  H2 ==&gt; H1 →
+
+  Q1 ===&gt; Q2 →
+
+  H2 ==&gt; wp t Q2.
+</code-context>
+<seg id="43" kind="p">If we exploit transitivity of entailment to eliminate <c1>H1</c1> and <c2>H2</c2>, then we obtain exactly <c3>wp_conseq</c3>, as illustrated by the proof script below.</seg>
+<code-context>
+Proof using.
+
+  introv M WH WQ. xchange WH. xchange M. applys wp_conseq WQ.
+
+Qed.
+</code-context>
+<seg id="44" kind="h3">The Extraction Rules</seg>
+<seg id="45" kind="p">The extraction rules <c1>triple_hpure</c1> and <c2>triple_hexists</c2> have no specific counterpart with the <c3>wp</c3> presentation. Indeed, in a weakest-precondition style presentation, the extraction rules for triples correspond exactly to the extraction rules for entailment.</seg>
+<seg id="46" kind="p">To see why, consider the rule <c1>triple_hpure</c1>.</seg>
+<code-context>
+Parameter triple_hpure : ∀ t (P:Prop) H Q,
+
+  (P → triple t H Q) →
+
+  triple t (\[P] \* H) Q.
+</code-context>
+<seg id="47" kind="p">Replacing <c1>triple t H Q</c1> with <c2>H ==&gt; wp t Q</c2> yields the following:</seg>
+<code-context>
+Lemma triple_hpure_with_wp : ∀ t H Q (P:Prop),
+
+  (P → (H ==&gt; wp t Q)) →
+
+  (\[P] \* H) ==&gt; wp t Q.
+</code-context>
+<seg id="48" kind="p">This implication is just a special case of the extraction lemma for pure facts on the left on an entailment, <c1>himpl_hstar_hpure_l</c1>: <br/> <c2>(P → (H ==&gt; H')) → (\[P] \* H) ==&gt; H'.</c2></seg>
+<code-context>
+Proof using. introv M. applys himpl_hstar_hpure_l M. Qed.
+</code-context>
+<seg id="49" kind="p">Similar reasoning applies to the extraction rule for existentials.</seg>
+<seg id="50" kind="h3">The Ramified Frame Rule</seg>
+<seg id="51" kind="p">Recall the ramified frame rule:</seg>
+<code-context>
+Parameter triple_ramified_frame : ∀ H1 Q1 t H Q,
+
+  triple t H1 Q1 →
+
+  H ==&gt; H1 \* (Q1 \−−∗ Q) →
+
+  triple t H Q.
+</code-context>
+<seg id="52" kind="p">The ramified frame rule in weakest-precondition style, named <c1>wp_ramified</c1>, admits a concise statement and subsumes all the other structural rules of Separation Logic. Its very elegant statement is as follows.</seg>
+<code-context>
+Lemma wp_ramified : ∀ t Q1 Q2,
+
+  (wp t Q1) \* (Q1 \−−∗ Q2) ==&gt; (wp t Q2).
+
+Proof using. intros. applys wp_conseq_frame. applys qwand_cancel. Qed.
+</code-context>
+<seg id="53" kind="p">The following reformulation of <c1>wp_ramified</c1> can be more practical to exploit in practice, because it applies to any goal of the form <c2>H ==&gt; wp t Q</c2>.</seg>
+<code-context>
+Lemma wp_ramified_trans : ∀ t H Q1 Q2,
+
+  H ==&gt; (wp t Q1) \* (Q1 \−−∗ Q2) →
+
+  H ==&gt; (wp t Q2).
+
+Proof using. introv M. xchange M. applys wp_ramified. Qed.
+</code-context>
+<seg id="55" kind="p">Prove that <c1>wp_conseq</c1> is derivable from <c2>wp_ramified</c2>. Concretely, prove <c3>wp_conseq</c3> using only <c4>wp_ramified</c4> or <c5>wp_ramified_trans</c5>, plus properties of the entailment relation.</seg>
+<code-context>
+Lemma wp_conseq_of_wp_ramified : ∀ t Q1 Q2,
+
+  Q1 ===&gt; Q2 →
+
+  wp t Q1 ==&gt; wp t Q2.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="58" kind="p">Prove that <c1>wp_frame</c1> is derivable from <c2>wp_ramified</c2>. Concretely, prove <c3>wp_frame</c3> using only <c4>wp_ramified</c4> plus properties of entailment.</seg>
+<code-context>
+Lemma wp_frame_of_wp_ramified : ∀ t H Q,
+
+  (wp t Q) \* H ==&gt; wp t (Q \*+ H).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="59" kind="h2">Reasoning Rules for Terms in Weakest-Precondition Style</seg>
+<seg id="60" kind="h3">Values</seg>
+<seg id="61" kind="p">Recall the rule <c1>triple_val</c1> which establishes a triple for a value <c2>v</c2>.</seg>
+<code-context>
+Parameter triple_val : ∀ v H Q,
+
+  H ==&gt; Q v →
+
+  triple (trm_val v) H Q.
+</code-context>
+<seg id="62" kind="p">If we rewrite this rule in <c1>wp</c1> style, we obtain this: <br/> <c2>H ==&gt; Q v → H ==&gt; wp (trm_val v) Q.</c2> By exploiting transitivity of entailment, we can eliminate <c3>H</c3>. We obtain the following rule: If you own a state satisfying <c4>Q v</c4>, then you own a state from which the evaluation of the value <c5>v</c5> produces <c6>Q</c6>.</seg>
+<code-context>
+Lemma wp_val : ∀ v Q,
+
+  Q v ==&gt; wp (trm_val v) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_val. Qed.
+</code-context>
+<seg id="63" kind="h3">Sequences</seg>
+<seg id="64" kind="p">Recall the reasoning rule for a sequence <c1>trm_seq t1 t2</c1>.</seg>
+<code-context>
+Parameter triple_seq : ∀ t1 t2 H Q H1,
+
+  triple t1 H (fun _ ⇒ H1) →
+
+  triple t2 H1 Q →
+
+  triple (trm_seq t1 t2) H Q.
+</code-context>
+<seg id="65" kind="p">Replacing <c1>triple t H Q</c1> with <c2>H ==&gt; wp t Q</c2> gives this: <br/> <c3>H ==&gt; (wp t1) (fun _ ⇒ H1) → H1 ==&gt; (wp t2) Q → H ==&gt; wp (trm_seq t1 t2) Q.</c3> This entailment holds for any <c4>H</c4> and <c5>H1</c5>. Let us specialize it to <c6>H1 := (wp t2) Q</c6> and <c7>H := (wp t1) (fun v ⇒ (wp t2) Q)</c7>.</seg>
+<seg id="66" kind="p">This leads us to the following rule: If you own a state from which the evaluation of <c1>t1</c1> produces a state from which the evaluation of <c2>t2</c2> produces the postcondition <c3>Q</c3>, then you own a state from which the evaluation of the sequence <c4>t1;t2</c4> produces <c5>Q</c5>.</seg>
+<code-context>
+Lemma wp_seq : ∀ t1 t2 Q,
+
+  wp t1 (fun v ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_seq. Qed.
+</code-context>
+<seg id="67" kind="h3">Let-Bindings</seg>
+<seg id="68" kind="p">Recall the reasoning rule for a term <c1>trm_let x t1 t2</c1>.</seg>
+<code-context>
+Parameter triple_let : ∀ x t1 t2 Q1 H Q,
+
+  triple t1 H Q1 →
+
+  (∀ v1, triple (subst x v1 t2) (Q1 v1) Q) →
+
+  triple (trm_let x t1 t2) H Q.
+</code-context>
+<seg id="69" kind="p">The rule of <c1>trm_let x t1 t2</c1> is very similar to that for <c2>trm_seq</c2>, the only difference being the substitution of <c3>x</c3> by <c4>v</c4> in <c5>t2</c5>, where <c6>v</c6> denotes the result of <c7>t1</c7>.</seg>
+<code-context>
+Lemma wp_let : ∀ x t1 t2 Q,
+
+  wp t1 (fun v1 ⇒ wp (subst x v1 t2) Q) ==&gt; wp (trm_let x t1 t2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_let. Qed.
+</code-context>
+<seg id="70" kind="h3">Functions</seg>
+<seg id="71" kind="p">Recall the reasoning rule for a term <c1>trm_fun x t1</c1>, which evaluates to the value <c2>val_fun x t1</c2>.</seg>
+<code-context>
+Parameter triple_fun : ∀ x t1 H Q,
+
+  H ==&gt; Q (val_fun x t1) →
+
+  triple (trm_fun x t1) H Q.
+</code-context>
+<seg id="72" kind="p">The rule for functions follows exactly the same pattern as for values.</seg>
+<code-context>
+Lemma wp_fun : ∀ x t Q,
+
+  Q (val_fun x t) ==&gt; wp (trm_fun x t) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_fun. Qed.
+</code-context>
+<seg id="73" kind="p">A similar rule holds for the evaluation of a recursive function.</seg>
+<code-context>
+Lemma wp_fix : ∀ f x t Q,
+
+  Q (val_fix f x t) ==&gt; wp (trm_fix f x t) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_fix. Qed.
+</code-context>
+<seg id="74" kind="h3">Conditionals</seg>
+<seg id="75" kind="p">Recall the reasoning rule for a term <c1>triple_if b t1 t2</c1>.</seg>
+<code-context>
+Parameter triple_if : ∀ b t1 t2 H Q,
+
+  triple (if b then t1 else t2) H Q →
+
+  triple (trm_if (val_bool b) t1 t2) H Q.
+</code-context>
+<seg id="76" kind="p">Replacing <c1>triple</c1> using <c2>wp</c2> entailments yields <br/> <c3>H ==&gt; wp (if b then t1 else t2) Q → H ==&gt; wp (trm_if (val_bool b) t1 t2) Q</c3> A necessary and sufficient condition to prove a proposition of the form <c4>∀ H, (H ==&gt; H1) → (H ==&gt; H2)</c4> is <c5>H1 ==&gt; H2</c5>. Indeed, if we instantiate <c6>H</c6> with <c7>H1</c7>, we have <c8>(H1 ==&gt; H1) → (H1 ==&gt; H2)</c8>, thus we deduce <c9>H1 ==&gt; H2</c9>. Reciprocally, if we have <c10>H1 ==&gt; H2</c10> and <c11>H ==&gt; H1</c11>, then by the transitivity property <c12>himpl_trans</c12>, we deduce <c13>H ==&gt; H2</c13>.</seg>
+<seg id="77" kind="p">Therefore, the previous entailment simplifies to: <br/> <c1>wp (if b then t1 else t2) Q ==&gt; wp (trm_if (val_bool b) t1 t2) Q.</c1> This is the wp-style reasoning rule for conditionals.</seg>
+<code-context>
+Lemma wp_if : ∀ b t1 t2 Q,
+
+  wp (if b then t1 else t2) Q ==&gt; wp (trm_if (val_bool b) t1 t2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_if. Qed.
+</code-context>
+<seg id="78" kind="p">Equivalently, the rule may be stated with the conditional around the calls to <c1>wp t1 Q</c1> and <c2>wp t2 Q</c2>.</seg>
+<seg id="80" kind="p">Prove the alternative statement of rule <c1>wp_if</c1>, either from <c2>wp_if</c2> or directly from <c3>eval_if</c3>.</seg>
+<code-context>
+Lemma wp_if' : ∀ b t1 t2 Q,
+
+  (if b then (wp t1 Q) else (wp t2 Q)) ==&gt; wp (trm_if b t1 t2) Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="81" kind="h3">Rule For Function Applications</seg>
+<seg id="82" kind="p">Recall the reasoning rule for an application <c1>(val_fun x t1) v2</c1>.</seg>
+<code-context>
+Parameter triple_app_fun : ∀ x v1 v2 t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  triple (subst x v2 t1) H Q →
+
+  triple (trm_app v1 v2) H Q.
+</code-context>
+<seg id="83" kind="p">The corresponding <c1>wp</c1> rule is:</seg>
+<code-context>
+Lemma wp_app_fun : ∀ x v1 v2 t1 Q,
+
+  v1 = val_fun x t1 →
+
+  wp (subst x v2 t1) Q ==&gt; wp (trm_app v1 v2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_app_fun. Qed.
+</code-context>
+<seg id="84" kind="p">A similar rule holds for the application of a recursive function.</seg>
+<code-context>
+Lemma wp_app_fix : ∀ f x v1 v2 t1 Q,
+
+  v1 = val_fix f x t1 →
+
+  wp (subst x v2 (subst f v1 t1)) Q ==&gt; wp (trm_app v1 v2) Q.
+
+Proof using. unfold wp. intros. intros h K. applys* eval_app_fix. Qed.
+</code-context>
+</chunk>

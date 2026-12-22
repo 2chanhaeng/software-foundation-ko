@@ -1,0 +1,386 @@
+<chunk chapter="plf/UseTactics" n="1" of="4">
+<seg id="1" kind="subtitle">A Gentle Introduction</seg>
+<code-context>
+(* Chapter written and maintained by Arthur Chargueraud *)
+</code-context>
+<seg id="2" kind="comment">(* Chapter written and maintained by Arthur Chargueraud *)</seg>
+<seg id="3" kind="p">Rocq comes with a set of builtin tactics, such as <c1>reflexivity</c1>, <c2>intros</c2>, <c3>inversion</c3> and so on. While it is possible to conduct proofs using only those tactics, you can significantly increase your productivity by working with a set of more powerful tactics. This chapter describes a number of such useful tactics, which, for various reasons, are not yet available by default in Rocq. These tactics are defined in the <c4>LibTactics.v</c4> file.</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From Stdlib Require Import Arith.
+
+From PLF Require Maps.
+
+From PLF Require Stlc.
+
+From PLF Require Types.
+
+From PLF Require Smallstep.
+
+From PLF Require LibTactics.
+
+From PLF Require Equiv.
+
+From PLF Require References.
+
+From PLF Require Hoare.
+
+From PLF Require Sub.
+
+Import LibTactics.
+</code-context>
+<seg id="4" kind="p">Remark: SSReflect is another package providing powerful tactics. The library "LibTactics" differs from "SSReflect" in two respects:</seg>
+<seg id="5" kind="p">"SSReflect" was primarily developed for proving mathematical theorems, whereas "LibTactics" was primarily developed for proving theorems on programming languages. In particular, "LibTactics" provides a number of useful tactics that have no counterpart in the "SSReflect" package.</seg>
+<seg id="6" kind="p">"SSReflect" entirely rethinks the presentation of tactics, whereas "LibTactics" mostly stick to the traditional presentation of Rocq tactics, simply providing a number of additional tactics. For this reason, "LibTactics" is probably easier to get started with than "SSReflect".</seg>
+<seg id="7" kind="p">This chapter is a tutorial focusing on the most useful features from the "LibTactics" library. It does not aim at presenting all the features of "LibTactics". The detailed specification of tactics can be found in the source file <c1>LibTactics.v</c1>. Further documentation as well as demos can be found at <a2>https://www.chargueraud.org/softs/tlc/</a2>.</seg>
+<seg id="8" kind="p">In this tutorial, tactics are presented using examples taken from the core chapters of the "Software Foundations" course. To illustrate the various ways in which a given tactic can be used, we use a tactic that duplicates a given goal. More precisely, <c1>dup</c1> produces two copies of the current goal, and <c2>dup n</c2> produces <c3>n</c3> copies of it.</seg>
+<seg id="9" kind="h1">Tactics for Naming and Performing Inversion</seg>
+<seg id="10" kind="p">This section presents the following tactics:</seg>
+<seg id="11" kind="p"><c1>introv</c1>, for naming hypotheses more efficiently,</seg>
+<seg id="12" kind="p"><c1>inverts</c1>, for improving the <c2>inversion</c2> tactic.</seg>
+<seg id="13" kind="h2">The Tactic <c1>introv</c1></seg>
+<code-context>
+Module IntrovExamples.
+
+Import Maps.
+
+Import Imp.
+
+Import Equiv.
+
+Import Stlc.
+</code-context>
+<seg id="14" kind="p">The tactic <c1>introv</c1> allows to automatically introduce the variables of a theorem and explicitly name the hypotheses involved. In the example shown next, the variables <c2>c</c2>, <c3>st</c3>, <c4>st1</c4> and <c5>st2</c5> involved in the statement of determinism need not be named explicitly, because their names were already given in the statement of the lemma. On the contrary, it is useful to provide names for the two hypotheses, which we name <c6>E1</c6> and <c7>E2</c7>, respectively.</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. (* was intros c st st1 st2 E1 E2 *)
+
+Abort.
+</code-context>
+<seg id="15" kind="comment">(* was intros c st st1 st2 E1 E2 *)</seg>
+<seg id="16" kind="p">When there is no hypothesis to be named, one can call <c1>introv</c1> without any argument.</seg>
+<code-context>
+Theorem dist_exists_or : ∀ (X:Type) (P Q : X → Prop),
+
+  (∃ x, P x ∨ Q x) ↔ (∃ x, P x) ∨ (∃ x, Q x).
+
+Proof.
+
+  introv. (* was intros X P Q *)
+
+Abort.
+</code-context>
+<seg id="17" kind="comment">(* was intros X P Q *)</seg>
+<seg id="18" kind="p">The tactic <c1>introv</c1> also applies to statements in which <c2>∀</c2> and <c3>→</c3> are interleaved.</seg>
+<code-context>
+Theorem ceval_deterministic': ∀ c st st1,
+
+  (st =[ c ]=&gt; st1) →
+
+  ∀ st2,
+
+  (st =[ c ]=&gt; st2) →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. (* was intros c st st1 E1 st2 E2 *)
+
+Abort.
+</code-context>
+<seg id="19" kind="comment">(* was intros c st st1 E1 st2 E2 *)</seg>
+<seg id="20" kind="p">Like the arguments of <c1>intros</c1>, the arguments of <c2>introv</c2> can be structured patterns.</seg>
+<code-context>
+Theorem exists_impl: ∀ X (P : X → Prop) (Q : Prop) (R : Prop),
+
+  (∀ x, P x → Q) →
+
+  ((∃ x, P x) → Q).
+
+Proof.
+
+  introv [x H2]. eauto.
+
+  (* same as intros X P Q R H1 [x H2]., which is itself short
+
+     for intros X P Q R H1 H2. destruct H2 as [x H2]. *)
+
+Qed.
+</code-context>
+<seg id="21" kind="comment">(* same as intros X P Q R H1 [x H2]., which is itself short
+
+     for intros X P Q R H1 H2. destruct H2 as [x H2]. *)</seg>
+<seg id="22" kind="p">Remark: the tactic <c1>introv</c1> works even when definitions need to be unfolded in order to reveal hypotheses.</seg>
+<code-context>
+End IntrovExamples.
+</code-context>
+<seg id="23" kind="h2">The Tactic <c1>inverts</c1></seg>
+<code-context>
+Module InvertsExamples.
+
+Import Maps.
+
+Import Imp.
+
+Import Equiv.
+</code-context>
+<seg id="24" kind="p">The <c1>inversion</c1> tactic of Rocq is not very satisfying for three reasons. First, it produces a bunch of equalities which one typically wants to substitute away, using <c2>subst</c2>. Second, it introduces meaningless names for hypotheses. Third, a call to <c3>inversion H</c3> does not remove <c4>H</c4> from the context, even though in most cases an hypothesis is no longer needed after being inverted. The tactic <c5>inverts</c5> address all of these three issues. It is intented to be used in place of the tactic <c6>inversion</c6>.</seg>
+<seg id="25" kind="p">The following example illustrates how the tactic <c1>inverts H</c1> behaves mostly like <c2>inversion H</c2> except that it performs some substitutions in order to eliminate the trivial equalities that are being produced by <c3>inversion</c3>.</seg>
+<code-context>
+Theorem skip_left: ∀ c,
+
+  cequiv &lt;{skip; c}&gt; c.
+
+Proof.
+
+  introv. split; intros H.
+
+  dup. (* duplicate the goal for comparison *)
+
+  (* was... *)
+
+  - inversion H. subst. inversion H2. subst. assumption.
+
+  (* now... *)
+
+  - inverts H. inverts H2. assumption.
+
+Abort.
+</code-context>
+<seg id="26" kind="comment">(* duplicate the goal for comparison *)</seg>
+<seg id="27" kind="comment">(* was... *)</seg>
+<seg id="28" kind="comment">(* now... *)</seg>
+<seg id="29" kind="p">A slightly more interesting example appears next.</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1  →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. generalize dependent st2.
+
+  induction E1; intros st2 E2.
+
+  admit. admit. (* skip some basic cases *)
+
+  dup. (* duplicate the goal for comparison *)
+
+  (* was: *)
+
+  - inversion E2. subst. admit.
+
+  (* now: *)
+
+  - inverts E2. admit.
+
+Abort.
+</code-context>
+<seg id="30" kind="comment">(* skip some basic cases *)</seg>
+<seg id="31" kind="comment">(* was: *)</seg>
+<seg id="32" kind="comment">(* now: *)</seg>
+<seg id="33" kind="p">The tactic <c1>inverts H as.</c1> is like <c2>inverts H</c2> except that the variables and hypotheses being produced are placed in the goal rather than in the context. This strategy allows naming those new variables and hypotheses explicitly, using either <c3>intros</c3> or <c4>introv</c4>.</seg>
+<code-context>
+Theorem ceval_deterministic': ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1  →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  introv E1 E2. generalize dependent st2.
+
+  induction E1; intros st2 E2;
+
+    inverts E2 as.
+
+  - (* E_Skip *) reflexivity.
+
+  - (* E_Asgn *)
+
+    (* Observe that the variable n is not automatically
+
+       substituted because, contrary to inversion E2; subst,
+
+       the tactic inverts E2 does not substitute the equalities
+
+       that exist before running the inversion. *)
+
+    (* new: *) subst n.
+
+    reflexivity.
+
+  - (* E_Seq *)
+
+    (* Here, the newly created variables can be introduced
+
+       using intros, so they can be assigned meaningful names,
+
+       for example st3 instead of st'0. *)
+
+    (* new: *) intros st3 Red1 Red2.
+
+    assert (st' = st3) as EQ1.
+
+    { (* Proof of assertion *) apply IHE1_1; assumption. }
+
+    subst st3.
+
+    apply IHE1_2. assumption.
+
+  (* E_IfTrue *)
+
+  - (* b1 reduces to true *)
+
+    (* In an easy case like this one, there is no need to
+
+       provide meaningful names, so we can just use intros *)
+
+    (* new: *) intros.
+
+    apply IHE1. assumption.
+
+  - (* b1 reduces to false (contradiction) *)
+
+    (* new: *) intros.
+
+… (생략: 코드 81자)
+</code-context>
+<seg id="34" kind="comment">(* Observe that the variable n is not automatically
+
+       substituted because, contrary to inversion E2; subst,
+
+       the tactic inverts E2 does not substitute the equalities
+
+       that exist before running the inversion. *)</seg>
+<seg id="35" kind="comment">(* new: *)</seg>
+<seg id="36" kind="comment">(* Here, the newly created variables can be introduced
+
+       using intros, so they can be assigned meaningful names,
+
+       for example st3 instead of st'0. *)</seg>
+<seg id="37" kind="comment">(* Proof of assertion *)</seg>
+<seg id="38" kind="comment">(* b1 reduces to true *)</seg>
+<seg id="39" kind="comment">(* In an easy case like this one, there is no need to
+
+       provide meaningful names, so we can just use intros *)</seg>
+<seg id="40" kind="comment">(* b1 reduces to false (contradiction) *)</seg>
+<seg id="41" kind="comment">(* The other cases are similiar *)</seg>
+<seg id="42" kind="p">In the particular case where a call to <c1>inversion</c1> produces a single subgoal, one can use the syntax <c2>inverts H as H1 H2 H3</c2> for calling <c3>inverts</c3> and naming the new hypotheses <c4>H1</c4>, <c5>H2</c5> and <c6>H3</c6>. In other words, the tactic <c7>inverts H as H1 H2 H3</c7> is equivalent to <c8>inverts H as; introv H1 H2 H3</c8>. An example follows.</seg>
+<code-context>
+Theorem skip_left': ∀ c,
+
+  cequiv &lt;{ skip ; c}&gt; c.
+
+Proof.
+
+  introv. split; intros H.
+
+  inverts H as U V. (* new hypotheses are named U and V *)
+
+  inverts U. assumption.
+
+Abort.
+
+End InvertsExamples.
+</code-context>
+<seg id="43" kind="comment">(* new hypotheses are named U and V *)</seg>
+<seg id="44" kind="p">A more involved example appears next. In particular, this example shows that the name of the hypothesis being inverted can be reused.</seg>
+<code-context>
+Module InvertsExamples1.
+
+Import Types.
+
+Import Stlc.
+
+Import STLC.
+
+Import Maps.
+
+Example typing_nonexample_1 :
+
+  ¬ ∃ T,
+
+     &lt;{ empty |--
+
+        \x:Bool,
+
+            \y:Bool,
+
+               (x y) \in
+
+        T }&gt;.
+
+Proof.
+
+  dup 3.
+
+  (* The old proof: *)
+
+  -  intros Hc. destruct Hc as [T Hc].
+
+  inversion Hc; subst; clear Hc.
+
+  inversion H4; subst; clear H4.
+
+  inversion H5; subst; clear H5 H4.
+
+  inversion H2; subst; clear H2.
+
+  discriminate H1.
+
+  (* The new proof: *)
+
+  - intros C. destruct C.
+
+  inverts H as H1.
+
+  inverts H1 as H2.
+
+  inverts H2 as H3 H4.
+
+  inverts H3 as H5.
+
+  inverts H5.
+
+  (* The new proof, alternative: *)
+
+  - intros C. destruct C.
+
+  inverts H as H.
+
+  inverts H as H.
+
+  inverts H as H1 H2.
+
+  inverts H1 as H1.
+
+  inverts H1.
+
+Qed.
+
+End InvertsExamples1.
+</code-context>
+<seg id="45" kind="comment">(* The old proof: *)</seg>
+<seg id="46" kind="comment">(* The new proof: *)</seg>
+<seg id="47" kind="comment">(* The new proof, alternative: *)</seg>
+<seg id="48" kind="p">Note: in the rare cases where one needs to perform an inversion on an hypothesis <c1>H</c1> without clearing <c2>H</c2> from the context, one can use the tactic <c3>inverts keep H</c3>, where the keyword <c4>keep</c4> indicates that the hypothesis should be kept in the context.</seg>
+</chunk>

@@ -1,0 +1,407 @@
+<chunk chapter="plf/UseTactics" n="3" of="4">
+<seg id="95" kind="h2">The Tactics <c1>false</c1> and <c2>tryfalse</c2></seg>
+<seg id="96" kind="p">The tactic <c1>false</c1> can be used to replace any goal with <c2>False</c2>. In short, it is a shorthand for <c3>exfalso</c3>. Moreover, <c4>false</c4> proves the goal if it contains an absurd assumption, such as <c5>False</c5> or <c6>0 = S n</c6>, or if it contains contradictory assumptions, such as <c7>x = true</c7> and <c8>x = false</c8>.</seg>
+<code-context>
+Lemma demo_false : ∀ n,
+
+  S n = 1 →
+
+  n = 0.
+
+Proof.
+
+  intros. destruct n. reflexivity. false.
+
+Qed.
+</code-context>
+<seg id="97" kind="p">The tactic <c1>false</c1> can be given an argument: <c2>false H</c2> replace the goals with <c3>False</c3> and then applies <c4>H</c4>.</seg>
+<code-context>
+Lemma demo_false_arg :
+
+  (∀ n, n &lt; 0 → False) →
+
+  3 &lt; 0 →
+
+  4 &lt; 0.
+
+Proof.
+
+  intros H L. false H. apply L.
+
+Qed.
+</code-context>
+<seg id="98" kind="p">The tactic <c1>tryfalse</c1> is a shorthand for <c2>try solve [false]</c2>: it tries to find a contradiction in the goal. The tactic <c3>tryfalse</c3> is generally called after a case analysis.</seg>
+<code-context>
+Lemma demo_tryfalse : ∀ n,
+
+  S n = 1 →
+
+  n = 0.
+
+Proof.
+
+  intros. destruct n; tryfalse. reflexivity.
+
+Qed.
+</code-context>
+<seg id="99" kind="h2">The Tactic <c1>gen</c1></seg>
+<seg id="100" kind="p">The tactic <c1>gen</c1> is a shortand for <c2>generalize dependent</c2> that accepts several arguments at once. An invocation of this tactic takes the form <c3>gen x y z</c3>.</seg>
+<code-context>
+Module GenExample.
+
+  Import Stlc.
+
+  Import STLC.
+
+  Import Maps.
+
+Lemma substitution_preserves_typing : ∀ Gamma x U t v T,
+
+  &lt;{ x ⊢&gt; U ; Gamma |-- t \in T }&gt; →
+
+  &lt;{ empty |-- v \in U }&gt;  →
+
+  &lt;{ Gamma |-- [x:=v]t \in T }&gt;.
+
+Proof.
+
+  dup.
+
+  (* The old proof: *)
+
+  - intros Gamma x U t v T Ht Hv.
+
+  generalize dependent Gamma. generalize dependent T.
+
+  induction t; intros T Gamma H;
+
+    inversion H; clear H; subst; simpl; eauto.
+
+  admit. admit.
+
+  (* The new proof: *)
+
+  - introv Ht Hv. gen Gamma T.
+
+  induction t; intros S Gamma H;
+
+    inversion H; clear H; subst; simpl; eauto.
+
+  admit. admit.
+
+Abort.
+
+End GenExample.
+</code-context>
+<seg id="101" kind="h2">The Tactics <c1>admits</c1>, <c2>admit_rewrite</c2> and <c3>admit_goal</c3></seg>
+<seg id="102" kind="p">Temporarily admitting a given subgoal is very useful when constructing proofs. Several tactics are provided as useful wrappers around the builtin <c1>admit</c1> tactic.</seg>
+<code-context>
+Module SkipExample.
+</code-context>
+<seg id="103" kind="p">The tactic <c1>admits H: P</c1> adds the hypothesis <c2>H: P</c2> to the context, without checking whether the proposition <c3>P</c3> is true. It is useful for exploiting a fact and postponing its proof. Note: <c4>admits H: P</c4> is simply a shorthand for <c5>assert (H:P). admit.</c5></seg>
+<code-context>
+Theorem demo_admits : True.
+
+Proof.
+
+  admits H: (∀ n m : nat, (0 + n) × m = n × m).
+
+Abort.
+</code-context>
+<seg id="104" kind="p">The tactic <c1>admit_rewrite (E1 = E2)</c1> replaces <c2>E1</c2> with <c3>E2</c3> in the goal, without checking that <c4>E1</c4> is actually equal to <c5>E2</c5>.</seg>
+<code-context>
+Theorem mult_plus_0 : ∀ n m : nat,
+
+  (n + 0) × m = n × m.
+
+Proof.
+
+  dup 3.
+
+  (* The old proof: *)
+
+  intros n m.
+
+  assert (H: n + 0 = n). admit. rewrite → H. clear H.
+
+  reflexivity.
+
+  (* The new proof: *)
+
+  intros n m.
+
+  admit_rewrite (n + 0 = n).
+
+  reflexivity.
+
+  (* Remark: admit_rewrite can be given a lemma statement as argument,
+
+   like asserts_rewrite. For example: *)
+
+  intros n m.
+
+  admit_rewrite (∀ a, a + 0 = a).
+
+  reflexivity.
+
+Admitted.
+</code-context>
+<seg id="105" kind="comment">(* Remark: admit_rewrite can be given a lemma statement as argument,
+
+   like asserts_rewrite. For example: *)</seg>
+<seg id="106" kind="p">The tactic <c1>admit_goal</c1> adds the current goal as hypothesis. This cheat is useful to set up the structure of a proof by induction without having to worry about the induction hypothesis being applied only to smaller arguments. Using <c2>skip_goal</c2>, one can construct a proof in two steps: first, check that the main arguments go through without waisting time on fixing the details of the induction hypotheses; then, focus on fixing the invokations of the induction hypothesis.</seg>
+<code-context>
+Import Imp.
+
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  (* The tactic admit_goal creates an hypothesis called IH
+
+     asserting that the statment of ceval_deterministic is true. *)
+
+  admit_goal.
+
+  (* Of course, if we call assumption here, then the goal is solved
+
+     right away, but the point is to do the proof and use IH
+
+     only at the places where we need an induction hypothesis. *)
+
+  introv E1 E2. gen st2.
+
+  induction E1; introv E2; inverts E2 as.
+
+  - (* E_Skip *) reflexivity.
+
+  - (* E_Asgn *)
+
+    subst n.
+
+    reflexivity.
+
+  - (* E_Seq *)
+
+    intros st3 Red1 Red2.
+
+    assert (st' = st3) as EQ1.
+
+    { (* Proof of assertion *)
+
+      (* was: apply IHE1_1; assumption. *)
+
+      (* new: *) eapply IH. eapply E1_1. eapply Red1. }
+
+    subst st3.
+
+    (* was: apply IHE1_2. assumption. *)
+
+    (* new: *) eapply IH. eapply E1_2. eapply Red2.
+
+  (* The other cases are similiar. *)
+
+Abort.
+
+End SkipExample.
+</code-context>
+<seg id="107" kind="comment">(* The tactic admit_goal creates an hypothesis called IH
+
+     asserting that the statment of ceval_deterministic is true. *)</seg>
+<seg id="108" kind="comment">(* Of course, if we call assumption here, then the goal is solved
+
+     right away, but the point is to do the proof and use IH
+
+     only at the places where we need an induction hypothesis. *)</seg>
+<seg id="109" kind="comment">(* was: apply IHE1_1; assumption. *)</seg>
+<seg id="110" kind="comment">(* was: apply IHE1_2. assumption. *)</seg>
+<seg id="111" kind="comment">(* The other cases are similiar. *)</seg>
+<seg id="112" kind="h2">The Tactic <c1>sort</c1></seg>
+<code-context>
+Module SortExamples.
+
+  Import Imp.
+</code-context>
+<seg id="113" kind="p">The tactic <c1>sort</c1> reorganizes the proof context by placing all the variables at the top and all the hypotheses at the bottom, thereby making the proof context more readable.</seg>
+<code-context>
+Theorem ceval_deterministic: ∀ c st st1 st2,
+
+  st =[ c ]=&gt; st1 →
+
+  st =[ c ]=&gt; st2 →
+
+  st1 = st2.
+
+Proof.
+
+  intros c st st1 st2 E1 E2.
+
+  generalize dependent st2.
+
+  induction E1; intros st2 E2; inverts E2.
+
+  admit. admit. (* Skipping some trivial cases *)
+
+  sort. (* Observe how the context is reorganized *)
+
+Abort.
+
+End SortExamples.
+</code-context>
+<seg id="114" kind="comment">(* Skipping some trivial cases *)</seg>
+<seg id="115" kind="comment">(* Observe how the context is reorganized *)</seg>
+<seg id="116" kind="h1">Tactics for Advanced Lemma Instantiation</seg>
+<seg id="117" kind="p">This last section describes a mechanism for instantiating a lemma by providing some of its arguments and leaving others implicit. Variables whose instantiation is not provided are turned into existentential variables, and facts whose instantiation is not provided are turned into subgoals.</seg>
+<seg id="118" kind="p">Remark: this instantion mechanism goes far beyond the abilities of the "Implicit Arguments" mechanism. The point of the instantiation mechanism described in this section is that you will no longer need to spend time figuring out how many underscore symbols you need to write.</seg>
+<seg id="119" kind="p">In this section, we'll use a useful feature of Rocq for decomposing conjunctions and existentials. In short, a tactic like <c1>intros</c1> or <c2>destruct</c2> can be provided with a pattern <c3>(H1 &amp; H2 &amp; H3 &amp; H4 &amp; H5)</c3>, which is a shorthand for <c4>[H1 [H2 [H3 [H4 H5] ] ] ]</c4>. For example, <c5>destruct (H _ _ _ Htypt) as [T [Hctx Hsub]].</c5> can be rewritten in the form <c6>destruct (H _ _ _ Htypt) as (T &amp; Hctx &amp; Hsub).</c6></seg>
+<seg id="120" kind="h2">Working of <c1>lets</c1></seg>
+<seg id="121" kind="p">When we have a lemma (or an assumption) that we want to exploit, we often need to explicitly provide arguments to this lemma, writing something like: <c1>destruct (typing_inversion_var _ _ _ Htypt) as (T &amp; Hctx &amp; Hsub).</c1> The need to write several times the "underscore" symbol is tedious. Not only we need to figure out how many of them to write down, but it also makes the proof scripts look prettly ugly. With the tactic <c2>lets</c2>, one can simply write: <c3>lets (T &amp; Hctx &amp; Hsub): typing_inversion_var Htypt.</c3></seg>
+<seg id="122" kind="p">In short, this tactic <c1>lets</c1> allows to specialize a lemma on a bunch of variables and hypotheses. The syntax is <c2>lets I: E0 E1 .. EN</c2>, for building an hypothesis named <c3>I</c3> by applying the fact <c4>E0</c4> to the arguments <c5>E1</c5> to <c6>EN</c6>. Not all the arguments need to be provided, however the arguments that are provided need to be provided in the correct order. The tactic relies on a first-match algorithm based on types in order to figure out how the to instantiate the lemma with the arguments provided.</seg>
+<code-context>
+Module ExamplesLets.
+
+(* To illustrate the working of lets, assume that we want to
+
+   exploit the following lemma. *)
+
+Import Maps.
+
+Import Sub.STLCSub.
+
+Import String.
+
+Axiom typing_inversion_var : ∀ Gamma (x:string) T,
+
+  &lt;{ Gamma |-- x \in T }&gt; →
+
+  ∃ S,
+
+    Gamma x = Some S ∧ S &lt;: T.
+</code-context>
+<seg id="123" kind="comment">(* To illustrate the working of lets, assume that we want to
+
+   exploit the following lemma. *)</seg>
+<seg id="124" kind="p">First, assume we have an assumption <c1>H</c1> with the type of the form <c2>has_type G (var x) T</c2>. We can obtain the conclusion of the lemma <c3>typing_inversion_var</c3> by invoking the tactics <c4>lets K: typing_inversion_var H</c4>, as shown next.</seg>
+<code-context>
+Lemma demo_lets_1 : ∀ (G:context) (x:string) (T:ty),
+
+  &lt;{ G |-- x \in T }&gt; →
+
+  True.
+
+Proof.
+
+  intros G x T H. dup.
+
+  (* step-by-step: *)
+
+  lets K: typing_inversion_var H.
+
+  destruct K as (S &amp; Eq &amp; Sub).
+
+  admit.
+
+  (* all-at-once: *)
+
+  lets (S &amp; Eq &amp; Sub): typing_inversion_var H.
+
+  admit.
+
+Abort.
+</code-context>
+<seg id="125" kind="comment">(* step-by-step: *)</seg>
+<seg id="126" kind="comment">(* all-at-once: *)</seg>
+<seg id="127" kind="p">Assume now that we know the values of <c1>G</c1>, <c2>x</c2> and <c3>T</c3> and we want to obtain <c4>S</c4>, and have <c5>has_type G (var x) T</c5> be produced as a subgoal. To indicate that we want all the remaining arguments of <c6>typing_inversion_var</c6> to be produced as subgoals, we use a triple-underscore symbol <c7>___</c7>. (We'll later introduce a shorthand tactic called <c8>forwards</c8> to avoid writing triple underscores.)</seg>
+<code-context>
+Lemma demo_lets_2 : ∀ (G:context) (x:string) (T:ty), True.
+
+Proof.
+
+  intros G x T.
+
+  lets (S &amp; Eq &amp; Sub): typing_inversion_var G x T ___.
+
+Abort.
+</code-context>
+<seg id="128" kind="p">Usually, there is only one context <c1>G</c1> and one type <c2>T</c2> that are going to be suitable for proving <c3>has_type G (tm_var x) T</c3>, so we don't really need to bother giving <c4>G</c4> and <c5>T</c5> explicitly. It suffices to call <c6>lets (S &amp; Eq &amp; Sub): typing_inversion_var x</c6>. The variables <c7>G</c7> and <c8>T</c8> are then instantiated using existential variables.</seg>
+<code-context>
+Lemma demo_lets_3 : ∀ (x:string), True.
+
+Proof.
+
+  intros x.
+
+  lets (S &amp; Eq &amp; Sub): typing_inversion_var x ___.
+
+Abort.
+</code-context>
+<seg id="129" kind="p">We may go even further by not giving any argument to instantiate <c1>typing_inversion_var</c1>. In this case, three unification variables are introduced.</seg>
+<code-context>
+Lemma demo_lets_4 : True.
+
+Proof.
+
+  lets (S &amp; Eq &amp; Sub): typing_inversion_var ___.
+
+Abort.
+</code-context>
+<seg id="130" kind="p">Note: if we provide <c1>lets</c1> with only the name of the lemma as argument, it simply adds this lemma in the proof context, without trying to instantiate any of its arguments.</seg>
+<code-context>
+Lemma demo_lets_5 : True.
+
+Proof.
+
+  lets H: typing_inversion_var.
+
+Abort.
+</code-context>
+<seg id="131" kind="p">A last useful feature of <c1>lets</c1> is the double-underscore symbol, which allows skipping an argument when several arguments have the same type. In the following example, our assumption quantifies over two variables <c2>n</c2> and <c3>m</c3>, both of type <c4>nat</c4>. We would like <c5>m</c5> to be instantiated as the value <c6>3</c6>, but without specifying a value for <c7>n</c7>. This can be achieved by writting <c8>lets K: H __ 3</c8>.</seg>
+<code-context>
+Lemma demo_lets_underscore :
+
+  (∀ n m, n ≤ m → n &lt; m+1) →
+
+  True.
+
+Proof.
+
+  intros H.
+
+  (* If we do not use a double underscore, the first argument,
+
+     which is n, gets instantiated as 3. *)
+
+  lets K: H 3. (* gives K of type ∀ m, 3 ≤ m → 3 &lt; m+1 *)
+
+    clear K.
+
+  (* The double underscore preceeding 3 indicates that we want
+
+     to skip a value that has the type nat (because 3 has
+
+     the type nat). So, the variable m gets instiated as 3. *)
+
+  lets K: H __ 3. (* gives K of type ?X ≤ 3 → ?X &lt; 3+1 *)
+
+    clear K.
+
+Abort.
+</code-context>
+<seg id="132" kind="comment">(* If we do not use a double underscore, the first argument,
+
+     which is n, gets instantiated as 3. *)</seg>
+<seg id="133" kind="comment">(* gives K of type ∀ m, 3 ≤ m → 3 &lt; m+1 *)</seg>
+<seg id="134" kind="comment">(* The double underscore preceeding 3 indicates that we want
+
+     to skip a value that has the type nat (because 3 has
+
+     the type nat). So, the variable m gets instiated as 3. *)</seg>
+<seg id="135" kind="comment">(* gives K of type ?X ≤ 3 → ?X &lt; 3+1 *)</seg>
+<seg id="136" kind="p">Note: one can write <c1>lets: E0 E1 E2</c1> in place of <c2>lets H: E0 E1 E2</c2>. In this case, the name <c3>H</c3> is chosen arbitrarily.</seg>
+</chunk>

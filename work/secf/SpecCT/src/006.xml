@@ -1,0 +1,286 @@
+<chunk chapter="secf/SpecCT" n="6" of="8">
+<seg id="199" kind="h2">Selective SLH transformation</seg>
+<seg id="200" kind="p">Now how can we make CCT programs secure against speculative execution attacks? It turns out that we can protect such programs against Spectre v<sub>1</sub> by doing only two things:</seg>
+<seg id="201" kind="p">Keep track of a misspeculation flag using constant-time conditionals;</seg>
+<seg id="202" kind="p">Use this flag to mask the value of misspeculated public loads.</seg>
+<seg id="203" kind="p">We implement this as a <i>Selective Speculative Load Hardening</i> (SLH) transformation that we will show enforces speculative constant-time security for all CCT-well-typed programs.</seg>
+<seg id="204" kind="p">This SLH transformation is "selective", since it only masks <i>public</i> loads. A non-selective SLH transformation was invented in LLVM <c1>[Carruth 2018]</c1>, but what they implement is anyway much more complicated and not very principled.</seg>
+<seg id="205" kind="p">We track if we have misspeculated or not using a fresh variable:</seg>
+<code-context>
+Definition msf : string := "msf". (* misspeculation flag variable *)
+</code-context>
+<seg id="206" kind="comment">(* misspeculation flag variable *)</seg>
+<seg id="207" kind="p">The <c1>sel_slh</c1> transformation below keeps the variable <c2>msf</c2> equal to <c3>1</c3> exactly when execution is misspeculating: at each branch, a constant-time conditional sets <c4>msf</c4> to <c5>1</c5> if the taken branch disagrees with the branch condition, and otherwise leaves <c6>msf</c6> unchanged. This flag is then used to mask loads into <i>public</i> variables: after each such load, another constant-time conditional overwrites the loaded value with <c7>0</c7> whenever <c8>msf</c8> records misspeculation, so speculatively loaded secrets can never reach public variables:</seg>
+<code-context>
+Fixpoint sel_slh (L:label_map) (c:com) :=
+
+  match c with
+
+  | &lt;{{if be then c1 else c2 end}}&gt; ⇒
+
+      &lt;{{if be then msf := (be ? msf : 1); (* &lt;- tracking flag *)
+
+                    sel_slh L c1
+
+               else msf := (be ? 1 : msf); (* &lt;- tracking flag *)
+
+                    sel_slh L c2 end}}&gt;
+
+  | &lt;{{while be do c end}}&gt; ⇒
+
+      &lt;{{while be do
+
+           msf := (be ? msf : 1); (* &lt;- tracking flag *)
+
+           sel_slh L c end;
+
+         msf := (be ? 1 : msf)}}&gt; (* &lt;- tracking flag *)
+
+  | &lt;{{x &lt;- a[i]}}&gt; ⇒
+
+      if L x =? public
+
+      then &lt;{{x &lt;- a[i]; (* ↓ masking public load value *)
+
+              x := (msf ≠ 0) ? 0 : x}}&gt;
+
+      else &lt;{{x &lt;- a[i]}}&gt;
+
+  | &lt;{{c1; c2}}&gt; ⇒ &lt;{{sel_slh L c1; sel_slh L c2}}&gt;
+
+  | _ ⇒ c
+
+  end.
+</code-context>
+<seg id="208" kind="comment">(* &lt;- tracking flag *)</seg>
+<seg id="209" kind="comment">(* ↓ masking public load value *)</seg>
+<seg id="210" kind="p">We can use <c1>sel_slh</c1> to harden our example speculatively-insecure programs, starting with our first example:</seg>
+<code-context>
+Print spec_insecure_prog. (* 
+
+= &lt;{{ if Y &lt; 3 then
+
+        X &lt;- AP[Y];
+
+        if X ≤ 5 then X := 5 else skip end
+
+      else skip end }}&gt; 
+*)
+
+Definition sel_slh_spec_insecure_prog :=
+
+&lt;{{ if Y &lt; 3 then
+
+      msf := ((Y &lt; 3) ? msf : 1);
+
+      (X &lt;- AP[Y]; X := (msf ≠ 0) ? 0 : X);
+
+      if X ≤ 5 then
+
+        msf := ((X ≤ 5) ? msf : 1);
+
+        X := 5
+
+      else msf := ((X ≤ 5) ? 1 : msf); skip end
+
+    else msf := ((Y &lt; 3) ? 1 : msf); skip end }}&gt;.
+
+Lemma sel_slh_spec_insecure_prog_check:
+
+  sel_slh LXYZpub spec_insecure_prog = sel_slh_spec_insecure_prog.
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="211" kind="p">When misspeculation occurs in the first condition <c1>if Y &lt; 3</c1>, the transformation detects this misspeculation and sets <c2>msf</c2> (misspeculation flag) to <c3>1</c3>. Then, although the secret value gets loaded into X via the out-of-bounds access <c4>X &lt;- AP[Y]</c4>, it is immediately overwritten with 0 due to the masking code <c5>X := (msf ≠ 0) ? 0 : X</c5> that follows. As a result, all subsequent operations like <c6>if X ≤ 5</c6> only use the masked value <c7>0</c7> instead of the actual secret.</seg>
+<seg id="213" kind="p">Write down explicitly the program that the <c1>sel_slh</c1> transformation produces for the <c2>spec_insecure_store_then_load</c2> example. Note that this exercise is graded manually: to get the points you have to write down the transformed program <i>explicitly</i> in the style of the previous example above.</seg>
+<code-context>
+Definition sel_slh_spec_insecure_store_then_load : com
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+</code-context>
+<seg id="214" kind="p">Check your definition using the transformation; if your definition above is correct this can be proved by reflexivity:</seg>
+<code-context>
+Lemma sel_slh_spec_insecure_store_then_load_check :
+
+  sel_slh LXYZpub spec_insecure_store_then_load
+
+  = sel_slh_spec_insecure_store_then_load.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_sel_slh_store_then_load : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="215" kind="h2">Main idea for proving <c1>sel_slh</c1> secure: use ideal semantics</seg>
+<seg id="216" kind="p">To prove <c1>sel_slh</c1> secure, Spectre Declassified uses an ideal semantics, capturing selective speculative load hardening more abstractly. The proof effort is decomposed into two parts:</seg>
+<seg id="217" kind="p">a speculative constant-time proof for the ideal semantics;</seg>
+<seg id="218" kind="p">a compiler correctness proof for the <c1>sel_slh</c1> transformation, taking source programs which are executed using the ideal semantics, to target programs executed using the speculative semantics.</seg>
+<seg id="219" kind="p">In a little bit more detail, we're intuitively trying to prove:</seg>
+<seg id="220" kind="pre">forall L LA c, L;;LA ⊢ct- c -&gt; spec_ct_secure L LA (sel_slh L c),</seg>
+<seg id="221" kind="p">where the conclusion looks as follows:</seg>
+<seg id="222" kind="pre">forall s1 s2 m1 m2 s1' s2' m1' m2' b1' b2' os1 os2 ds,
+  pub_equiv L s1 s2 -&gt;
+  pub_equiv LA m1 m2 -&gt;
+  &lt;(s1,m1,false,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s1',m1',b1',os1)&gt; -&gt;
+  &lt;(s2,m2,false,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s2',m2',b2',os2)&gt; -&gt;
+  os1 = os2</seg>
+<seg id="223" kind="p">Compiler correctness allows us to get rid of <c1>sel_slh L c</c1> in the premises and instead get an execution in terms of the ideal semantics:</seg>
+<seg id="224" kind="pre">  &lt;(s,m,b,ds)&gt; =[ sel_slh L c ]=&gt; &lt;(s',m',b',os)&gt; -&gt;
+    L ⊢i &lt;(s,m,b,ds)&gt; =[ c ]=&gt; &lt;(msf!-&gt;s msf;s',m',b',os)&gt;</seg>
+<seg id="225" kind="p">One thing to note is that the ideal semantics doesn't track misspeculation in the <c1>msf</c1> variable, but instead directly uses the misspeculation bit in the speculative semantics for masking. This allows us to keep the ideal semantics simple, and then we show that <c2>msf</c2> correctly tracks misspeculation in our compiler correctness proof.</seg>
+<seg id="226" kind="h2">Ideal semantics definition</seg>
+<seg id="227" kind="p">All rules of the ideal semantics are the same as for the speculative semantics, except the rules for array loads, which add the extra masking done by <c1>sel_slh</c1> on top of the speculative semantics:</seg>
+<seg id="228" kind="p">The rule for the <c1>DLoad</c1> directive is very similar, but specialized knowing that for this rule to apply <c2>b=true</c2>:</seg>
+<seg id="229" kind="p">This is formalized as follows:</seg>
+<code-context>
+Reserved Notation
+
+  "L '⊢i' '&lt;(' s , m , b , ds ')&gt;' '=[' c ']=&gt;' '&lt;(' s' , m' , bb , os ')&gt;'"
+
+  (at level 40, c custom com at level 99,
+
+   s constr, m constr, s' constr, m' constr at next level).
+
+Inductive ideal_eval (L:label_map) :
+
+    com → state → mem → bool → dirs →
+
+           state → mem → bool → obs → Prop :=
+
+  | Ideal_Skip : ∀ s m b,
+
+      L ⊢i &lt;(s, m, b, [])&gt; =[ skip ]=&gt; &lt;(s, m, b, [])&gt;
+
+  | Ideal_Asgn  : ∀ s m b e n x,
+
+      eval s e = n →
+
+      L ⊢i &lt;(s, m, b, [])&gt; =[ x := e ]=&gt; &lt;(x !-&gt; n; s, m, b, [])&gt;
+
+  | Ideal_Seq : ∀ c1 c2 s m b s' m' b' s'' m'' b'' os1 os2 ds1 ds2,
+
+      L ⊢i &lt;(s, m, b, ds1)&gt; =[ c1 ]=&gt; &lt;(s', m', b', os1)&gt;  →
+
+      L ⊢i &lt;(s', m', b', ds2)&gt; =[ c2 ]=&gt; &lt;(s'', m'', b'', os2)&gt; →
+
+      L ⊢i &lt;(s, m, b, ds1++ds2)&gt;  =[ c1 ; c2 ]=&gt; &lt;(s'', m'', b'', os1++os2)&gt;
+
+  | Ideal_If : ∀ s m b s' m' b' be c1 c2 os1 ds,
+
+      let c := (if (not_zero (eval s be)) then c1 else c2) in
+
+      L ⊢i &lt;(s, m, b, ds)&gt; =[ c ]=&gt; &lt;(s', m', b', os1)&gt; →
+
+      L ⊢i &lt;(s, m, b, DStep :: ds)&gt; =[ if be then c1 else c2 end ]=&gt;
+
+        &lt;(s', m', b', [OBranch (not_zero (eval s be))] ++ os1 )&gt;
+
+  | Ideal_If_F : ∀ s m b s' m' be c1 c2 os1 ds,
+
+… (생략: 코드 1710자)
+</code-context>
+<seg id="230" kind="h2">Ideal semantics enforces speculative constant-time</seg>
+<seg id="231" kind="p">We prove that the ideal semantics enforces speculative constant-time for CCT-well-typed programs: <br/> <c1>L ;; LA ⊢ct- c → pub_equiv L s1 s2 → pub_equiv LA m1 m2 → L ⊢i &lt;(s1, m1, false, ds)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; → L ⊢i &lt;(s2, m2, false, ds)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; → os1 = os2.</c1></seg>
+<seg id="232" kind="p">On its own this proof is simple and standard. As in the proofs we did before for instance for CCT and CF security, we rely on a proof of <i>noninterference</i>, which for us is where all the interesting action happens:</seg>
+<seg id="233" kind="p">For a start, it is noninterference that is broken by our speculative execution attacks and that is fixed by masking misspeculated public loads.</seg>
+<seg id="234" kind="p">Moreover, for our ideal semantics the noninterference proof requires two interesting generalizations of the induction hypothesis.</seg>
+<seg id="235" kind="p">Generalization 1: We need to also deal with executions ending with <c1>b=true</c1>, but in that case we cannot ensure that the array states are publicly equivalent, since our selective SLH does not mask misspeculated stores (for efficiency, since it's not needed for security). This requires generalizing the <c2>pub_equiv LA m1 m2</c2> premise of our statements too.</seg>
+<seg id="236" kind="p">Generalization 2: To show that the two executions run in lock-step the proof uses not only the CCT type system (no branching on secrets) but also the fact that both executions receive the same directions. This fact cannot simply be assumed in the induction though: in the sequence case each execution splits its direction list as <c1>ds1++ds1'</c1> and <c2>ds2++ds2'</c2> respectively, and these two splits could a priori be different. So the induction hypothesis only assumes the weaker fact that one direction list is a prefix of the other, and the conclusion then recovers that the two lists are in fact equal.</seg>
+<seg id="237" kind="p">So our general noninterference statement looks as follows: <br/> <c1>L ;; LA ⊢ct- c → pub_equiv L s1 s2 → (b = false → pub_equiv LA m1 m2) → &lt;-- Generalization 1 (prefix ds1 ds2 ∨ prefix ds2 ds1) → &lt;-- Generalization 2 L ⊢i &lt;(s1, m1, b, ds1)&gt; =[ c ]=&gt; &lt;(s1', m1', b1', os1)&gt; → L ⊢i &lt;(s2, m2, b, ds2)&gt; =[ c ]=&gt; &lt;(s2', m2', b2', os2)&gt; → pub_equiv L s1' s2' ∧ b1' = b2' ∧ (b1' = false → pub_equiv LA m1' m2') ∧ &lt;-- Generalization 1 ds1 = ds2 &lt;-- Generalization 2</c1></seg>
+<seg id="238" kind="p">For more details on this please see the proof of <c1>ct_well_typed_ideal_noninterferent_general</c1> below.</seg>
+<seg id="239" kind="p">The noninterference generalization requires to reason about list prefixes, so we first prove some general lemmas about that:</seg>
+<code-context>
+Definition prefix {X:Type} (xs ys : list X) : Prop :=
+
+  ∃ zs, xs ++ zs = ys.
+
+Lemma prefix_refl : ∀ {X:Type} {ds : list X},
+
+  prefix ds ds.
+
+Proof. intros X ds. ∃ []. apply app_nil_r. Qed.
+
+Lemma prefix_nil : ∀ {X:Type} (ds : list X),
+
+  prefix [] ds.
+
+Proof. intros X ds. unfold prefix. eexists. simpl. reflexivity. Qed.
+
+Lemma prefix_heads_and_tails : ∀ {X:Type} (h1 h2 : X) (t1 t2 : list X),
+
+  prefix (h1::t1) (h2::t2) → h1 = h2 ∧ prefix t1 t2.
+
+
+
+Proof.
+
+  intros X h1 h2 t1 t2. unfold prefix. intros Hpre.
+
+  destruct Hpre as [zs Hpre]; simpl in Hpre.
+
+  inversion Hpre; subst. eauto.
+
+Qed.
+
+
+
+
+
+Lemma prefix_heads : ∀ {X:Type} (h1 h2 : X) (t1 t2 : list X),
+
+  prefix (h1::t1) (h2::t2) → h1 = h2.
+
+
+
+Proof.
+
+  intros X h1 h2 t1 t2 H. apply prefix_heads_and_tails in H; tauto.
+
+Qed.
+
+
+
+
+
+Lemma prefix_or_heads : ∀ {X:Type} (x y : X) (xs ys : list X),
+
+  prefix (x :: xs) (y :: ys) ∨ prefix (y :: ys) (x :: xs) →
+
+  x = y.
+
+
+
+Proof.
+
+  intros X x y xs ys H.
+
+  destruct H as [H | H]; apply prefix_heads in H; congruence.
+
+Qed.
+
+
+
+
+
+Lemma prefix_cons : ∀ {X:Type} (d :X) (ds1 ds2: list X),
+
+ prefix ds1 ds2 ↔
+
+ prefix (d::ds1) (d::ds2).
+
+
+
+Proof.
+
+… (생략: 코드 1457자)
+</code-context>
+<seg id="240" kind="p">We also define a variant of <c1>split</c1> that's used in the proofs below.</seg>
+<code-context>
+Ltac split4 := split; [|split; [| split]].
+</code-context>
+</chunk>

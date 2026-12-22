@@ -1,0 +1,163 @@
+<chunk chapter="lf/Logic" n="6" of="7">
+<seg id="251" kind="h1">The Logic of Rocq</seg>
+<seg id="252" kind="p">Rocq's logical core, the <i>Calculus of Inductive Constructions</i>, differs in some important ways from other formal systems that are used by mathematicians to write down precise and rigorous definitions and proofs -- in particular from Zermelo-Fraenkel Set Theory (ZFC), the most popular foundation for paper-and-pencil mathematics.</seg>
+<seg id="253" kind="p">We conclude this chapter with a brief discussion of some of the most significant differences between these two worlds.</seg>
+<seg id="254" kind="h2">Functional Extensionality</seg>
+<seg id="255" kind="p">Rocq's logic is quite minimalistic. This means that one occasionally encounters cases where translating standard mathematical reasoning into Rocq is cumbersome -- or even impossible -- unless we enrich its core logic with additional axioms.</seg>
+<seg id="256" kind="p">For example, the equality assertions that we have seen so far mostly have concerned elements of inductive types (<c1>nat</c1>, <c2>bool</c2>, etc.). But, since Rocq's equality operator is polymorphic, we can use it at <i>any</i> type -- in particular, we can write propositions claiming that two <i>functions</i> are equal to each other: In certain cases Rocq can successfully prove equality propositions stating that two <i>functions</i> are equal to each other:</seg>
+<code-context>
+Example function_equality_ex1 :
+
+  (fun x ⇒ 3 + x) = (fun x ⇒ (pred 4) + x).
+
+
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="257" kind="p">These two functions are equal just by simplification, but in general functions can be equal for more interesting reasons.</seg>
+<seg id="258" kind="p">In common mathematical practice, two functions <c1>f</c1> and <c2>g</c2> are considered equal if they produce the same output on every input: <br/> <c3>(∀ x, f x = g x) → f = g</c3> This is known as the principle of <i>functional extensionality</i>.</seg>
+<seg id="259" kind="p">(Informally, an "extensional" property is one that pertains to an object's observable behavior. Thus, functional extensionality simply means that a function's identity is completely determined by what we can observe from it -- i.e., the results we obtain after applying it.)</seg>
+<seg id="260" kind="p">However, functional extensionality is not part of Rocq's built-in logic. This means that some intuitively obvious propositions are not provable.</seg>
+<code-context>
+Example function_equality_ex2 :
+
+  (fun x ⇒ plus x 1) = (fun x ⇒ plus 1 x).
+
+Proof.
+
+  Fail reflexivity. Fail rewrite add_comm.
+
+  (* Stuck *)
+
+Abort.
+</code-context>
+<seg id="261" kind="comment">(* Stuck *)</seg>
+<seg id="262" kind="p">However, if we like, we can add functional extensionality to Rocq using the <c1>Axiom</c1> command.</seg>
+<code-context>
+Axiom functional_extensionality : ∀ {X Y: Type}
+
+                                    {f g : X → Y},
+
+  (∀ (x:X), f x = g x) → f = g.
+</code-context>
+<seg id="263" kind="p">Defining something as an <c1>Axiom</c1> has the same effect as stating a theorem and skipping its proof using <c2>Admitted</c2>, but it alerts the reader that this isn't just something we're going to come back and fill in later!</seg>
+<seg id="264" kind="p">We can now invoke functional extensionality in proofs:</seg>
+<code-context>
+Example function_equality_ex2 :
+
+  (fun x ⇒ plus x 1) = (fun x ⇒ plus 1 x).
+
+Proof.
+
+  apply functional_extensionality. intros x.
+
+  apply add_comm.
+
+Qed.
+</code-context>
+<seg id="265" kind="p">Naturally, we need to be quite careful when adding new axioms into Rocq's logic, as this can render it <i>inconsistent</i> -- that is, it may become possible to prove every proposition, including <c1>False</c1>, <c2>2+2=5</c2>, etc.!</seg>
+<seg id="266" kind="p">In general, there is no simple way of telling whether an axiom is safe to add: hard work by highly trained mathematicians is often required to establish the consistency of any particular combination of axioms.</seg>
+<seg id="267" kind="p">Fortunately, it is known that adding functional extensionality, in particular, <i>is</i> consistent.</seg>
+<seg id="268" kind="p">To check whether a particular proof relies on any additional axioms, use the <c1>Print Assumptions</c1> command: <br/> <c2>Print Assumptions function_equality_ex2.</c2></seg>
+<code-context>
+(* ===&gt;
+
+     Axioms:
+
+     functional_extensionality :
+
+         forall (X Y : Type) (f g : X -&gt; Y),
+
+                (forall x : X, f x = g x) -&gt; f = g *)
+</code-context>
+<seg id="269" kind="comment">(* ===&gt;
+
+     Axioms:
+
+     functional_extensionality :
+
+         forall (X Y : Type) (f g : X -&gt; Y),
+
+                (forall x : X, f x = g x) -&gt; f = g *)</seg>
+<seg id="270" kind="p">(If you try this yourself, you may also see <c1>add_comm</c1> listed as an assumption, depending on whether the copy of <c2>Tactics.v</c2> in the local directory has the proof of <c3>add_comm</c3> filled in.)</seg>
+<seg id="272" kind="p">One problem with the definition of the list-reversing function <c1>rev</c1> that we have is that it performs a call to <c2>app</c2> on each step. Running <c3>app</c3> takes time asymptotically linear in the size of the list, which means that <c4>rev</c4> is asymptotically quadratic.</seg>
+<seg id="273" kind="p">We can improve this with the following two-argument definition:</seg>
+<code-context>
+Fixpoint rev_append {X} (l1 l2 : list X) : list X :=
+
+  match l1 with
+
+  | [] ⇒ l2
+
+  | x :: l1' ⇒ rev_append l1' (x :: l2)
+
+  end.
+
+Definition tr_rev {X} (l : list X) : list X :=
+
+  rev_append l [].
+</code-context>
+<seg id="274" kind="p">This version of <c1>rev</c1> is said to be <i>tail recursive</i>, because the recursive call to the function is the last operation that needs to be performed (i.e., we don't have to execute <c2>++</c2> after the recursive call); a decent compiler will generate very efficient code in this case.</seg>
+<seg id="275" kind="p">Prove that the two definitions are indeed equivalent.</seg>
+<code-context>
+Theorem tr_rev_correct : ∀ X, @tr_rev X = @rev X.
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="276" kind="h2">Classical vs. Constructive Logic</seg>
+<seg id="277" kind="p">We have seen that it is not possible to test whether or not a proposition <c1>P</c1> holds while defining a Rocq function. You may be surprised to learn that a similar restriction applies in <i>proofs</i>! In other words, the following intuitive reasoning principle is not derivable in Rocq:</seg>
+<code-context>
+Definition excluded_middle := ∀ P : Prop,
+
+  P ∨ ¬ P.
+</code-context>
+<seg id="278" kind="p">To understand operationally why this is the case, recall that, to prove a statement of the form <c1>P ∨ Q</c1>, we use the <c2>left</c2> and <c3>right</c3> tactics, which effectively require knowing which side of the disjunction holds. But the universally quantified <c4>P</c4> in <c5>excluded_middle</c5> is an <i>arbitrary</i> proposition, which we know nothing about. We don't have enough information to choose which of <c6>left</c6> or <c7>right</c7> to apply.</seg>
+<seg id="279" kind="p">However, in the special case where we happen to know that <c1>P</c1> is reflected in some boolean term <c2>b</c2>, knowing whether it holds or not is trivial: we just have to check the value of <c3>b</c3>.</seg>
+<code-context>
+Theorem restricted_excluded_middle : ∀ P b,
+
+  (P ↔ b = true) → P ∨ ¬ P.
+
+Proof.
+
+  intros P [] H.
+
+  - left. rewrite H. reflexivity.
+
+  - right. rewrite H. intros contra. discriminate contra.
+
+Qed.
+</code-context>
+<seg id="280" kind="p">In particular, the excluded middle is valid for equations <c1>n = m</c1>, between natural numbers <c2>n</c2> and <c3>m</c3>.</seg>
+<code-context>
+Theorem restricted_excluded_middle_eq : ∀ (n m : nat),
+
+  n = m ∨ n ≠ m.
+
+Proof.
+
+  intros n m.
+
+  apply (restricted_excluded_middle (n = m) (n =? m)).
+
+  symmetry.
+
+  apply eqb_eq.
+
+Qed.
+</code-context>
+<seg id="281" kind="p">Sadly, this trick only works for decidable propositions.</seg>
+<seg id="282" kind="p">It may seem strange that the general excluded middle is not available by default in Rocq, since it is a standard feature of familiar logics like ZFC. But there is a distinct advantage in <i>not</i> assuming the excluded middle: statements in Rocq make stronger claims than the analogous statements in standard mathematics. Notably, a Rocq proof of <c1>∃ x, P x</c1> always includes a particular value of <c2>x</c2> for which we can prove <c3>P x</c3> -- in other words, every proof of existence is <i>constructive</i>.</seg>
+<seg id="283" kind="p">Logics like Rocq's, which do not assume the excluded middle, are referred to as <i>constructive logics</i>.</seg>
+<seg id="284" kind="p">Logical systems such as ZFC, in which the excluded middle does hold for arbitrary propositions, are referred to as <i>classical</i>.</seg>
+<seg id="285" kind="p">The following example illustrates why assuming the excluded middle may lead to non-constructive proofs:</seg>
+<seg id="286" kind="p"><i>Claim</i>: There exist irrational numbers <c1>a</c1> and <c2>b</c2> such that <c3>a ^ b</c3> (<c4>a</c4> to the power <c5>b</c5>) is rational.</seg>
+<seg id="287" kind="p"><i>Proof</i>: It is not difficult to show that <c1>sqrt 2</c1> is irrational. So if <c2>sqrt 2 ^ sqrt 2</c2> is rational, it suffices to take <c3>a = b = sqrt 2</c3> and we are done. Otherwise, <c4>sqrt 2 ^ sqrt 2</c4> is irrational. In this case, we can take <c5>a = sqrt 2 ^ sqrt 2</c5> and <c6>b = sqrt 2</c6>, since <c7>a ^ b = sqrt 2 ^ (sqrt 2 × sqrt 2) = sqrt 2 ^ 2 = 2</c7>. <c8>☐</c8></seg>
+<seg id="288" kind="p">Do you see what happened here? We used the excluded middle to consider separately the cases where <c1>sqrt 2 ^ sqrt 2</c1> is rational and where it is not, without knowing which one actually holds! Because of this, we finish the proof knowing that such <c2>a</c2> and <c3>b</c3> exist, but not being sure of their actual values.</seg>
+<seg id="289" kind="p">As useful as constructive logic is, it does have its limitations: There are many statements that can easily be proven in classical logic but that have only much more complicated constructive proofs, and there are some that are known to have no constructive proof at all! Fortunately, like functional extensionality, the excluded middle is known to be compatible with Rocq's logic, allowing us to add it safely as an axiom. However, we will not need to do so here: the results that we cover in Software Foundations can be developed entirely within constructive logic at negligible extra cost.</seg>
+<seg id="290" kind="p">It takes some practice to understand which proof techniques must be avoided in constructive reasoning, but arguments by contradiction, in particular, are infamous for leading to non-constructive proofs. Here's a typical example: suppose that we want to show that there exists <c1>x</c1> with some property <c2>P</c2>, i.e., such that <c3>P x</c3>. We start by assuming that our conclusion is false; that is, <c4>¬ ∃ x, P x</c4>. From this premise, it is not hard to derive <c5>∀ x, ¬ P x</c5>. If we manage to show that this results in a contradiction, we arrive at an existence proof without ever exhibiting a value of <c6>x</c6> for which <c7>P x</c7> holds!</seg>
+</chunk>

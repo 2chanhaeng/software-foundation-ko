@@ -1,0 +1,349 @@
+<chunk chapter="plf/LibTactics" n="7" of="11">
+<seg id="202" kind="h2">Simplification</seg>
+<seg id="203" kind="p"><c1>simpls</c1> is a shortcut for <c2>simpl in ×</c2>.</seg>
+<code-context>
+Tactic Notation "simpls" :=
+
+  simpl in ×.
+</code-context>
+<seg id="204" kind="p"><c1>simpls P1,..,PN</c1> is a shortcut for <c2>simpl P1 in *; ..; simpl PN in ×</c2>.</seg>
+<code-context>
+Tactic Notation "simpls" constr(F1) :=
+
+  simpl F1 in ×.
+
+Tactic Notation "simpls" constr(F1) "," constr(F2) :=
+
+  simpls F1; simpls F2.
+
+Tactic Notation "simpls" constr(F1) "," constr(F2)
+
+ "," constr(F3) :=
+
+  simpls F1; simpls F2; simpls F3.
+
+Tactic Notation "simpls" constr(F1) "," constr(F2)
+
+ "," constr(F3) "," constr(F4) :=
+
+  simpls F1; simpls F2; simpls F3; simpls F4.
+</code-context>
+<seg id="205" kind="p"><c1>unsimpl E</c1> replaces all occurence of <c2>X</c2> by <c3>E</c3>, where <c4>X</c4> is the result which the tactic <c5>simpl</c5> would give when applied to <c6>E</c6>. It is useful to undo what <c7>simpl</c7> has simplified too far.</seg>
+<code-context>
+Tactic Notation "unsimpl" constr(E) :=
+
+  let F := (eval simpl in E) in change F with E.
+</code-context>
+<seg id="206" kind="p"><c1>unsimpl E in H</c1> is similar to <c2>unsimpl E</c2> but it applies inside a particular hypothesis <c3>H</c3>.</seg>
+<code-context>
+Tactic Notation "unsimpl" constr(E) "in" hyp(H) :=
+
+  let F := (eval simpl in E) in change F with E in H.
+</code-context>
+<seg id="207" kind="p"><c1>unsimpl E in ×</c1> applies <c2>unsimpl E</c2> everywhere possible. <c3>unsimpls E</c3> is a synonymous.</seg>
+<code-context>
+Tactic Notation "unsimpl" constr(E) "in" "*" :=
+
+  let F := (eval simpl in E) in change F with E in ×.
+
+Tactic Notation "unsimpls" constr(E) :=
+
+  unsimpl E in ×.
+</code-context>
+<seg id="208" kind="p"><c1>nosimpl t</c1> protects the Rocq term<c2>t</c2> against some forms of simplification. See Gonthier's work for details on this trick.</seg>
+<code-context>
+Notation "'nosimpl' t" := (match tt with tt ⇒ t end)
+
+  (at level 10).
+</code-context>
+<seg id="209" kind="h2">Reduction</seg>
+<code-context>
+Tactic Notation "hnfs" := hnf in ×.
+</code-context>
+<seg id="210" kind="h2">Substitution</seg>
+<seg id="211" kind="p"><c1>substs</c1> does the same as <c2>subst</c2>, except that it does not fail when there are circular equalities in the context.</seg>
+<code-context>
+Tactic Notation "substs" :=
+
+  repeat (match goal with H: ?x = ?y ⊢ _ ⇒
+
+            first [ subst x | subst y ] end).
+</code-context>
+<seg id="212" kind="p">Implementation of <c1>substs below</c1>, which allows to call <c2>subst</c2> on all the hypotheses that lie beyond a given position in the proof context.</seg>
+<code-context>
+Ltac substs_below limit :=
+
+  match goal with H: ?T ⊢ _ ⇒
+
+  match T with
+
+  | limit ⇒ idtac
+
+  | ?x = ?y ⇒
+
+    first [ subst x; substs_below limit
+
+          | subst y; substs_below limit
+
+          | generalizes H; substs_below limit; intro ]
+
+  end end.
+</code-context>
+<seg id="213" kind="p"><c1>substs below body E</c1> applies <c2>subst</c2> on all equalities that appear in the context below the first hypothesis whose body is <c3>E</c3>. If there is no such hypothesis in the context, it is equivalent to <c4>subst</c4>. For instance, if <c5>H</c5> is an hypothesis, then <c6>substs below H</c6> will substitute equalities below hypothesis <c7>H</c7>.</seg>
+<code-context>
+Tactic Notation "substs" "below" "body" constr(M) :=
+
+  substs_below M.
+</code-context>
+<seg id="214" kind="p"><c1>substs below H</c1> applies <c2>subst</c2> on all equalities that appear in the context below the hypothesis named <c3>H</c3>. Note that the current implementation is technically incorrect since it will confuse different hypotheses with the same body.</seg>
+<code-context>
+Tactic Notation "substs" "below" hyp(H) :=
+
+  match type of H with ?M ⇒ substs below body M end.
+</code-context>
+<seg id="215" kind="p"><c1>subst_hyp H</c1> substitutes the equality contained in the first hypothesis from the context.</seg>
+<code-context>
+Ltac intro_subst_hyp := fail. (* definition further on *)
+</code-context>
+<seg id="216" kind="comment">(* definition further on *)</seg>
+<seg id="217" kind="p"><c1>subst_hyp H</c1> substitutes the equality contained in <c2>H</c2>.</seg>
+<code-context>
+Ltac subst_hyp_base H :=
+
+  match type of H with
+
+  | (_,_,_,_,_) = (_,_,_,_,_) ⇒ injection H; clear H; do 4 intro_subst_hyp
+
+  | (_,_,_,_) = (_,_,_,_) ⇒ injection H; clear H; do 4 intro_subst_hyp
+
+  | (_,_,_) = (_,_,_) ⇒ injection H; clear H; do 3 intro_subst_hyp
+
+  | (_,_) = (_,_) ⇒ injection H; clear H; do 2 intro_subst_hyp
+
+  | ?x = ?x ⇒ clear H
+
+  | ?x = ?y ⇒ first [ subst x | subst y ]
+
+  end.
+
+Tactic Notation "subst_hyp" hyp(H) := subst_hyp_base H.
+
+Ltac intro_subst_hyp ::=
+
+  let H := fresh "TEMP" in intros H; subst_hyp H.
+</code-context>
+<seg id="218" kind="p"><c1>intro_subst</c1> is a shorthand for <c2>intro H; subst_hyp H</c2>: it introduces and substitutes the equality at the head of the current goal.</seg>
+<code-context>
+Tactic Notation "intro_subst" :=
+
+  let H := fresh "TEMP" in intros H; subst_hyp H.
+</code-context>
+<seg id="219" kind="p"><c1>subst_local</c1> substitutes all local definition from the context</seg>
+<code-context>
+Ltac subst_local :=
+
+  repeat match goal with H:=_ ⊢ _ ⇒ subst H end.
+</code-context>
+<seg id="220" kind="p"><c1>subst_eq E</c1> takes an equality <c2>x = t</c2> and replace <c3>x</c3> with <c4>t</c4> everywhere in the goal</seg>
+<code-context>
+Ltac subst_eq_base E :=
+
+  let H := fresh "TEMP" in lets H: E; subst_hyp H.
+
+Tactic Notation "subst_eq" constr(E) :=
+
+  subst_eq_base E.
+</code-context>
+<seg id="221" kind="h2">Tactics to Work with Proof Irrelevance</seg>
+<code-context>
+From Stdlib Require Import ProofIrrelevance.
+</code-context>
+<seg id="222" kind="p"><c1>pi_rewrite E</c1> replaces <c2>E</c2> of type <c3>Prop</c3> with a fresh unification variable, and is thus a practical way to exploit proof irrelevance, without writing explicitly <c4>rewrite (proof_irrelevance E E')</c4>. Particularly useful when <c5>E'</c5> is a big expression.</seg>
+<code-context>
+Ltac pi_rewrite_base E rewrite_tac :=
+
+  let E' := fresh "TEMP" in let T := type of E in evar (E':T);
+
+  rewrite_tac (@proof_irrelevance _ E E'); subst E'.
+
+Tactic Notation "pi_rewrite" constr(E) :=
+
+  pi_rewrite_base E ltac:(fun X ⇒ rewrite X).
+
+Tactic Notation "pi_rewrite" constr(E) "in" hyp(H) :=
+
+  pi_rewrite_base E ltac:(fun X ⇒ rewrite X in H).
+</code-context>
+<seg id="223" kind="h2">Proving Equalities</seg>
+<seg id="224" kind="p">The tactic <c1>fequal</c1> enhances Rocq's tactic <c2>f_equal</c2>, which does not simplify equalities between tuples, nor between dependent pairs of the form <c3>exist _ _</c3> or <c4>existT _ _</c4>. For support of dependent pairs, the file <c5>LibEqual</c5> must be imported.</seg>
+<seg id="225" kind="p">Subgoals solvable by <c1>reflexivity</c1> are automatically discharged. See also the the variant <c2>fequals</c2>, which discharges more subgoals.</seg>
+<seg id="226" kind="p">Note: only <c1>args_eq_2</c1> is actually useful for the implementation of <c2>fequal</c2>, if we rely on Rocq's <c3>f_equal</c3> tactic for other arities. We provide these lemmas to show the pattern of lemmas to exploit for implementing <c4>fequal</c4> independently of <c5>f_equal</c5>.</seg>
+<code-context>
+Section FuncEq.
+
+Variables (A1 A2 A3 A4 A5 A6 A7 B : Type).
+
+Lemma args_eq_1 : ∀ (f:A1→B) x1 y1,
+
+  x1 = y1 →
+
+  f x1 = f y1.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_2 : ∀ (f:A1→A2→B) x1 y1 x2 y2,
+
+  x1 = y1 → x2 = y2 →
+
+  f x1 x2 = f y1 y2.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_3 : ∀ (f:A1→A2→A3→B) x1 y1 x2 y2 x3 y3,
+
+  x1 = y1 → x2 = y2 → x3 = y3 →
+
+  f x1 x2 x3 = f y1 y2 y3.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_4 : ∀ (f:A1→A2→A3→A4→B) x1 y1 x2 y2 x3 y3 x4 y4,
+
+  x1 = y1 → x2 = y2 → x3 = y3 → x4 = y4 →
+
+  f x1 x2 x3 x4 = f y1 y2 y3 y4.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_5 : ∀ (f:A1→A2→A3→A4→A5→B) x1 y1 x2 y2 x3 y3 x4 y4 x5 y5,
+
+  x1 = y1 → x2 = y2 → x3 = y3 → x4 = y4 → x5 = y5 →
+
+  f x1 x2 x3 x4 x5 = f y1 y2 y3 y4 y5.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_6 : ∀ (f:A1→A2→A3→A4→A5→A6→B) x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 x6 y6,
+
+  x1 = y1 → x2 = y2 → x3 = y3 → x4 = y4 → x5 = y5 → x6 = y6 →
+
+  f x1 x2 x3 x4 x5 x6 = f y1 y2 y3 y4 y5 y6.
+
+Proof using. intros. subst. auto. Qed.
+
+Lemma args_eq_7 : ∀ (f:A1→A2→A3→A4→A5→A6→A7→B) x1 y1 x2 y2 x3 y3 x4 y4 x5 y5 x6 y6 x7 y7,
+
+… (생략: 코드 228자)
+</code-context>
+<seg id="227" kind="p"><c1>fequal_support_for_exist</c1>, implemented in <c2>LibEqual</c2>, is meant to simplify goals of the form <c3>exist _ _ = exist _ _</c3> and <c4>existT _ _ = existT _ _</c4>, by exploiting proof irrelevance.</seg>
+<code-context>
+Ltac fequal_support_for_exist tt :=
+
+  fail.
+</code-context>
+<seg id="228" kind="p">For a n-ary tuple, <c1>fequal</c1>, unlike <c2>f_equal</c2> enforces a recursive call on the (n-1)-ary tuple associated with the right component.</seg>
+<code-context>
+Ltac fequal_base :=
+
+  match goal with
+
+  | ⊢ (_,_,_) = (_,_,_) ⇒  apply args_eq_2; [ fequal_base | ]
+
+  | ⊢ _ ⇒ first
+
+            [ fequal_support_for_exist tt
+
+            | apply args_eq_1
+
+            | apply args_eq_2
+
+            | apply args_eq_3
+
+            | apply args_eq_4
+
+            | apply args_eq_5
+
+            | apply args_eq_6
+
+            | apply args_eq_7
+
+            | f_equal (* fallback to Rocq f_equal *) ]
+
+  end.
+
+Tactic Notation "fequal" :=
+
+  fequal_base; fequal_post.
+</code-context>
+<seg id="229" kind="comment">(* fallback to Rocq f_equal *)</seg>
+<seg id="230" kind="p"><c1>fequals</c1> is the same as <c2>fequal</c2> except that it tries and solve all trivial subgoals, using <c3>reflexivity</c3> and <c4>congruence</c4> (as well as the proof-irrelevance principle). <c5>fequals</c5> applies to goals of the form <c6>f x1 .. xN = f y1 .. yN</c6> and produces some subgoals of the form <c7>xi = yi</c7>).</seg>
+<code-context>
+Ltac fequals_post :=
+
+  try solve [ reflexivity | congruence | apply proof_irrelevance ].
+
+Tactic Notation "fequals" :=
+
+  fequal; fequals_post.
+</code-context>
+<seg id="231" kind="p"><c1>fequals_rec</c1> calls <c2>fequals</c2> recursively. It is equivalent to <c3>repeat (progress fequals)</c3>.</seg>
+<code-context>
+Tactic Notation "fequals_rec" :=
+
+  repeat (progress fequals).
+</code-context>
+<seg id="232" kind="h1">Inversion</seg>
+<seg id="233" kind="h2">Basic Inversion</seg>
+<seg id="234" kind="p"><c1>invert keep H</c1> is same to <c2>inversion H</c2> except that it puts all the facts obtained in the goal. The keyword <c3>keep</c3> means that the hypothesis <c4>H</c4> should not be removed.</seg>
+<code-context>
+Tactic Notation "invert" "keep" hyp(H) :=
+
+  pose ltac_mark; inversion H; gen_until_mark.
+</code-context>
+<seg id="235" kind="p"><c1>invert keep H as X1 .. XN</c1> is the same as <c2>inversion H as ...</c2> except that only hypotheses which are not variable need to be named explicitely, in a similar fashion as <c3>introv</c3> is used to name only hypotheses.</seg>
+<code-context>
+Tactic Notation "invert" "keep" hyp(H) "as" simple_intropattern(I1) :=
+
+  invert keep H; introv I1.
+
+Tactic Notation "invert" "keep" hyp(H) "as" simple_intropattern(I1)
+
+ simple_intropattern(I2) :=
+
+  invert keep H; introv I1 I2.
+
+Tactic Notation "invert" "keep" hyp(H) "as" simple_intropattern(I1)
+
+ simple_intropattern(I2) simple_intropattern(I3) :=
+
+  invert keep H; introv I1 I2 I3.
+</code-context>
+<seg id="236" kind="p"><c1>invert H</c1> is same to <c2>inversion H</c2> except that it puts all the facts obtained in the goal and clears hypothesis <c3>H</c3>. In other words, it is equivalent to <c4>invert keep H; clear H</c4>.</seg>
+<code-context>
+Tactic Notation "invert" hyp(H) :=
+
+  invert keep H; clear H.
+</code-context>
+<seg id="237" kind="p"><c1>invert H as X1 .. XN</c1> is the same as <c2>invert keep H as X1 .. XN</c2> but it also clears hypothesis <c3>H</c3>.</seg>
+<code-context>
+Tactic Notation "invert_tactic" hyp(H) tactic(tac) :=
+
+  let H' := fresh "TEMP" in rename H into H'; tac H'; clear H'.
+
+Tactic Notation "invert" hyp(H) "as" simple_intropattern(I1) :=
+
+  invert_tactic H (fun H ⇒ invert keep H as I1).
+
+Tactic Notation "invert" hyp(H) "as" simple_intropattern(I1)
+
+ simple_intropattern(I2) :=
+
+  invert_tactic H (fun H ⇒ invert keep H as I1 I2).
+
+Tactic Notation "invert" hyp(H) "as" simple_intropattern(I1)
+
+ simple_intropattern(I2) simple_intropattern(I3) :=
+
+  invert_tactic H (fun H ⇒ invert keep H as I1 I2 I3).
+</code-context>
+</chunk>

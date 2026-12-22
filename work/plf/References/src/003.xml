@@ -1,0 +1,174 @@
+<chunk chapter="plf/References" n="3" of="7">
+<seg id="94" kind="h2">Null References</seg>
+<seg id="95" kind="p">There is one final significant difference between our references and C-style mutable variables: in C-like languages, variables holding pointers into the heap may sometimes have the value <c1>NULL</c1>. Dereferencing such a "null pointer" is an error, and results either in a clean exception (Java and C<c2>#</c2>) or in arbitrary and possibly insecure behavior (C and relatives like C++). Null pointers cause significant trouble in C-like languages: the fact that any pointer might be null means that any dereference operation in the program can potentially fail.</seg>
+<seg id="96" kind="p">Even in ML-like languages, there are sometimes situations where we may or may not have a valid pointer in our hands. Fortunately, there is no need to extend the basic mechanisms of references to represent such situations: the sum types introduced in the <c1>MoreStlc</c1> chapter already give us what we need.</seg>
+<seg id="97" kind="p">First, we can use sums to build an analog of the <c1>option</c1> types introduced in the <c2>Lists</c2> chapter of <i>Logical Foundations</i>. Define <c3>Option T</c3> to be an abbreviation for <c4>Unit + T</c4>.</seg>
+<seg id="98" kind="p">Then a "nullable reference to a <c1>T</c1>" is simply an element of the type <c2>Option (Ref T)</c2>.</seg>
+<seg id="99" kind="h2">Garbage Collection</seg>
+<seg id="100" kind="p">A last issue that we should mention before we move on with formalizing references is storage <i>de</i>-allocation. We have not provided any primitives for freeing reference cells when they are no longer needed. Instead, like many modern languages (including OCaml, Haskell, Java, etc.) we rely on the run-time system to perform <i>garbage collection</i>, automatically identifying and reusing cells that can no longer be reached by the program.</seg>
+<seg id="101" kind="p">This is <i>not</i> just a question of taste in language design: it is extremely difficult to achieve type safety in the presence of an explicit deallocation operation.</seg>
+<seg id="102" kind="p">One reason for this is the familiar <i>dangling reference</i> problem: we allocate a cell holding a number, save a reference to it in some data structure, use it for a while, then deallocate it and allocate a new cell holding a boolean, possibly reusing the same storage. Now we can have two names for the same storage cell -- one with type <c1>Ref Nat</c1> and the other with type <c2>Ref Bool</c2>.</seg>
+<seg id="104" kind="p">Show how this can lead to a violation of type safety.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_type_safety_violation : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="105" kind="h1">Operational Semantics</seg>
+<seg id="106" kind="h2">Locations</seg>
+<seg id="107" kind="p">The most subtle aspect of the treatment of references appears when we consider how to formalize their operational behavior. One way to see why is to ask, "What should be the <i>values</i> of type <c1>Ref T</c1>?" The crucial observation that we need to take into account is that reducing a <c2>ref</c2> operator should <i>do</i> something -- namely, allocate some storage -- and the result of the operation should be a reference to this storage.</seg>
+<seg id="108" kind="p">What, then, is a reference?</seg>
+<seg id="109" kind="p">The run-time store in most programming-language implementations is essentially just a big array of bytes. The run-time system keeps track of which parts of this array are currently in use. When we need to allocate a new reference cell, we allocate a large enough segment from the free region of the store (4 bytes for integer cells, 8 bytes for cells storing <c1>Float</c1>s, etc.), record somewhere that it is being used, and return the index (typically, a 32- or 64-bit integer) of the start of the newly allocated region. These indices are references.</seg>
+<seg id="110" kind="p">For present purposes, there is no need to be quite so concrete. We can think of the store as an array of <i>values</i>, rather than an array of bytes, abstracting away from the different sizes of the run-time representations of different values. A reference, then, is simply an index into the store. (If we like, we can even abstract away from the fact that these indices are numbers, but for purposes of formalization in Rocq it is convenient to use numbers.) We use the word <i>location</i> instead of <i>reference</i> or <i>pointer</i> to emphasize this abstract quality.</seg>
+<seg id="111" kind="p">Treating locations abstractly in this way will prevent us from modeling the <i>pointer arithmetic</i> found in low-level languages such as C. This limitation is intentional. While pointer arithmetic is occasionally very useful, especially for implementing low-level services such as garbage collectors, it cannot be tracked by most type systems: knowing that location <c1>n</c1> in the store contains a <c2>float</c2> doesn't tell us anything useful about the type of location <c3>n+4</c3>. In C, pointer arithmetic is a notorious source of type-safety violations.</seg>
+<seg id="112" kind="h2">Stores</seg>
+<seg id="113" kind="p">Recall that, in the small-step operational semantics for Imp, the step relation needed to carry along an auxiliary state in addition to the program being executed. In the same way, once we have added reference cells to the STLC, our step relation must carry along a store to keep track of the contents of reference cells.</seg>
+<seg id="114" kind="p">We could re-use the same functional representation we used for states in Imp, but for carrying out the proofs in this chapter it is actually more convenient to represent a store simply as a <i>list</i> of values. (The reason we didn't use this representation before is that, in Imp, a program could modify any location at any time, so states had to be ready to map <i>any</i> variable to a value. However, in the STLC with references, the only way to create a reference cell is with <c1>ref t1</c1>, which puts the value of <c2>t1</c2> in a new reference cell and reduces to the location of the newly created reference cell. When reducing such an expression, we can just add a new reference cell to the end of the list representing the store.)</seg>
+<code-context>
+Definition store := list tm.
+</code-context>
+<seg id="115" kind="p">We use <c1>store_lookup n st</c1> to retrieve the value of the reference cell at location <c2>n</c2> in the store <c3>st</c3>. Note that we must give a default value to <c4>nth</c4> in case we try looking up an index which is too large. (In fact, we never actually do this, but <i>proving</i> that we don't will require a bit of work.)</seg>
+<code-context>
+Definition store_lookup (n:nat) (st:store) :=
+
+  nth n st &lt;{ unit }&gt;.
+</code-context>
+<seg id="116" kind="p">To update the store, we use the <c1>replace</c1> function, which replaces the contents of a cell at a particular index.</seg>
+<code-context>
+Fixpoint replace {A:Type} (n:nat) (x:A) (l:list A) : list A :=
+
+  match l with
+
+  | nil    ⇒ nil
+
+  | h :: t ⇒
+
+    match n with
+
+    | O    ⇒ x :: t
+
+    | S n' ⇒ h :: replace n' x t
+
+    end
+
+  end.
+</code-context>
+<seg id="117" kind="p">As might be expected, we will also need some technical lemmas about <c1>replace</c1>; they are straightforward to prove.</seg>
+<code-context>
+Lemma replace_nil : ∀ A n (x:A),
+
+  replace n x nil = nil.
+
+
+
+Proof.
+
+  destruct n; auto.
+
+Qed.
+
+
+
+
+
+Lemma length_replace : ∀ A n x (l:list A),
+
+  length (replace n x l) = length l.
+
+
+
+Proof with auto.
+
+  intros A n x l. generalize dependent n.
+
+  induction l; intros n.
+
+    destruct n...
+
+    destruct n...
+
+      simpl. rewrite IHl...
+
+Qed.
+
+
+
+
+
+Lemma lookup_replace_eq : ∀ l t st,
+
+  l &lt; length st →
+
+  store_lookup l (replace l t st) = t.
+
+
+
+Proof with auto.
+
+  intros l t st.
+
+  unfold store_lookup.
+
+  generalize dependent l.
+
+  induction st as [|t' st']; intros l Hlen.
+
+  - (* st =  *)
+
+   inversion Hlen.
+
+  - (* st = t' :: st' *)
+
+    destruct l; simpl...
+
+    apply IHst'. simpl in Hlen. lia.
+
+Qed.
+
+
+
+
+
+Lemma lookup_replace_neq : ∀ l1 l2 t st,
+
+  l1 ≠ l2 →
+
+  store_lookup l1 (replace l2 t st) = store_lookup l1 st.
+
+
+
+Proof with auto.
+
+  unfold store_lookup.
+
+  induction l1 as [|l1']; intros l2 t st Hneq.
+
+  - (* l1 = 0 *)
+
+    destruct st.
+
+    + (* st =  *) rewrite replace_nil...
+
+    + (* st = _ :: _ *) destruct l2... contradict Hneq...
+
+  - (* l1 = S l1' *)
+
+    destruct st as [|t2 st2].
+
+    + (* st =  *) destruct l2...
+
+    + (* st = t2 :: st2 *)
+
+      destruct l2...
+
+… (생략: 코드 34자)
+</code-context>
+<seg id="118" kind="comment">(* st =  *)</seg>
+<seg id="119" kind="comment">(* st = t' :: st' *)</seg>
+<seg id="120" kind="comment">(* st = _ :: _ *)</seg>
+<seg id="121" kind="comment">(* st = t2 :: st2 *)</seg>
+</chunk>

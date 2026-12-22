@@ -1,0 +1,272 @@
+<chunk chapter="vfa/Color" n="2" of="3">
+<seg id="29" kind="h2">equivlistA</seg>
+<code-context>
+Print equivlistA. (*
+
+   fun {A : Type} (eqA : A -&gt; A -&gt; Prop) (l l' : list A) =&gt;
+
+            forall x : A, InA eqA x l &lt;-&gt; InA eqA x l'
+
+   : forall {A:Type}, (A-&gt;A-&gt;Prop) -&gt; list A -&gt; list A -&gt; Prop *)
+</code-context>
+<seg id="30" kind="comment">(*
+
+   fun {A : Type} (eqA : A -&gt; A -&gt; Prop) (l l' : list A) =&gt;
+
+            forall x : A, InA eqA x l &lt;-&gt; InA eqA x l'
+
+   : forall {A:Type}, (A-&gt;A-&gt;Prop) -&gt; list A -&gt; list A -&gt; Prop *)</seg>
+<seg id="31" kind="p">Suppose two lists <c1>al,bl</c1> both contain the same elements, not necessarily in the same order. That is, <c2>∀ x:A, In x al ↔ In x bl</c2>. In fact from this definition you can see that <c3>al</c3> or <c4>bl</c4> might even have different numbers of repetitions of certain elements. Then we say the lists are "equivalent."</seg>
+<seg id="32" kind="p">We can generalize this. Suppose instead of <c1>In x al</c1>, which says that the value <c2>x</c2> is in the list <c3>al</c3>, we use a different equivalence relation on that <c4>A</c4>. That is, <c5>InA eqA x al</c5> says that some element of <c6>al</c6> is <i>equivalent</i> to <c7>x</c7>, using the equivalence relation <c8>eqA</c8>. For example:</seg>
+<code-context>
+Definition same_mod_10 (i j: nat) := i mod 10 = j mod 10.
+
+Example InA_example:  InA same_mod_10 27 [3;17;2].
+
+Proof. right. left. compute. reflexivity. Qed.
+</code-context>
+<seg id="33" kind="p">The predicate <c1>equivlistA eqA al bl</c1> says that lists <c2>al</c2> and <c3>bl</c3> have equivalent sets of elements, using the equivalence relation <c4>eqA</c4>. For example:</seg>
+<code-context>
+Example equivlistA_example: equivlistA same_mod_10 [3; 17] [7; 3; 27].
+
+Proof.
+
+split; intro.
+
+inv H. right; left. auto.
+
+inv H1. left. apply H0.
+
+inv H0.
+
+inv H. right; left. apply H1.
+
+inv H1. left. apply H0.
+
+inv H0. right. left. apply H1.
+
+inv H1.
+
+Qed.
+</code-context>
+<seg id="34" kind="h2">SortA_equivlistA_eqlistA</seg>
+<seg id="35" kind="p">Suppose two lists <c1>al,bl</c1> are "equivalent:" they contain the same set of elements (modulo an equivalence relation <c2>eqA</c2> on elements, perhaps in different orders, and perhaps with different numbers of repetitions). That is, suppose <c3>equivlistA eqA al bl</c3>.</seg>
+<seg id="36" kind="p">And suppose list <c1>al</c1> is sorted, in some strict total order (respecting the same equivalence relation <c2>eqA</c2>). And suppose list <c3>bl</c3> is sorted. Then the lists must be <i>equal</i> (modulo <c4>eqA</c4>).</seg>
+<seg id="37" kind="p">Just to make this easier to think about, suppose <c1>eqA</c1> is just ordinary equality. Then if <c2>al</c2> and <c3>bl</c3> contain the same set of elements (perhaps reordered), and each list is sorted (by <i>less-than</i>, not by <i>less-or-equal</i>), then they must be equal. Obviously.</seg>
+<seg id="38" kind="p">That's what the theorem <c1>SortA_equivlistA_eqlistA</c1> says, in the Coq library:</seg>
+<code-context>
+Check SortA_equivlistA_eqlistA. (*
+
+     : forall (A : Type) (eqA : A -&gt; A -&gt; Prop),
+
+       Equivalence eqA -&gt;
+
+       forall ltA : A -&gt; A -&gt; Prop,
+
+       StrictOrder ltA -&gt;
+
+       Proper (eqA ==&gt; eqA ==&gt; iff) ltA -&gt;
+
+       forall l l' : list A,
+
+       Sorted ltA l -&gt;
+
+       Sorted ltA l' -&gt; equivlistA eqA l l' -&gt; eqlistA eqA l l'  *)
+</code-context>
+<seg id="39" kind="comment">(*
+
+     : forall (A : Type) (eqA : A -&gt; A -&gt; Prop),
+
+       Equivalence eqA -&gt;
+
+       forall ltA : A -&gt; A -&gt; Prop,
+
+       StrictOrder ltA -&gt;
+
+       Proper (eqA ==&gt; eqA ==&gt; iff) ltA -&gt;
+
+       forall l l' : list A,
+
+       Sorted ltA l -&gt;
+
+       Sorted ltA l' -&gt; equivlistA eqA l l' -&gt; eqlistA eqA l l'  *)</seg>
+<seg id="40" kind="p">That is, suppose <c1>eqA</c1> is an equivalence relation on type <c2>A</c2>, that is, <c3>eqA</c3> is reflexive, symmetric, and transitive. And suppose <c4>ltA</c4> is a strict order, that is, irreflexive and transitive. And suppose <c5>ltA</c5> respects the equivalence relation, that is, if <c6>eqA x x'</c6> and <c7>eqA y y'</c7>, then <c8>ltA x y ↔ ltA x' y'</c8>. THEN, if <c9>l</c9> is sorted (using the comparison <c10>ltA</c10>), and l' is sorted, and <c11>l,l'</c11> contain equivalent sets of elements, then <c12>l,l'</c12> must be equal lists, modulo the equivalence relation.</seg>
+<seg id="41" kind="p">To make this easier to think about, let's use ordinary equality for eqA. We will be making sets and maps over the "node" type, <c1>E.t</c1>, but that's just type <c2>positive</c2>. Therefore, the equivalence <c3>E.eq: E.t → E.t → Prop</c3> is just the same as <c4>eq</c4>.</seg>
+<code-context>
+Goal E.t = positive. Proof. reflexivity. Qed.
+
+Goal E.eq = @eq positive. Proof. reflexivity. Qed.
+</code-context>
+<seg id="42" kind="p">And therefore, <c1>eqlistA E.eq al bl</c1> means the same as <c2>al=bl</c2>.</seg>
+<code-context>
+Lemma eqlistA_Eeq_eq: ∀ al bl, eqlistA E.eq al bl ↔ al=bl.
+
+Proof.
+
+split; intro.
+
+× induction H. reflexivity. unfold E.eq in H. subst. reflexivity.
+
+× subst. induction bl. constructor. constructor.
+
+   unfold E.eq. reflexivity. assumption.
+
+Qed.
+</code-context>
+<seg id="43" kind="p">So now, the theorem: if <c1>al</c1> and <c2>bl</c2> are sorted, and contain "the same" elements, then they are equal:</seg>
+<code-context>
+Lemma SortE_equivlistE_eqlistE:
+
+ ∀ al bl, Sorted E.lt al →
+
+                   Sorted E.lt bl →
+
+                   equivlistA E.eq al bl → eqlistA E.eq al bl.
+
+Proof.
+
+  apply SortA_equivlistA_eqlistA; auto.
+
+  apply lt_strict.
+
+  apply lt_proper.
+
+Qed.
+</code-context>
+<seg id="44" kind="p">If list <c1>l</c1> is sorted, and you apply <c2>List.filter</c2> to remove the elements on which <c3>f</c3> is <c4>false</c4>, then the result is still sorted. Obviously.</seg>
+<code-context>
+Lemma filter_sortE: ∀ f l,
+
+     Sorted E.lt l → Sorted E.lt (List.filter f l).
+
+Proof.
+
+  apply filter_sort with E.eq; auto.
+
+  apply lt_strict.
+
+  apply lt_proper.
+
+Qed.
+</code-context>
+<seg id="45" kind="h2">S.remove and S.elements</seg>
+<seg id="46" kind="p">The <c1>FSets</c1> interface (and therefore our <c2>Module S</c2>) provides these two functions:</seg>
+<code-context>
+Check S.remove. (* : S.elt -&gt; S.t -&gt; S.t *)
+
+Check S.elements. (* : S.t -&gt; list S.elt *)
+</code-context>
+<seg id="47" kind="comment">(* : S.elt -&gt; S.t -&gt; S.t *)</seg>
+<seg id="48" kind="comment">(* : S.t -&gt; list S.elt *)</seg>
+<seg id="49" kind="p">In module <c1>S</c1>, of course, <c2>S.elt=positive</c2>, as these are sets of positive numbers.</seg>
+<seg id="50" kind="p">Now, this relationship between <c1>S.remove</c1> and <c2>S.elements</c2> will soon be useful:</seg>
+<code-context>
+Lemma Sremove_elements:  ∀ (i: E.t) (s: S.t),
+
+  S.In i s →
+
+     S.elements (S.remove i s) =
+
+         List.filter (fun x ⇒ if E.eq_dec x i then false else true) (S.elements s).
+
+Abort. (* Before we prove that, there is some preliminary work to do. *)
+</code-context>
+<seg id="51" kind="comment">(* Before we prove that, there is some preliminary work to do. *)</seg>
+<seg id="52" kind="p">That is, if <c1>i</c1> is in the set <c2>s</c2>, then the elements of <c3>S.remove i s</c3> is the list that you get by filtering <c4>i</c4> out of <c5>S.elements s</c5>. Go ahead and prove it!</seg>
+<code-context>
+Lemma Proper_eq_eq:
+
+  ∀ f, Proper (E.eq ==&gt; @eq bool) f.
+
+Proof.
+
+unfold Proper. unfold respectful.
+
+(* FILL IN HERE *) Admitted.
+
+Lemma Sremove_elements:  ∀ (i: E.t) (s: S.t),
+
+  S.In i s →
+
+     S.elements (S.remove i s) =
+
+         List.filter (fun x ⇒ if E.eq_dec x i then false else true) (S.elements s).
+
+Proof.
+
+intros.
+
+apply eqlistA_Eeq_eq.
+
+apply SortE_equivlistE_eqlistE.
+
+× (* To prove this one, Search S.elements *)
+
+(* FILL IN HERE *) admit.
+
+× (* Use filter_sortE to prove this one *)
+
+(* FILL IN HERE *) admit.
+
+×
+
+intro j.
+
+rewrite filter_InA; [ | apply Proper_eq_eq].
+
+destruct (E.eq_dec j i).
+
+(* To prove this one, you'll need  S.remove_1, S.remove_2, S.remove_3,
+
+    S.elements_1, S.elements_2. *)
+
+ + (* j=i *)
+
+(* FILL IN HERE *) admit.
+
+ + (* j &lt;&gt; i *)
+
+(* FILL IN HERE *) admit.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="55" kind="comment">(* To prove this one, Search S.elements *)</seg>
+<seg id="56" kind="comment">(* Use filter_sortE to prove this one *)</seg>
+<seg id="57" kind="comment">(* To prove this one, you'll need  S.remove_1, S.remove_2, S.remove_3,
+
+    S.elements_1, S.elements_2. *)</seg>
+<seg id="58" kind="h2">Lists of (key,value) Pairs</seg>
+<seg id="59" kind="p">The elements of a finite map from positives to type A (that is, the <c1>M.elements</c1> of a <c2>M.t A</c2>) is a list of pairs <c3>(positive×A)</c3>.</seg>
+<code-context>
+Check M.elements. (*  : forall A : Type, M.t A -&gt; list (positive * A) *)
+</code-context>
+<seg id="60" kind="comment">(*  : forall A : Type, M.t A -&gt; list (positive * A) *)</seg>
+<seg id="61" kind="p">Let's start with a little lemma about lists of pairs: Suppose <c1>l: list (positive×A)</c1>. Then <c2>j</c2> is in <c3>map fst l</c3> iff there is some e such that (j,e) is in l.</seg>
+<code-context>
+Lemma InA_map_fst_key:
+
+ ∀ A j l,
+
+ InA E.eq j (map (@fst M.E.t A) l) ↔ ∃ e, InA (@M.eq_key_elt A) (j,e) l.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="64" kind="p">The function <c1>M.lt_key</c1> compares two elements of an <c2>M.elements</c2> list, that is, two pairs of type <c3>positive×A</c3>, by just comparing their first elements using <c4>E.lt</c4>. Therefore, an elements list (of type <c5>list(positive×A)</c5> is <c6>Sorted</c6> by <c7>M.lt_key</c7> iff its list-of-first-elements is <c8>Sorted</c8> by <c9>E.lt</c9>.</seg>
+<code-context>
+Lemma Sorted_lt_key:
+
+  ∀ A (al: list (positive×A)),
+
+   Sorted (@M.lt_key A) al ↔  Sorted E.lt (map (@fst positive A) al).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

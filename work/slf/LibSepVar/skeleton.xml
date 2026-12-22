@@ -1,0 +1,401 @@
+<main>
+
+<h1 class="libtitle">LibSepVar<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="code">
+
+<span class="k">Set Implicit Arguments</span>.<br />
+<span class="k">From</span> <span class="v">SLF</span> <span class="k">Require</span> LibListExec.<br />
+<span class="k">From</span> <span class="v">SLF</span> <span class="k">Require</span> <span class="k">Export</span> LibString LibList LibCore.<br />
+<span class="k">From</span> <span class="v">SLF</span> <span class="k">Require</span> <span class="k">Import</span> LibSepFmap LibSepTLCbuffer.<br />
+<span class="k">Open</span> <span class="k">Scope</span> <span class="v">string_scope</span>.<br />
+<span class="k">Generalizable Variables</span> <span class="v">A</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab583"><sfseg n="2"></sfseg></h1><p><sfseg n="3"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab584"><sfseg n="4"></sfseg></h2><p><sfseg n="5"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">var</span> : <span class="k">Type</span> := <span class="t">string</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="6"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">var_eq</span> (s<sub>1</sub>:<span class="d">var</span>) (s<sub>2</sub>:<span class="d">var</span>) : <span class="t">bool</span> :=<br />
+  <span class="k">if</span> <span class="d">String.string_dec</span> <span class="v">s<sub>1</sub></span> <span class="v">s<sub>2</sub></span> <span class="k">then</span> <span class="c">true</span> <span class="k">else</span> <span class="c">false</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">var_eq_spec</span> : <span class="k">∀</span> s<sub>1</sub> s<sub>2</sub>,<br />
+  <span class="d">var_eq</span> <span class="v">s<sub>1</sub></span> <span class="v">s<sub>2</sub></span> = <span class="d">isTrue</span> (<span class="v">s<sub>1</sub></span> = <span class="v">s<sub>2</sub></span>).<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros. unfold <span class="d">var_eq</span>. <span class="v">case_if</span>; <span class="v">rew_bool_eq</span>¬.<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Global Opaque</span> <span class="d">var</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab585"><sfseg n="8"></sfseg></h2><p><sfseg n="9"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Tactic Notation</span> "case_var" :=<br />
+  repeat rewrite <span class="d">var_eq_spec</span> <span class="k">in</span> *; repeat <span class="v">case_if</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Tactic Notation</span> "case_var" "~" :=<br />
+  <span class="v">case_var</span>; <span class="v">auto_tilde</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Tactic Notation</span> "case_var" "*" :=<br />
+  <span class="v">case_var</span>; <span class="v">auto_star</span>.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab586"><sfseg n="10"></sfseg></h1></div>
+
+<div class="doc"><h2 class="section" id="lab587"><sfseg n="11"></sfseg></h2><p><sfseg n="12"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">vars</span> : <span class="k">Type</span> := <span class="t">list</span> <span class="d">var</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="13"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">var_fresh</span> (y:<span class="d">var</span>) (xs:<span class="d">vars</span>) : <span class="k">Prop</span> := <br />
+  ¬ <span class="t">mem</span> <span class="v">y</span> <span class="v">xs</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="14"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">var_fresh_mem_inv</span> : <span class="k">∀</span> y x xs,<br />
+  <span class="d">var_fresh</span> <span class="v">x</span> <span class="v">xs</span> →<br />
+  <span class="t">mem</span> <span class="v">y</span> <span class="v">xs</span> →<br />
+  <span class="v">x</span> ≠ <span class="v">y</span>.<br />
+<span class="k">Proof</span> <span class="k">using</span>. <span class="v">introv</span> <span class="v">H</span> <span class="v">M</span> <span class="v">N</span>. <span class="v">unfolds</span> <span class="d">var_fresh</span>. subst*. <span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab588"><sfseg n="15"></sfseg></h2><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">dummy_char</span> :=<br />
+  <span class="d">Ascii.ascii_of_nat</span> 0%<span class="v">nat</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">nat_to_var</span> (n:<span class="t">nat</span>) : <span class="d">var</span> :=<br />
+  <span class="k">match</span> <span class="v">n</span> <span class="k">with</span><br />
+  | <span class="c">O</span> ⇒ <span class="c">String.EmptyString</span><br />
+  | <span class="c">S</span> <span class="v">n'</span> ⇒ <span class="c">String.String</span> <span class="d">dummy_char</span> (<span class="d">nat_to_var</span> <span class="v">n'</span>)<br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">injective_nat_to_var</span> :<br />
+  <span class="d">injective</span> <span class="d">nat_to_var</span>.<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros <span class="v">n</span>. induction <span class="v">n</span> <span class="k">as</span> [|<span class="v">n'</span>]; intros <span class="v">m</span> <span class="v">E</span>; destruct <span class="v">m</span> <span class="k">as</span> [|<span class="v">m'</span>]; <span class="v">tryfalse</span>.<br />
+  { auto. }<br />
+  { <span class="v">inverts</span> <span class="v">E</span>. <span class="v">fequals</span>¬. }<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">var_seq</span> (start:<span class="t">nat</span>) (nb:<span class="t">nat</span>) : <span class="d">vars</span> :=<br />
+  <span class="k">match</span> <span class="v">nb</span> <span class="k">with</span><br />
+  | <span class="c">O</span> ⇒ <span class="c">nil</span><br />
+  | <span class="c">S</span> <span class="v">nb'</span> ⇒ (<span class="d">nat_to_var</span> <span class="v">start</span>) :: <span class="d">var_seq</span> (<span class="c">S</span> <span class="v">start</span>) <span class="v">nb'</span><br />
+  <span class="k">end</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="18"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Section</span> Var_seq.<br />
+<span class="k">Implicit</span> <span class="k">Types</span> <span class="v">start</span> <span class="v">nb</span> : <span class="t">nat</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">var_fresh_var_seq_lt</span> : <span class="k">∀</span> (x:<span class="t">nat</span>) start nb,<br />
+  (<span class="v">x</span> &lt; <span class="v">start</span>)%<span class="v">nat</span> →<br />
+  <span class="d">var_fresh</span> (<span class="d">nat_to_var</span> <span class="v">x</span>) (<span class="d">var_seq</span> <span class="v">start</span> <span class="v">nb</span>).<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros. unfold <span class="d">var_fresh</span>. <span class="v">gen</span> <span class="v">start</span>. induction <span class="v">nb</span>; simpl; <span class="v">introv</span> <span class="v">N</span>; <span class="v">rew_listx</span>.<br />
+  { auto. }<br />
+  { simpl. <span class="v">case_var</span>. <span class="v">rew_logic</span>. split.<br />
+    { intros <span class="v">E</span>. <span class="v">lets</span>: <span class="d">injective_nat_to_var</span> <span class="v">E</span>. <span class="v">math</span>. }<br />
+    { <span class="v">applys</span> <span class="v">IHnb</span>. <span class="v">math</span>. } }<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">var_fresh_var_seq_ge</span> : <span class="k">∀</span> (x:<span class="t">nat</span>) start nb,<br />
+  (<span class="v">x</span> ≥ <span class="v">start</span>+<span class="v">nb</span>)%<span class="v">nat</span> →<br />
+  <span class="d">var_fresh</span> (<span class="d">nat_to_var</span> <span class="v">x</span>) (<span class="d">var_seq</span> <span class="v">start</span> <span class="v">nb</span>).<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros. unfold <span class="d">var_fresh</span>. <span class="v">gen</span> <span class="v">start</span>. induction <span class="v">nb</span>; simpl; <span class="v">introv</span> <span class="v">N</span>; <span class="v">rew_listx</span>.<br />
+  { auto. }<br />
+  { simpl. <span class="v">case_var</span>. <span class="v">rew_logic</span>. split.<br />
+    { intros <span class="v">E</span>. <span class="v">lets</span>: <span class="d">injective_nat_to_var</span> <span class="v">E</span>. <span class="v">math</span>. }<br />
+    { <span class="v">applys</span> <span class="v">IHnb</span>. <span class="v">math</span>. } }<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">noduplicates_var_seq</span> : <span class="k">∀</span> start nb,<br />
+  <span class="t">LibList.noduplicates</span> (<span class="d">var_seq</span> <span class="v">start</span> <span class="v">nb</span>).<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros. <span class="v">gen</span> <span class="v">start</span>. induction <span class="v">nb</span>; intros; simpl; <span class="v">rew_listx</span>.<br />
+  { auto. }<br />
+  { split.<br />
+    { <span class="v">applys</span> <span class="d">var_fresh_var_seq_lt</span>. <span class="v">math</span>. }<br />
+    { auto. } }<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">length_var_seq</span> : <span class="k">∀</span> start nb,<br />
+  <span class="d">length</span> (<span class="d">var_seq</span> <span class="v">start</span> <span class="v">nb</span>) = <span class="v">nb</span>.<br />
+<span class="k">Proof</span> <span class="k">using</span>.<br />
+  intros. <span class="v">gen</span> <span class="v">start</span>. induction <span class="v">nb</span>; simpl; intros.<br />
+  { auto. } { <span class="v">rew_list</span>. rewrite¬<span class="v">IHnb</span>. }<br />
+<span class="k">Qed</span>.<br /><hr class="doublespaceincode" />
+<span class="k">End</span> Var_seq.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab589"><sfseg n="19"></sfseg></h1><p><sfseg n="20"></sfseg></p></div>
+
+<div class="doc"><h2 class="section" id="lab590"><sfseg n="21"></sfseg></h2><p><sfseg n="22"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Module</span> DefinitionsForVariables.<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">a</span> := ("a":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">b</span> := ("b":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">c</span> := ("c":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">d</span> := ("d":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">e</span> := ("e":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">f</span> := ("f":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">g</span> := ("g":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">h</span> := ("h":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">i</span> := ("i":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">j</span> := ("j":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">k</span> := ("k":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">l</span> := ("l":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">m</span> := ("m":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">n</span> := ("n":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">o</span> := ("o":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">p</span> := ("p":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">q</span> := ("q":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">r</span> := ("r":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">s</span> := ("s":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">t</span> := ("t":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">u</span> := ("u":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">v</span> := ("v":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">w</span> := ("w":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">x</span> := ("x":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">y</span> := ("y":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">z</span> := ("z":<span class="d">var</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">a<sub>1</sub></span> := ("a<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">b<sub>1</sub></span> := ("b<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">c<sub>1</sub></span> := ("c<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">d<sub>1</sub></span> := ("d<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">e<sub>1</sub></span> := ("e<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">f<sub>1</sub></span> := ("f<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">g<sub>1</sub></span> := ("g<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">h<sub>1</sub></span> := ("h<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">i<sub>1</sub></span> := ("i<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">j<sub>1</sub></span> := ("j<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">k<sub>1</sub></span> := ("k<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">l<sub>1</sub></span> := ("l<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">m<sub>1</sub></span> := ("m<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">n<sub>1</sub></span> := ("n<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">o<sub>1</sub></span> := ("o<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">p<sub>1</sub></span> := ("p<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">q<sub>1</sub></span> := ("q<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">r<sub>1</sub></span> := ("r<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">s<sub>1</sub></span> := ("s<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">t<sub>1</sub></span> := ("t<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">u<sub>1</sub></span> := ("u<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">v<sub>1</sub></span> := ("v<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">w<sub>1</sub></span> := ("w<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">x<sub>1</sub></span> := ("x<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">y<sub>1</sub></span> := ("y<sub>1</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">z<sub>1</sub></span> := ("z<sub>1</sub>":<span class="d">var</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">a<sub>2</sub></span> := ("a<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">b<sub>2</sub></span> := ("b<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">c<sub>2</sub></span> := ("c<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">d<sub>2</sub></span> := ("d<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">e<sub>2</sub></span> := ("e<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">f<sub>2</sub></span> := ("f<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">g<sub>2</sub></span> := ("g<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">h<sub>2</sub></span> := ("h<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">i<sub>2</sub></span> := ("i<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">j<sub>2</sub></span> := ("j<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">k<sub>2</sub></span> := ("k<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">l<sub>2</sub></span> := ("l<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">m<sub>2</sub></span> := ("m<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">n<sub>2</sub></span> := ("n<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">o<sub>2</sub></span> := ("o<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">p<sub>2</sub></span> := ("p<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">q<sub>2</sub></span> := ("q<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">r<sub>2</sub></span> := ("r<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">s<sub>2</sub></span> := ("s<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">t<sub>2</sub></span> := ("t<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">u<sub>2</sub></span> := ("u<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">v<sub>2</sub></span> := ("v<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">w<sub>2</sub></span> := ("w<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">x<sub>2</sub></span> := ("x<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">y<sub>2</sub></span> := ("y<sub>2</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">z<sub>2</sub></span> := ("z<sub>2</sub>":<span class="d">var</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">a<sub>3</sub></span> := ("a<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">b<sub>3</sub></span> := ("b<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">c<sub>3</sub></span> := ("c<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">d<sub>3</sub></span> := ("d<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">e<sub>3</sub></span> := ("e<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">f<sub>3</sub></span> := ("f<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">g<sub>3</sub></span> := ("g<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">h<sub>3</sub></span> := ("h<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">i<sub>3</sub></span> := ("i<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">j<sub>3</sub></span> := ("j<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">k<sub>3</sub></span> := ("k<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">l<sub>3</sub></span> := ("l<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">m<sub>3</sub></span> := ("m<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">n<sub>3</sub></span> := ("n<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">o<sub>3</sub></span> := ("o<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">p<sub>3</sub></span> := ("p<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">q<sub>3</sub></span> := ("q<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">r<sub>3</sub></span> := ("r<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">s<sub>3</sub></span> := ("s<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">t<sub>3</sub></span> := ("t<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">u<sub>3</sub></span> := ("u<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">v<sub>3</sub></span> := ("v<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">w<sub>3</sub></span> := ("w<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">x<sub>3</sub></span> := ("x<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">y<sub>3</sub></span> := ("y<sub>3</sub>":<span class="d">var</span>).<br />
+<span class="k">Definition</span> <span class="d">z<sub>3</sub></span> := ("z<sub>3</sub>":<span class="d">var</span>).<br />
+</div>
+
+<div class="doc"><p><sfseg n="23"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Ltac</span> <span class="v">libsepvar_unfold</span> :=<br />
+  unfold<br />
+  <span class="d">a</span>, <span class="d">b</span>, <span class="d">c</span>, <span class="d">d</span>, <span class="d">e</span>, <span class="d">f</span>, <span class="d">g</span>, <span class="d">h</span>, <span class="d">i</span>, <span class="d">j</span>, <span class="d">k</span>, <span class="d">l</span>, <span class="d">m</span>, <span class="d">n</span>, <span class="d">o</span>, <span class="d">p</span>, <span class="d">q</span>, <span class="d">r</span>, <span class="d">s</span>, <span class="d">t</span>, <span class="d">u</span>, <span class="d">v</span>, <span class="d">w</span>, <span class="d">x</span>, <span class="d">y</span>, <span class="d">z</span>,<br />
+  <span class="d">a<sub>1</sub></span>, <span class="d">b<sub>1</sub></span>, <span class="d">c<sub>1</sub></span>, <span class="d">d<sub>1</sub></span>, <span class="d">e<sub>1</sub></span>, <span class="d">f<sub>1</sub></span>, <span class="d">g<sub>1</sub></span>, <span class="d">h<sub>1</sub></span>, <span class="d">i<sub>1</sub></span>, <span class="d">j<sub>1</sub></span>, <span class="d">k<sub>1</sub></span>, <span class="d">l<sub>1</sub></span>, <span class="d">m<sub>1</sub></span>, <span class="d">n<sub>1</sub></span>, <span class="d">o<sub>1</sub></span>, <span class="d">p<sub>1</sub></span>, <span class="d">q<sub>1</sub></span>, <span class="d">r<sub>1</sub></span>, <span class="d">s<sub>1</sub></span>, <span class="d">t<sub>1</sub></span>, <span class="d">u<sub>1</sub></span>, <span class="d">v<sub>1</sub></span>, <span class="d">w<sub>1</sub></span>, <span class="d">x<sub>1</sub></span>, <span class="d">y<sub>1</sub></span>, <span class="d">z<sub>1</sub></span>,<br />
+  <span class="d">a<sub>2</sub></span>, <span class="d">b<sub>2</sub></span>, <span class="d">c<sub>2</sub></span>, <span class="d">d<sub>2</sub></span>, <span class="d">e<sub>2</sub></span>, <span class="d">f<sub>2</sub></span>, <span class="d">g<sub>2</sub></span>, <span class="d">h<sub>2</sub></span>, <span class="d">i<sub>2</sub></span>, <span class="d">j<sub>2</sub></span>, <span class="d">k<sub>2</sub></span>, <span class="d">l<sub>2</sub></span>, <span class="d">m<sub>2</sub></span>, <span class="d">n<sub>2</sub></span>, <span class="d">o<sub>2</sub></span>, <span class="d">p<sub>2</sub></span>, <span class="d">q<sub>2</sub></span>, <span class="d">r<sub>2</sub></span>, <span class="d">s<sub>2</sub></span>, <span class="d">t<sub>2</sub></span>, <span class="d">u<sub>2</sub></span>, <span class="d">v<sub>2</sub></span>, <span class="d">w<sub>2</sub></span>, <span class="d">x<sub>2</sub></span>, <span class="d">y<sub>2</sub></span>, <span class="d">z<sub>2</sub></span>,<br />
+  <span class="d">a<sub>3</sub></span>, <span class="d">b<sub>3</sub></span>, <span class="d">c<sub>3</sub></span>, <span class="d">d<sub>3</sub></span>, <span class="d">e<sub>3</sub></span>, <span class="d">f<sub>3</sub></span>, <span class="d">g<sub>3</sub></span>, <span class="d">h<sub>3</sub></span>, <span class="d">i<sub>3</sub></span>, <span class="d">j<sub>3</sub></span>, <span class="d">k<sub>3</sub></span>, <span class="d">l<sub>3</sub></span>, <span class="d">m<sub>3</sub></span>, <span class="d">n<sub>3</sub></span>, <span class="d">o<sub>3</sub></span>, <span class="d">p<sub>3</sub></span>, <span class="d">q<sub>3</sub></span>, <span class="d">r<sub>3</sub></span>, <span class="d">s<sub>3</sub></span>, <span class="d">t<sub>3</sub></span>, <span class="d">u<sub>3</sub></span>, <span class="d">v<sub>3</sub></span>, <span class="d">w<sub>3</sub></span>, <span class="d">x<sub>3</sub></span>, <span class="d">y<sub>3</sub></span>, <span class="d">z<sub>3</sub></span>.<br /><hr class="doublespaceincode" />
+<span class="k">End</span> DefinitionsForVariables.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab591"><sfseg n="24"></sfseg></h2><p><sfseg n="25"></sfseg></p></div>
+<div class="code">
+
+<span class="v">Declare</span> <span class="v">Custom</span> <span class="v">Entry</span> <span class="v">trm</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Module</span> NotationForVariables.<br /><hr class="doublespaceincode" />
+<span class="k">Declare Scope</span> <span class="v">trm_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "''a'" := ("a":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''b'" := ("b":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''c'" := ("c":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''d'" := ("d":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''e'" := ("e":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''f'" := ("f":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''g'" := ("g":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''h'" := ("h":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''i'" := ("i":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''j'" := ("j":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''k'" := ("k":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''l'" := ("l":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''m'" := ("m":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''n'" := ("n":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''o'" := ("o":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''p'" := ("p":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''q'" := ("q":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''r'" := ("r":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''s'" := ("s":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''t'" := ("t":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''u'" := ("u":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''v'" := ("v":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''w'" := ("w":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''x'" := ("x":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''y'" := ("y":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''z'" := ("z":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "''a<sub>1</sub>'" := ("a<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''b<sub>1</sub>'" := ("b<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''c<sub>1</sub>'" := ("c<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''d<sub>1</sub>'" := ("d<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''e<sub>1</sub>'" := ("e<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''f<sub>1</sub>'" := ("f<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''g<sub>1</sub>'" := ("g<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''h<sub>1</sub>'" := ("h<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''i<sub>1</sub>'" := ("i<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''j<sub>1</sub>'" := ("j<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''k<sub>1</sub>'" := ("k<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''l<sub>1</sub>'" := ("l<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''m<sub>1</sub>'" := ("m<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''n<sub>1</sub>'" := ("n<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''o<sub>1</sub>'" := ("o<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''p<sub>1</sub>'" := ("p<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''q<sub>1</sub>'" := ("q<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''r<sub>1</sub>'" := ("r<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''s<sub>1</sub>'" := ("s<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''t<sub>1</sub>'" := ("t<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''u<sub>1</sub>'" := ("u<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''v<sub>1</sub>'" := ("v<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''w<sub>1</sub>'" := ("w<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''x<sub>1</sub>'" := ("x<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''y<sub>1</sub>'" := ("y<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''z<sub>1</sub>'" := ("z<sub>1</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "''a<sub>2</sub>'" := ("a<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''b<sub>2</sub>'" := ("b<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''c<sub>2</sub>'" := ("c<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''d<sub>2</sub>'" := ("d<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''e<sub>2</sub>'" := ("e<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''f<sub>2</sub>'" := ("f<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''g<sub>2</sub>'" := ("g<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''h<sub>2</sub>'" := ("h<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''i<sub>2</sub>'" := ("i<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''j<sub>2</sub>'" := ("j<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''k<sub>2</sub>'" := ("k<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''l<sub>2</sub>'" := ("l<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''m<sub>2</sub>'" := ("m<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''n<sub>2</sub>'" := ("n<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''o<sub>2</sub>'" := ("o<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''p<sub>2</sub>'" := ("p<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''q<sub>2</sub>'" := ("q<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''r<sub>2</sub>'" := ("r<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''s<sub>2</sub>'" := ("s<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''t<sub>2</sub>'" := ("t<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''u<sub>2</sub>'" := ("u<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''v<sub>2</sub>'" := ("v<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''w<sub>2</sub>'" := ("w<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''x<sub>2</sub>'" := ("x<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''y<sub>2</sub>'" := ("y<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''z<sub>2</sub>'" := ("z<sub>2</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Notation</span> "''a<sub>3</sub>'" := ("a<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''b<sub>3</sub>'" := ("b<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''c<sub>3</sub>'" := ("c<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''d<sub>3</sub>'" := ("d<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''e<sub>3</sub>'" := ("e<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''f<sub>3</sub>'" := ("f<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''g<sub>3</sub>'" := ("g<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''h<sub>3</sub>'" := ("h<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''i<sub>3</sub>'" := ("i<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''j<sub>3</sub>'" := ("j<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''k<sub>3</sub>'" := ("k<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''l<sub>3</sub>'" := ("l<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''m<sub>3</sub>'" := ("m<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''n<sub>3</sub>'" := ("n<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''o<sub>3</sub>'" := ("o<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''p<sub>3</sub>'" := ("p<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''q<sub>3</sub>'" := ("q<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''r<sub>3</sub>'" := ("r<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''s<sub>3</sub>'" := ("s<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''t<sub>3</sub>'" := ("t<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''u<sub>3</sub>'" := ("u<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''v<sub>3</sub>'" := ("v<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''w<sub>3</sub>'" := ("w<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''x<sub>3</sub>'" := ("x<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''y<sub>3</sub>'" := ("y<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br />
+<span class="k">Notation</span> "''z<sub>3</sub>'" := ("z<sub>3</sub>":<span class="d">var</span>) (<span class="k">in</span> <span class="v">custom</span> <span class="v">trm</span> at <span class="k">level</span> 0) : <span class="v">trm_scope</span>.<br /><hr class="doublespaceincode" />
+<span class="k">End</span> NotationForVariables.<br />
+</div>
+
+<div class="doc"><h1 class="section" id="lab592"><sfseg n="26"></sfseg></h1></div>
+
+<div class="doc"><h2 class="section" id="lab593"><sfseg n="27"></sfseg></h2><p><sfseg n="28"></sfseg></p><p><sfseg n="29"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Ltac</span> <span class="v">var_neq</span> :=<br />
+  <span class="k">match</span> <span class="k">goal</span> <span class="k">with</span> ⊢ ?<span class="v">x</span> ≠ ?<span class="v">y</span> :&gt; <span class="d">var</span> ⇒<br />
+    solve [ <span class="k">let</span> <span class="v">E</span> := fresh <span class="k">in</span><br />
+            destruct (<span class="d">String.string_dec</span> <span class="v">x</span> <span class="v">y</span>) <span class="k">as</span> [<span class="v">E</span>|<span class="v">E</span>];<br />
+              [ <span class="v">false</span> | apply <span class="v">E</span> ] ] <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+#[<span class="v">global</span>]<br />
+<span class="k">Hint</span> <span class="k">Extern</span> 1 (?<span class="v">x</span> ≠ ?<span class="v">y</span>) ⇒ <span class="v">var_neq</span>.<br /><hr class="doublespaceincode" />
+<span class="comment">(* 2026-08-24 10:09 *)</span><br />
+</div>
+</main>

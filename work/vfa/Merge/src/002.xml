@@ -1,0 +1,161 @@
+<chunk chapter="vfa/Merge" n="2" of="2">
+<seg id="40" kind="h2">Defining Mergesort</seg>
+<seg id="41" kind="p">Finally, we need to define the main mergesort function itself. Once again, we might hope to write something simple like this:</seg>
+<seg id="42" kind="p">Since this function has only one argument, Coq guesses that it is intended to be structurally decreasing, but still rejects the definition, this time with the complaint:</seg>
+<seg id="43" kind="p">Again, the problem is that Coq has no way to know that <c1>l1</c1> and <c2>l2</c2> are "smaller" than <c3>l</c3>. And this time, it is hard to complain that Coq is being stupid, since the fact that <c4>split</c4> returns smaller lists than it is passed is nontrivial.</seg>
+<seg id="44" kind="p">In fact, it isn't true! Consider the behavior of <c1>split</c1> on empty or singleton lists... This is case where Coq's totality requirements can actually help us correct the definition of our code. What we really want to write is something more like:</seg>
+<seg id="45" kind="p">Now this function really is terminating! But Coq still won't let us write it with a <c1>Fixpoint</c1>. Instead, we need to use a mechanism (there are several available) for defining functions that accommodates an explicit way to show that the function only calls itself on smaller arguments. We will use the <c2>Function</c2> command:</seg>
+<code-context>
+Function mergesort (l: list nat) {measure length l} :  list nat :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | [x] ⇒ [x]
+
+  | _ ⇒ let (l1,l2) := split l in
+
+         merge (mergesort l1) (mergesort l2)
+
+  end.
+</code-context>
+<seg id="46" kind="p"><c1>Function</c1> is similar to <c2>Fixpoint</c2>, but it lets us specify an explicit <i>measure</i> on the function arguments. The annotation <c3>{measure length l}</c3> says that the function <c4>length</c4> applied to argument <c5>l</c5> serves as a decreasing measure. After processing this definition, Coq enters proof mode and demands proofs that each recursive call is indeed on a shorter list. Happily, we proved that fact already.</seg>
+<code-context>
+Proof.
+
+  - (* recursive call on l1 *)
+
+    intros.
+
+    simpl in ×. destruct (split l1) as [l1' l2'] eqn:E. inv teq1. simpl.
+
+    destruct (split_len _ _ _ E).
+
+    lia.
+
+  - (* recursive call on l2 *)
+
+    intros.
+
+    simpl in ×. destruct (split l1) as [l1' l2'] eqn:E. inv teq1. simpl.
+
+    destruct (split_len _ _ _ E).
+
+    lia.
+
+Defined.
+</code-context>
+<seg id="47" kind="comment">(* recursive call on l1 *)</seg>
+<seg id="48" kind="comment">(* recursive call on l2 *)</seg>
+<seg id="49" kind="p">Notice that the <c1>Proof</c1> must end with the keyword <c2>Defined</c2> rather than <c3>Qed</c3>; if we don't do this, we won't be able to actually compute with <c4>mergesort</c4>.</seg>
+<seg id="50" kind="p">Defining <c1>mergesort</c1> with <c2>Function</c2> rather than <c3>Fixpoint</c3> causes the automatic generation of some useful auxiliary definitions that we will need when working with it. First, we get a lemma <c4>mergesort_equation</c4>, which performs a one-level unfolding of the function.</seg>
+<code-context>
+Check mergesort_equation.
+</code-context>
+<seg id="51" kind="p">We should always use <c1>apply mergesort_equation</c1> to simplify a call to <c2>mergesort</c2> rather than trying to <c3>unfold</c3> or <c4>simpl</c4> it, which will lead to ugly or mysterious results.</seg>
+<seg id="52" kind="p">Second, we get an induction principle <c1>mergesort_ind</c1>; performing induction using this principle can be much easier than trying to use list induction over the argument <c2>l</c2>.</seg>
+<code-context>
+Check mergesort_ind.
+</code-context>
+<seg id="53" kind="h2">Correctness: Sortedness</seg>
+<seg id="54" kind="p">As with insertion sort, our goal is to prove that mergesort produces a sorted list that is a permutation of the original list, i.e. to prove</seg>
+<seg id="55" kind="p">We will start by showing that <c1>mergesort</c1> produces a sorted list. The key lemma is to show that <c2>merge</c2> of two sorted lists produces a sorted list. It is perhaps easiest to break out a sub-lemma first:</seg>
+<code-context>
+Lemma sorted_merge1 : ∀ x x1 l1 x2 l2,
+
+    x ≤ x1 → x ≤ x2 →
+
+    sorted (merge (x1::l1) (x2::l2)) →
+
+    sorted (x :: merge (x1::l1) (x2::l2)).
+
+Proof.
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma sorted_merge : ∀ l1, sorted l1 →
+
+                     ∀ l2, sorted l2 →
+
+                     sorted (merge l1 l2).
+
+Proof.
+
+  (* Hint: This is one unusual case where it is _much_ easier to do induction on
+
+     l1 rather than on sorted l1. You will also need to do
+
+     nested inductions on l2. *)
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="58" kind="comment">(* Hint: This is one unusual case where it is _much_ easier to do induction on
+
+     l1 rather than on sorted l1. You will also need to do
+
+     nested inductions on l2. *)</seg>
+<code-context>
+Lemma mergesort_sorts: ∀ l, sorted (mergesort l).
+
+Proof.
+
+  apply mergesort_ind; intros. (* Note that we use the special induction principle. *)
+
+(* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="60" kind="comment">(* Note that we use the special induction principle. *)</seg>
+<seg id="61" kind="h2">Correctness: Permutation</seg>
+<seg id="62" kind="p">Finally, we must show that <c1>mergesort</c1> returns a permutation of its input.</seg>
+<seg id="63" kind="p">As usual, the key lemma is for <c1>merge</c1>.</seg>
+<seg id="64" kind="p">Incidentally, you are welcome to import the alternative characterizations of permutations as multisets given in <c1>Multiset</c1> or <c2>BagPerm</c2> and use that instead of <c3>Permutation</c3> if you think it will be easier. (I'm not sure!)</seg>
+<code-context>
+Lemma merge_perm: ∀ (l1 l2: list nat),
+
+    Permutation (l1 ++ l2) (merge l1 l2).
+
+Proof.
+
+  (* Hint: A nested induction on l2 is required. *)
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="66" kind="comment">(* Hint: A nested induction on l2 is required. *)</seg>
+<code-context>
+Lemma mergesort_perm: ∀ l, Permutation l (mergesort l).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="68" kind="p">Putting it all together:</seg>
+<code-context>
+Theorem mergesort_correct:
+
+  is_a_sorting_algorithm mergesort.
+
+Proof.
+
+  split.
+
+  apply mergesort_perm.
+
+  apply mergesort_sorts.
+
+Qed.
+</code-context>
+<code-context>
+(* 2026-08-24 09:43 *)
+</code-context>
+</chunk>

@@ -1,0 +1,58 @@
+<seg id="50">함수 명세</seg>
+<seg id="51"><c1>strlen(s)</c1>는 문자열 <c2>s</c2>의 길이를 반환합니다.</seg>
+<seg id="52">size_t에 관한 여담</seg>
+<seg id="53">Vptrofs? Ptrofs.repr? 그게 뭘까요?</seg>
+<seg id="54">프로그래머는 64비트와 32비트 환경 모두에 이식할 수 있는 C 프로그램을 작성할 때 <c1>size_t</c1>를 씁니다. 이 typedef는 포인터와 크기가 같은 부호 없는 (long) 정수 타입이 무엇이든 그것을 가리킵니다. Verifiable C에서 size_t는 그에 대응하는 C의 부호 없는 타입입니다.</seg>
+<seg id="55">(*   = if Archi.ptr64
+
+         then Tlong Unsigned noattr
+
+         else Tint I32 Unsigned noattr *)</seg>
+<seg id="56">그래서 RETURN 절에서는 이식성이 없는 <c1>Vlong (Int64.repr (Zlength s))</c1>나 <c2>Vint (Int.repr (Zlength s))</c2> 값을 반환하는 대신, 상황에 따라 Vlong 또는 Vint를 뜻하는 Vptrofs를 씁니다.</seg>
+<seg id="57">(*  =  fun n : ptrofs =&gt;
+
+          if Archi.ptr64
+
+          then Vlong (Ptrofs.to_int64 n)
+
+          else Vint (Ptrofs.to_int n) *)</seg>
+<seg id="58">발음하기도 힘든 "ptrofs"는 "pointer offset(포인터 오프셋)"을 뜻합니다. CompCert에서 쓰는 것이니 더 묻지는 마세요. Vptrofs의 인자는 <c1>ptrofs</c1>, 즉 <c2>Ptrofs.int</c2>입니다. Ptrofs 모듈은 64비트 구성에서는 Int64와 동형이고, 32비트 구성에서는 Int와 동형입니다. 동형일 뿐 같지는 않으며, 둘을 연결해 주는 보조정리들이 있습니다.</seg>
+<seg id="59">VST-Floyd에는 이런 보조정리를 적절한 곳에 적용해 여러분을 도우려는 증명 자동화 택틱이 있습니다. 예를 들어 이 장의 증명에서는 Vptrofs를 다루기 위해 특별히 해야 할 일이 별로 없습니다.</seg>
+<seg id="60">size_t에 관한 여담 끝</seg>
+<seg id="61"><c1>strcpy(dest,src)</c1>는 문자열 <c2>src</c2>를 배열 <c3>dest</c3>로 복사합니다.</seg>
+<seg id="62"><c1>strcmp(s1,s2)</c1>는 문자열 s<sub>1</sub>과 s<sub>2</sub>를 사전식 순서로 비교합니다. 이 함수 명세는 동등성 검사만 명시한다는 점에서 실제 동작을 덜 명시한(underspecification) 것입니다.</seg>
+<seg id="63"><c1>strlen</c1> 함수의 증명</seg>
+<seg id="65">선 아래의 증명 목표를 보세요. 단언은 <br/> <c1>PROP ( ) LOCAL (temp _str str) SEP (cstring sh s str))</c1> 입니다. 문자열을 다루는 함수에 대해 무언가를 증명할 때 가장 먼저 정해야 할 것은 이것입니다. 이 함수가 문자열을 <i>추상적으로</i> 다루는가, 아니면 배열에 첨자를 붙여 개별 문자를 들여다보는가?</seg>
+<seg id="66">추상적으로 다룬다면 <c1>cstring</c1>의 정의를 펼치지 <i>말아야</i> 합니다.</seg>
+<seg id="67">배열에 직접 첨자를 붙인다면 <c1>cstring</c1>을 <i>반드시</i> 펼쳐야 합니다.</seg>
+<seg id="68">이 <c1>strlen</c1> 함수는 실제로 배열 내용에 접근하므로, <c2>cstring</c2>을 펼치는 것부터 시작합니다.</seg>
+<seg id="69">이제 단언의 <c3>SEP</c3> 절에 <c1>Prop</c1> 명제 <c2>¬ In Byte.zero s</c2>가 있습니다. <c4>Intros</c4>로 이것을 선 위로 옮길 수 있습니다.</seg>
+<seg id="70">이제 for 루프에 도달했습니다. 단순한 while 루프와 달리 for 루프는 다음을 할 수 있습니다.</seg>
+<seg id="71"><c1>break;</c1> (루프를 도중에 끝냄)</seg>
+<seg id="72"><c1>continue;</c1> (본문을 도중에 끝내고 증가 부분으로 건너뜀)</seg>
+<seg id="73">그러므로 호어 논리의 단순한 <i>while</i> 규칙을 항상 적용할 수 있는 것은 아닙니다. Verifiable C 루프 택틱의 일반적인 형태는 다음과 같습니다. <br/> <c1>forward_loop Inv1 continue: Inv2 break: Inv3</c1> 여기서 <c2>Inv1</c2>은 루프 조건 검사 직전에 성립하는 불변식이고, <c3>Inv2</c3>는 증가 부분 직전에 성립하는 불변식이며, <c4>Inv3</c4>은 루프의 사후 조건입니다.</seg>
+<seg id="74"><c1>continue: Inv2</c1>는 생략할 수 있고, <c2>break: Inv3</c2>도 마찬가지입니다. 많은 경우 <c3>forward_loop</c3> 택틱은 <c4>continue:</c4> 불변식이 필요 없다는 것(루프에 <c5>continue</c5> 문이 없을 때)이나 <c6>break:</c6> 사후 조건이 필요 없다는 것(<c7>break</c7> 문이 없거나 루프 뒤에 명령이 없을 때)을 스스로 알아낼 수 있습니다.</seg>
+<seg id="75">그러니 이 루프를 루프 불변식 하나만으로 시도해 봅시다.</seg>
+<seg id="76"><c2>temp _i</c2>를 값 <c3>Vptrofs (Ptrofs.repr i)</c3>에 바인딩하는 <c1>LOCAL</c1> 절을 보세요. 이게 무엇일까요? 답은 이렇습니다. C 프로그램에 대해 추론할 때는 다음이 필요합니다.</seg>
+<seg id="77">8비트 정수: <c1>Byte.int</c1> 또는 간단히 <c2>byte</c2></seg>
+<seg id="78">32비트 정수: <c1>Int.int</c1> 또는 간단히 <c2>int</c2></seg>
+<seg id="79">64비트 정수: <c1>Int64.int</c1></seg>
+<seg id="80">그런데 C에서 <c1>size_t</c1>로 표현하는 개념, 즉 <i>포인터와 비트 수가 같은 정수 타입</i>도 있습니다. 이것은 32비트 int와 같을 수도 있고 64비트 int와 같을 수도 있습니다.</seg>
+<seg id="81">그래서 CompCert에는 32비트 정수에 대해 추론하는 <c1>Int</c1> 모듈과 64비트 정수를 위한 Int64 모듈이 있는 것처럼, <i>포인터 오프셋</i>에 대해 추론하는 <c2>Ptrofs</c2> 모듈도 있습니다. <c3>Ptrofs</c3>는 불리언 값 <c6>Archi.ptr64</c6>에 따라 <c4>Int64</c4> 또는 <c5>Int</c5>와 동형입니다(같지는 않습니다).</seg>
+<seg id="82">(* = false : bool *)</seg>
+<seg id="83">이것이 <c1>false</c1>로 계산되면 설치된 Verifiable C는 32비트 포인터용으로 구성된 것이고, <c2>true</c2>로 계산되면 64비트용으로 구성된 것입니다. 하지만 어느 쪽이든 <c3>Ptrofs.int</c3> 값을 CompCert의 <c4>val</c4>로 바꾸는 데에는 <c5>Vptrofs</c5>가 있습니다. 그리고 <c6>size_t</c6>를 써서 32비트 포인터와 64비트 포인터 모두에 이식할 수 있는 C 프로그램을 작성할 수 있듯이, <c7>Ptrofs</c7>를 써서 이식 가능한 증명 스크립트를 작성할 수 있습니다.</seg>
+<seg id="84">(* =
+
+ fun n : ptrofs =&gt;
+
+   if Archi.ptr64 then Vlong (Ptrofs.to_int64 n)
+
+                  else Vint (Ptrofs.to_int n)
+
+     : ptrofs -&gt; val  *)</seg>
+<seg id="85">따라서 <c1>_i</c1>는 타입이 <c2>size_t</c2>인 C 변수이고, <c3>i</c3>는 타입이 <c4>Z</c4>인 Rocq 변수이며, <c5>Vptrofs (Ptrofs.repr i)</c5>는 <c7>i</c7>를 <c8>val</c8>로 <i>표현하는</i> CompCert <c6>val</c6>입니다.</seg>
+<seg id="86">(* Archi.ptr64 = true인 경우를 위해 *)</seg>
+<seg id="87">(* 32비트 C 시스템에서: *)</seg>
+<seg id="88">이제 <c1>forward_loop</c1>의 하위 목표를 모두 증명할 차례입니다.</seg>
+<seg id="89">(* 사전 조건이 루프 불변식을 함축함을 증명 *)</seg>
+<seg id="91">(* 루프 본문이 불변식을 보존함을 증명 *)</seg>

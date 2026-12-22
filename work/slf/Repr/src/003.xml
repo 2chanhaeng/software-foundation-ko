@@ -1,0 +1,253 @@
+<chunk chapter="slf/Repr" n="3" of="7">
+<seg id="64" kind="h2">Copy Function for Lists</seg>
+<seg id="65" kind="p">The function <c1>mcopy</c1> takes a mutable linked list and builds an independent copy of it, with the help of the functions <c2>mnil</c2> and <c3>mcons</c3>.</seg>
+<code-context>
+Definition mcopy : val :=
+
+  &lt;{ fix 'f 'p ⇒
+
+       let 'b = ('p = null) in
+
+       if 'b
+
+         then mnil ()
+
+         else
+
+           let 'x = 'p`.head in
+
+           let 'q = 'p`.tail in
+
+           let 'q2 = ('f 'q) in
+
+           mcons 'x 'q2 }&gt;.
+</code-context>
+<seg id="66" kind="p">The precondition of <c1>mcopy</c1> requires a linked list described as <c2>MList L p</c2>. The postcondition asserts that the function returns a pointer <c3>p'</c3> and a list described as <c4>MList L p'</c4>, in addition to the original list <c5>MList L p</c5>. The two lists are totally disjoint and independent, as captured by the separating conjunction symbol (the star).</seg>
+<code-context>
+Lemma triple_mcopy : ∀ L p,
+
+  triple (mcopy p)
+
+    (MList L p)
+
+    (funloc p' ⇒ (MList L p) \* (MList L p')).
+</code-context>
+<seg id="67" kind="p">The proof structure is like the previous ones. While playing the script, try to spot the places where - <c1>mnil</c1> produces an empty list of the form <c2>MList nil p'</c2>, - the recursive call produces a list of the form <c3>MList L' q'</c3>, and - <c4>mcons</c4> produces a list of the form <c5>MList (x::L') p'</c5>.</seg>
+<code-context>
+Proof using.
+
+  intros. gen p. induction_wf IH: list_sub L.
+
+  xwp. xapp. xchange MList_if. xif.
+
+  { intros C.
+</code-context>
+<seg id="68" kind="p">Note that <c1>C</c1> is actually <c2>val_loc p = val_loc null</c2>, and not simply <c3>p = null</c3>. This explains why a call to <c4>subst</c4> does nothing. If needed, use the TLC tactic, <c5>inverts C</c5> or <c6>invert C</c6> to exploit the equality. In this specific proof, though, we don't need that.</seg>
+<code-context>
+    case_if. (* automatically rules out the case p ≠ null *)
+
+    xpull. intros E. subst L.
+
+    xapp. xsimpl. { auto. }
+
+    subst. xchange &lt;- MList_nil. auto. }
+
+  { intros C. case_if. (* automatically rules out p = null *)
+
+    xpull. intros x q L' E. subst L.
+
+    xapp. xapp. xapp. intros q'.
+
+    xapp. intros p'.
+
+    xchange &lt;- MList_cons. xsimpl. auto. }
+
+Qed.
+</code-context>
+<seg id="69" kind="comment">(* automatically rules out the case p ≠ null *)</seg>
+<seg id="70" kind="comment">(* automatically rules out p = null *)</seg>
+<seg id="71" kind="p">A Rocq expert would typically write the same proof script in a more compact fashion, as follows. Recall that the token <c1>→</c1> can be provided instead of a fresh name to indicate on-the-fly substitution, and that the star token after a tactic indicates a call to <c2>eauto</c2>.</seg>
+<code-context>
+Lemma triple_mcopy' : ∀ L p,
+
+  triple (mcopy p)
+
+    (MList L p)
+
+    (funloc p' ⇒ (MList L p) \* (MList L p')).
+
+Proof using.
+
+  intros. gen p. induction_wf IH: list_sub L.
+
+  xwp. xapp. xchange MList_if. xif; intros C; case_if; xpull.
+
+  { intros →. xapp. xsimpl*. subst. xchange* &lt;- MList_nil. }
+
+  { intros x q L' →. xapp. xapp. xapp. intros q'.
+
+    xapp. intros p'. xchange &lt;- MList_cons. xsimpl*. }
+
+Qed.
+</code-context>
+<seg id="72" kind="h2">Length Function for Lists</seg>
+<seg id="73" kind="p">The function <c1>mlength</c1> computes the length of a mutable linked list.</seg>
+<code-context>
+Definition mlength : val :=
+
+  &lt;{ fix 'f 'p ⇒
+
+       let 'b = ('p = null) in
+
+       if 'b
+
+         then 0
+
+         else (let 'q = 'p`.tail in
+
+               let 'n = 'f 'q in
+
+               'n + 1) }&gt;.
+</code-context>
+<seg id="75" kind="p">Prove the correctness of the function <c1>mlength</c1>. Hint: use the tactic <c2>rew_list</c2> to normalize list expressions -- in particular, to prove <c3>length L' + 1 = length (x :: L')</c3>.</seg>
+<code-context>
+Lemma triple_mlength : ∀ L p,
+
+  triple (mlength p)
+
+    (MList L p)
+
+    (fun r ⇒ \[r = val_int (length L)] \* (MList L p)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="76" kind="h2">Alternative Length Function for Lists</seg>
+<seg id="77" kind="p">In this section, we consider an alternative implementation of <c1>mlength</c1> that uses an auxiliary reference cell to keep track of the number of cells traversed so far. The list is traversed recursively, incrementing the contents of the reference once for every cell.</seg>
+<code-context>
+Definition acclength : val :=
+
+  &lt;{ fix 'f 'c 'p ⇒
+
+       let 'b = ('p ≠ null) in
+
+       if 'b then
+
+         incr 'c;
+
+         let 'q = 'p`.tail in
+
+         'f 'c 'q
+
+       end }&gt;.
+
+Definition mlength' : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'c = ref 0 in
+
+       acclength 'c 'p;
+
+       get_and_free 'c }&gt;.
+</code-context>
+<seg id="78" kind="p">(Recall that <c1>get_and_free</c1> was defined in chapter <c2>Basic</c2>.</seg>
+<seg id="80" kind="p">Prove the correctness of the function <c1>mlength'</c1>. Hint: start by stating a lemma <c2>triple_acclength</c2> expressing the specification of the recursive function <c3>acclength</c3>. Make sure to generalize the appropriate variables before applying the well-founded induction tactic. Then complete the proof of the specification <c4>triple_mlength'</c4>, using <c5>xapp triple_acclength</c5> to reason about the call to the auxiliary function. Recall that <c6>rew_list</c6> can be used to simplify <c7>length (x :: L')</c7> into <c8>length L' + 1</c8> and that <c9>math</c9> can be used to prove arithmetic equalities such as <c10>(n + 1) + m = n + (m + 1)</c10>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+Lemma triple_mlength' : ∀ L p,
+
+  triple (mlength' p)
+
+    (MList L p)
+
+    (fun r ⇒ \[r = val_int (length L)] \* (MList L p)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="81" kind="h2">Free Function for Lists</seg>
+<seg id="82" kind="p">The operation <c1>mfree</c1> deallocates all the cells in a given list. Each cell consists of a record that can be deallocated using the primitive operation <c2>delete</c2>. The deallocation of a list is implemented by recursively traversing the list, invoking <c3>delete</c3> on each cell after reading its tail pointer.</seg>
+<code-context>
+Definition mfree : val :=
+
+  &lt;{ fix 'f 'p ⇒
+
+       let 'b = ('p ≠ null) in
+
+       if 'b then
+
+         let 'q = 'p`.tail in
+
+         delete 'p;
+
+         'f 'q
+
+       end }&gt;.
+</code-context>
+<seg id="83" kind="p">The precondition of <c1>mfree</c1> requires a full list <c2>MList L p</c2>. The postcondition is empty: the entire list is destroyed.</seg>
+<seg id="85" kind="p">Verify the function <c1>mfree</c1>.</seg>
+<code-context>
+Lemma triple_mfree : ∀ L p,
+
+  triple (mfree p)
+
+    (MList L p)
+
+    (fun _ ⇒ \[]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="86" kind="h2">In-Place Reversal Function for Lists</seg>
+<seg id="87" kind="p">The function <c1>mrev</c1> takes as argument a pointer to a mutable list, and returns a pointer on the reverse list, that is, a list with elements in the reverse order. The cells from the input list are reused for constructing the output list: the operation is said to be "in place".</seg>
+<code-context>
+Definition mrev_aux : val :=
+
+  &lt;{ fix 'f 'p1 'p2 ⇒
+
+       let 'b = ('p2 = null) in
+
+       if 'b
+
+         then 'p1
+
+         else (
+
+           let 'p3 = 'p2`.tail in
+
+           'p2`.tail := 'p1;
+
+           'f 'p2 'p3) }&gt;.
+
+Definition mrev : val :=
+
+  &lt;{ fun 'p ⇒
+
+       mrev_aux null 'p }&gt;.
+</code-context>
+<seg id="89" kind="p">Prove the correctness of the functions <c1>mrev_aux</c1> and <c2>mrev</c2>. Hint: here again, start by stating a lemma <c3>triple_mrev_aux</c3> expressing the specification of the recursive function <c4>mrev_aux</c4>. Make sure to generalize the appropriate variables before applying the well-founded induction tactic.</seg>
+<seg id="90" kind="p">Then complete the proof of <c1>triple_mrev</c1>, using <c2>xapp triple_mrev_aux</c2>. Hint: in <c3>triple_mrev</c3>, you will need to create an empty list out of thin air, using <c4>xchange &lt;- (MList_nil null)</c4>. Also, make sure to call <c5>rew_list</c5> before <c6>xsimpl</c6>; otherwise <c7>xsimpl</c7> might not guess the right existential variable. The syntax <c8>xsimpl v</c8> is also available if you want to specify the witness <c9>x</c9> inside a goal of the form <c10>H1 ==&gt; (\∃ x, H2)</c10>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+Lemma triple_mrev : ∀ L p,
+
+  triple (mrev p)
+
+    (MList L p)
+
+    (funloc q ⇒ MList (rev L) q).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="91" kind="h1">More Details</seg>
+<seg id="92" kind="p">The rest of this chapter presents the formal verification of more advanced data structures and algorithms. The remaining chapters in the book explain how to construct the program verification framework that we have been using so far.</seg>
+<seg id="93" kind="p">The two aspects are completely orthogonal. Thus, if you have time and are interested in the practical aspects of program verification, you should complete the present chapter before moving on. On the other hand, if you are eager to dive into the construction of Separation Logic, then you may safely move on to the next chapter and come back to this later.</seg>
+</chunk>

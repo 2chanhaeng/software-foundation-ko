@@ -1,0 +1,414 @@
+<main>
+
+<h1 class="libtitle">Verif_append1<span class="subtitle"><sfseg n="1"></sfseg></span></h1>
+
+
+<div class="doc"><p><sfseg n="2"></sfseg></p><pre><sfseg n="3"></sfseg></pre><p><sfseg n="4"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Require</span> VC.Preface. <span class="comment"><sfseg n="5"></sfseg></span><br /><hr class="doublespaceincode" />
+<span class="k">Require</span> <span class="k">Import</span> VST.floyd.proofauto.<br />
+<span class="k">Require</span> <span class="k">Import</span> VC.append.<br />
+#[<span class="v">export</span>] <span class="k">Instance</span> <span class="d">CompSpecs</span> : <span class="r">compspecs</span>. <span class="v">make_compspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+<span class="k">Definition</span> <span class="d">Vprog</span> : <span class="d">varspecs</span>. <span class="v">mk_varspecs</span> <span class="d">prog</span>. <span class="k">Defined</span>.<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab68"><sfseg n="6"></sfseg></h2><p><sfseg n="7"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">t_list</span> := <span class="c">Tstruct</span> <span class="d">_list</span> <span class="d">noattr</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Fixpoint</span> <span class="d">listrep</span> (sigma: <span class="t">list</span> <span class="t">val</span>) (p: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+ <span class="k">match</span> <span class="v">sigma</span> <span class="k">with</span><br />
+ | <span class="v">h</span>::<span class="v">hs</span> ⇒ <br />
+    EX y:<span class="t">val</span>, <br />
+      <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">h</span>,<span class="v">y</span>) <span class="v">p</span>  ×  <span class="d">listrep</span> <span class="v">hs</span> <span class="v">y</span><br />
+ | <span class="c">nil</span> ⇒ <br />
+    !! (<span class="v">p</span> = <span class="d">nullval</span>) &amp;&amp; <span class="d">emp</span><br />
+ <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="d">listrep</span> <span class="v">sigma</span> <span class="v">p</span> : simpl <span class="v">never</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="8"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Definition</span> <span class="d">append_spec</span> :=<br />
+ DECLARE <span class="d">_append</span><br />
+  WITH x: <span class="t">val</span>, y: <span class="t">val</span>, s<sub>1</sub>: <span class="t">list</span> <span class="t">val</span>, s<sub>2</sub>: <span class="t">list</span> <span class="t">val</span><br />
+  PRE [ <span class="d">tptr</span> <span class="d">t_list</span> , <span class="d">tptr</span> <span class="d">t_list</span>]<br />
+     PROP()<br />
+     PARAMS (<span class="v">x</span>; <span class="v">y</span>)<br />
+     SEP (<span class="d">listrep</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span>; <span class="d">listrep</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span>)<br />
+  POST [ <span class="d">tptr</span> <span class="d">t_list</span> ]<br />
+    EX r: <span class="t">val</span>,<br />
+     PROP()<br />
+     RETURN(<span class="v">r</span>)<br />
+     SEP (<span class="d">listrep</span> (<span class="v">s<sub>1</sub></span>++<span class="v">s<sub>2</sub></span>) <span class="v">r</span>).<br /><hr class="doublespaceincode" />
+<span class="k">Definition</span> <span class="d">Gprog</span> : <span class="d">funspecs</span> := [ <span class="d">append_spec</span> ].<br />
+</div>
+
+<div class="doc"><h2 class="section" id="lab69"><sfseg n="9"></sfseg></h2><p><sfseg n="10"></sfseg></p></div>
+
+<div class="doc"><pre>
+        +---+---+            +---+---+   +---+---+   +---+---+   
+  x ==&gt; |   |  ===&gt; ... ===&gt; |   | t ==&gt; | b | u ==&gt; |   |  ===&gt; ... 
+        +---+---+            +---+---+   +---+---+   +---+---+
+
+      | &lt;========= s1a =========&gt; |       (b)       | &lt;==== s1c ====&gt; |
+      | &lt;============================= s<sub>1</sub> ==========================&gt; |
+
+
+        +---+---+   +---+---+   +---+---+   
+  y ==&gt; |   |  ===&gt; |   |   ==&gt; |   |  ===&gt; ... 
+        +---+---+   +---+---+   +---+---+
+
+      | &lt;================ s<sub>2</sub> =================&gt; |
+</pre><p><sfseg n="11"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">lseg</span> (contents: <span class="t">list</span> <span class="t">val</span>) (x z: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+  <span class="k">match</span> <span class="v">contents</span> <span class="k">with</span><br />
+  | <span class="c">nil</span> ⇒ !! (<span class="v">x</span> = <span class="v">z</span>) &amp;&amp; <span class="d">emp</span><br />
+  | <span class="v">h</span>::<span class="v">hs</span> ⇒ EX y:<span class="t">val</span>, <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">h</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">lseg</span> <span class="v">hs</span> <span class="v">y</span> <span class="v">z</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="d">lseg</span> <span class="v">contents</span> <span class="v">x</span> <span class="v">z</span> : simpl <span class="v">never</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="12"></sfseg></p><h4 class="section" id="lab70"><sfseg n="13"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">singleton_lseg</span>: <span class="k">∀</span> (a: <span class="t">val</span>) (x y: <span class="t">val</span>),<br />
+  <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">y</span>) <span class="v">x</span> <span class="nowrap">|--</span> <span class="d">lseg</span> [<span class="v">a</span>] <span class="v">x</span> <span class="v">y</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="15"></sfseg></p></div>
+
+<div class="doc"><pre>
+        +---+---+   +---+---+   
+  x ==&gt; | a | y ==&gt; | b | y ====+ 
+        +---+---+   +- -+---+   |
+                      ^         |
+                      |         |
+                      +=========+
+</pre><p><sfseg n="16"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">lseg_maybe_loop</span>: <span class="k">∀</span> (a b x y: <span class="t">val</span>),<br />
+  <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">b</span>, <span class="v">y</span>) <span class="v">y</span> <br />
+  <span class="nowrap">|--</span> <span class="d">lseg</span> [<span class="v">a</span>; <span class="v">b</span>] <span class="v">x</span> <span class="v">y</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+  unfold <span class="d">lseg</span>.<br />
+  <span class="v">Exists</span> <span class="v">y</span>.<br />
+  <span class="v">Exists</span> <span class="v">y</span>.<br />
+  <span class="v">entailer</span>!.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="17"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">loopy_lseg_not_bad</span>: <span class="k">∀</span> (a b c x y: <span class="t">val</span>),<br />
+  <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">b</span>, <span class="v">y</span>) <span class="v">y</span> × <span class="d">listrep</span> [<span class="v">c</span>] <span class="v">y</span> <br />
+    <span class="nowrap">|--</span> <span class="d">FF</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+  unfold <span class="d">listrep</span>.<br />
+  <span class="v">Intros</span> <span class="v">u</span>.<br />
+  subst.<br />
+<span class="k">Check</span> (<span class="d">data_at_conflict</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">c</span>, <span class="d">nullval</span>)).<br />
+  <span class="v">sep_apply</span> (<span class="d">data_at_conflict</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">c</span>, <span class="d">nullval</span>)).<br />
+  + auto.<br />
+  + <span class="v">entailer</span>!.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="18"></sfseg></p><p><sfseg n="19"></sfseg></p><h4 class="section" id="lab71"><sfseg n="20"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">lseg_lseg</span>: <span class="k">∀</span> (s<sub>1</sub> s<sub>2</sub>: <span class="t">list</span> <span class="t">val</span>) (x y z: <span class="t">val</span>),<br />
+  <span class="d">lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">lseg</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="v">z</span> <span class="nowrap">|--</span> <span class="d">lseg</span> (<span class="v">s<sub>1</sub></span> ++ <span class="v">s<sub>2</sub></span>) <span class="v">x</span> <span class="v">z</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab72"><sfseg n="21"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">lseg_list</span>: <span class="k">∀</span> (s<sub>1</sub> s<sub>2</sub>: <span class="t">list</span> <span class="t">val</span>) (x y: <span class="t">val</span>),<br />
+  <span class="d">lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">listrep</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="nowrap">|--</span> <span class="d">listrep</span> (<span class="v">s<sub>1</sub></span> ++ <span class="v">s<sub>2</sub></span>) <span class="v">x</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="22"></sfseg></p><h2 class="section" id="lab73"><sfseg n="23"></sfseg></h2><p><sfseg n="24"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Lemma</span> <span class="d">listrep_local_facts</span>:<br />
+  <span class="k">∀</span> sigma p,<br />
+   <span class="d">listrep</span> <span class="v">sigma</span> <span class="v">p</span> <span class="nowrap">|--</span><br />
+   !! (<span class="d">is_pointer_or_null</span> <span class="v">p</span> ∧ (<span class="v">p</span>=<span class="d">nullval</span> ↔ <span class="v">sigma</span>=<span class="c">nil</span>)).<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_local_facts</span> : <span class="v">saturate_local</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Lemma</span> <span class="d">listrep_valid_pointer</span>:<br />
+  <span class="k">∀</span> sigma p,<br />
+   <span class="d">listrep</span> <span class="v">sigma</span> <span class="v">p</span> <span class="nowrap">|--</span> <span class="d">valid_pointer</span> <span class="v">p</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+#[<span class="v">export</span>] <span class="k">Hint</span> <span class="k">Resolve</span> <span class="v">listrep_valid_pointer</span> : <span class="v">valid_pointer</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="25"></sfseg></p><p><sfseg n="26"></sfseg></p><h4 class="section" id="lab74"><sfseg n="27"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listrep_null</span>: <span class="k">∀</span> contents x,<br />
+  <span class="v">x</span> = <span class="d">nullval</span> →<br />
+  <span class="d">listrep</span> <span class="v">contents</span> <span class="v">x</span> = !! (<span class="v">contents</span>=<span class="c">nil</span>) &amp;&amp; <span class="d">emp</span>.<br />
+<span class="k">Proof</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="28"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab75"><sfseg n="29"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listrep_nonnull</span>: <span class="k">∀</span> contents x,<br />
+  <span class="v">x</span> ≠ <span class="d">nullval</span> →<br />
+  <span class="d">listrep</span> <span class="v">contents</span> <span class="v">x</span> =<br />
+    EX h: <span class="t">val</span>, EX hs: <span class="t">list</span> <span class="t">val</span>, EX y:<span class="t">val</span>,<br />
+      !! (<span class="v">contents</span> = <span class="v">h</span> :: <span class="v">hs</span>) &amp;&amp; <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">h</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">listrep</span> <span class="v">hs</span> <span class="v">y</span>.<br />
+<span class="k">Proof</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="30"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="31"></sfseg></p><h4 class="section" id="lab76"><sfseg n="32"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_append</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_append</span> <span class="d">append_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="v">forward_if</span>. <span class="comment"><sfseg n="33"></sfseg></span><br />
+- <span class="comment"><sfseg n="34"></sfseg></span><br />
+  </div>
+
+<div class="doc"><p><sfseg n="35"></sfseg></p></div>
+<div class="code">
+  rewrite (listrep_null <span class="v">_</span> <span class="v">x</span>) by auto.<br />
+  <span class="comment"><sfseg n="14"></sfseg></span> <span class="v">admit</span>.<br />
+- <span class="comment"><sfseg n="36"></sfseg></span><br />
+  </div>
+
+<div class="doc"><p><sfseg n="37"></sfseg></p></div>
+<div class="code">
+  rewrite (listrep_nonnull <span class="v">_</span> <span class="v">x</span>) by auto.<br />
+  <span class="v">Intros</span> <span class="v">h</span> <span class="v">r</span> <span class="v">u</span>.<br />
+  <span class="v">forward</span>. <span class="comment">(* t = x; *)</span><br />
+  <span class="v">forward</span>. <span class="comment"><sfseg n="38"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="39"></sfseg></p></div>
+<div class="code">
+  <span class="v">forward_while</span><br />
+      ( EX s1a: <span class="t">list</span> <span class="t">val</span>, EX b: <span class="t">val</span>, EX s1c: <span class="t">list</span> <span class="t">val</span>, EX t: <span class="t">val</span>, EX u: <span class="t">val</span>,<br />
+        PROP (<span class="v">s<sub>1</sub></span> = <span class="v">s1a</span> ++ <span class="v">b</span> :: <span class="v">s1c</span>)<br />
+        LOCAL (<span class="c">temp</span> <span class="d">_x</span> <span class="v">x</span>; <span class="c">temp</span> <span class="d">_t</span> <span class="v">t</span>; <span class="c">temp</span> <span class="d">_u</span> <span class="v">u</span>; <span class="c">temp</span> <span class="d">_y</span> <span class="v">y</span>)<br />
+        SEP (<span class="d">lseg</span> <span class="v">s1a</span> <span class="v">x</span> <span class="v">t</span>;<br />
+             <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">b</span>, <span class="v">u</span>) <span class="v">t</span>;<br />
+             <span class="d">listrep</span> <span class="v">s1c</span> <span class="v">u</span>;<br />
+             <span class="d">listrep</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span>))%assert.<br />
+ + <span class="comment"><sfseg n="40"></sfseg></span><br />
+      <span class="v">Exists</span> (@<span class="c">nil</span> <span class="t">val</span>) <span class="v">h</span> <span class="v">r</span> <span class="v">x</span> <span class="v">u</span>.<br />
+      subst <span class="v">s<sub>1</sub></span>. <span class="v">entailer</span>!. unfold <span class="d">lseg</span>; <span class="v">entailer</span>!.<br />
+ + <span class="comment"><sfseg n="41"></sfseg></span><br />
+      <span class="v">entailer</span>!.<br />
+ +  <span class="comment"><sfseg n="42"></sfseg></span><br />
+    </div>
+
+<div class="doc"><p><sfseg n="43"></sfseg></p></div>
+<div class="code">
+    clear <span class="v">h</span> <span class="v">r</span> <span class="v">u</span> <span class="v">H<sub>0</sub></span>; rename <span class="v">u<sub>0</sub></span> <span class="v">into</span> <span class="v">u</span>.<br />
+    rewrite (listrep_nonnull <span class="v">_</span> <span class="v">u</span>) by auto.<br />
+    <span class="v">Intros</span> <span class="v">c</span> <span class="v">s1d</span> <span class="v">z</span>.<br />
+    <span class="v">forward</span>. <span class="comment">(* t = u; *)</span><br />
+    <span class="v">forward</span>. <span class="comment"><sfseg n="38"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="44"></sfseg></p></div>
+
+<div class="doc"><pre><sfseg n="45"></sfseg></pre><p><sfseg n="46"></sfseg></p></div>
+<div class="code">
+
+   <span class="v">Exists</span> ((<span class="v">s1a</span> ++ <span class="v">b</span> :: <span class="c">nil</span>),<span class="v">c</span>,<span class="v">s1d</span>,<span class="v">u</span>,<span class="v">z</span>). unfold <span class="d">fst</span>, <span class="d">snd</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="47"></sfseg></p></div>
+<div class="code">
+    <span class="v">entailer</span>!.<br />
+    × <span class="comment"><sfseg n="14"></sfseg></span> <span class="v">admit</span>.<br />
+    × <span class="comment"><sfseg n="14"></sfseg></span> <span class="v">admit</span>.<br />
+ + <span class="comment"><sfseg n="48"></sfseg></span><br />
+   </div>
+
+<div class="doc"><p><sfseg n="49"></sfseg></p></div>
+<div class="code">
+  clear <span class="v">h</span> <span class="v">r</span> <span class="v">u</span> <span class="v">H<sub>0</sub></span>; rename <span class="v">u<sub>0</sub></span> <span class="v">into</span> <span class="v">u</span>.<br />
+  rewrite (listrep_null <span class="v">s1c</span>) by auto.<br />
+  <span class="v">Intros</span>.<br />
+  subst <span class="v">s1c</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="50"></sfseg></p></div>
+<div class="code">
+  <span class="comment"><sfseg n="14"></sfseg></span> <span class="v">admit</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab77"><sfseg n="51"></sfseg></h2><p><sfseg n="52"></sfseg></p><h4 class="section" id="lab78"><sfseg n="53"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">lseg2listrep</span>: <span class="k">∀</span> s x,<br />
+  <span class="d">lseg</span> <span class="v">s</span> <span class="v">x</span> <span class="d">nullval</span> <span class="nowrap">|--</span> <span class="d">listrep</span> <span class="v">s</span> <span class="v">x</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab79"><sfseg n="54"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">listrep2lseg</span>: <span class="k">∀</span> s x,<br />
+  <span class="d">listrep</span> <span class="v">s</span> <span class="v">x</span> <span class="nowrap">|--</span> <span class="d">lseg</span> <span class="v">s</span> <span class="v">x</span> <span class="d">nullval</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="k">Corollary</span> <span class="d">lseg_listrep_equiv</span>: <span class="k">∀</span> s x,<br />
+  <span class="d">lseg</span> <span class="v">s</span> <span class="v">x</span> <span class="d">nullval</span> = <span class="d">listrep</span> <span class="v">s</span> <span class="v">x</span>.<br />
+<span class="k">Proof</span>.<br />
+  intros.<br />
+  apply <span class="d">pred_ext</span>.<br />
+  + apply lseg2listrep.<br />
+  + apply listrep2lseg.<br />
+<span class="k">Qed</span>.<br />
+</div>
+
+<div class="doc"><h4 class="section" id="lab80"><sfseg n="55"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">lseg_lseg_inv</span>: <span class="k">∀</span> s<sub>1</sub> s<sub>2</sub> x z,<br />
+  <span class="d">lseg</span> (<span class="v">s<sub>1</sub></span> ++ <span class="v">s<sub>2</sub></span>) <span class="v">x</span> <span class="v">z</span> <span class="nowrap">|--</span> EX y: <span class="t">val</span>, <span class="d">lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">lseg</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="v">z</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab81"><sfseg n="56"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">loopy_lseg_no_connection</span>: <span class="k">∀</span> s<sub>1</sub> s<sub>2</sub> x y z,<br />
+  <span class="v">s<sub>1</sub></span> ≠ <span class="c">nil</span> →<br />
+  <span class="v">s<sub>2</sub></span> ≠ <span class="c">nil</span> →<br />
+  <span class="v">x</span> = <span class="v">y</span> →<br />
+  <span class="d">lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">lseg</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="v">z</span> <span class="nowrap">|--</span> <span class="d">FF</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h2 class="section" id="lab82"><sfseg n="57"></sfseg></h2><p><sfseg n="58"></sfseg></p><p><sfseg n="59"></sfseg></p></div>
+<div class="code">
+
+<span class="k">Fixpoint</span> <span class="d">nt_lseg</span> (contents: <span class="t">list</span> <span class="t">val</span>) (x z: <span class="t">val</span>) : <span class="d">mpred</span> :=<br />
+  <span class="k">match</span> <span class="v">contents</span> <span class="k">with</span><br />
+  | <span class="c">nil</span> ⇒ !! (<span class="v">x</span> = <span class="v">z</span>) &amp;&amp; <span class="d">emp</span><br />
+  | <span class="v">h</span>::<span class="v">hs</span> ⇒ EX y:<span class="t">val</span>, !! (<span class="v">x</span> ≠ <span class="v">z</span>) <br />
+                   &amp;&amp; <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">h</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">nt_lseg</span> <span class="v">hs</span> <span class="v">y</span> <span class="v">z</span><br />
+  <span class="k">end</span>.<br /><hr class="doublespaceincode" />
+<span class="k">Arguments</span> <span class="d">nt_lseg</span> <span class="v">contents</span> <span class="v">x</span> <span class="v">z</span> : simpl <span class="v">never</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="60"></sfseg></p><p><sfseg n="61"></sfseg></p><p><sfseg n="62"></sfseg></p><pre>
+        +---+---+   +---+---+   +---+---+   +---+---+   
+  x ==&gt; | a | u ==&gt; | b | y ==&gt; | c | v ==&gt; | d | u ===+
+        +---+---+   +- -+---+   +---+---+   +---+---+  |
+                      ^                                |
+                      |                                |
+                      +================================+
+</pre><p><sfseg n="63"></sfseg></p><p><sfseg n="64"></sfseg></p><h4 class="section" id="lab83"><sfseg n="65"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">singleton_nt_lseg</span>: <span class="k">∀</span> (contents: <span class="t">list</span> <span class="t">val</span>) (a x y: <span class="t">val</span>),<br />
+  <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">listrep</span> <span class="v">contents</span> <span class="v">y</span> <span class="nowrap">|--</span><br />
+  <span class="d">nt_lseg</span> [<span class="v">a</span>] <span class="v">x</span> <span class="v">y</span> × <span class="d">listrep</span> <span class="v">contents</span> <span class="v">y</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab84"><sfseg n="66"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">singleton_nt_lseg'</span>: <span class="k">∀</span> (a b x y z: <span class="t">val</span>),<br />
+  <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">y</span>) <span class="v">x</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">b</span>, <span class="v">z</span>) <span class="v">y</span> <span class="nowrap">|--</span><br />
+  <span class="d">nt_lseg</span> [<span class="v">a</span>] <span class="v">x</span> <span class="v">y</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">b</span>, <span class="v">z</span>) <span class="v">y</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab85"><sfseg n="67"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">nt_lseg_nt_lseg</span>: <span class="k">∀</span> (s<sub>1</sub> s<sub>2</sub>: <span class="t">list</span> <span class="t">val</span>) (a x y z u: <span class="t">val</span>),<br />
+  <span class="d">nt_lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">nt_lseg</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="v">z</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">u</span>) <span class="v">z</span> <span class="nowrap">|--</span><br />
+  <span class="d">nt_lseg</span> (<span class="v">s<sub>1</sub></span> ++ <span class="v">s<sub>2</sub></span>) <span class="v">x</span> <span class="v">z</span> × <span class="d">data_at</span> <span class="d">Tsh</span> <span class="d">t_list</span> (<span class="v">a</span>, <span class="v">u</span>) <span class="v">z</span>.<br />
+<span class="k">Proof</span>.<br />
+</div>
+
+<div class="doc"><p><sfseg n="68"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><h4 class="section" id="lab86"><sfseg n="69"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">nt_lseg_list</span>: <span class="k">∀</span> (s<sub>1</sub> s<sub>2</sub>: <span class="t">list</span> <span class="t">val</span>) (x y: <span class="t">val</span>),<br />
+  <span class="d">nt_lseg</span> <span class="v">s<sub>1</sub></span> <span class="v">x</span> <span class="v">y</span> × <span class="d">listrep</span> <span class="v">s<sub>2</sub></span> <span class="v">y</span> <span class="nowrap">|--</span> <span class="d">listrep</span> (<span class="v">s<sub>1</sub></span> ++ <span class="v">s<sub>2</sub></span>) <span class="v">x</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="doc"><p><sfseg n="70"></sfseg></p><h4 class="section" id="lab87"><sfseg n="71"></sfseg></h4></div>
+<div class="code">
+<span class="k">Lemma</span> <span class="d">body_append_alter1</span>: <span class="d">semax_body</span> <span class="d">Vprog</span> <span class="d">Gprog</span> <span class="d">f_append</span> <span class="d">append_spec</span>.<br />
+<span class="k">Proof</span>.<br />
+<span class="v">start_function</span>.<br />
+<span class="v">forward_if</span>. <span class="comment"><sfseg n="33"></sfseg></span><br />
+- <span class="comment"><sfseg n="34"></sfseg></span><br />
+ rewrite (listrep_null <span class="v">_</span> <span class="v">x</span>) by auto.<br />
+ <span class="comment"><sfseg n="14"></sfseg></span> <span class="v">admit</span>.<br />
+- <span class="comment"><sfseg n="36"></sfseg></span><br />
+ rewrite (listrep_nonnull <span class="v">_</span> <span class="v">x</span>) by auto.<br />
+ <span class="v">Intros</span> <span class="v">h</span> <span class="v">r</span> <span class="v">u</span>.<br />
+ <span class="v">forward</span>. <span class="comment">(* t = x; *)</span><br />
+ <span class="v">forward</span>. <span class="comment"><sfseg n="38"></sfseg></span><br />
+</div>
+
+<div class="doc"><p><sfseg n="72"></sfseg></p></div>
+<div class="code">
+<span class="comment"><sfseg n="14"></sfseg></span> <span class="v">Admitted</span>.<br />
+<span class="qed">☐</span>
+</div>
+
+<div class="code">
+
+<span class="comment">(* 2026-08-24 10:27 *)</span><br />
+</div>
+</main>

@@ -1,0 +1,600 @@
+<chunk chapter="plf/Equiv" n="2" of="5">
+<seg id="61" kind="p">1. <c1>beval st b = true</c1>, and 2. there is some <c2>st0</c2> such that <c3>st =[ c ]=&gt; st0</c3> and <c4>st0 =[ while b do c end ]=&gt; st'</c4>. 3. Also, we are given an induction hypothesis saying that <c5>st0 =[ while b do c end ]=&gt; st'</c5> leads to a contradiction,</seg>
+<seg id="62" kind="p">We obtain a contradiction by 2 and 3. <c1>☐</c1></seg>
+<code-context>
+Lemma while_true_nonterm : ∀ b c st st',
+
+  bequiv b &lt;{true}&gt; →
+
+  ~( st =[ while b do c end ]=&gt; st' ).
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros b c st st' Hb.
+
+  intros H.
+
+  remember &lt;{ while b do c end }&gt; as cw eqn:Heqcw.
+
+  induction H;
+
+  (* Most rules don't apply; we rule them out by inversion: *)
+
+  inversion Heqcw; subst; clear Heqcw.
+
+  (* The two interesting cases are the ones for while loops: *)
+
+  - (* E_WhileFalse *) (* contradictory -- b is always true! *)
+
+    unfold bequiv in Hb.
+
+    (* rewrite is able to instantiate the quantifier in st *)
+
+    rewrite Hb in H. discriminate.
+
+  - (* E_WhileTrue *) (* immediate from the IH *)
+
+    apply IHceval2. reflexivity. Qed.
+</code-context>
+<seg id="63" kind="comment">(* Most rules don't apply; we rule them out by inversion: *)</seg>
+<seg id="64" kind="comment">(* The two interesting cases are the ones for while loops: *)</seg>
+<seg id="65" kind="comment">(* contradictory -- b is always true! *)</seg>
+<seg id="66" kind="comment">(* rewrite is able to instantiate the quantifier in st *)</seg>
+<seg id="67" kind="comment">(* immediate from the IH *)</seg>
+<seg id="69" kind="p">Explain what the lemma <c1>while_true_nonterm</c1> means in English.</seg>
+<seg id="70" kind="p"><g1>(* FILL IN HERE *)</g1><br/> <c2>☐</c2></seg>
+<seg id="72" kind="p">Prove the following theorem. <i>Hint</i>: You'll want to use <c1>while_true_nonterm</c1> here.</seg>
+<code-context>
+Theorem while_true : ∀ b c,
+
+  bequiv b &lt;{true}&gt;  →
+
+  cequiv
+
+    &lt;{ while b do c end }&gt;
+
+    &lt;{ while true do skip end }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="73" kind="p">A more interesting fact about <c1>while</c1> commands is that any number of copies of the body can be "unrolled" without changing meaning.</seg>
+<seg id="74" kind="p">Loop unrolling is an important transformation in any real compiler, so its correctness is of more than just academic interest!</seg>
+<code-context>
+Theorem loop_unrolling : ∀ b c,
+
+  cequiv
+
+    &lt;{ while b do c end }&gt;
+
+    &lt;{ if b then c ; while b do c end else skip end }&gt;.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+
+
+  intros b c st st'.
+
+  split; intros Hce.
+
+  - (* -&gt; *)
+
+    inversion Hce; subst.
+
+    + (* loop doesn't run *)
+
+      apply E_IfFalse.
+
+      × assumption.
+
+      × apply E_Skip.
+
+    + (* loop runs *)
+
+      apply E_IfTrue.
+
+      × assumption.
+
+      × apply E_Seq with (st' := st'0).
+
+        -- assumption.
+
+        -- assumption.
+
+  - (* &lt;- *)
+
+    inversion Hce; subst.
+
+    + (* loop runs *)
+
+      inversion H5; subst.
+
+      apply E_WhileTrue with (st' := st'0).
+
+      × assumption.
+
+      × assumption.
+
+      × assumption.
+
+    + (* loop doesn't run *)
+
+      inversion H5; subst. apply E_WhileFalse. assumption. Qed.
+</code-context>
+<seg id="75" kind="comment">(* loop doesn't run *)</seg>
+<seg id="76" kind="comment">(* loop runs *)</seg>
+<code-context>
+Theorem seq_assoc : ∀ c1 c2 c3,
+
+  cequiv &lt;{(c1;c2);c3}&gt; &lt;{c1;(c2;c3)}&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="78" kind="p">Proving program properties involving assignments is one place where the fact that we are treating equality on program states extensionally (e.g., <c1>x !-&gt; m x ; m</c1> and <c2>m</c2> are equal maps) comes in handy.</seg>
+<code-context>
+Theorem identity_assignment : ∀ x,
+
+  cequiv
+
+    &lt;{ x := x }&gt;
+
+    &lt;{ skip }&gt;.
+
+Proof.
+
+  intros.
+
+  split; intro H; inversion H; subst; clear H.
+
+  - (* -&gt; *)
+
+    rewrite t_update_same.
+
+    apply E_Skip.
+
+  - (* &lt;- *)
+
+    assert (Hx : st' =[ x := x ]=&gt; (x !-&gt; st' x ; st')).
+
+    { apply E_Asgn. reflexivity. }
+
+    rewrite t_update_same in Hx.
+
+    apply Hx.
+
+Qed.
+</code-context>
+<code-context>
+Theorem assign_aequiv : ∀ (X : string) (a : aexp),
+
+  aequiv &lt;{ X }&gt; a →
+
+  cequiv &lt;{ skip }&gt; &lt;{ X := a }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="81" kind="p">Given the following programs, group together those that are equivalent in Imp. Your answer should be given as a list of lists, where each sub-list represents a group of equivalent programs. For example, if you think programs (a) through (h) are all equivalent to each other, but not to (i), your answer should look like this: <br/> <c1>[ [prog_a;prog_b;prog_c;prog_d;prog_e;prog_f;prog_g;prog_h] ; [prog_i] ]</c1> Write down your answer below in the definition of <c2>equiv_classes</c2>.</seg>
+<code-context>
+Definition prog_a : com :=
+
+  &lt;{ while X &gt; 0 do
+
+       X := X + 1
+
+     end }&gt;.
+
+Definition prog_b : com :=
+
+  &lt;{ if (X = 0) then
+
+       X := X + 1;
+
+       Y := 1
+
+     else
+
+       Y := 0
+
+     end;
+
+     X := X - Y;
+
+     Y := 0 }&gt;.
+
+Definition prog_c : com :=
+
+  &lt;{ skip }&gt; .
+
+Definition prog_d : com :=
+
+  &lt;{ while X ≠ 0 do
+
+       X := (X × Y) + 1
+
+     end }&gt;.
+
+Definition prog_e : com :=
+
+  &lt;{ Y := 0 }&gt;.
+
+Definition prog_f : com :=
+
+  &lt;{ Y := X + 1;
+
+     while X ≠ Y do
+
+       Y := X + 1
+
+     end }&gt;.
+
+Definition prog_g : com :=
+
+  &lt;{ while true do
+
+       skip
+
+     end }&gt;.
+
+Definition prog_h : com :=
+
+  &lt;{ while X ≠ X do
+
+       X := X + 1
+
+     end }&gt;.
+
+Definition prog_i : com :=
+
+  &lt;{ while X ≠ Y do
+
+       X := Y + 1
+
+     end }&gt;.
+
+Definition equiv_classes : list (list com)
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_equiv_classes : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="84" kind="h1">Properties of Behavioral Equivalence</seg>
+<seg id="85" kind="p">We next consider some fundamental properties of program equivalence.</seg>
+<seg id="86" kind="h2">Behavioral Equivalence is an Equivalence</seg>
+<seg id="87" kind="p">First, let's verify that the equivalences on <c1>aexps</c1>, <c2>bexps</c2>, and <c3>com</c3>s really are <i>equivalences</i> -- i.e., that they are reflexive, symmetric, and transitive. The proofs are all easy.</seg>
+<code-context>
+Lemma refl_aequiv : ∀ (a : aexp),
+
+  aequiv a a.
+
+
+
+Proof.
+
+  intros a st. reflexivity. Qed.
+
+
+
+
+
+Lemma sym_aequiv : ∀ (a1 a2 : aexp),
+
+  aequiv a1 a2 → aequiv a2 a1.
+
+
+
+Proof.
+
+  intros a1 a2 H. intros st. symmetry. apply H. Qed.
+
+
+
+
+
+Lemma trans_aequiv : ∀ (a1 a2 a3 : aexp),
+
+  aequiv a1 a2 → aequiv a2 a3 → aequiv a1 a3.
+
+
+
+Proof.
+
+  unfold aequiv. intros a1 a2 a3 H12 H23 st.
+
+  rewrite (H12 st). rewrite (H23 st). reflexivity. Qed.
+
+
+
+
+
+Lemma refl_bequiv : ∀ (b : bexp),
+
+  bequiv b b.
+
+
+
+Proof.
+
+  unfold bequiv. intros b st. reflexivity. Qed.
+
+
+
+
+
+Lemma sym_bequiv : ∀ (b1 b2 : bexp),
+
+  bequiv b1 b2 → bequiv b2 b1.
+
+
+
+Proof.
+
+  unfold bequiv. intros b1 b2 H. intros st. symmetry. apply H. Qed.
+
+
+
+
+
+Lemma trans_bequiv : ∀ (b1 b2 b3 : bexp),
+
+  bequiv b1 b2 → bequiv b2 b3 → bequiv b1 b3.
+
+
+
+Proof.
+
+  unfold bequiv. intros b1 b2 b3 H12 H23 st.
+
+  rewrite (H12 st). rewrite (H23 st). reflexivity. Qed.
+
+
+
+
+
+Lemma refl_cequiv : ∀ (c : com),
+
+  cequiv c c.
+
+
+
+Proof.
+
+  unfold cequiv. intros c st st'. reflexivity. Qed.
+
+
+
+
+
+Lemma sym_cequiv : ∀ (c1 c2 : com),
+
+  cequiv c1 c2 → cequiv c2 c1.
+
+
+
+Proof.
+
+  unfold cequiv. intros c1 c2 H st st'.
+
+  rewrite H. reflexivity.
+
+Qed.
+
+
+
+
+
+… (생략: 코드 181자)
+</code-context>
+<seg id="88" kind="h2">Behavioral Equivalence Is a Congruence</seg>
+<seg id="89" kind="p">Less obviously, behavioral equivalence is also a <i>congruence</i>. That is, the equivalence of two subprograms implies the equivalence of the larger programs in which they are embedded:</seg>
+<seg id="90" kind="p">... and so on for the other forms of commands.</seg>
+<seg id="91" kind="p">(Note that we are using the inference rule notation here not as part of an inductive definition, but simply to write down some valid implications in a readable format. We prove these implications below.)</seg>
+<seg id="92" kind="p">We will see a concrete example of why these congruence properties are important in the following section (in the proof of <c1>fold_constants_com_sound</c1>), but the main idea is that they allow us to replace a small part of a large program with an equivalent small part and know that the whole large programs are equivalent <i>without</i> doing an explicit proof about the parts that didn't change -- i.e., the "proof burden" of a small change to a large program is proportional to the size of the change, not the program!</seg>
+<code-context>
+Theorem CAsgn_congruence : ∀ x a a',
+
+  aequiv a a' →
+
+  cequiv &lt;{x := a}&gt; &lt;{x := a'}&gt;.
+
+
+
+Proof.
+
+  intros x a a' Heqv st st'.
+
+  split; intros Hceval.
+
+  - (* -&gt; *)
+
+    inversion Hceval. subst. apply E_Asgn.
+
+    rewrite Heqv. reflexivity.
+
+  - (* &lt;- *)
+
+    inversion Hceval. subst. apply E_Asgn.
+
+    rewrite Heqv. reflexivity. Qed.
+</code-context>
+<seg id="93" kind="p">The congruence property for loops is a little more interesting, since it requires induction.</seg>
+<seg id="94" kind="p"><i>Theorem</i>: Equivalence is a congruence for <c1>while</c1> -- that is, if <c2>b</c2> is equivalent to <c3>b'</c3> and <c4>c</c4> is equivalent to <c5>c'</c5>, then <c6>while b do c end</c6> is equivalent to <c7>while b' do c' end</c7>.</seg>
+<seg id="95" kind="p"><i>Proof</i>: Suppose <c1>b</c1> is equivalent to <c2>b'</c2> and <c3>c</c3> is equivalent to <c4>c'</c4>. We must show, for every <c5>st</c5> and <c6>st'</c6>, that <c7>st =[ while b do c end ]=&gt; st'</c7> iff <c8>st =[ while b' do c' end ]=&gt; st'</c8>. We consider the two directions separately.</seg>
+<seg id="96" kind="p">(<c1>→</c1>) We show that <c2>st =[ while b do c end ]=&gt; st'</c2> implies <c3>st =[ while b' do c' end ]=&gt; st'</c3>, by induction on a derivation of <c4>st =[ while b do c end ]=&gt; st'</c4>. The only nontrivial cases are when the final rule in the derivation is <c5>E_WhileFalse</c5> or <c6>E_WhileTrue</c6>.</seg>
+<seg id="97" kind="p"><c1>E_WhileFalse</c1>: In this case, the form of the rule gives us <c2>beval st b = false</c2> and <c3>st = st'</c3>. But then, since <c4>b</c4> and <c5>b'</c5> are equivalent, we have <c6>beval st b' = false</c6>, and <c7>E_WhileFalse</c7> applies, giving us <c8>st =[ while b' do c' end ]=&gt; st'</c8>, as required.</seg>
+<seg id="98" kind="p"><c1>E_WhileTrue</c1>: The form of the rule now gives us <c2>beval st b = true</c2>, with <c3>st =[ c ]=&gt; st'0</c3> and <c4>st'0 =[ while b do c end ]=&gt; st'</c4> for some state <c5>st'0</c5>, with the induction hypothesis <c6>st'0 =[ while b' do c' end ]=&gt; st'</c6>.</seg>
+<seg id="99" kind="p">Since <c1>c</c1> and <c2>c'</c2> are equivalent, we know that <c3>st =[ c' ]=&gt; st'0</c3>. And since <c4>b</c4> and <c5>b'</c5> are equivalent, we have <c6>beval st b' = true</c6>. Now <c7>E_WhileTrue</c7> applies, giving us <c8>st =[ while b' do c' end ]=&gt; st'</c8>, as required.</seg>
+<seg id="100" kind="p">(<c1>&lt;-</c1>) Similar. <c2>☐</c2></seg>
+<code-context>
+Theorem CWhile_congruence : ∀ b b' c c',
+
+  bequiv b b' → cequiv c c' →
+
+  cequiv &lt;{ while b do c end }&gt; &lt;{ while b' do c' end }&gt;.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  (* We will prove one direction in an "assert"
+
+     in order to reuse it for the converse. *)
+
+  assert (A: ∀ (b b' : bexp) (c c' : com) (st st' : state),
+
+             bequiv b b' → cequiv c c' →
+
+             st =[ while b do c end ]=&gt; st' →
+
+             st =[ while b' do c' end ]=&gt; st').
+
+  { unfold bequiv,cequiv.
+
+    intros b b' c c' st st' Hbe Hc1e Hce.
+
+    remember &lt;{ while b do c end }&gt; as cwhile
+
+      eqn:Heqcwhile.
+
+    induction Hce; inversion Heqcwhile; subst.
+
+    + (* E_WhileFalse *)
+
+      apply E_WhileFalse. rewrite &lt;- Hbe. apply H.
+
+    + (* E_WhileTrue *)
+
+      apply E_WhileTrue with (st' := st').
+
+      × (* show loop runs *) rewrite &lt;- Hbe. apply H.
+
+      × (* body execution *)
+
+        apply (Hc1e st st'). apply Hce1.
+
+      × (* subsequent loop execution *)
+
+        apply IHHce2. reflexivity. }
+
+
+
+  intros. split.
+
+  - apply A; assumption.
+
+  - apply A.
+
+    + apply sym_bequiv. assumption.
+
+    + apply sym_cequiv. assumption.
+
+Qed.
+</code-context>
+<seg id="101" kind="comment">(* We will prove one direction in an "assert"
+
+     in order to reuse it for the converse. *)</seg>
+<seg id="102" kind="comment">(* show loop runs *)</seg>
+<seg id="103" kind="comment">(* body execution *)</seg>
+<seg id="104" kind="comment">(* subsequent loop execution *)</seg>
+<code-context>
+Theorem CSeq_congruence : ∀ c1 c1' c2 c2',
+
+  cequiv c1 c1' → cequiv c2 c2' →
+
+  cequiv &lt;{ c1;c2 }&gt; &lt;{ c1';c2' }&gt;.
+
+
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Theorem CIf_congruence : ∀ b b' c1 c1' c2 c2',
+
+  bequiv b b' → cequiv c1 c1' → cequiv c2 c2' →
+
+  cequiv &lt;{ if b then c1 else c2 end }&gt;
+
+         &lt;{ if b' then c1' else c2' end }&gt;.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="107" kind="p">For example, here are two programs and a proof of their equivalence using these congruence theorems...</seg>
+<code-context>
+Example congruence_example:
+
+  cequiv
+
+    (* Program 1: *)
+
+    &lt;{ X := 0;
+
+       if X = 0 then Y := 0
+
+       else Y := 42 end }&gt;
+
+    (* Program 2: *)
+
+    &lt;{ X := 0;
+
+       if X = 0 then Y := X - X   (* &lt;--- Changed here *)
+
+       else Y := 42 end }&gt;.
+
+Proof.
+
+  apply CSeq_congruence.
+
+  - apply refl_cequiv.
+
+  - apply CIf_congruence.
+
+    + apply refl_bequiv.
+
+    + apply CAsgn_congruence. unfold aequiv. simpl.
+
+      symmetry. apply sub_diag.
+
+    + apply refl_cequiv.
+
+Qed.
+</code-context>
+<seg id="108" kind="comment">(* Program 1: *)</seg>
+<seg id="109" kind="comment">(* Program 2: *)</seg>
+<seg id="110" kind="comment">(* &lt;--- Changed here *)</seg>
+<seg id="112" kind="p">We've shown that the <c1>cequiv</c1> relation is both an equivalence and a congruence on commands. Can you think of a relation on commands that is an equivalence but <i>not</i> a congruence? Write down the relation (formally), together with an informal sketch of a proof that it is an equivalence and a counterexample showing it is not a congruence.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_not_congr : option (nat×string) := None.
+
+☐
+</code-context>
+</chunk>

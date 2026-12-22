@@ -1,0 +1,27 @@
+<seg id="1">외부 함수 malloc, free, exit의 명세</seg>
+<seg id="2">추상 술어 정의</seg>
+<seg id="3">(* VST 버전이 맞는지 확인 *)</seg>
+<seg id="4">이 권의 처음 몇 장(<c1>Verif_stack</c1>, <c2>Verif_triang</c2> 등)에서는 파일 하나에 모든 것이 들어 있는 C 프로그램을 다루었고, 다음과 같은 타입의 <c3>malloc_token</c3>을 사용했습니다.</seg>
+<seg id="5">(* 다음 줄을 위해서만 필요함 *)</seg>
+<seg id="6">(*  library.malloc_token : compspecs -&gt; share -&gt; type -&gt; val -&gt; mpred
+
+    Arguments library.malloc_token {cs}     *)</seg>
+<seg id="7">즉 <c1>malloc_token</c1>은 compspecs를 암묵적 인자로 받으며, <c2>type</c2> 인자를 어떻게 해석할지는 이 compspecs에 달려 있습니다. 기본적으로 <c3>malloc_token</c3>은 malloc으로 할당한 레코드가 몇 바이트인지 알아야 하므로, 타입을 해석하려면 compspecs가 필요합니다. 그런데 이제 우리는 <i>모듈화된</i> C 프로그래밍을 하고 있고, 여기서는 .c 파일마다 자기만의 구조체 타입과 공용체 타입, 즉 자기만의 compspecs를 가질 수 있습니다. compspecs를 매개변수로 받는 지금의 <c4>malloc_token</c4>으로는 모든 모듈이 같은 compspecs를 가진다고 가정할 수 없습니다. 모듈화된 프로그래밍을 위해, 객체의 <i>크기</i>(<c6>Z</c6> 타입)에만 의존하는 더 원시적인 형태인 <c5>malloc_token_sz</c5>에서 출발하겠습니다. compspecs는 필요 없습니다. 이 파일의 뒷부분에서는 타입 기반의 <c7>malloc_token</c7>을 각 모듈 <i>안에서</i> 되살리는 방법을 보여 줍니다.</seg>
+<seg id="8">메모리 관리자 APD에는 추상 술어 <c1>mem_mgr</c1>, <c2>malloc_token</c2> 두 개가 있습니다. <c3>mem_mgr</c3> 술어는 메모리 관리자의 가용 리스트(free list) 상태를 나타냅니다. 즉 <c4>free(p)</c4>를 호출하면 주소 p에 있는 메모리 블록이 가용 리스트(또는 다른 어떤 자료 구조)에 다시 추가되고, <c5>malloc(n)</c5>을 호출하면 가용 리스트에서 블록 하나를 가져온다고 상상해 볼 수 있습니다. 가용 리스트의 내부 표현은 이 모듈(<c6>stdlib</c6>)만 아는 비공개 정보이므로, 이 술어는 추상 술어입니다.</seg>
+<seg id="9">추상 명세 인터페이스</seg>
+<seg id="10">늘 하던 대로, 인터페이스를 APD로 매개변수화하기 위해 Section을 만듭니다.</seg>
+<seg id="11"><c1>malloc</c1>의 명세에도 앞에서 <c3>malloc_token</c3>에 대해 이야기한 것과 같은 <c2>compspecs</c2> 문제가 있습니다. 즉 ASI는 특정 모듈의 구조체/공용체 선언과 무관해야 합니다. 그래서 타입 기반이 아니라 크기 기반 명세인 <c4>malloc_spec_sz</c4>를 정의하겠습니다.</seg>
+<seg id="12">물론 <c1>exit</c1> 시스템 호출은 사실 malloc/free 라이브러리에 속하지 않지만, 그 명세를 넣어 두기에 이곳이 편리합니다.</seg>
+<seg id="13">이제 ASI를 구성할 수 있습니다. (늘 그렇듯이) ASI는 (APD로 매개변수화된) funspec들의 리스트일 뿐입니다.</seg>
+<seg id="14">malloc과 free의 타입 기반 명세</seg>
+<seg id="15">물론 사용자 입장에서는 사후 조건에 올바른 타입의 <c1>data_at_</c1>이 들어 있는 malloc funspec을 쓰는 편이 훨씬 쉽습니다. 그래서 여기서는 compspecs와 타입을 사용하는 <c2>malloc_token</c2>과 <c3>malloc_spec</c3>을 대안으로 정의하겠습니다.</seg>
+<seg id="16">(* t의 크기를 모르더라도
+
+      (malloc_token sh t p * ... * data_at_ sh t p)로부터 valid pointer를 증명할 수 있음  *)</seg>
+<seg id="17">타입 기반 <c1>malloc_spec</c1> 사용법</seg>
+<seg id="18"><c1>malloc_spec_sz</c1>와 <c2>malloc_spec</c2>은 둘 다 같은 malloc 함수의 명세이므로, 어떤 프로그램(.c 파일)이든 둘 중 어느 명세로도 검증할 수 있습니다. 하지만 ASI가 제공하는 것은 <c3>malloc_spec_sz</c3>이므로, 클라이언트를 검증할 때 <c4>malloc_spec</c4>을 사용하려면 (선택 사항인) <c6>funspec_sub</c6> 인자를 넘겨서 <c5>forward_call</c5>을 해야 합니다.</seg>
+<seg id="19">여기서는 (어떤 compspecs에 대해서든) <c1>malloc_spec_sz</c1>가 <c2>malloc_spec</c2>을 함의함을 증명합니다.</seg>
+<seg id="20">이제 <c1>malloc_spec</c1>을 사용하는 패턴은 <c2>VSU_stack</c2>에 나오는 것처럼 다음과 같습니다.</seg>
+<seg id="21">동작 방식은 이렇습니다. <c1>t</c1>(또는 예를 들어 <c2>Tstruct _cons noattr</c2>)는 클라이언트가 고른 아무 타입이며, 클라이언트 자신의 compspecs로 해석됩니다. <c3>forward_call</c3>은 가져온 ASI들에서(즉 Gprog에서) <c4>malloc</c4>을 조회하여 그 명세로 <c5>malloc_spec_sz</c5>를 찾습니다. 그런 다음 <c6>funspec_sub</c6> 증명을 사용해 이 명세를 <c7>malloc_spec M {cs} t</c7>로 맞추는데, 이때 <c8>cs</c8> 인자는 원하는 대로 <i>클라이언트의</i> compspecs로 인스턴스화됩니다.</seg>
+<seg id="22"><c1>free</c1>도 마찬가지입니다.</seg>
+<seg id="23">다음 장: <c1>VSU_stack</c1></seg>

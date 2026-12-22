@@ -1,0 +1,379 @@
+<chunk chapter="vfa/Perm" n="1" of="3">
+<seg id="1" kind="subtitle">Basic Techniques for Comparisons and Permutations</seg>
+<seg id="2" kind="p">Consider these algorithms and data structures:</seg>
+<seg id="3" kind="p">sort a sequence of numbers</seg>
+<seg id="4" kind="p">finite maps from numbers to (arbitrary-type) data</seg>
+<seg id="5" kind="p">finite maps from any ordered type to (arbitrary-type) data</seg>
+<seg id="6" kind="p">priority queues: finding/deleting the highest number in a set</seg>
+<seg id="7" kind="p">To prove the correctness of such programs, we need to reason about comparisons, and about whether two collections have the same contents. In this chapter, we introduce some techniques for reasoning about:</seg>
+<seg id="8" kind="p">less-than comparisons on natural numbers, and</seg>
+<seg id="9" kind="p">permutations (rearrangements of lists).</seg>
+<seg id="10" kind="p">In later chapters, we'll apply these proof techniques to reasoning about algorithms and data structures.</seg>
+<seg id="11" kind="h1">The Coq Standard Library</seg>
+<seg id="12" kind="p">In this volume, we're going to import the definitions and theorems we need directly from Rocq's standard library, rather than from chapters in Volume 1. You should not notice much difference, though, because we've been careful to name our own definitions and theorems the same as their counterparts in the standard library.</seg>
+<seg id="13" kind="h1">The Less-Than Order on the Natural Numbers</seg>
+<seg id="14" kind="p">In our proofs about searching and sorting algorithms, we often have to reason about the less-than order on natural numbers. Recall that the Coq standard library contains both propositional and Boolean less-than operators on natural numbers. We write <c1>x &lt; y</c1> for the proposition that <c2>x</c2> is less than <c3>y</c3>:</seg>
+<code-context>
+Locate "_ &lt; _". (* "x &lt; y" := lt x y *)
+
+Check lt : nat → nat → Prop.
+</code-context>
+<seg id="15" kind="comment">(* "x &lt; y" := lt x y *)</seg>
+<seg id="16" kind="p">And we write <c1>x &lt;? y</c1> for the computation that returns <c2>true</c2> or <c3>false</c3> depending on whether <c4>x</c4> is less than <c5>y</c5>:</seg>
+<code-context>
+Locate "_ &lt;? _". (* x &lt;? y  := Nat.ltb x y *)
+
+Check Nat.ltb : nat → nat → bool.
+</code-context>
+<seg id="17" kind="comment">(* x &lt;? y  := Nat.ltb x y *)</seg>
+<seg id="18" kind="p">Operation <c1>&lt;</c1> is a reflection of <c2>&lt;?</c2>, as discussed in <c3>Logic</c3> and <c4>IndProp</c4>. The <c5>Nat</c5> module has a theorem showing how they relate:</seg>
+<code-context>
+Check Nat.ltb_lt : ∀ n m : nat, (n &lt;? m) = true ↔ n &lt; m.
+</code-context>
+<seg id="19" kind="p">The <c1>Nat</c1> module contains a synonym for <c2>lt</c2>.</seg>
+<code-context>
+Print Nat.lt. (* Nat.lt = lt *)
+</code-context>
+<seg id="20" kind="comment">(* Nat.lt = lt *)</seg>
+<seg id="21" kind="p">For unknown reasons, <c1>Nat</c1> does not define <c2>&gt;=?</c2> or <c3>&gt;?</c3>. So we define them here:</seg>
+<code-context>
+Definition geb (n m : nat) := m &lt;=? n.
+
+Hint Unfold geb : core.
+
+Infix "&gt;=?" := geb (at level 70) : nat_scope.
+
+Definition gtb (n m : nat) := m &lt;? n.
+
+Hint Unfold gtb : core.
+
+Infix "&gt;?" := gtb (at level 70) : nat_scope.
+</code-context>
+<seg id="22" kind="h2">The Lia Tactic</seg>
+<seg id="23" kind="p">Reasoning about inequalities by hand can be a little painful. Luckily, Coq provides a tactic called <c1>lia</c1> that is quite helpful.</seg>
+<code-context>
+Theorem lia_example1:
+
+ ∀ i j k,
+
+    i &lt; j →
+
+    ¬ (k - 3 ≤ j) →
+
+   k &gt; i.
+
+Proof.
+
+  intros.
+</code-context>
+<seg id="24" kind="p">The hard way to prove this is by hand.</seg>
+<code-context>
+  (* try to remember the name of the lemma about negation and ≤ *)
+
+  Search (¬ _ ≤ _ → _).
+
+  apply not_le in H0.
+
+  (* &gt; is defined using &lt;. Let's convert all inequalities to &lt;. *)
+
+  unfold gt in H0.
+
+  unfold gt.
+
+  (* try to remember the name of the transitivity lemma about &gt; *)
+
+  Search (_ &lt; _ → _ &lt; _ → _ &lt; _).
+
+  apply Nat.lt_trans with j.
+
+  apply H.
+
+  apply Nat.lt_trans with (k-3).
+
+  apply H0.
+
+  (* Is k greater than k-3? On the integers, sure. But we're working
+
+     with natural numbers, which truncate subtraction at zero. *)
+
+Abort.
+
+Theorem truncated_subtraction: ¬ (∀ k:nat, k &gt; k - 3).
+
+Proof.
+
+  intros contra.
+
+  (* specialize applies a hypothesis to an argument *)
+
+  specialize (contra 0).
+
+  simpl in contra.
+
+  inversion contra.
+
+Qed.
+</code-context>
+<seg id="25" kind="comment">(* try to remember the name of the lemma about negation and ≤ *)</seg>
+<seg id="26" kind="comment">(* &gt; is defined using &lt;. Let's convert all inequalities to &lt;. *)</seg>
+<seg id="27" kind="comment">(* try to remember the name of the transitivity lemma about &gt; *)</seg>
+<seg id="28" kind="comment">(* Is k greater than k-3? On the integers, sure. But we're working
+
+     with natural numbers, which truncate subtraction at zero. *)</seg>
+<seg id="29" kind="comment">(* specialize applies a hypothesis to an argument *)</seg>
+<seg id="30" kind="p">Since subtraction is truncated, does <c1>lia_example1</c1> actually hold? It does. Let's try again, the hard way, to find the proof.</seg>
+<code-context>
+Theorem lia_example1:
+
+ ∀ i j k,
+
+    i &lt; j →
+
+    ¬ (k - 3 ≤ j) →
+
+   k &gt; i.
+
+Proof. (* try again! *)
+
+  intros.
+
+  apply not_le in H0.
+
+  unfold gt in H0.
+
+  unfold gt.
+
+  (* try to remember the name ... *)
+
+  Search (_ &lt; _ → _ ≤ _ → _ &lt; _).
+
+  apply Nat.lt_le_trans with j.
+
+  apply H.
+
+  apply Nat.le_trans with (k-3).
+
+  Search (_ &lt; _ → _ ≤ _).
+
+  apply Nat.lt_le_incl.
+
+  auto.
+
+  apply Nat.le_sub_l.
+
+Qed.
+</code-context>
+<seg id="31" kind="comment">(* try again! *)</seg>
+<seg id="32" kind="comment">(* try to remember the name ... *)</seg>
+<seg id="33" kind="p">That was tedious. Here's a much easier way:</seg>
+<code-context>
+Theorem lia_example2:
+
+ ∀ i j k,
+
+    i &lt; j →
+
+    ¬ (k - 3 ≤ j) →
+
+   k &gt; i.
+
+Proof.
+
+  intros.
+
+  lia.
+
+Qed.
+</code-context>
+<seg id="34" kind="p">Lia is a decision procedure for integer linear arithemetic. The <c1>lia</c1> tactic was made available by importing <c2>Lia</c2> at the beginning of the file. The tactic works with Coq types <c3>Z</c3> and <c4>nat</c4>, and these operators: <c5>&lt; = &gt; ≤ ≥ + - ¬</c5>, as well as multiplication by small integer literals (such as 0,1,2,3...), and some uses of <c6>∨</c6>, <c7>∧</c7>, and <c8>↔</c8>.</seg>
+<seg id="35" kind="p">Lia does not "understand" other operators. It treats expressions such as <c1>f x y</c1> as variables. That is, it can prove <c2>f x y &gt; a × b → f x y + 3 ≥ a × b</c2>, in the same way it would prove <c3>u &gt; v → u + 3 ≥ v</c3>.</seg>
+<code-context>
+Theorem lia_example_3 : ∀ (f : nat → nat → nat) a b x y,
+
+    f x y &gt; a × b → f x y + 3 ≥ a × b.
+
+Proof.
+
+  intros. lia.
+
+Qed.
+</code-context>
+<seg id="36" kind="h1">Swapping</seg>
+<seg id="37" kind="p">Consider trying to sort a list of natural numbers. As a small piece of a sorting algorithm, we might need to swap the first two elements of a list if they are out of order.</seg>
+<code-context>
+Definition maybe_swap (al: list nat) : list nat :=
+
+  match al with
+
+  | a :: b :: ar ⇒ if a &gt;? b then b :: a :: ar else a :: b :: ar
+
+  | _ ⇒ al
+
+  end.
+
+Example maybe_swap_123:
+
+  maybe_swap [1; 2; 3] = [1; 2; 3].
+
+Proof. reflexivity. Qed.
+
+Example maybe_swap_321:
+
+  maybe_swap [3; 2; 1] = [2; 3; 1].
+
+Proof. reflexivity. Qed.
+</code-context>
+<seg id="38" kind="p">Applying <c1>maybe_swap</c1> twice should give the same result as applying it once. That is, <c2>maybe_swap</c2> is <i>idempotent</i>.</seg>
+<code-context>
+Theorem maybe_swap_idempotent: ∀ al,
+
+    maybe_swap (maybe_swap al) = maybe_swap al.
+
+Proof.
+
+  intros [ | a [ | b al]]; simpl; try reflexivity.
+
+  destruct (a &gt;? b) eqn:H1; simpl.
+
+  - destruct (b &gt;? a) eqn:H2; simpl.
+
+    + 
+</code-context>
+<seg id="39" kind="p">Now what? We have a contradiction in the hypotheses: it cannot hold that <c1>a</c1> is less than <c2>b</c2> and <c3>b</c3> is less than <c4>a</c4>. Unfortunately, <c5>lia</c5> cannot immediately show that for us, because it reasons about comparisons in <c6>Prop</c6> not <c7>bool</c7>.</seg>
+<code-context>
+      Fail lia.
+
+Abort.
+</code-context>
+<seg id="40" kind="p">Of course we could finish the proof by reasoning directly about inequalities in <c1>bool</c1>. But this situation is going to occur repeatedly in our study of sorting.</seg>
+<seg id="41" kind="p">Let's set up some machinery to enable using <c1>lia</c1> on boolean tests.</seg>
+<seg id="42" kind="h2">Reflection</seg>
+<seg id="43" kind="p">The <c1>reflect</c1> type, defined in the standard library (and presented in <c2>IndProp</c2>), relates a proposition to a Boolean. That is, a value of type <c3>reflect P b</c3> contains a proof of <c4>P</c4> if <c5>b</c5> is <c6>true</c6>, or a proof of <c7>¬ P</c7> if <c8>b</c8> is <c9>false</c9>.</seg>
+<code-context>
+Print reflect.
+
+(*
+
+Inductive reflect (P : Prop) : bool -&gt; Set :=
+
+  | ReflectT :   P -&gt; reflect P true
+
+  | ReflectF : ~ P -&gt; reflect P false
+
+ *)
+</code-context>
+<seg id="44" kind="comment">(*
+
+Inductive reflect (P : Prop) : bool -&gt; Set :=
+
+  | ReflectT :   P -&gt; reflect P true
+
+  | ReflectF : ~ P -&gt; reflect P false
+
+ *)</seg>
+<seg id="45" kind="p">The standard library proves a theorem that says if <c1>P</c1> is provable whenever <c2>b = true</c2> is provable, then <c3>P</c3> reflects <c4>b</c4>.</seg>
+<code-context>
+Check iff_reflect : ∀ (P : Prop) (b : bool),
+
+    P ↔ b = true → reflect P b.
+</code-context>
+<seg id="46" kind="p">Using that theorem, we can quickly prove that the propositional (in)equality operators are reflections of the Boolean operators.</seg>
+<code-context>
+Lemma eqb_reflect : ∀ x y, reflect (x = y) (x =? y).
+
+Proof.
+
+  intros x y. apply iff_reflect. symmetry.
+
+  apply Nat.eqb_eq.
+
+Qed.
+
+Lemma ltb_reflect : ∀ x y, reflect (x &lt; y) (x &lt;? y).
+
+Proof.
+
+  intros x y. apply iff_reflect. symmetry.
+
+  apply Nat.ltb_lt.
+
+Qed.
+
+Lemma leb_reflect : ∀ x y, reflect (x ≤ y) (x &lt;=? y).
+
+Proof.
+
+  intros x y. apply iff_reflect. symmetry.
+
+  apply Nat.leb_le.
+
+Qed.
+
+Lemma gtb_reflect : ∀ x y, reflect (x &gt; y) (x &gt;? y).
+
+Proof.
+
+  intros x y. apply iff_reflect. symmetry.
+
+  apply Nat.ltb_lt.
+
+Qed.
+
+Lemma geb_reflect : ∀ x y, reflect (x ≥ y) (x &gt;=? y).
+
+Proof.
+
+  intros x y. apply iff_reflect. symmetry.
+
+  apply Nat.leb_le.
+
+Qed.
+</code-context>
+<seg id="47" kind="p">Here's an example of how you could use these lemmas. Suppose you have this simple program, <c1>(if a &lt;? 5 then a else 2)</c1>, and you want to prove that it evaluates to a number smaller than 6. You can use <c2>ltb_reflect</c2> "by hand":</seg>
+<code-context>
+Example reflect_example1: ∀ a,
+
+    (if a &lt;? 5 then a else 2) &lt; 6.
+
+Proof.
+
+  intros a.
+
+  (* The next two lines aren't strictly necessary, but they
+
+     help make it clear what destruct does. *)
+
+  assert (R: reflect (a &lt; 5) (a &lt;? 5)) by apply ltb_reflect.
+
+  remember (a &lt;? 5) as guard.
+
+  destruct R as [H|H] eqn:HR.
+
+  × (* ReflectT *) lia.
+
+  × (* ReflectF *) lia.
+
+Qed.
+</code-context>
+<seg id="48" kind="comment">(* The next two lines aren't strictly necessary, but they
+
+     help make it clear what destruct does. *)</seg>
+<seg id="49" kind="comment">(* ReflectT *)</seg>
+<seg id="50" kind="comment">(* ReflectF *)</seg>
+<seg id="51" kind="p">For the <c1>ReflectT</c1> constructor, the guard <c2>a &lt;? 5</c2> must be equal to <c3>true</c3>. The <c4>if</c4> expression in the goal has already been simplified to take advantage of that fact. Also, for <c5>ReflectT</c5> to have been used, there must be evidence <c6>H</c6> that <c7>a &lt; 5</c7> holds. From there, all that remains is to show <c8>a &lt; 5</c8> entails <c9>a &lt; 6</c9>. The <c10>lia</c10> tactic, which is capable of automatically proving some theorems about inequalities, succeeds.</seg>
+<seg id="52" kind="p">For the <c1>ReflectF</c1> constructor, the guard <c2>a &lt;? 5</c2> must be equal to <c3>false</c3>. So the <c4>if</c4> expression simplifies to <c5>2 &lt; 6</c5>, which is immediately provable by <c6>lia</c6>.</seg>
+<seg id="53" kind="p">A less didactic version of the above proof wouldn't do the <c1>assert</c1> and <c2>remember</c2>: we can directly skip to <c3>destruct</c3>.</seg>
+<code-context>
+Example reflect_example1': ∀ a,
+
+    (if a &lt;? 5 then a else 2) &lt; 6.
+
+Proof.
+
+  intros a. destruct (ltb_reflect a 5); lia.
+
+Qed.
+</code-context>
+<seg id="54" kind="p">But even that proof is a little unsatisfactory. The original expression, <c1>a &lt;? 5</c1>, is not perfectly apparent from the expression <c2>ltb_reflect a 5</c2> that we pass to <c3>destruct</c3>.</seg>
+<seg id="55" kind="p">It would be nice to be able to just say something like <c1>destruct (a &lt;? 5)</c1> and get the reflection "for free." That's what we'll engineer, next.</seg>
+</chunk>

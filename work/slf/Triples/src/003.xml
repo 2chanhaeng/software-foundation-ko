@@ -1,0 +1,143 @@
+<chunk chapter="slf/Triples" n="3" of="7">
+<seg id="75" kind="p">However, the standard big-step judgment, <c1>big s t s' v</c1>, only describes <i>one</i> possible execution. Using this judgment, we can capture the property that "if a particular execution terminates, then it reaches a final configuration satisfying <c2>Q</c2>". But we do not capture the property that "all possible executions terminate".</seg>
+<seg id="76" kind="p">The omni-big-step judgment is a generalization of the standard big-step judgment that allows capturing properties of all possible executions. The judgment takes the form <c1>eval s t Q</c1>, where <c2>Q</c2> denotes a set of final configurations. It captures the fact that all possible executions starting on the configuration <c3>(s,t)</c3> terminate safely and reach a final configuration in the set <c4>Q</c4>. We can think of <c5>Q</c5> as a set of pairs made of values and a state. Equivalently, we can think of <c6>Q</c6> as a postcondition, of type <c7>val→heap→Prop</c7>.</seg>
+<code-context>
+Implicit Types Q : val→heap→Prop.
+</code-context>
+<seg id="77" kind="p">The inductive definition below defines the omni-big-step judgment, which has the form <c1>eval s t Q</c1>, where <c2>Q</c2> is a postcondition. The generalization from standard-big-step to omni-big-step follows a regular pattern, which should become apparent while stepping through the rules.</seg>
+<code-context>
+Inductive eval : heap → trm → (val→heap→Prop) → Prop :=
+</code-context>
+<seg id="78" kind="p">1. <c1>eval</c1> for values and function definitions.</seg>
+<seg id="79" kind="p">The judgment <c1>eval s v Q</c1> asserts that the value <c2>v</c2> in the state <c3>s</c3> satisfies the postcondition <c4>Q</c4>. The premise for deriving that judgment is thus that <c5>Q v s</c5> must hold.</seg>
+<code-context>
+  | eval_val : ∀ s v Q,
+
+      Q v s →
+
+      eval s (trm_val v) Q
+
+  | eval_fun : ∀ s x t1 Q,
+
+      Q (val_fun x t1) s →
+
+      eval s (trm_fun x t1) Q
+
+  | eval_fix : ∀ s f x t1 Q,
+
+      Q (val_fix f x t1) s →
+
+      eval s (trm_fix f x t1) Q
+</code-context>
+<seg id="80" kind="p">2. <c1>eval</c1> for function applications.</seg>
+<seg id="81" kind="p">Consider a function <c1>v1</c1> of the form <c2>val_fun x t1</c2>. The term <c3>trm_app v1 v2</c3> terminates with postcondition <c4>Q</c4> provided that the substituted term <c5>subst x v2 t1</c5> terminates with postcondition <c6>Q</c6>. Hence, to prove <c7>eval s1 (trm_app v1 v2) Q</c7>, we must establish <c8>eval s1 (subst x v2 t1) Q</c8>.</seg>
+<code-context>
+  | eval_app_fun : ∀ s1 v1 v2 x t1 Q,
+
+      v1 = val_fun x t1 →
+
+      eval s1 (subst x v2 t1) Q →
+
+      eval s1 (trm_app v1 v2) Q
+
+  | eval_app_fix : ∀ s v1 v2 f x t1 Q,
+
+      v1 = val_fix f x t1 →
+
+      eval s (subst x v2 (subst f v1 t1)) Q →
+
+      eval s (trm_app v1 v2) Q
+</code-context>
+<seg id="82" kind="p">3. <c1>eval</c1> for sequencing.</seg>
+<seg id="83" kind="p">Consider a sequence <c1>trm_seq t1 t2</c1> in a state <c2>s</c2>. What is the requirement for this configuration to terminate with postcondition <c3>Q</c3>? First, we need the evaluation of <c4>t1</c4> in <c5>s</c5> to terminate. Let <c6>Q1</c6> be (an overapproximation of) the set of possible results for the execution of <c7>(s,t1)</c7>. Then, to prove that the sequence <c8>trm_seq t1 t2</c8> terminates in <c9>Q</c9>, we need to show that, for any intermediate state <c10>s2</c10> satisfying <c11>Q1</c11>, the evaluation of <c12>t2</c12> terminates with postcondition <c13>Q</c13>.</seg>
+<seg id="84" kind="p">The case of let-bindings is similar, only with an additional substitution.</seg>
+<code-context>
+  | eval_seq : ∀ Q1 s t1 t2 Q,
+
+      eval s t1 Q1 →
+
+      (∀ v1 s2, Q1 v1 s2 → eval s2 t2 Q) →
+
+      eval s (trm_seq t1 t2) Q
+
+  | eval_let : ∀ Q1 s x t1 t2 Q,
+
+      eval s t1 Q1 →
+
+      (∀ v1 s2, Q1 v1 s2 → eval s2 (subst x v1 t2) Q) →
+
+      eval s (trm_let x t1 t2) Q
+</code-context>
+<seg id="85" kind="p">4. <c1>eval</c1> for conditionals.</seg>
+<seg id="86" kind="p">The term <c1>(trm_if (val_bool b) t1 t2)</c1> has the same behaviors as the term <c2>t1</c2> when <c3>b</c3> is <c4>true</c4>, and as the term <c5>t2</c5> when <c6>b</c6> is false.</seg>
+<code-context>
+  | eval_if : ∀ s (b:bool) t1 t2 Q,
+
+      eval s (if b then t1 else t2) Q →
+
+      eval s (trm_if (val_bool b) t1 t2) Q
+</code-context>
+<seg id="87" kind="p">5. <c1>eval</c1> for primitive stateless operations.</seg>
+<seg id="88" kind="p">The judgment <c1>eval s (val_add n1 n2) Q</c1> asserts that the pair of the state <c2>s</c2> and the value <c3>n1+n2</c3> produced by the addition operation satisfies the postcondition <c4>Q</c4>. Hence, the premise is <c5>Q (val_int (n1 + n2)) s</c5>.</seg>
+<seg id="89" kind="p">Nondeterministic constructs are more interesting. The rule <c1>eval_rand</c1> gives the condition under which the term <c2>val_rand n</c2>, evaluated in a state <c3>s</c3>, produces an output satisfying <c4>Q</c4>. The first premise of the rule requires <c5>n &gt; 0</c5>. The second premise requires that, for any value <c6>n1</c6> that <c7>val_rand n</c7> may evaluate to -- that is, such that <c8>0 ≤ n1 &lt; n</c8> -- the configuration made of <c9>n1</c9> and <c10>s</c10> satisfies the postcondition <c11>Q</c11>. Formally: <c12>∀ n1, (0 ≤ n1 &lt; n) → (Q n1 s)</c12>.</seg>
+<code-context>
+  | eval_add : ∀ s n1 n2 Q,
+
+      Q (val_int (n1 + n2)) s →
+
+      eval s (val_add (val_int n1) (val_int n2)) Q
+
+  | eval_div : ∀ s n1 n2 Q,
+
+      n2 ≠ 0 →
+
+      Q (val_int (Z.quot n1 n2)) s →
+
+      eval s (val_div (val_int n1) (val_int n2)) Q
+
+  | eval_rand : ∀ s n Q,
+
+      n &gt; 0 →
+
+      (∀ n1, 0 ≤ n1 &lt; n → Q n1 s) →
+
+      eval s (val_rand (val_int n)) Q
+</code-context>
+<seg id="90" kind="p">6. <c1>eval</c1> for primitive operations on memory.</seg>
+<seg id="91" kind="p">The most interesting case here is that of allocation, which is nondeterministic. For <c1>val_ref v</c1>, evaluated in a state <c2>s</c2>, to produce a configuration in <c3>Q</c3>, we require that, for any location <c4>p</c4> that is "fresh" for the state <c5>s</c5>, the pair made of <c6>p</c6> and "<c7>s</c7> extended with a binding from <c8>p</c8> to <c9>v</c9>" satisfies <c10>Q</c10>.</seg>
+<code-context>
+  | eval_ref : ∀ s v Q,
+
+      (∀ p, ¬ Fmap.indom s p →
+
+          Q (val_loc p) (Fmap.update s p v)) →
+
+      eval s (val_ref v) Q
+
+  | eval_get : ∀ s p Q,
+
+      Fmap.indom s p →
+
+      Q (Fmap.read s p) s →
+
+      eval s (val_get (val_loc p)) Q
+
+  | eval_set : ∀ s p v Q,
+
+      Fmap.indom s p →
+
+      Q val_unit (Fmap.update s p v) →
+
+      eval s (val_set (val_loc p) v) Q
+
+  | eval_free : ∀ s p Q,
+
+      Fmap.indom s p →
+
+      Q val_unit (Fmap.remove s p) →
+
+      eval s (val_free (val_loc p)) Q.
+</code-context>
+<seg id="92" kind="p">Note that, given <c1>eval s t Q</c1>, it is *not* necessarily the case that <c2>Q</c2> is the exact set of configurations that are reachable from <c3>(s,t)</c3>; it may rather be an <i>overapproximation</i> of that set. Trying to set up an inductive definition that relates <c4>(s,t)</c4> with <i>exactly</i> its set of reachable configurations would introduce unnecessary complications.</seg>
+<seg id="93" kind="p">Note, also, that <c1>eval s t Q</c1> will not hold if there exist one or more executions of <c2>(s,t)</c2> that run into an error, i.e., that reach a configuration that is stuck. To see why, consider a program of the form <c3>let n = rand 10 in (f n)</c3>. When applying the rule <c4>eval_let</c4> to this program, the postcondition <c5>Q1</c5> associated with <c6>rand 10</c6> must include all integers in the range <c7>0..9</c7>. The second premise of the rule <c8>eval_let</c8> is of the form <c9>∀ v1 s2, Q1 v1 s2 → eval s2 (subst x v1 t2) Q</c9>. In our specific example, this premise asserts that for any result in <c10>Q1</c10>, which includes all integers <c11>n</c11> in the range <c12>0..9</c12>, it is the case that the term <c13>f n</c13> terminates.</seg>
+</chunk>

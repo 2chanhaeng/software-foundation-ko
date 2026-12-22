@@ -1,0 +1,232 @@
+<chunk chapter="lf/AltAuto" n="5" of="7">
+<seg id="160" kind="h2">The <c1>eauto</c1> variant</seg>
+<seg id="161" kind="p">There is a variant of <c1>auto</c1> (and other tactics, such as <c2>apply</c2>) that makes it possible to delay instantiation of quantifiers. To motivate this feature, consider again this simple example:</seg>
+<code-context>
+Example trans_example1:  ∀ a b c d,
+
+    a ≤ b + b × c  →
+
+    (1 + c) × b ≤ d →
+
+    a ≤ d.
+
+Proof.
+
+  intros a b c d H1 H2.
+
+  apply Nat.le_trans with (b + b × c).
+
+    (* ^ We must supply the intermediate value *)
+
+  - apply H1.
+
+  - simpl in H2. rewrite mul_comm. apply H2.
+
+Qed.
+</code-context>
+<seg id="162" kind="comment">(* ^ We must supply the intermediate value *)</seg>
+<seg id="163" kind="p">In the first step of the proof, we had to explicitly provide a longish expression to help Rocq instantiate a "hidden" argument to the <c1>le_trans</c1> constructor. This was needed because the definition of <c2>le_trans</c2>... <br/> <c3>le_trans : ∀ m n o : nat, m ≤ n → n ≤ o → m ≤ o</c3> is quantified over a variable, <c4>n</c4>, that does not appear in its conclusion, so unifying its conclusion with the goal state doesn't help Rocq find a suitable value for this variable. If we leave out the <c5>with</c5>, this step fails ("Error: Unable to find an instance for the variable <c6>n</c6>").</seg>
+<seg id="164" kind="p">We already know one way to avoid an explicit <c1>with</c1> clause, namely to provide <c2>H1</c2> as the (first) explicit argument to <c3>le_trans</c3>. But here's another way, using the <c4>eapply tactic</c4>:</seg>
+<code-context>
+Example trans_example1':  ∀ a b c d,
+
+    a ≤ b + b × c  →
+
+    (1 + c) × b ≤ d →
+
+    a ≤ d.
+
+Proof.
+
+  intros a b c d H1 H2.
+
+  eapply Nat.le_trans. (* 1 *)
+
+  - apply H1. (* 2 *)
+
+  - simpl in H2. rewrite mul_comm. apply H2.
+
+Qed.
+</code-context>
+<seg id="165" kind="p">The <c1>eapply H</c1> tactic behaves just like <c2>apply H</c2> except that, after it finishes unifying the goal state with the conclusion of <c3>H</c3>, it does not bother to check whether all the variables that were introduced in the process have been given concrete values during unification.</seg>
+<seg id="166" kind="p">If you step through the proof above, you'll see that the goal state at position <c1>1</c1> mentions the <i>existential variable</i> <c2>?n</c2> in both of the generated subgoals. The next step (which gets us to position <c3>2</c3>) replaces <c4>?n</c4> with a concrete value. When we start working on the second subgoal (position <c5>3</c5>), we observe that the occurrence of <c6>?n</c6> in this subgoal has been replaced by the value that it was given during the first subgoal.</seg>
+<seg id="167" kind="p">Several of the tactics that we've seen so far, including <c1>∃</c1>, <c2>constructor</c2>, and <c3>auto</c3>, have <c4>e...</c4> variants. For example, here's a proof using <c5>eauto</c5>:</seg>
+<code-context>
+Example trans_example2:  ∀ a b c d,
+
+    a ≤ b + b × c  →
+
+    b + b × c ≤ d →
+
+    a ≤ d.
+
+Proof.
+
+  intros a b c d H1 H2.
+
+  info_eauto using Nat.le_trans.
+
+Qed.
+</code-context>
+<seg id="168" kind="p">The <c1>eauto</c1> tactic works just like <c2>auto</c2>, except that it uses <c3>eapply</c3> instead of <c4>apply</c4>.</seg>
+<seg id="169" kind="p">Pro tip: One might think that, since <c1>eapply</c1> and <c2>eauto</c2> are more powerful than <c3>apply</c3> and <c4>auto</c4>, it would be a good idea to use them all the time. Unfortunately, they are also significantly slower -- especially <c5>eauto</c5>. Rocq experts tend to use <c6>apply</c6> and <c7>auto</c7> most of the time, only switching to the <c8>e</c8> variants when the ordinary variants don't do the job.</seg>
+<seg id="170" kind="h1">Ltac: The Tactic Language</seg>
+<seg id="171" kind="p">Most of the tactics we have been using are implemented in OCaml, where they are able to use an API to access Rocq's internal structures at a low level. But this is seldom worth the trouble for ordinary Rocq users.</seg>
+<seg id="172" kind="p">Rocq has a high-level language called Ltac for programming new tactics in Rocq itself, without having to escape to OCaml. Actually we've been using Ltac all along -- anytime we are in proof mode, we've been writing Ltac programs. At their most basic, those programs are just invocations of built-in tactics. The tactical constructs we learned at the beginning of this chapter are also part of Ltac.</seg>
+<seg id="173" kind="p">What we turn to, next, is ways to use Ltac to reduce the amount of proof script we have to write ourselves.</seg>
+<seg id="174" kind="h2">Ltac Functions</seg>
+<seg id="175" kind="p">Here is a simple <c1>Ltac</c1> example:</seg>
+<code-context>
+Ltac simpl_and_try tac := simpl; try tac.
+</code-context>
+<seg id="176" kind="p">This defines a new tactic called <c1>simpl_and_try</c1> that takes one tactic <c2>tac</c2> as an argument and is defined to be equivalent to <c3>simpl; try tac</c3>. Now writing "<c4>simpl_and_try reflexivity.</c4>" in a proof will be the same as writing "<c5>simpl; try reflexivity.</c5>"</seg>
+<code-context>
+Example sat_ex1 : 1 + 1 = 2.
+
+Proof. simpl_and_try reflexivity. Qed.
+
+Example sat_ex2 : ∀ (n : nat), 1 - 1 + n + 1 = 1 + n.
+
+Proof. simpl_and_try reflexivity. lia. Qed.
+</code-context>
+<seg id="177" kind="p">Of course, that little tactic is not so useful. But it demonstrates that we can parameterize Ltac-defined tactics, and that their bodies are themselves tactics that will be run in the context of a proof. So Ltac can be used to create functions on tactics.</seg>
+<seg id="178" kind="p">For a more useful tactic, consider these three proofs from <c1>Basics</c1>, and how structurally similar they all are:</seg>
+<code-context>
+Theorem plus_1_neq_0 : ∀ n : nat,
+
+  (n + 1) =? 0 = false.
+
+Proof.
+
+  intros n. destruct n.
+
+  - reflexivity.
+
+  - reflexivity.
+
+Qed.
+
+Theorem negb_involutive : ∀ b : bool,
+
+  negb (negb b) = b.
+
+Proof.
+
+  intros b. destruct b.
+
+  - reflexivity.
+
+  - reflexivity.
+
+Qed.
+
+Theorem andb_commutative : ∀ b c, andb b c = andb c b.
+
+Proof.
+
+  intros b c. destruct b.
+
+  - destruct c.
+
+    + reflexivity.
+
+    + reflexivity.
+
+  - destruct c.
+
+    + reflexivity.
+
+    + reflexivity.
+
+Qed.
+</code-context>
+<seg id="179" kind="p">We can factor out the common structure:</seg>
+<seg id="180" kind="p">Do a destruct.</seg>
+<seg id="181" kind="p">For each branch, finish with <c1>reflexivity</c1> -- if possible.</seg>
+<code-context>
+Ltac destructpf x :=
+
+  destruct x; try reflexivity.
+
+Theorem plus_1_neq_0' : ∀ n : nat,
+
+    (n + 1) =? 0 = false.
+
+Proof. intros n; destructpf n. Qed.
+
+Theorem negb_involutive' : ∀ b : bool,
+
+  negb (negb b) = b.
+
+Proof. intros b; destructpf b. Qed.
+
+Theorem andb_commutative' : ∀ b c, andb b c = andb c b.
+
+Proof.
+
+  intros b c; destructpf b; destructpf c.
+
+Qed.
+</code-context>
+<seg id="183" kind="p">Re-prove the following theorem from <c1>Basics</c1>, using only <c2>intros</c2> and <c3>destructpf</c3>. You should have a one-shot proof.</seg>
+<code-context>
+Theorem andb3_exchange :
+
+  ∀ b c d, andb (andb b c) d = andb (andb b d) c.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="185" kind="p">The following theorem from <c1>Basics</c1> can't be proved with <c2>destructpf</c2>.</seg>
+<code-context>
+Theorem andb_true_elim2 : ∀ b c : bool,
+
+  andb b c = true → c = true.
+
+Proof.
+
+  intros b c. destruct b eqn:Eb.
+
+  - simpl. intros H. rewrite H. reflexivity.
+
+  - simpl. intros H. destruct c eqn:Ec.
+
+    + reflexivity.
+
+    + rewrite H. reflexivity.
+
+Qed.
+</code-context>
+<seg id="186" kind="p">Uncomment the definition of <c1>destructpf'</c1>, below, and define your own, improved version of <c2>destructpf</c2>. Use it to prove the theorem.</seg>
+<code-context>
+(*
+
+Ltac destructpf' x := ...
+
+*)
+</code-context>
+<seg id="187" kind="comment">(*
+
+Ltac destructpf' x := ...
+
+*)</seg>
+<seg id="188" kind="p">Your one-shot proof should need only <c1>intros</c1> and <c2>destructpf'</c2>.</seg>
+<code-context>
+Theorem andb_true_elim2' : ∀ b c : bool,
+
+    andb b c = true → c = true.
+
+Proof. (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="189" kind="p">Double-check that <c1>intros</c1> and your new <c2>destructpf'</c2> still suffice to prove this earlier theorem -- i.e., that your improved tactic is general enough to still prove it in one shot:</seg>
+<code-context>
+Theorem andb3_exchange' :
+
+  ∀ b c d, andb (andb b c) d = andb (andb b d) c.
+
+Proof. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

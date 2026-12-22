@@ -1,0 +1,147 @@
+<chunk chapter="secf/Noninterference" n="1" of="7">
+<seg id="1" kind="subtitle">Defining Secrecy and Secure Multi-Execution</seg>
+<seg id="2" kind="p">Programmers have to be very careful about how information flows in the software they develop to prevent leaking secret data. For instance, in course management systems students shouldn't be able to obtain information about other students' grades or passwords.</seg>
+<seg id="3" kind="p">Information-flow control tries to prevent leaking such secret information. But how does one formalize that a program doesn't leak any information about the secret inputs to public outputs?</seg>
+<seg id="4" kind="p">We first investigate this question of how to define secrecy in the very simple setting of Rocq functions taking two arguments, one we call the public input and the other one we call the secret input. Our functions return a pair where the first element is the public output and the second one the secret output.</seg>
+<seg id="5" kind="p">Say we have the following function working on natural numbers:</seg>
+<code-context>
+Definition secure_f (pi si : nat) : nat×nat := (pi+1, pi+si×2).
+</code-context>
+<seg id="6" kind="p">This function seems intuitively secure, since the first output <c1>pi+1</c1>, which we assume to be public, only depends on the public input <c2>pi</c2>, but not on the secret input <c3>si</c3>. The second output <c4>pi+si*2</c4> depends on both the public input and the secret input, but that's okay, since we assume this second output to be secret.</seg>
+<seg id="7" kind="p">Still, how can we mathematically define that this function is secure?</seg>
+<seg id="8" kind="h1">Naive attempt at defining secrecy</seg>
+<seg id="9" kind="p">A naive security definition, which we'll only use as a strawman, is one that simply requires that the public output is different from the secret input, for all inputs of function <c1>f</c1>:</seg>
+<code-context>
+Definition broken_sec_def (f : nat → nat → nat×nat) :=
+
+  ∀ pi si, fst (f pi si) ≠ si.
+</code-context>
+<seg id="10" kind="p">This broken definition would reject our <c1>secure_f</c1> above as insecure though. Here is a counterexample:</seg>
+<code-context>
+Example example_secure_f : secure_f 7 8 = (8,23).
+
+Proof. reflexivity. Qed.
+
+Lemma broken_sec_def_rejects_secure_f : ¬broken_sec_def secure_f.
+
+Proof. intros Hc. apply (Hc 7 8). reflexivity. Qed.
+</code-context>
+<seg id="11" kind="p">In this (spurious) counterexample the public output <c1>8</c1> happens to be equal to the value of the secret input <c2>8</c2>. But the secret input wasn't used at all in computing the public output. The public output was simply computed as <c3>7+1</c3>, where <c4>7</c4> is the <i>public</i> input. The fact that this returns the same value as the secret input is just a coincidence, not an information leak.</seg>
+<seg id="12" kind="p">Even worse, this broken definition of security would allow <i>insecure</i> functions, such as the following one whose public output is <c1>si+1</c1>:</seg>
+<code-context>
+Definition insecure_f (pi si : nat) : nat×nat := (si+1, pi+si×2).
+</code-context>
+<seg id="13" kind="p">This function's public output is <i>never equal</i> to its secret input, yet an attacker can easily compute one from the other by just subtracting <c1>1</c1>. So the secret is entirely leaked, yet our broken definition accepts this as secure:</seg>
+<code-context>
+Lemma broken_sec_def_accepts_insecure_f : broken_sec_def insecure_f.
+
+
+
+Proof.
+
+  unfold broken_sec_def. intros pi si. induction si as [| si' IH].
+
+  - simpl. intros contra. discriminate contra.
+
+  - simpl in ×. intro Hc. injection Hc as Hc. apply IH. apply Hc.
+
+Qed.
+</code-context>
+<seg id="14" kind="p">This naive attempt at defining secure information flow by looking at how inputs and outputs are related for a single execution of the program was a complete failure. In fact, it is well known in the formal security research community that secure information flow <i>cannot</i> be defined by looking at just one single program execution.</seg>
+<seg id="15" kind="h1">Noninterference for pure functions</seg>
+<seg id="16" kind="p">The simplest correct way to define secure information flow is a property called <i>noninterference</i> <c1>[Sabelfeld and Myers 2003]</c1>, which in its most standard form looks at <i>two</i> program executions: for two different secret inputs the public outputs should not change:</seg>
+<code-context>
+Definition noninterferent {PI SI PO SO : Type} (f:PI→SI→PO×SO) :=
+
+  ∀ (pi:PI) (si1 si2:SI), fst (f pi si1) = fst (f pi si2).
+</code-context>
+<seg id="17" kind="p">This definition prevents changes in secret inputs from changing the public outputs, so it prevents secret inputs from interfering with public outputs in any way. At the same time it allows secret inputs to influence secret outputs and also public inputs to influence both public and secret outputs: <br/> <c1>┌───╮ │ f │ pi ─&gt;┼───┼─&gt; po │╲ │ │ ╲ │ │ ╲│ si ─&gt;┼───┼─&gt; so └───╯</c1></seg>
+<seg id="18" kind="p">The definition above states noninterference for arbitrary types of inputs and outputs, so we can instantiate them to <c1>nat</c1> when looking at our example functions above:</seg>
+<code-context>
+Print secure_f. (* fun pi si : nat =&gt; (pi + 1, pi + si * 2) *)
+
+Lemma noninterferent_secure_f : noninterferent secure_f.
+
+Proof. unfold noninterferent, secure_f. simpl. reflexivity. Qed.
+
+Print insecure_f. (* fun pi si : nat =&gt; (si + 1, pi + si * 2) *)
+
+Lemma interferent_insecure_f : ¬noninterferent insecure_f.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  unfold noninterferent. simpl. intros contra.
+
+  specialize (contra 42 3 7). simpl in contra. discriminate contra.
+
+Qed.
+</code-context>
+<seg id="19" kind="comment">(* fun pi si : nat =&gt; (pi + 1, pi + si * 2) *)</seg>
+<seg id="20" kind="comment">(* fun pi si : nat =&gt; (si + 1, pi + si * 2) *)</seg>
+<seg id="22" kind="p">The <c1>secure_f</c1> function above is quite obviously noninterferent, because the expression <c2>pi+1</c2> computing the public output doesn't syntactically mention the secret input at all. Since noninterference is a semantic property though (not a syntactic one), functions where the expression computing the public output does syntactically mention the secret input can still be noninterferent. Here is a first example:</seg>
+<code-context>
+Definition less_obvious_f1 (pi si : nat) : nat×nat := (si × 0, pi+si).
+</code-context>
+<seg id="23" kind="p">This new function is noninterferent: since the public output is the constant <c1>0</c1>, it can't depend on <c2>si</c2>, even if it syntactically mentions it:</seg>
+<code-context>
+Lemma noninterferent_less_obvious_f1 : noninterferent less_obvious_f1.
+
+Proof.
+
+  unfold noninterferent, less_obvious_f1. intros pi si1 si2. simpl.
+
+  rewrite &lt;- mult_n_O. rewrite &lt;- mult_n_O. reflexivity.
+
+Qed.
+</code-context>
+<seg id="24" kind="p">Here is another example of a function that is noninterferent, even if this is not syntactically obvious:</seg>
+<code-context>
+Definition less_obvious_f2 (pi si : nat) : nat×nat :=
+
+  (if si =? 1 then si×pi else pi, pi+si).
+</code-context>
+<seg id="25" kind="p">For proving this function noninterferent we first show that the public output of this function is in fact always equal to just its public input:</seg>
+<code-context>
+Lemma po_equal_pi_f2 : ∀ si pi, (if si =? 1 then si×pi else pi) = pi.
+
+Proof.
+
+  intros si pi. destruct (si =? 1) eqn:Eq.
+
+  - apply Nat.eqb_eq in Eq. rewrite Eq.
+
+    simpl. rewrite &lt;- plus_n_O. reflexivity.
+
+  - reflexivity.
+
+Qed.
+
+Lemma noninterferent_less_obvious_f2 : noninterferent less_obvious_f2.
+
+Proof.
+
+  unfold noninterferent, less_obvious_f2. intros pi si1 si2.
+
+  rewrite po_equal_pi_f2. rewrite po_equal_pi_f2. simpl. reflexivity.
+
+Qed.
+</code-context>
+<seg id="26" kind="p">Branching on a secret is dangerous, since one can easily leak the secret this way, even if both the <c1>then</c1> and the <c2>else</c2> branches are public constants. For instance the following function leaks whether <c3>si</c3> is zero or not, so it is not secure.</seg>
+<code-context>
+Definition less_obvious_f3 (pi si : nat) : nat×nat :=
+
+  (if si =? 0 then 1 else 0, pi+si).
+
+Lemma interferent_less_obvious_f3 : ¬noninterferent less_obvious_f3.
+
+Proof.
+
+  unfold noninterferent, less_obvious_f3. simpl. intros contra.
+
+  specialize (contra 42 0 10). simpl in contra. discriminate contra.
+
+Qed.
+</code-context>
+</chunk>

@@ -1,0 +1,639 @@
+<chunk chapter="plf/LibTactics" n="9" of="11">
+<seg id="271" kind="h1">Induction</seg>
+<seg id="272" kind="p"><c1>inductions E</c1> is a shorthand for <c2>dependent induction E</c2>. <c3>inductions E gen X1 .. XN</c3> is a shorthand for <c4>dependent induction E generalizing X1 .. XN</c4>.</seg>
+<code-context>
+From Stdlib.Program Require Import Equality.
+
+Ltac inductions_post :=
+
+  unfold eq' in ×.
+
+Tactic Notation "inductions" ident(E) :=
+
+  dependent induction E; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) :=
+
+  dependent induction E generalizing X1; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2) :=
+
+  dependent induction E generalizing X1 X2; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2)
+
+ ident(X3) :=
+
+  dependent induction E generalizing X1 X2 X3; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2)
+
+ ident(X3) ident(X4) :=
+
+  dependent induction E generalizing X1 X2 X3 X4; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2)
+
+ ident(X3) ident(X4) ident(X5) :=
+
+  dependent induction E generalizing X1 X2 X3 X4 X5; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2)
+
+ ident(X3) ident(X4) ident(X5) ident(X6) :=
+
+  dependent induction E generalizing X1 X2 X3 X4 X5 X6; inductions_post.
+
+Tactic Notation "inductions" ident(E) "gen" ident(X1) ident(X2)
+
+ ident(X3) ident(X4) ident(X5) ident(X6) ident(X7) :=
+… (생략: 코드 287자)
+</code-context>
+<seg id="273" kind="p"><c1>induction_wf IH: E X</c1> is used to apply the well-founded induction principle, for a given well-founded relation. It applies to a goal <c2>PX</c2> where <c3>PX</c3> is a proposition on <c4>X</c4>. First, it sets up the goal in the form <c5>(fun a ⇒ P a) X</c5>, using <c6>pattern X</c6>, and then it applies the well-founded induction principle instantiated on <c7>E</c7>.</seg>
+<seg id="274" kind="p">Here <c1>E</c1> may be either:</seg>
+<seg id="275" kind="p">a proof of <c1>wf R</c1> for <c2>R</c2> of type <c3>A→A→Prop</c3></seg>
+<seg id="276" kind="p">a binary relation of type <c1>A→A→Prop</c1></seg>
+<seg id="277" kind="p">a measure of type <c1>A → nat</c1> // only when LibWf is used.</seg>
+<code-context>
+(* DEPRECATED
+
+Tactic Notation "induction_wf" ident(IH) ":" constr(E) ident(X) :=
+
+  pattern X; apply (well_founded_ind E); clear X; intros X IH.
+
+*)
+
+Ltac induction_wf_process_wf_hyp tt := (* refined in LibWf *)
+
+  idtac.
+
+Ltac induction_wf_process_measure E := (* refined in LibWf *)
+
+  fail.
+
+Ltac induction_wf_core_then E X cont :=
+
+  let clearX tt :=
+
+    first [ clear X | fail 3 "the variable on which the induction is done appears in the hypotheses" ] in
+
+  pattern X;
+
+  first [ eapply (@well_founded_ind _ E)
+
+        | eapply (@well_founded_ind _ (E _))
+
+        | eapply (@well_founded_ind _ (E _ _))
+
+        | eapply (@well_founded_ind _ (E _ _ _))
+
+        | induction_wf_process_measure E
+
+        | applys well_founded_ind E ];
+
+  clearX tt;
+
+  first [ induction_wf_process_wf_hyp tt
+
+        | intros X; cont tt ].
+
+Ltac induction_wf_core IH E X :=
+
+  induction_wf_core_then E X ltac:(fun _ ⇒ intros IH).
+
+Tactic Notation "induction_wf" ident(IH) ":" constr(E) ident(X) :=
+
+  induction_wf_core IH E X.
+</code-context>
+<seg id="278" kind="comment">(* DEPRECATED
+
+Tactic Notation "induction_wf" ident(IH) ":" constr(E) ident(X) :=
+
+  pattern X; apply (well_founded_ind E); clear X; intros X IH.
+
+*)</seg>
+<seg id="279" kind="comment">(* refined in LibWf *)</seg>
+<seg id="280" kind="p">Induction on the height of a derivation: the helper tactic <c1>induct_height</c1> helps proving the equivalence of the auxiliary judgment that includes a counter for the maximal height (see LibTacticsDemos for an example)</seg>
+<code-context>
+From Stdlib Require Import Compare_dec.
+
+From Stdlib Require Import Lia.
+
+Lemma induct_height_max2 : ∀ n1 n2 : nat,
+
+  ∃ n, n1 &lt; n ∧ n2 &lt; n.
+
+Proof using.
+
+  intros. destruct (lt_dec n1 n2).
+
+  ∃ (S n2). lia.
+
+  ∃ (S n1). lia.
+
+Qed.
+
+Ltac induct_height_step x :=
+
+  match goal with
+
+  | H: ∃ _, _ ⊢ _ ⇒
+
+     let n := fresh "n" in let y := fresh "x" in
+
+     destruct H as [n ?];
+
+     forwards (y&amp;?&amp;?): induct_height_max2 n x;
+
+     induct_height_step y
+
+  | _ ⇒ ∃ (S x); eauto
+
+ end.
+
+Ltac induct_height := induct_height_step O.
+</code-context>
+<seg id="281" kind="h1">Coinduction</seg>
+<seg id="282" kind="p">Tactic <c1>cofixs IH</c1> is like <c2>cofix IH</c2> except that the coinduction hypothesis is tagged in the form <c3>IH: COIND P</c3> instead of being just <c4>IH: P</c4>. This helps other tactics clearing the coinduction hypothesis using <c5>clear_coind</c5></seg>
+<code-context>
+Definition COIND (P:Prop) := P.
+
+Tactic Notation "cofixs" ident(IH) :=
+
+  cofix IH;
+
+  match type of IH with ?P ⇒ change P with (COIND P) in IH end.
+</code-context>
+<seg id="283" kind="p">Tactic <c1>clear_coind</c1> clears all the coinduction hypotheses, assuming that they have been tagged</seg>
+<code-context>
+Ltac clear_coind :=
+
+  repeat match goal with H: COIND _ ⊢ _ ⇒ clear H end.
+</code-context>
+<seg id="284" kind="p">Tactic <c1>abstracts tac</c1> is like <c2>abstract tac</c2> except that it clears the coinduction hypotheses so that the productivity check will be happy. For example, one can use <c3>abstracts lia</c3> to obtain the same behavior as <c4>lia</c4> but with an auxiliary lemma being generated.</seg>
+<code-context>
+Tactic Notation "abstracts" tactic(tac) :=
+
+  clear_coind; tac.
+</code-context>
+<seg id="285" kind="h1">Decidable Equality</seg>
+<seg id="286" kind="p"><c1>decides_equality</c1> is the same as <c2>decide equality</c2> excepts that it is able to unfold definitions at head of the current goal.</seg>
+<code-context>
+Ltac decides_equality_tactic :=
+
+  first [ decide equality | progress(unfolds); decides_equality_tactic ].
+
+Tactic Notation "decides_equality" :=
+
+  decides_equality_tactic.
+</code-context>
+<seg id="287" kind="h1">Equivalence</seg>
+<seg id="288" kind="p"><c1>iff H</c1> can be used to prove an equivalence <c2>P ↔ Q</c2> and name <c3>H</c3> the hypothesis obtained in each case. The syntaxes <c4>iff</c4> and <c5>iff H1 H2</c5> are also available to specify zero or two names. The tactic <c6>iff &lt;- H</c6> swaps the two subgoals, i.e. produces (Q <c7>-&gt;</c7> P) as first subgoal.</seg>
+<code-context>
+Lemma iff_intro_swap : ∀ (P Q : Prop),
+
+  (Q → P) → (P → Q) → (P ↔ Q).
+
+Proof using. intuition. Qed.
+
+Tactic Notation "iff" simple_intropattern(H1) simple_intropattern(H2) :=
+
+  split; [ intros H1 | intros H2 ].
+
+Tactic Notation "iff" simple_intropattern(H) :=
+
+  iff H H.
+
+Tactic Notation "iff" :=
+
+  let H := fresh "H" in iff H.
+
+Tactic Notation "iff" "&lt;-" simple_intropattern(H1) simple_intropattern(H2) :=
+
+  apply iff_intro_swap; [ intros H1 | intros H2 ].
+
+Tactic Notation "iff" "&lt;-" simple_intropattern(H) :=
+
+  iff &lt;- H H.
+
+Tactic Notation "iff" "&lt;-" :=
+
+  let H := fresh "H" in iff &lt;- H.
+</code-context>
+<seg id="289" kind="h1">N-ary Conjunctions and Disjunctions</seg>
+<seg id="290" kind="p">N-ary Conjunctions Splitting in Goals</seg>
+<seg id="291" kind="p">Underlying implementation of <c1>splits</c1>.</seg>
+<code-context>
+Ltac splits_tactic N :=
+
+  match N with
+
+  | O ⇒ fail
+
+  | S O ⇒ idtac
+
+  | S ?N' ⇒ split; [| splits_tactic N']
+
+  end.
+
+Ltac unfold_goal_until_conjunction :=
+
+  match goal with
+
+  | ⊢ _ ∧ _ ⇒ idtac
+
+  | _ ⇒ progress(unfolds); unfold_goal_until_conjunction
+
+  end.
+
+Ltac get_term_conjunction_arity T :=
+
+  match T with
+
+  | _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ⇒ constr:(8)
+
+  | _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ⇒ constr:(7)
+
+  | _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ⇒ constr:(6)
+
+  | _ ∧ _ ∧ _ ∧ _ ∧ _ ⇒ constr:(5)
+
+  | _ ∧ _ ∧ _ ∧ _ ⇒ constr:(4)
+
+  | _ ∧ _ ∧ _ ⇒ constr:(3)
+
+  | _ ∧ _ ⇒ constr:(2)
+
+  | _ → ?T' ⇒ get_term_conjunction_arity T'
+
+  | _ ⇒ let P := get_head T in
+
+         let T' := eval unfold P in T in
+
+         match T' with
+
+         | T ⇒ fail 1
+
+         | _ ⇒ get_term_conjunction_arity T'
+
+         end
+
+         (* --todo: warning this can loop... *)
+
+  end.
+
+Ltac get_goal_conjunction_arity :=
+
+  match goal with ⊢ ?T ⇒ get_term_conjunction_arity T end.
+</code-context>
+<seg id="292" kind="comment">(* --todo: warning this can loop... *)</seg>
+<seg id="293" kind="p"><c1>splits</c1> applies to a goal of the form <c2>(T1 ∧ .. ∧ TN)</c2> and destruct it into <c3>N</c3> subgoals <c4>T1</c4> .. <c5>TN</c5>. If the goal is not a conjunction, then it unfolds the head definition.</seg>
+<code-context>
+Tactic Notation "splits" :=
+
+  unfold_goal_until_conjunction;
+
+  let N := get_goal_conjunction_arity in
+
+  splits_tactic N.
+</code-context>
+<seg id="294" kind="p"><c1>splits N</c1> is similar to <c2>splits</c2>, except that it will unfold as many definitions as necessary to obtain an <c3>N</c3>-ary conjunction.</seg>
+<code-context>
+Tactic Notation "splits" constr(N) :=
+
+  let N := number_to_nat N in
+
+  splits_tactic N.
+</code-context>
+<seg id="295" kind="p">N-ary Conjunctions Deconstruction</seg>
+<seg id="296" kind="p">Underlying implementation of <c1>destructs</c1>.</seg>
+<code-context>
+Ltac destructs_conjunction_tactic N T :=
+
+  match N with
+
+  | 2 ⇒ destruct T as [? ?]
+
+  | 3 ⇒ destruct T as [? [? ?]]
+
+  | 4 ⇒ destruct T as [? [? [? ?]]]
+
+  | 5 ⇒ destruct T as [? [? [? [? ?]]]]
+
+  | 6 ⇒ destruct T as [? [? [? [? [? ?]]]]]
+
+  | 7 ⇒ destruct T as [? [? [? [? [? [? ?]]]]]]
+
+  end.
+</code-context>
+<seg id="297" kind="p"><c1>destructs T</c1> allows destructing a term <c2>T</c2> which is a N-ary conjunction. It is equivalent to <c3>destruct T as (H1 .. HN)</c3>, except that it does not require to manually specify N different names.</seg>
+<code-context>
+Tactic Notation "destructs" constr(T) :=
+
+  let TT := type of T in
+
+  let N := get_term_conjunction_arity TT in
+
+  destructs_conjunction_tactic N T.
+</code-context>
+<seg id="298" kind="p"><c1>destructs N T</c1> is equivalent to <c2>destruct T as (H1 .. HN)</c2>, except that it does not require to manually specify N different names. Remark that it is not restricted to N-ary conjunctions.</seg>
+<code-context>
+Tactic Notation "destructs" constr(N) constr(T) :=
+
+  let N := number_to_nat N in
+
+  destructs_conjunction_tactic N T.
+</code-context>
+<seg id="299" kind="p">Proving Goals that are N-ary Disjunctions</seg>
+<seg id="300" kind="p">Underlying implementation of <c1>branch</c1>.</seg>
+<code-context>
+Ltac branch_tactic K N :=
+
+  match constr:((K,N)) with
+
+  | (_,0) ⇒ fail 1
+
+  | (0,_) ⇒ fail 1
+
+  | (1,1) ⇒ idtac
+
+  | (1,_) ⇒ left
+
+  | (S ?K', S ?N') ⇒ right; branch_tactic K' N'
+
+  end.
+
+Ltac unfold_goal_until_disjunction :=
+
+  match goal with
+
+  | ⊢ _ ∨ _ ⇒ idtac
+
+  | _ ⇒ progress(unfolds); unfold_goal_until_disjunction
+
+  end.
+
+Ltac get_term_disjunction_arity T :=
+
+  match T with
+
+  | _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ⇒ constr:(8)
+
+  | _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ⇒ constr:(7)
+
+  | _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ⇒ constr:(6)
+
+  | _ ∨ _ ∨ _ ∨ _ ∨ _ ⇒ constr:(5)
+
+  | _ ∨ _ ∨ _ ∨ _ ⇒ constr:(4)
+
+  | _ ∨ _ ∨ _ ⇒ constr:(3)
+
+  | _ ∨ _ ⇒ constr:(2)
+
+  | _ → ?T' ⇒ get_term_disjunction_arity T'
+
+  | _ ⇒ let P := get_head T in
+
+         let T' := eval unfold P in T in
+
+         match T' with
+
+         | T ⇒ fail 1
+
+         | _ ⇒ get_term_disjunction_arity T'
+
+         end
+
+  end.
+
+Ltac get_goal_disjunction_arity :=
+
+  match goal with ⊢ ?T ⇒ get_term_disjunction_arity T end.
+</code-context>
+<seg id="301" kind="p"><c1>branch N</c1> applies to a goal of the form <c2>P1 ∨ ... ∨ PK ∨ ... ∨ PN</c2> and leaves the goal <c3>PK</c3>. It only able to unfold the head definition (if there is one), but for more complex unfolding one should use the tactic <c4>branch K of N</c4>.</seg>
+<code-context>
+Tactic Notation "branch" constr(K) :=
+
+  let K := number_to_nat K in
+
+  unfold_goal_until_disjunction;
+
+  let N := get_goal_disjunction_arity in
+
+  branch_tactic K N.
+</code-context>
+<seg id="302" kind="p"><c1>branch K of N</c1> is similar to <c2>branch K</c2> except that the arity of the disjunction <c3>N</c3> is given manually, and so this version of the tactic is able to unfold definitions. In other words, applies to a goal of the form <c4>P1 ∨ ... ∨ PK ∨ ... ∨ PN</c4> and leaves the goal <c5>PK</c5>.</seg>
+<code-context>
+Tactic Notation "branch" constr(K) "of" constr(N) :=
+
+  let N := number_to_nat N in
+
+  let K := number_to_nat K in
+
+  branch_tactic K N.
+</code-context>
+<seg id="303" kind="p">N-ary Disjunction Deconstruction</seg>
+<seg id="304" kind="p">Underlying implementation of <c1>branches</c1>.</seg>
+<code-context>
+Ltac destructs_disjunction_tactic N T :=
+
+  match N with
+
+  | 2 ⇒ destruct T as [? | ?]
+
+  | 3 ⇒ destruct T as [? | [? | ?]]
+
+  | 4 ⇒ destruct T as [? | [? | [? | ?]]]
+
+  | 5 ⇒ destruct T as [? | [? | [? | [? | ?]]]]
+
+  end.
+</code-context>
+<seg id="305" kind="p"><c1>branches T</c1> allows destructing a term <c2>T</c2> which is a N-ary disjunction. It is equivalent to <c3>destruct T as [ H1 | .. | HN ]</c3>, and produces <c4>N</c4> subgoals corresponding to the <c5>N</c5> possible cases.</seg>
+<code-context>
+Tactic Notation "branches" constr(T) :=
+
+  let TT := type of T in
+
+  let N := get_term_disjunction_arity TT in
+
+  destructs_disjunction_tactic N T.
+</code-context>
+<seg id="306" kind="p"><c1>branches N T</c1> is the same as <c2>branches T</c2> except that the arity is forced to <c3>N</c3>. This version is useful to unfold definitions on the fly.</seg>
+<code-context>
+Tactic Notation "branches" constr(N) constr(T) :=
+
+  let N := number_to_nat N in
+
+  destructs_disjunction_tactic N T.
+</code-context>
+<seg id="307" kind="p"><c1>branches</c1> automatically finds a hypothesis <c2>h</c2> that is a disjunction and destructs it.</seg>
+<code-context>
+Tactic Notation "branches" :=
+
+  match goal with h: _ ∨ _ ⊢ _ ⇒ branches h end.
+</code-context>
+<seg id="308" kind="p">N-ary Existentials</seg>
+<seg id="309" kind="p"><c1>∃ T1 ... TN</c1> is a shorthand for <c2>∃ T1; ...; ∃ TN</c2>. It is intended to prove goals of the form <c3>exist X1 .. XN, P</c3>. If an argument provided is <c4>__</c4> (double underscore), then an evar is introduced. <c5>∃ T1 .. TN ___</c5> is equivalent to <c6>∃ T1 .. TN __ __ __</c6> with as many <c7>__</c7> as possible.</seg>
+<code-context>
+Tactic Notation "exists_original" constr(T1) :=
+
+  ∃ T1.
+
+Tactic Notation "exists" constr(T1) :=
+
+  match T1 with
+
+  | ltac_wild ⇒ esplit
+
+  | ltac_wilds ⇒ repeat esplit
+
+  | _ ⇒ ∃ T1
+
+  end.
+
+Tactic Notation "exists" constr(T1) constr(T2) :=
+
+  ∃ T1; ∃ T2.
+
+Tactic Notation "exists" constr(T1) constr(T2) constr(T3) :=
+
+  ∃ T1; ∃ T2; ∃ T3.
+
+Tactic Notation "exists" constr(T1) constr(T2) constr(T3) constr(T4) :=
+
+  ∃ T1; ∃ T2; ∃ T3; ∃ T4.
+
+Tactic Notation "exists" constr(T1) constr(T2) constr(T3) constr(T4)
+
+ constr(T5) :=
+
+  ∃ T1; ∃ T2; ∃ T3; ∃ T4; ∃ T5.
+
+Tactic Notation "exists" constr(T1) constr(T2) constr(T3) constr(T4)
+
+ constr(T5) constr(T6) :=
+
+  ∃ T1; ∃ T2; ∃ T3; ∃ T4; ∃ T5; ∃ T6.
+</code-context>
+<seg id="310" kind="p">For compatibility with Rocq syntax, <c1>∃ T1, .., TN</c1> is also provided.</seg>
+<code-context>
+Tactic Notation "exists" constr(T1) "," constr(T2) :=
+
+  ∃ T1 T2.
+
+Tactic Notation "exists" constr(T1) "," constr(T2) "," constr(T3) :=
+
+  ∃ T1 T2 T3.
+
+Tactic Notation "exists" constr(T1) "," constr(T2) "," constr(T3) "," constr(T4) :=
+
+  ∃ T1 T2 T3 T4.
+
+Tactic Notation "exists" constr(T1) "," constr(T2) "," constr(T3) "," constr(T4) ","
+
+ constr(T5) :=
+
+  ∃ T1 T2 T3 T4 T5.
+
+Tactic Notation "exists" constr(T1) "," constr(T2) "," constr(T3) "," constr(T4) ","
+
+ constr(T5) "," constr(T6) :=
+
+  ∃ T1 T2 T3 T4 T5 T6.
+</code-context>
+<seg id="311" kind="p">The tactic <c1>∃</c1>, without arguments, repeats <c2>esplit</c2> as many times as there are visible existentials at the head of the goal. In there are zero existentials visible, the tactic <c3>hnf</c3> is called once. If there are still zero existentials visible, the tactic fails.</seg>
+<seg id="312" kind="p">To obtain a tactic that supports arbitrary number of existentials including the possibility of having zero existentials, use <c1>try ∃</c1>.</seg>
+<code-context>
+Ltac exists_noarg_positive tt :=
+
+  match goal with
+
+  | ⊢ ∃ _, _ ⇒ esplit; try exists_noarg_positive tt
+
+  end.
+
+Ltac exists_noarg tt :=
+
+  match goal with
+
+  | ⊢ ∃ _, _ ⇒ exists_noarg_positive tt
+
+  | _ ⇒ hnf; exists_noarg_positive tt
+
+  end.
+
+Tactic Notation "exists" :=
+
+  exists_noarg tt.
+
+Definition def_with_exists (n:nat) : Prop :=
+
+  ∃ x, x = n.
+</code-context>
+<seg id="313" kind="p">The tactic <c1>exists_nounfold</c1> is similar to <c2>∃</c2>, except that it does nothing if there are no existentials visible in the goal. This tactic may be useful for programming other tactics in a robust way.</seg>
+<code-context>
+Tactic Notation "exists_nounfold" :=
+
+  try exists_noarg_positive tt.
+</code-context>
+<seg id="314" kind="p">Existentials and Conjunctions in Hypotheses</seg>
+<seg id="315" kind="p"><c1>unpack</c1> or <c2>unpack H</c2> destructs conjunctions and existentials in all or one hypothesis.</seg>
+<code-context>
+Ltac unpack_core :=
+
+  repeat match goal with
+
+  | H: _ ∧ _ ⊢ _ ⇒ destruct H
+
+  | H: ∃ (varname: _), _ ⊢ _ ⇒
+
+      (* kludge to preserve the name of the quantified variable *)
+
+      let name := fresh varname in
+
+      destruct H as [name ?]
+
+  end.
+
+Ltac unpack_hypothesis H :=
+
+  try match type of H with
+
+  | _ ∧ _ ⇒
+
+      let h1 := fresh "TEMP" in
+
+      let h2 := fresh "TEMP" in
+
+      destruct H as [ h1 h2 ];
+
+      unpack_hypothesis h1;
+
+      unpack_hypothesis h2
+
+  | ∃ (varname: _), _ ⇒
+
+      (* kludge to preserve the name of the quantified variable *)
+
+      let name := fresh varname in
+
+      let body := fresh "TEMP" in
+
+      destruct H as [name body];
+
+      unpack_hypothesis body
+
+  end.
+
+Tactic Notation "unpack" :=
+
+  unpack_core.
+
+Tactic Notation "unpack" constr(H) :=
+
+  unpack_hypothesis H.
+</code-context>
+<seg id="316" kind="comment">(* kludge to preserve the name of the quantified variable *)</seg>
+</chunk>

@@ -1,0 +1,248 @@
+<chunk chapter="slf/Wand" n="1" of="5">
+<seg id="1" kind="subtitle">The Magic Wand and Other Operators</seg>
+<code-context>
+Set Implicit Arguments.
+
+From SLF Require Import LibSepReference.
+
+From SLF Require Repr.
+
+Close Scope trm_scope.
+
+Implicit Types h : heap.
+
+Implicit Types P : Prop.
+
+Implicit Types H : hprop.
+
+Implicit Types Q : val→hprop.
+</code-context>
+<seg id="2" kind="h1">First Pass</seg>
+<seg id="3" kind="p">This chapter presents some additional Separation Logic operators:</seg>
+<seg id="4" kind="p">the disjunction, written <c1>hor H1 H2</c1>,</seg>
+<seg id="5" kind="p">the non-separating conjunction, written <c1>hand H1 H2</c1>,</seg>
+<seg id="6" kind="p">the "forall", named <c1>hforall</c1> and written <c2>\∀ x, H</c2>,</seg>
+<seg id="7" kind="p">the "magic wand", named <c1>hwand</c1> and written <c2>H1 \−∗ H2</c2>,</seg>
+<seg id="8" kind="p">the "magic wand for postconditions", named <c1>qwand</c1> and written <c2>Q1 \−−∗ Q2</c2>.</seg>
+<seg id="9" kind="p">The magic wand operator has multiple uses:</seg>
+<seg id="10" kind="p">it is key to formulating the "ramified frame rule", a more practical rule for exploiting the frame and consequence properties,</seg>
+<seg id="11" kind="p">it will be used in the chapter <c1>WPgen</c1> to define a weakest-precondition generator, and</seg>
+<seg id="12" kind="p">it can be useful to state the specifications for certain data structures.</seg>
+<seg id="13" kind="p">This chapter is organized as follows:</seg>
+<seg id="14" kind="p">definition and properties of <c1>hand</c1>, <c2>hor</c2>, and <c3>hforall</c3>,</seg>
+<seg id="15" kind="p">definition and properties of the magic wand operator,</seg>
+<seg id="16" kind="p">generalization of the magic wand to postconditions,</seg>
+<seg id="17" kind="p">extension of the <c1>xsimpl</c1> tactic to handle the magic wand,</seg>
+<seg id="18" kind="p">statement and benefits of the ramified frame rule.</seg>
+<seg id="19" kind="p">The "optional material" presents several equivalent definitions for magic wand.</seg>
+<seg id="20" kind="h2">Definition of the Operator <c1>hforall</c1></seg>
+<code-context>
+Module Hforall.
+</code-context>
+<seg id="21" kind="p">The heap predicate <c1>\∀ x, H</c1> holds of a heap <c2>h</c2> that, for any possible value of <c3>x</c3>, satisfies <c4>H</c4>. It may be puzzling at first what could possibly be the use case for such a universal quantification, but we will see several examples through this chapter -- in particular the encoding of the non-separating conjunction (<c5>hand</c5>) and of the magic wand on postconditions (<c6>qwand</c6>).</seg>
+<seg id="22" kind="p">The predicate <c1>\∀ x, H</c1> stands for <c2>hforall (fun x ⇒ H)</c2>, where the definition of <c3>hforall</c3> follows the same pattern as <c4>hexists</c4>.</seg>
+<code-context>
+Definition hforall (A : Type) (J : A → hprop) : hprop :=
+
+  fun h ⇒ ∀ x, J x h.
+
+Notation "'\forall' x1 .. xn , H" :=
+
+  (hforall (fun x1 ⇒ .. (hforall (fun xn ⇒ H)) ..))
+
+  (at level 39, x1 binder, H at level 50, right associativity,
+
+   format "'[' '\forall' '/ '  x1  ..  xn , '/ '  H ']'").
+</code-context>
+<seg id="23" kind="p">To follow the rest of this chapter, it suffices to have in mind the introduction and elimination rules for <c1>hforall</c1>.</seg>
+<code-context>
+Lemma hforall_intro : ∀ A (J:A→hprop) h,
+
+  (∀ x, J x h) →
+
+  (hforall J) h.
+
+Proof using. introv M. applys* M. Qed.
+
+Lemma hforall_inv : ∀ A (J:A→hprop) h,
+
+  (hforall J) h →
+
+  ∀ x, J x h.
+
+Proof using. introv M. applys* M. Qed.
+</code-context>
+<seg id="24" kind="p">The introduction rule in an entailment for <c1>\∀</c1> appears below. To prove that a heap satisfies <c2>\∀ x, J x</c2>, we must show that, for any <c3>x</c3>, this heap satisfies <c4>J x</c4>.</seg>
+<code-context>
+Lemma himpl_hforall_r : ∀ A (J:A→hprop) H,
+
+  (∀ x, H ==&gt; J x) →
+
+  H ==&gt; (\∀ x, J x).
+
+Proof using. introv M. intros h K x. apply¬M. Qed.
+</code-context>
+<seg id="25" kind="p">The elimination rule in an entailment for <c1>\∀</c1> appears below. Assuming a heap satisfies <c2>\∀ x, J x</c2>, we can derive that the same heap satisfies <c3>J v</c3> for any desired value <c4>v</c4>.</seg>
+<code-context>
+Lemma hforall_specialize : ∀ A (v:A) (J:A→hprop),
+
+  (\∀ x, J x) ==&gt; (J v).
+
+Proof using. intros. intros h K. apply* K. Qed.
+</code-context>
+<seg id="26" kind="p">The lemma <c1>hforall_specialize</c1> can equivalently be formulated in the following way, which makes it easier to apply in some cases.</seg>
+<code-context>
+Lemma himpl_hforall_l : ∀ A (v:A) (J:A→hprop) H,
+
+  J v ==&gt; H →
+
+  (\∀ x, J x) ==&gt; H.
+
+Proof using. introv M. applys himpl_trans_r M. applys hforall_specialize. Qed.
+</code-context>
+<seg id="27" kind="p">Universal quantifers that appear in the precondition of a triple may be specialized like universal quantifiers appearing on the left-hand side of an entailment.</seg>
+<code-context>
+Lemma triple_hforall : ∀ A (v:A) t (J:A→hprop) Q,
+
+  triple t (J v) Q →
+
+  triple t (\∀ x, J x) Q.
+
+Proof.
+
+  introv M. applys triple_conseq M.
+
+  { applys hforall_specialize. }
+
+  { applys qimpl_refl. }
+
+Qed.
+
+End Hforall.
+</code-context>
+<seg id="28" kind="h2">Definition of the Operator <c1>hor</c1></seg>
+<code-context>
+Module Hor.
+</code-context>
+<seg id="29" kind="p">The heap predicate <c1>hor H1 H2</c1> describes a heap that satisfies <c2>H1</c2> or satifies <c3>H2</c3> (or possibly both). In other words, the heap predicate <c4>hor H1 H2</c4> lifts the disjunction operator <c5>P1 ∨ P2</c5> from <c6>Prop</c6> to <c7>hprop</c7>.</seg>
+<seg id="30" kind="p">The disjunction operator does not appear to be critically useful in practice, because it can be encoded using Rocq's conditional construct, or using pattern matching. Nevertheless, there are situations where it proves handy.</seg>
+<seg id="31" kind="p">The heap disjunction predicate admits a direct definition as a function over heaps, written <c1>hor'</c1>.</seg>
+<code-context>
+Definition hor' (H1 H2 : hprop) : hprop :=
+
+  fun h ⇒ H1 h ∨ H2 h.
+</code-context>
+<seg id="32" kind="p">An alternative definition leverages the <c1>\∃</c1> quantifier. The definition, shown below, reads as follows: "there exists an unspecified boolean value <c2>b</c2> such that if <c3>b</c3> is true then <c4>H1</c4> holds, else if <c5>b</c5> is false then <c6>H2</c6> holds".</seg>
+<seg id="33" kind="p">The benefit of this definition is that its properties can be established without manipulating heaps explicitly.</seg>
+<code-context>
+Definition hor (H1 H2 : hprop) : hprop :=
+
+  \∃ (b:bool), if b then H1 else H2.
+</code-context>
+<seg id="35" kind="p">Prove the equivalence of the definitions <c1>hor</c1> and <c2>hor'</c2>.</seg>
+<code-context>
+Lemma hor_eq_hor' :
+
+  hor = hor'.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="37" kind="p">The two introduction rules for <c1>hor</c1> assert that if <c2>H1</c2> holds, then <c3>hor H1 H2</c3> holds; and, symmetrically, if <c4>H2</c4> holds, then <c5>hor H1 H2</c5> holds.</seg>
+<code-context>
+Lemma himpl_hor_r_l : ∀ H1 H2,
+
+  H1 ==&gt; hor H1 H2.
+
+Proof using. intros. unfolds hor. ∃* true. Qed.
+
+Lemma himpl_hor_r_r : ∀ H1 H2,
+
+  H2 ==&gt; hor H1 H2.
+
+Proof using. intros. unfolds hor. ∃* false. Qed.
+</code-context>
+<seg id="38" kind="p">In practice, these rules are easier to exploit when combined with a transitivity step.</seg>
+<code-context>
+Lemma himpl_hor_r_l_trans : ∀ H1 H2 H3,
+
+  H3 ==&gt; H1 →
+
+  H3 ==&gt; hor H1 H2.
+
+Proof using. introv W. applys himpl_trans W. applys himpl_hor_r_l. Qed.
+
+Lemma himpl_hor_r_r_trans : ∀ H1 H2 H3,
+
+  H3 ==&gt; H2 →
+
+  H3 ==&gt; hor H1 H2.
+
+Proof using. introv W. applys himpl_trans W. applys himpl_hor_r_r. Qed.
+</code-context>
+<seg id="39" kind="p">The elimination rule asserts that, if <c1>hor H1 H2</c1> holds, then we can perform a case analysis on whether it is <c2>H1</c2> or <c3>H2</c3> that holds. Concretely, to show that <c4>hor H1 H2</c4> entails a heap predicate <c5>H3</c5>, we must show both that <c6>H1</c6> entails <c7>H3</c7> and that <c8>H2</c8> entails <c9>H3</c9>.</seg>
+<code-context>
+Lemma himpl_hor_l : ∀ H1 H2 H3,
+
+  H1 ==&gt; H3 →
+
+  H2 ==&gt; H3 →
+
+  hor H1 H2 ==&gt; H3.
+
+Proof using.
+
+  introv M1 M2. unfolds hor. applys himpl_hexists_l. intros b. case_if*.
+
+Qed.
+</code-context>
+<seg id="40" kind="p">The operator <c1>hor</c1> is commutative. To establish this property, it is useful to exploit the following lemma, called <c2>if_neg</c2>, for swapping the two branches of a conditional by negating its boolean condition.</seg>
+<code-context>
+Lemma if_neg : ∀ (b:bool) A (X Y:A),
+
+  (if b then X else Y) = (if neg b then Y else X).
+
+Proof using. intros. case_if*. Qed.
+</code-context>
+<seg id="42" kind="p">Prove that <c1>hor</c1> is a symmetric operator. Hint: exploit <c2>hprop_op_comm</c2> and <c3>if_neg</c3> (from chapter <c4>Himpl</c4>).</seg>
+<code-context>
+Lemma hor_comm : ∀ H1 H2,
+
+  hor H1 H2 = hor H2 H1.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Module HorExample.
+
+Import Repr.
+
+Implicit Types q : loc.
+</code-context>
+<seg id="44" kind="p">Prove that the representation predicate <c1>MList</c1> introduced in chapter <c2>Repr</c2> can be equivalently characterized using the predicate <c3>hor</c3>, as shown below. Hint: to prove this equivalence, do not attempt a proof by induction, and do not attempt to unfold <c4>MList</c4>. Instead, work using the equalities <c5>MList_nil</c5> and <c6>MList_cons</c6>. You may want to begin the proof by applying <c7>himpl_antisym</c7> and calling <c8>destruct</c8> on <c9>L</c9>.</seg>
+<code-context>
+Lemma MList_using_hor : ∀ L p,
+
+  MList L p =
+
+     hor (\[L = nil ∧ p = null])
+
+         (\∃ x q L', \[L = x::L']
+
+                       \* (p ~~~&gt;`{ head := x; tail := q})
+
+                       \* (MList L' q)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End HorExample.
+
+End Hor.
+</code-context>
+</chunk>

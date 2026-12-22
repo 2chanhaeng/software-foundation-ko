@@ -1,0 +1,44 @@
+<seg id="1">stdlib 대신 stdlib2와 링킹하기</seg>
+<seg id="2">이 장에서는 stack/triang 프로그램을 stdlib(malloc/free/exit를 외부 함수로 공리화한 것) 대신 stdlib2(malloc/free/exit를 우리가 내부에서 직접 구현한 것)와 링킹합니다.</seg>
+<seg id="3">두 프로그램은 완전히 똑같은 main.c 프로그램을 사용합니다.</seg>
+<seg id="4">#include &lt;stddef.h&gt;
+#include "stdlib.h"
+#include "stack2.h"
+#include "triang2.h"
+
+int main(void) {
+  return triang(10);
+}</seg>
+<seg id="5">유일한 차이는 Makefile에 있을 것입니다. Unix의 <c1>ld</c1> 또는 <c2>cc</c2> 명령이 프로그램들을 stdlib.o 대신 stdlib2.o와 함께 링킹하게 됩니다.</seg>
+<seg id="6">이 장의 Rocq 코드는 <c1>VSU_main</c1>의 코드와 사실상 같습니다. 클라이언트 프로그램(main.c)은 stdlib 모듈의 비공개 데이터 표현 같은 것을 전혀 몰라야 하기 때문입니다. 유일한 차이는 몇몇 곳에 <c3>stdlib</c3> 대신 <c2>stdlib2</c2>라고 적혀 있다는 점뿐입니다.</seg>
+<seg id="7">이에 더해, privatizeExports보다 더 일반적인 메커니즘인 restrictExports라는 새 개념도 보여 줍니다.</seg>
+<seg id="8">main의 VSU</seg>
+<seg id="9">이 VSU는 늘 쓰는 표준 서두로 시작합니다.</seg>
+<seg id="10">(* 1.98초에서 6초까지 걸림 *)</seg>
+<seg id="11">VSU의 Exports를 조정하는 또 다른 방법</seg>
+<seg id="12"><c1>VSU_main</c1>에서 <c3>stacktriangVSU</c3>를 얻으려고 <c2>stacktriangVSU1</c2>의 Exports 리스트를 제한해야 했음을 떠올려 봅시다. 그때는 <c4>privatizeExports</c4>를 사용했습니다. 하지만 때로는 Exports 리스트를 <i>그에 더해</i> 다른 방식으로도 제한하고 싶을 때가 있습니다. funspec_sub를 사용해 funspec 일부를 약화해서 추상화 수준을 높이는(클라이언트에게 정보를 덜 주는) 것입니다.</seg>
+<seg id="13">이 stack+triang+main 프로그램에서는 그렇게 할 필요가 없지만, 과정을 보여 주기 위해 해 보겠습니다.</seg>
+<seg id="14">(* :  VSU E Imports p Exports GP -&gt; funspecs -&gt; Type *)</seg>
+<seg id="15">(*
+
+ : forall (v: VSU ?E ?Imports ?p ?Exports ?GP )
+
+          (Exports': funspecs),
+
+       list_norepet (map fst Exports') -&gt;
+
+       Forall (funspec_sub_in ?Exports) Exports' -&gt;
+
+       restrictExports v Exports'  *)</seg>
+<seg id="16">VSU v가 주어졌을 때, <c1>restrictExports v Exports'</c1>는 Exports 리스트를 Exports'로 바꾼 새 VSU의 타입입니다.</seg>
+<seg id="17">보조정리 <c1>prove_restrictExports</c1>의 내용은 다음과 같습니다.</seg>
+<seg id="18">Exports'에 중복된 식별자가 하나도 없고,</seg>
+<seg id="19">Exports'의 모든 (id,fspec')마다 funspec_sub (fspec,fspec')를 만족하는 (id,fspec)가 Exports에 있다면,</seg>
+<seg id="20">Exports'를 익스포트 목록으로 갖는 새 VSU가 존재합니다.</seg>
+<seg id="21">이제 이것을 사용해 <c1>stacktriangVSU</c1>를 만들어 보겠습니다.</seg>
+<seg id="22">(* newstack, push, pop, triang *)</seg>
+<seg id="23">이 시점에서 우리는 TriangASI에 있는 모든 (id,fspec')에 대해 <c1>funspec_sub</c1>를 증명해야 합니다. 해당하는 것은 <c2>triang_spec</c2> 하나뿐입니다. 그러니 글머리 기호가 붙은 하위 목표도 하나뿐입니다. 그리고 (이번에 restrictExports를 사용할 때는) Exports와 Exports' 사이에서 funspec을 바꾸지 않았으므로, <c3>funspec_sub_refl</c3>로 이를 증명할 수 있습니다.</seg>
+<seg id="24">funspec_sub를 사용해 VSU를 조정하고 추상화하는 더 본격적인 사례는 다음을 참고하세요: "Verified Software Units", by Lennart Beringer, ESOP'21.</seg>
+<seg id="25">restrictExports에 관한 여담 끝</seg>
+<seg id="26"><c1>main</c1>의 funspec은 <c2>VSU_main</c2>에서와 똑같습니다.</seg>
+<seg id="27"><c2>VSU_main</c2>에 있는 <c1>body_main</c1>의 증명과 똑같습니다.</seg>

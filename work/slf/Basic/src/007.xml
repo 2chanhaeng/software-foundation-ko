@@ -1,0 +1,124 @@
+<chunk chapter="slf/Basic" n="7" of="7">
+<seg id="201" kind="h1">Summary</seg>
+<seg id="202" kind="p">This chapter introduced the following notions:</seg>
+<seg id="203" kind="p">"Heap predicates", which are used to describe memory states in Separation Logic.</seg>
+<seg id="204" kind="p">"Specification triples" of the form <c1>triple t H Q</c1>, which relate a term <c2>t</c2>, a precondition <c3>H</c3>, and a postcondition <c4>Q</c4>.</seg>
+<seg id="205" kind="p">"Verification triples", of the form <c1>PRE H CODE F POST Q</c1>, are triples of a specific form, produced by the framework.</seg>
+<seg id="206" kind="p">"Entailments", of the form <c1>H ==&gt; H'</c1> or <c2>Q ===&gt; Q'</c2>, which assert that one pre- or post-condition is weaker than another one.</seg>
+<seg id="207" kind="p">Custom proof tactics, called "x-tactics", which are specialized tactics for discharging these proof obligations.</seg>
+<seg id="208" kind="p">Several specific heap predicates for describing memory states were presented in this introductory chapter. They include:</seg>
+<seg id="209" kind="p"><c1>p ~~&gt; n</c1>, which describes a memory cell at location <c2>p</c2> with contents <c3>n</c3>,</seg>
+<seg id="210" kind="p"><c1>\[]</c1>, which describes an empty state,</seg>
+<seg id="211" kind="p"><c1>\[P]</c1>, which also describes an empty state and moreover asserts that the proposition <c2>P</c2> is true,</seg>
+<seg id="212" kind="p"><c1>H1 \* H2</c1>, which describes a state made of two disjoint parts, one satisfying <c2>H1</c2> and another satisfying <c3>H2</c3>,</seg>
+<seg id="213" kind="p"><c1>\∃ x, H</c1>, which is used to quantify variables in postconditions.</seg>
+<seg id="214" kind="p">All these heap predicates have type <c1>hprop</c1>, which describes predicates over memory states. A memory state has type <c2>heap</c2>, thus <c3>hprop</c3> is defined as <c4>heap→Prop</c4>.</seg>
+<seg id="215" kind="p">The verification of practical programs is carried out using x-tactics, identified by the leading "x" letter in their name. These tactics include:</seg>
+<seg id="216" kind="p"><c1>xwp</c1> to begin a proof,</seg>
+<seg id="217" kind="p"><c1>xapp</c1> to reason about an application,</seg>
+<seg id="218" kind="p"><c1>xval</c1> to reason about a return value,</seg>
+<seg id="219" kind="p"><c1>xif</c1> to reason about a conditional,</seg>
+<seg id="220" kind="p"><c1>xsimpl</c1> to simplify or prove entailments (<c2>H ==&gt; H'</c2> and <c3>Q ===&gt; Q'</c3>).</seg>
+<seg id="221" kind="p">In addition to x-tactics, the proof scripts exploit standard Rocq tactics, as well as tactics from the TLC library, which provides a bunch of useful, general purpose tactics. In this chapter, we used a few TLC tactics:</seg>
+<seg id="222" kind="p"><c1>math</c1>, which is a variant of <c2>lia</c2> for proving mathematical goals,</seg>
+<seg id="223" kind="p"><c1>induction_wf</c1>, which sets up proofs by well-founded induction,</seg>
+<seg id="224" kind="p"><c1>gen</c1>, for generalizing variables for inductions.</seg>
+<seg id="225" kind="h1">Optional Material</seg>
+<seg id="226" kind="p">The function <c1>factoimp n</c1> correctly computes the factorial of <c2>n</c2> not just when <c3>n ≥ 1</c3>, but also when <c4>n = 0</c4>. Yet, the argument for justifying this fact is not entirely straightforward. A naive approach would be to develop a separate proof that <c5>factoimp 0</c5> returns <c6>1</c6>. Such a separate proof would look as follows.</seg>
+<code-context>
+Lemma triple_factoimp_aux_zero : ∀ (r:loc) (i n:int),
+
+  i = 1 →
+
+  n = 0 →
+
+  triple (factoimp_aux r i n)
+
+    (r ~~&gt; facto i)
+
+    (fun _ ⇒ r ~~&gt; facto n).
+
+Proof using.
+
+  introv. introv Hi Hn.
+
+  xwp. xapp. xif; intros C.
+</code-context>
+<seg id="227" kind="p">Case <c1>i ≥ n</c1> cannot happen</seg>
+<code-context>
+  { false. math. }
+</code-context>
+<seg id="228" kind="p">Case <c1>i &lt; n</c1> holds because <c2>facto 0 = facto 1</c2></seg>
+<code-context>
+  { xval. xsimpl. subst.
+
+    rewrite facto_init; [|math].
+
+    rewrite facto_init; [|math]. auto. }
+
+Qed.
+
+Lemma triple_factoimp_zero : ∀ n,
+
+  n = 0 →
+
+  triple (factoimp n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+
+Proof using.
+
+  introv Hn. xwp. xapp. intros r.
+</code-context>
+<seg id="229" kind="p">Here we invoke the specification of <c1>factoimp_aux</c1> specialized for the case <c2>n = 0</c2>.</seg>
+<code-context>
+  xapp triple_factoimp_aux_zero. { math. } { math. }
+
+  { rewrite* facto_init. { math. } }
+
+  xapp. xapp. xval. xsimpl. auto.
+
+Qed.
+</code-context>
+<seg id="230" kind="p">What we have done here is to go twice over the whole code, once to verify correctness in the case <c1>n ≥ 1</c1>, and once for the case <c2>n = 0</c2>. Going twice over the same piece of code is, in general, bad practice. Indeed, the resulting script involves a fair amount of duplication. Fortunately, in most situations it is possible to verify code in a single pass. In the present example, it suffices to consider as precondition the disjunction of the two possible cases: either <c3>i = 1 ∧ n = 0</c3> or <c4>0 ≤ i ≤ n</c4>.</seg>
+<seg id="232" kind="p">Refine the proof of <c1>triple_factoimp_aux</c1> for a relaxed precondition accounting also for the case <c2>n = 0</c2>. Hint: use <c3>destruct Hn as [(?&amp;?)|?]</c3> to perform the case analyses.</seg>
+<code-context>
+Lemma triple_factoimp_aux' : ∀ (r:loc) (i n:int),
+
+  (i = 1 ∧ n = 0) ∨ (0 ≤ i ≤ n) →
+
+  triple (factoimp_aux r i n)
+
+    (r ~~&gt; facto i)
+
+    (fun _ ⇒ r ~~&gt; facto n).
+
+Proof using.
+
+  introv. induction_wf IH: (upto n) i. introv Hn.
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="234" kind="p">Refine the proof of <c1>triple_factoimp</c1> for a relaxed precondition accounting also for the case <c2>n = 0</c2>. Hint: use the tactic <c3>destruct (classic (n = 0))</c3> to perform a case analysis on whether <c4>n</c4> is zero; but make sure to perform the case analysis as late in the proof as possible, in order to avoid duplication.</seg>
+<code-context>
+Lemma triple_factoimp' : ∀ n,
+
+  n ≥ 0 →
+
+  triple (factoimp n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="235" kind="h1">Historical Notes</seg>
+<seg id="236" kind="p">The key ideas of Separation Logic were devised by John Reynolds, inspired in part by older work by <c1>[Burstall 1972]</c1>. Reynolds presented his ideas in lectures given in the fall of 1999. The proposed rules turned out to be unsound, but <c2>[Ishtiaq and O'Hearn 2001]</c2> noticed a strong relationship with the logic of bunched implications by <c3>[O'Hearn and Pym 1999]</c3>, leading to ideas on how to set up a sound program logic. Soon afterwards, the seminal publications on Separation Logic appeared at the CSL workshop <c4>[O'Hearn, Reynolds, and Yang 2001]</c4> and at the LICS conference <c5>[Reynolds 2002]</c5>.</seg>
+<seg id="237" kind="p">The Separation Logic specifications and proof scripts using x-tactics presented in this file are directly adapted from the CFML tool (2010-2023), developed mainly by Arthur Charguéraud. The notations for Separation Logic predicates are directly inspired from those introduced in the Ynot project <c1>[Chlipala et al 2009]</c1>. See chapter <c2>Bib</c2> for references.</seg>
+<code-context>
+(* 2026-08-24 10:09 *)
+</code-context>
+</chunk>

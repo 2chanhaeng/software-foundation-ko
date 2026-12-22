@@ -1,0 +1,3311 @@
+{
+ "volume": "slf",
+ "chapter": "WPgen",
+ "title_name": "WPgen",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "Weakest Precondition Generator",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "h1",
+   "src": "First Pass",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "The previous chapter introduced a predicate called <c1>wp</c1> to describe the weakest precondition of a term <c2>t</c2> with respect to a given postcondition <c3>Q</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "The weakest precondition <c1>wp</c1> was characterized by the equivalence <c2>H ==&gt; wp t Q</c2> iff <c3>triple t H Q</c3>. We proved \"wp-style\" reasoning rules, such as: <br/> <c4>wp t1 (fun r ⇒ wp t2 Q) ==&gt; wp (trm_seq t1 t2) Q</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>",
+    "c2": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">    wp t<sub>1</sub> (fun r ⇒ wp t<sub>2</sub> Q) ==&gt; wp (trm_seq t<sub>1</sub> t<sub>2</sub>) Q\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "In this chapter, we introduce a function, called <c1>wpgen</c1>, to <i>compute</i> the weakest precondition of a term.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "The value of <c1>wpgen t Q</c1> is defined recursively over the structure of the term <c2>t</c2>, and it computes a formula that is logically equivalent to <c3>wp t Q</c3>. The fundamental difference between <c4>wp</c4> and <c5>wpgen</c5> is that, whereas <c6>wp t Q</c6> is a predicate that we can reason about by applying reasoning rules, <c7>wpgen t Q</c7> is a predicate that we can reason about simply by <i>unfolding</i> its definition. (This sentence will probably make more sense to the reader later on in the chapter.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">wp</span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span>",
+    "c6": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "p",
+   "src": "Another key difference between <c1>wp</c1> and <c2>wpgen</c2> is that the formulae produced by <c3>wpgen</c3> no longer refer to program syntax. In particular, all program variables involved in a term <c4>t</c4> in a statement of the form <c5>wp t Q</c5> are replaced with Rocq variables when computing <c6>wpgen t Q</c6>. The benefit of eliminating program variables is that formulae produced by <c7>wpgen</c7> can be manipulated without the need to simplify substitutions of the form <c8>subst x v t2</c8>. Instead, the beta reduction mechanism of Rocq will automatically perform substitutions for Rocq variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">wpgen</span>",
+    "c8": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "The reader might have encountered the term \"weakest precondition generator\" in the past. Such generators take as input a program annotated with all function specifications and loop invariants and produce a set of proof obligations that need to be checked in order to conclude that the code indeed satisfies its logical annotations. In contrast, the weakest preconditions computed by <c1>wpgen</c1> apply to a piece of code independent of any specification or invariant. More precisely, the computation of <c2>wpgen t Q</c2> treats the postcondition <c3>Q</c3> as an abstract variable.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "At a high level, <c1>wpgen</c1> is a key ingredient for smoothing the user experience of conducting interactive proofs in Separation Logic. The x-tactics presented in the first two chapters of the course were built on top of <c2>wpgen</c2>. The matter of the present chapter is to show:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "p",
+   "src": "how to define <c1>wpgen t Q</c1> as a recursive function in Rocq,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "how to integrate support for the frame rule in this definition,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "p",
+   "src": "how to carry out practical proofs using <c1>wpgen</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "The rest of the \"first pass\" section gives a high-level tour of the steps of the construction of <c1>wpgen</c1>. The formal definitions and the set up of x-tactics follow in the \"more details\" section. The treatment of local functions is presented in the \"optional material\" section.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "This chapter is probably the most technical of the course. The reader who finds it hard to follow the entire chapter may safely jump to the next chapter at any point after the \"first pass\" section.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "h2",
+   "src": "The Basic Structure of <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "As first approximation, <c1>wpgen t Q</c1> is defined as a recursive function that pattern matches on its argument <c2>t</c2>, and produces an appropriate heap predicate in each case. The definitions somewhat mimic the reasoning rules of <c3>wp</c3>. Let us show the pattern of the definition and comment it afterwards. <br/> <c4>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_var x ⇒ \\[False] | trm_app v1 v2 ⇒ \\∃ H, H \\* \\[triple t H Q] | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) ... end.</c4> Recall from the previous chapter that the rule <c5>wp_val</c5> asserts that <c6>Q v</c6> entails <c7>wp (trm_val v) Q</c7>. Well, <c8>wpgen (trm_val v) Q</c8> is defined as <c9>Q v</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wp</span>",
+    "c4": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v ⇒ Q v<br />\n      | trm_var x ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n      | trm_app v<sub>1</sub> v<sub>2</sub> ⇒ <span class=\"gray-font\">\\</span>∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple t H Q]<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ wpgen t<sub>1</sub> (fun v ⇒ wpgen (subst x v t<sub>2</sub>) Q)<br />\n      ...<br />\n      end.\n</span>",
+    "c5": "<span class=\"inlinecode\">wp_val</span>",
+    "c6": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">v</span>",
+    "c7": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">Q</span>",
+    "c8": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">Q</span>",
+    "c9": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "Likewise, recall that the rule <c1>wp_let</c1> asserts that <c2>wp t1 (fun v ⇒ wp (subst x v t2) Q)</c2> entails <c3>wp (trm_let x t1 t2) Q</c3>. Well, the definition of <c4>wpgen</c4> is such that <c5>wpgen (trm_let x t1 t2) Q</c5> is defined to be <c6>wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q)</c6>, that is, the same expression as in <c7>wp_let</c7> only with <c8>wp</c8> replaced by <c9>wpgen</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp_let</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q)</span>",
+    "c3": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q)</span>",
+    "c7": "<span class=\"inlinecode\">wp_let</span>",
+    "c8": "<span class=\"inlinecode\">wp</span>",
+    "c9": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "An interesting case is <c1>wgen (trm_var x) Q</c1>. There are no rules on <c2>wp</c2> to reason about variables, because they correspond to stuck terms. To reflect the fact that <c3>wgen (trm_var x) Q</c3> cannot be derived, we define it as <c4>\\[False]</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wgen</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">wgen</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[False]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "The last key case is that of function calls. Consider a term <c1>t</c1> that consists of a function application <c2>trm_app v1 v2</c2>. How should we define <c3>wpgen (trm_app t1 t2) Q</c3>? We need to define it to be a heap predicate, call it <c4>H</c4>, such that the function call <c5>trm_app t1 t2</c5> admits <c6>H</c6> as precondition and <c7>Q</c7> as postcondition. In other words, the definition of <c8>wpgen (trm_app t1 t2) Q</c8> should consist of a heap predicate <c9>H</c9> such that <c10>triple t H Q</c10> holds. We do not know what this <c11>H</c11> should be, so we simply quantify it existentially. This suggests why the definition of <c12>wpgen (trm_app t1 t2) Q</c12> should be <c13>\\∃ H, H \\* \\[triple t H Q]</c13>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">H</span>",
+    "c5": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c6": "<span class=\"inlinecode\">H</span>",
+    "c7": "<span class=\"inlinecode\">Q</span>",
+    "c8": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c9": "<span class=\"inlinecode\">H</span>",
+    "c10": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c11": "<span class=\"inlinecode\">H</span>",
+    "c12": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c13": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>∃</span> <span class=\"inlinecode\">H,</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q]</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "To obtain the actual definition of <c1>wpgen</c1>, we need to refine the above definition in four steps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "h2",
+   "src": "Step 1: <c1>wpgen</c1> as a Recursive Function over Terms",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "In a first step, we modify the definition in order to make it structurally recursive. Indeed, in the above the recursive call <c1>wpgen (subst x v t2)</c1> is not made on a strict subterm of <c2>trm_let x t1 t2</c2>, so Rocq will reject this definition as it stands.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub>)</span>",
+    "c2": "<span class=\"inlinecode\">trm_let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "To fix the issue, we change the definition to the form <c1>wpgen E t Q</c1>, where <c2>E</c2> denotes an association list bindings values to variables. The intention is that <c3>wpgen E t Q</c3> computes the weakest precondition for the term obtained by substituting all the bindings from <c4>E</c4> in <c5>t</c5>. This term is described by the operation <c6>isubst E t</c6>, which is formally defined later in the chapter.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">E</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "The updated definition looks as follows. Observe how, when traversing <c1>trm_let x t1 t2</c1>, the context <c2>E</c2> gets extended as <c3>(x,v)::E</c3>. Observe also how, when reaching a variable <c4>x</c4>, a lookup for <c5>x</c5> into the context <c6>E</c6> is performed for recovering the value bound to <c7>x</c7>. <br/> <c8>Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_var x ⇒ match lookup x E with | Some v ⇒ Q v | None ⇒ \\[False] end | trm_app v1 v2 ⇒ \\∃ H, H \\* \\[triple (isubst E t) H Q] | trm_let x t1 t2 ⇒ wpgen E t1 (fun v ⇒ wpgen ((x,v)::E) t2 Q) ... end.</c8>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">(x,v)::E</span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">x</span>",
+    "c6": "<span class=\"inlinecode\">E</span>",
+    "c7": "<span class=\"inlinecode\">x</span>",
+    "c8": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v ⇒ Q v<br />\n      | trm_var x ⇒<br />\n           match lookup x E with<br />\n           | Some v ⇒ Q v<br />\n           | None ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n           end<br />\n      | trm_app v<sub>1</sub> v<sub>2</sub> ⇒ <span class=\"gray-font\">\\</span>∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple (isubst E t) H Q]<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ wpgen E t<sub>1</sub> (fun v ⇒ wpgen ((x,v)::E) t<sub>2</sub> Q)<br />\n      ...<br />\n      end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "h2",
+   "src": "Step 2: <c1>wpgen</c1> Reformulated to Eagerly Match on the Term",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "p",
+   "src": "In a second step, we slightly tweak the definition in order to move the <c1>fun (Q:val→hprop)</c1>, by which the postcondition is taken as argument, to place it inside every case of the pattern matching. The idea is to make it explicit that <c2>wpgen E t</c2> can be computed without any knowledge of <c3>Q</c3>. In the definition shown below, <c4>formula</c4> is a shorthand for the type <c5>(val→hprop)-&gt;hprop</c5>, which is the type of <c6>wpgen E t</c6>. <br/> <c7>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with | trm_val v ⇒ fun (Q:val→hprop) ⇒ Q v | trm_var x ⇒ fun (Q:val→hprop) ⇒ match lookup x E with | Some v ⇒ Q v | None ⇒ \\[False] end | trm_app t1 t2 ⇒ fun (Q:val→hprop) ⇒ \\∃ H, H \\* \\[triple (isubst E t) H Q] | trm_let x t1 t2 ⇒ fun (Q:val→hprop) ⇒ wpgen E t1 (fun v ⇒ wpgen ((x,v)::E) t2 Q) ... end.</c7>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(Q:val→hprop)</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">formula</span>",
+    "c5": "<span class=\"inlinecode\">(val→hprop)<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>hprop</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c7": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      match t with<br />\n      | trm_val v ⇒  fun (Q:val→hprop) ⇒ Q v<br />\n      | trm_var x ⇒  fun (Q:val→hprop) ⇒<br />\n           match lookup x E with<br />\n           | Some v ⇒ Q v<br />\n           | None ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n           end<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ fun (Q:val→hprop) ⇒<br />\n                            <span class=\"gray-font\">\\</span>∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple (isubst E t) H Q]<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ fun (Q:val→hprop) ⇒<br />\n                              wpgen E t<sub>1</sub> (fun v ⇒ wpgen ((x,v)::E) t<sub>2</sub> Q)<br />\n      ...<br />\n      end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "h2",
+   "src": "Step 3: <c1>wpgen</c1> Reformulated with Auxiliary Definitions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "p",
+   "src": "In a third step, we introduce auxiliary definitions to improve the readability of the output of <c1>wpgen</c1>. For example, we let <c2>wpgen_val v</c2> be a shorthand for <c3>fun (Q:val→hprop) ⇒ Q v</c3>. Likewise, we let <c4>wpgen_let F1 F2</c4> be a shorthand for <c5>fun (Q:val→hprop) ⇒ F1 (fun v ⇒ F2 Q)</c5>, where <c6>v</c6> can appear in <c7>F2</c7>. Using these auxiliary definitions, the definition of <c8>wpgen</c8> can be reformulated as follows. <br/> <c9>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with | trm_val v ⇒ wpgen_val v | trm_var x ⇒ wpgen_var E x | trm_app t1 t2 ⇒ wpgen_app (isubst E t) | trm_let x t1 t2 ⇒ wpgen_let (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2) ... end.</c9> Each of the auxiliary definitions introduced for <c10>wpgen</c10> comes with a custom notation that enables a nice display of the output of <c11>wpgen</c11>. For example, the notation <c12>Let' v := F1 in F2</c12> stands for <c13>wpgen_let F1 (fun v ⇒ F2)</c13>. Thanks to this notation, the result of computing <c14>wpgen</c14> on a source term <c15>Let x := t1 in t2</c15>, which is an Rocq expression of type <c16>trm</c16>, is a Rocq expression of type <c17>formula</c17> displayed as <c18>Let' x := F1 in F2</c18>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_val</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(Q:val→hprop)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">v</span>",
+    "c4": "<span class=\"inlinecode\">wpgen_let</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(Q:val→hprop)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">F<sub>2</sub></span> <span class=\"inlinecode\">Q)</span>",
+    "c6": "<span class=\"inlinecode\">v</span>",
+    "c7": "<span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">wpgen</span>",
+    "c9": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      match t with<br />\n      | trm_val v ⇒ wpgen_val v<br />\n      | trm_var x ⇒ wpgen_var E x<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ wpgen_app (isubst E t)<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ wpgen_let (wpgen E t<sub>1</sub>) (fun v ⇒ wpgen ((x,v)::E) t<sub>2</sub>)<br />\n      ...<br />\n      end.\n</span>",
+    "c10": "<span class=\"inlinecode\">wpgen</span>",
+    "c11": "<span class=\"inlinecode\">wpgen</span>",
+    "c12": "<span class=\"inlinecode\">Let'</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c13": "<span class=\"inlinecode\">wpgen_let</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">F<sub>2</sub>)</span>",
+    "c14": "<span class=\"inlinecode\">wpgen</span>",
+    "c15": "<span class=\"inlinecode\">Let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c16": "<span class=\"inlinecode\">trm</span>",
+    "c17": "<span class=\"inlinecode\">formula</span>",
+    "c18": "<span class=\"inlinecode\">Let'</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">F<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "p",
+   "src": "Thanks to these auxiliary definitions and pieces of notation, the formula that <c1>wpgen</c1> produces as output reads pretty much like the source term provided as input. The benefits, illustrated in the first two chapters (<c2>Basic</c2> and <c3>Repr</c3>), is that the proof obligations can be easily related to the source code that they arise from.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<a href=\"Basic.html\"><span class=\"inlineref\">Basic</span></a>",
+    "c3": "<a href=\"Repr.html\"><span class=\"inlineref\">Repr</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "h2",
+   "src": "Step 4: <c1>wpgen</c1> Augmented with Support for Structural Rules",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "In a fourth step, we refine the definition of <c1>wpgen</c1> in order to equip it with inherent support for applications of the structural rules of the logic, namely the frame rule and the rule of consequence. To achieve this, we carefully craft a predicate called <c2>mkstruct</c2> and insert it at the head of the output of every call to <c3>wpgen</c3>, including all its recursive calls. In other words, the definition of <c4>wpgen</c4> hereafter has the following structure. <br/> <c5>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with | trm_val v ⇒ ... | ... end).</c5> Without going into the details at this stage, the predicate <c6>mkstruct</c6> is a function of type <c7>formula→formula</c7> that captures the essence of the wp-style consequence-frame rule <c8>wp_conseq_frame</c8>, presented the previous chapter. This rule asserts that <c9>Q1 \\*+ H ===&gt; Q2</c9> implies <c10>(wp t Q1) \\* H ==&gt; (wp t Q2)</c10>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span>",
+    "c5": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct (match t with<br />\n                | trm_val v ⇒ ...<br />\n                | ...<br />\n                end).\n</span>",
+    "c6": "<span class=\"inlinecode\">mkstruct</span>",
+    "c7": "<span class=\"inlinecode\">formula→formula</span>",
+    "c8": "<span class=\"inlinecode\">wp_conseq_frame</span>",
+    "c9": "<span class=\"inlinecode\">Q<sub>1</sub></span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*+</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">===&gt;</span> <span class=\"inlinecode\">Q<sub>2</sub></span>",
+    "c10": "<span class=\"inlinecode\">(wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q<sub>1</sub>)</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">(wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q<sub>2</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "This concludes our little journey towards the definition of <c1>wpgen</c1>. For conducting proofs in practice, it remains to state lemmas and define \"x-tactics\" to assist the user in the manipulation of the formulae produced by <c2>wpgen</c2>. Ultimately, the end-user only manipulates \"x-tactics\" as in the first two chapters, without ever being required to understand how <c3>wpgen</c3> is defined.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "p",
+   "src": "The \"more details\" section recapitulates each of the four steps presented in the above summary, but explaining in detail all the Rocq definitions involved.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "h1",
+   "src": "More Details",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "h2",
+   "src": "Definition of <c1>wpgen</c1> for Each Term Construct",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "The function <c1>wpgen</c1> computes a heap predicate that has the same meaning as <c2>wp</c2>. In essence, <c3>wpgen</c3> takes the form of a recursive function that, like <c4>wp</c4>, expects a term <c5>t</c5> and a postcondition <c6>Q</c6> and produces a heap predicate. The function is recursively defined, and its result is guided by the structure of the term <c7>t</c7>. In essence, the definition of <c8>wpgen</c8> has the following shape: <br/> <c9>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ .. | trm_seq t1 t2 ⇒ .. | trm_let x t1 t2 ⇒ .. | trm_var x ⇒ .. | trm_app t1 t2 ⇒ .. | trm_fun x t1 ⇒ .. | trm_fix f x t1 ⇒ .. | trm_if v0 t1 t2 ⇒ .. end.</c9> Our first goal is to figure out how to fill in the dots for each of the term constructors. The intention that guides us is the soundness theorem for <c10>wpgen</c10>, which has the following form: <br/> <c11>wpgen t Q ==&gt; wp t Q</c11> This entailment asserts in particular that, if we are able to establish a statement of the form <c12>H ==&gt; wpgen t Q</c12>, then we can derive <c13>H ==&gt; wp t Q</c13> from it. The latter is also equivalent to <c14>triple t H Q</c14>. Thus, <c15>wpgen</c15> can be viewed as a practical tool for establishing triples.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">wp</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">t</span>",
+    "c8": "<span class=\"inlinecode\">wpgen</span>",
+    "c9": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v ⇒ ..<br />\n      | trm_seq t<sub>1</sub> t<sub>2</sub> ⇒ ..<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ ..<br />\n      | trm_var x ⇒ ..<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ ..<br />\n      | trm_fun x t<sub>1</sub> ⇒ ..<br />\n      | trm_fix f x t<sub>1</sub> ⇒ ..<br />\n      | trm_if v<sub>0</sub> t<sub>1</sub> t<sub>2</sub> ⇒ ..<br />\n      end.\n</span>",
+    "c10": "<span class=\"inlinecode\">wpgen</span>",
+    "c11": "<span class=\"inlinecode\">      wpgen t Q ==&gt; wp t Q\n</span>",
+    "c12": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c13": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c14": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c15": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "The reciprocal implication, namely <c1>wp t Q ==&gt; wpgen t Q</c1>, would correspond to a completeness theorem. Completeness is beyond the scope of this course. The historical notes section, located at the end of the chapter, contains a few comments on this question.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Values",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "Consider first the case of a value <c1>v</c1>. Recall the reasoning rule for values in weakest-precondition style.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "The soundness theorem for <c1>wpgen</c1> requires the entailment <c2>wpgen (trm_val v) Q ==&gt; wp (trm_val v) Q</c2> to hold.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "To satisfy this entailment, according to the rule <c1>wp_val</c1>, it suffices to define <c2>wpgen (trm_val v) Q</c2> as <c3>Q v</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp_val</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "Concretely, we fill in the first dots as follows: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v ...</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v ⇒ Q v<br />\n      ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Functions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "Consider the case of a function definition <c1>trm_fun x t</c1>. Recall that the <c2>wp</c2> reasoning rule for functions is very similar to the one for values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "Following this rule, we define <c1>wpgen (trm_fun x t1) Q</c1> as <c2>Q (val_fun x t1)</c2>. Likewise for recursive functions, we define <c3>wpgen (trm_fix f x t1) Q</c3> as <c4>Q (val_fix f x t1)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">(val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">(val_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "An interesting question that arises here is: why does <c1>wpgen (trm_fun x t1) Q</c1> not trigger a recursive call to <c2>wpgen</c2> on <c3>t1</c3>? The long answer is detailed in the last section of this chapter (module <c4>WPgenRec</c4>). The short answer is:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">WPgenRec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "it is not technically needed to recurse in the body of local functions, in the sense that the user does not loose any ability to reason about local functions;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "it may be interesting to recurse the body of local functions because it may save the need for the user to manually invoke the tactic <c1>xwp</c1> for each local function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Sequences",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "Recall the <c1>wp</c1> reasoning rule for a sequence <c2>trm_seq t1 t2</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>",
+    "c2": "<span class=\"inlinecode\">trm_seq</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "p",
+   "src": "The intention is for <c1>wpgen</c1> to admit the same semantics as <c2>wp</c2>. We thus expect the definition of <c3>wpgen (trm_seq t1 t2) Q</c3> to have a similar shape to <c4>wp t1 (fun v ⇒ wp t2 Q)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_seq</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t<sub>2</sub></span> <span class=\"inlinecode\">Q)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "We therefore define <c1>wpgen (trm_seq t1 t2) Q</c1> as <c2>wpgen t1 (fun v ⇒ wpgen t2 Q)</c2>. The definition of <c3>wpgen</c3> is extended as follows: <br/> <c4>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_seq t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen t2 Q) ...</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_seq</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>2</sub></span> <span class=\"inlinecode\">Q)</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_seq t<sub>1</sub> t<sub>2</sub> ⇒ wpgen t<sub>1</sub> (fun v ⇒ wpgen t<sub>2</sub> Q)<br />\n      ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Let-Bindings",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "The case of let bindings is similar to that of sequences, except that it involves a substitution. Recall the <c1>wp</c1> rule:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "We fill in the dots as follows: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) ...</c1> Observe that in the above definition, the second recursive call is invoked on <c2>subst x v t2</c2>, which is not a strict subterm of <c3>t</c3>. As explained earlier, this recursion pattern motivates the introduction of substitution contexts, written <c4>E</c4>, to delay the computation of substitutions until the leaves of the recursion.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ wpgen t<sub>1</sub> (fun v ⇒ wpgen (subst x v t<sub>2</sub>) Q)<br />\n      ...\n</span>",
+    "c2": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Variables",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "We have seen no reasoning rules for establishing a triple for a program variable, that is, to prove <c1>triple (trm_var x) H Q</c1>. Indeed, <c2>trm_var x</c2> is a stuck term: its execution does not produce an output. A source term may of course contain program variables, but all these variables should be substituted away before the execution reaches them.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">trm_var</span> <span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "p",
+   "src": "In the case of the function <c1>wpgen</c1>, a variable bound by a let-binding get substituted while traversing that let-binding construct. Thus, if a free variable is reached by <c2>wpgen</c2>, it means that this variable was originally a dangling free variable, and therefore that the initial source term was invalid.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "But, although we have no reasoning rules for <c1>triple (trm_var x) H Q</c1> nor for <c2>H ==&gt; wp (trm_var x) Q</c2>, we nevertheless have to provide some meaningful definition for <c3>wpgen (trm_var x) Q</c3>. This definition should capture the fact that this case must not happen. The heap predicate <c4>\\[False]</c4> appropriately captures this intention. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_var x ⇒ \\[False] ...</c5>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[False]</span>",
+    "c5": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_var x ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n      ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "Remark: the use of \\<c1>False</c1> embodies the fact that, technically, we could have stated a Separation Logic rule for free variables, using <c2>False</c2> as precondition. There are three ways of presenting this rule:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">False</span>",
+    "c2": "<span class=\"inlinecode\">False</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "All these rules are correct, albeit totally useless.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Function Applications",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Consider an application in A-normal form, that is, an application of the form <c1>trm_app v1 v2</c1>. We have seen <c2>wp</c2>-style rules to reason about the application of a known function, e.g. <c3>trm_app (val_fun x t1) v2</c3>. Yet, typically the function <c4>v1</c4> is a function specified in terms of <c5>triple</c5>. (If <c6>v1</c6> is a primitive function, or if it comes from a function argument, it might not even be the case that <c7>v1</c7> admits the shape <c8>val_fun x t1</c8>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">(val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">triple</span>",
+    "c6": "<span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c8": "<span class=\"inlinecode\">val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "p",
+   "src": "Thus, we wish to reason about an application <c1>trm_app v1 v2</c1> by exhibiting a triple of the form <c2>triple (trm_app v1 v2) H Q</c2>. As suggested earlier in the chapter, the definition of <c3>wpgen (trm_app t1 t2) Q</c3> needs to correspond to some heap predicate <c4>H</c4> for which <c5>triple (trm_app v1 v2) H Q</c5> holds.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub>)</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">H</span>",
+    "c5": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">v<sub>2</sub>)</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "The formula that formalizes this intuition is: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_app t1 t2 ⇒ ∃ H, H \\* \\[triple t H Q] ...</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ ∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple t H Q]<br />\n      ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "Another possibility would be to define <c1>wpgen (trm_app t1 t2) Q</c1> as <c2>wp (trm_app t1 t2) Q</c2>. In other words, to define <c3>wpgen</c3> for a function application, we could fall back to the semantic definition of <c4>wp</c4>. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_app t1 t2 ⇒ wp t Q ...</c5> However, this definition would require converting the <c6>wp</c6> into a <c7>triple</c7> each time, because specifications are, by convention, expressed using the predicate <c8>triple</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">wp</span>",
+    "c5": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ wp t Q<br />\n      ...\n</span>",
+    "c6": "<span class=\"inlinecode\">wp</span>",
+    "c7": "<span class=\"inlinecode\">triple</span>",
+    "c8": "<span class=\"inlinecode\">triple</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "Remark: we assume throughout the course that terms are written in A-normal form. Nevertheless, we need to define <c1>wpgen</c1> even on terms that are not in A-normal form. One possibility is to map all these terms to <c2>\\[False]</c2>. However, even in the case of an application of the form <c3>trm_app t1 t2</c3> where <c4>t1</c4> and <c5>t2</c5> are not both values, it is still correct to define <c6>wpgen (trm_app t1 t2))</c6> as <c7>wp (trm_app t1 t2)</c7>. So, we need not bother checking in the definition of <c8>wpgen</c8> that the arguments of <c9>trm_app</c9> are actually values.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[False]</span>",
+    "c3": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>))</span>",
+    "c7": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_app</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span>",
+    "c8": "<span class=\"inlinecode\">wpgen</span>",
+    "c9": "<span class=\"inlinecode\">trm_app</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> for Conditionals",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "Finally, consider an if-statement. Recall the <c1>wp</c1>-style reasoning rule stated using a Rocq conditional.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "Typically, a source program may feature a conditional <c1>trm_if (trm_var x) t1 t2</c1> that, after substitution for <c2>x</c2>, becomes <c3>trm_if (trm_val v) t1 t2</c3>, for some abstract <c4>v</c4> of type <c5>val</c5>. Yet, in general, because we are working here with possibly ill-typed programs, this value is not know to be a boolean value. We therefore need to define <c6>wpgen</c6> for all if-statements of the form <c7>trm_if (trm_val v0) t1 t2</c7>, where <c8>v0</c8> could be a value of unknown shape.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_if</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">trm_if</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v)</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">v</span>",
+    "c5": "<span class=\"inlinecode\">val</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span>",
+    "c7": "<span class=\"inlinecode\">trm_if</span> <span class=\"inlinecode\">(trm_val</span> <span class=\"inlinecode\">v<sub>0</sub>)</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c8": "<span class=\"inlinecode\">v<sub>0</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "However, the reasoning rule <c1>wp_if</c1> stated above features a right-hand side of the form <c2>wp (trm_if (val_bool b) t1 t2) Q</c2>. It only applies when the first argument of <c3>trm_if</c3> is syntactically a boolean value <c4>b</c4>. To resolve this mismatch, the definition of <c5>wpgen</c5> for a term <c6>trm_if t0 t1 t2</c6> quantifies existentially over a boolean value <c7>b</c7> such that <c8>t0 = trm_val (val_bool b)</c8>. This way, if <c9>t0</c9> is not a boolean value, then <c10>wpgen (trm_if t0 t1 t2) Q</c10> is equivalent to <c11>\\[False]</c11>. Otherwise, if <c12>t0</c12> is of the form <c13>val_bool b</c13>, and we are able to perform a case analysis on <c14>b</c14>, to switch between <c15>wpgen t1 Q</c15> and <c16>wpgen t2 Q</c16> depending on the value of <c17>b</c17>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp_if</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(trm_if</span> <span class=\"inlinecode\">(val_bool</span> <span class=\"inlinecode\">b)</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">trm_if</span>",
+    "c4": "<span class=\"inlinecode\">b</span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span>",
+    "c6": "<span class=\"inlinecode\">trm_if</span> <span class=\"inlinecode\">t<sub>0</sub></span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c7": "<span class=\"inlinecode\">b</span>",
+    "c8": "<span class=\"inlinecode\">t<sub>0</sub></span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">trm_val</span> <span class=\"inlinecode\">(val_bool</span> <span class=\"inlinecode\">b)</span>",
+    "c9": "<span class=\"inlinecode\">t<sub>0</sub></span>",
+    "c10": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_if</span> <span class=\"inlinecode\">t<sub>0</sub></span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c11": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[False]</span>",
+    "c12": "<span class=\"inlinecode\">t<sub>0</sub></span>",
+    "c13": "<span class=\"inlinecode\">val_bool</span> <span class=\"inlinecode\">b</span>",
+    "c14": "<span class=\"inlinecode\">b</span>",
+    "c15": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">Q</span>",
+    "c16": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>2</sub></span> <span class=\"inlinecode\">Q</span>",
+    "c17": "<span class=\"inlinecode\">b</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "The formal definition is: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with ... | trm_if t0 t1 t2 ⇒ \\∃ (b:bool), \\[t0 = trm_val (val_bool b)] \\* (if b then (wpgen t1) Q else (wpgen t2) Q) ...</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      ...<br />\n      | trm_if t<sub>0</sub> t<sub>1</sub> t<sub>2</sub> ⇒<br />\n          <span class=\"gray-font\">\\</span>∃ (b:bool), <span class=\"gray-font\">\\</span>[t<sub>0</sub> = trm_val (val_bool b)]<br />\n            <span class=\"gray-font\">\\</span>* (if b then (wpgen t<sub>1</sub>) Q else (wpgen t<sub>2</sub>) Q)<br />\n      ...\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "h3",
+   "src": "Summary of the Definition So Far",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "In summary, we have defined: <br/> <c1>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x t) | trm_fix f x t1 ⇒ Q (val_fix f x t) | trm_seq t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen t2 Q) | trm_let x t1 t2 ⇒ wpgen t1 (fun v ⇒ wpgen (subst x v t2) Q) | trm_var x ⇒ \\[False] | trm_app t1 t2 ⇒ ∃ H, H \\* \\[triple t H Q] | trm_if t0 t1 t2 ⇒ \\∃ (b:bool), \\[t0 = trm_val (val_bool b)] \\* (if b then (wpgen t1) Q else (wpgen t2) Q) end.</c1> As pointed out earlier, this definition is not structurally recursive and is thus not accepted by Rocq, due to the recursive call <c2>wpgen (subst x v t2) Q</c2>. Our next step is to fix this issue.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v ⇒ Q v<br />\n      | trm_fun x t<sub>1</sub> ⇒ Q (val_fun x t)<br />\n      | trm_fix f x t<sub>1</sub> ⇒ Q (val_fix f x t)<br />\n      | trm_seq t<sub>1</sub> t<sub>2</sub> ⇒ wpgen t<sub>1</sub> (fun v ⇒ wpgen t<sub>2</sub> Q)<br />\n      | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ wpgen t<sub>1</sub> (fun v ⇒ wpgen (subst x v t<sub>2</sub>) Q)<br />\n      | trm_var x ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n      | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ ∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple t H Q]<br />\n      | trm_if t<sub>0</sub> t<sub>1</sub> t<sub>2</sub> ⇒<br />\n          <span class=\"gray-font\">\\</span>∃ (b:bool), <span class=\"gray-font\">\\</span>[t<sub>0</sub> = trm_val (val_bool b)]<br />\n            <span class=\"gray-font\">\\</span>* (if b then (wpgen t<sub>1</sub>) Q else (wpgen t<sub>2</sub>) Q)<br />\n      end.\n</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">t<sub>2</sub>)</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "h2",
+   "src": "Computing with <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "To make <c1>wpgen</c1> structurally recursive, the idea is to postpone the substitutions until the leaves of the recursion. To that end, we introduce a substitution context, written <c2>E</c2>, to record the substitutions that must be performed. Concretely, we modify the function to take the form <c3>wpgen E t</c3>, where <c4>E</c4> denotes a list of bindings from variables to values. The intention is that <c5>wpgen E t</c5> should compute the weakest precondition for the term <c6>isubst E t</c6>, which denotes the result of substituting all bindings from E inside the term <c7>t</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">E</span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c7": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "h3",
+   "src": "Contexts",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "A context <c1>E</c1> is represented as an association list relating variables to values. Recall that all values are closed, i.e., without free variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "The \"iterated substitution\" operation, written <c1>isubst E t</c1>, describes the substitution of <i>all</i> the bindings from a context <c2>E</c2> into a term <c3>t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">E</span>",
+    "c3": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "p",
+   "src": "Its implementation is standard: the function traverses the term recursively and, when reaching a variable, performs a lookup in the context <c1>E</c1>. The operation needs to take care to respect variable shadowing. To that end, when traversing a binder for a variable <c2>x</c2>, all occurrences of <c3>x</c3> that might previously exist in <c4>E</c4> are removed.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "The formal definition of <c1>isubst</c1> involves two auxiliary functions -- lookup and removal -- on association lists. The definition of the operation <c2>lookup x E</c2> on association lists is standard. It returns an option on a value.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span>",
+    "c2": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "The definition of the removal operation, written <c1>rem x E</c1>, is also standard. It returns a filtered context.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "The definition of the operation <c1>isubst E t</c1> can then be expressed as a recursive function over the term <c2>t</c2>. It invokes <c3>lookup x E</c3> when it reaches a variable <c4>x</c4>. It invokes <c5>rem x E</c5> when traversing a binding on the name <c6>x</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c6": "<span class=\"inlinecode\">x</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "p",
+   "src": "Remark: it is also possible to define the substitution by iterating the unary substitution <c1>subst</c1> over the list of bindings from <c2>E</c2>. However, this alternative approach yields a less efficient function and leads to more complicated proofs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span>",
+    "c2": "<span class=\"inlinecode\">E</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "We now present the reformulated definition of <c1>wpgen E t</c1>, case by case. Throughout these definitions, recall that <c2>wpgen E t</c2> is interpreted as the weakest precondition of <c3>isubst E t</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "h3",
+   "src": "The Let-Binding Case",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "When the function <c1>wpgen</c1> traverses a let-binding, rather than eagerly performing a substitution, it simply extends the current context. Concretely, a call to <c2>wpgen E (trm_let x t1 t2)</c2> triggers a recursive call to <c3>wpgen ((x,v)::E) t2</c3>. The corresponding definition is: <br/> <c4>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_let x t1 t2 ⇒ fun Q ⇒ (wpgen E t1) (fun v ⇒ wpgen ((x,v)::E) t2) ... ) end.</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">(trm_let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">((x,v)::E)</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct (match t with<br />\n        ...<br />\n        | trm_let x t<sub>1</sub> t<sub>2</sub> ⇒ fun Q ⇒<br />\n             (wpgen E t<sub>1</sub>) (fun v ⇒ wpgen ((x,v)::E) t<sub>2</sub>)<br />\n        ...<br />\n        ) end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "h3",
+   "src": "The Variable Case",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "When <c1>wpgen</c1> reaches a variable, it looks for a binding on the variable <c2>x</c2> inside the context <c3>E</c3>. Concretely, the evaluation of <c4>wpgen E (trm_var x)</c4> triggers a call to <c5>lookup x E</c5>. If the context <c6>E</c6> binds the variable <c7>x</c7> to some value <c8>v</c8>, then the operation <c9>lookup x E</c9> returns <c10>Some v</c10>. In that case, <c11>wpgen</c11> returns the weakest precondition for the value <c12>v</c12>, that is, <c13>Q v</c13>. Otherwise, if <c14>E</c14> does not bind <c15>x</c15>, the lookup operation returns <c16>None</c16>. In that case, <c17>wpgen</c17> returns <c18>\\[False]</c18>, the weakest precondition for a stuck program. <br/> <c19>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct (match t with ... | trm_var x ⇒ fun Q ⇒ match lookup x E with | Some v ⇒ Q v | None ⇒ \\[False] end ... ) end.</c19>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">x</span>",
+    "c3": "<span class=\"inlinecode\">E</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">(trm_var</span> <span class=\"inlinecode\">x)</span>",
+    "c5": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c6": "<span class=\"inlinecode\">E</span>",
+    "c7": "<span class=\"inlinecode\">x</span>",
+    "c8": "<span class=\"inlinecode\">v</span>",
+    "c9": "<span class=\"inlinecode\">lookup</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E</span>",
+    "c10": "<span class=\"inlinecode\">Some</span> <span class=\"inlinecode\">v</span>",
+    "c11": "<span class=\"inlinecode\">wpgen</span>",
+    "c12": "<span class=\"inlinecode\">v</span>",
+    "c13": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">v</span>",
+    "c14": "<span class=\"inlinecode\">E</span>",
+    "c15": "<span class=\"inlinecode\">x</span>",
+    "c16": "<span class=\"inlinecode\">None</span>",
+    "c17": "<span class=\"inlinecode\">wpgen</span>",
+    "c18": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[False]</span>",
+    "c19": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct (match t with<br />\n        ...<br />\n        | trm_var x ⇒ fun Q ⇒<br />\n             match lookup x E with<br />\n             | Some v ⇒ Q v<br />\n             | None ⇒ <span class=\"gray-font\">\\</span>[False]<br />\n             end<br />\n        ...<br />\n        ) end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "h3",
+   "src": "The Application Case",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "Recall the definition of <c1>wpgen</c1> without substitution contexts: <br/> <c2>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with .. | trm_app t1 t2 ⇒ fun Q ⇒ ∃ H, H \\* \\[triple t H Q]</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n       match t with<br />\n       ..<br />\n       | trm_app t<sub>1</sub> t<sub>2</sub> ⇒ fun Q ⇒ ∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple t H Q]\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "p",
+   "src": "In the definition with contexts, the term <c1>t</c1> appearing in <c2>triple t H Q</c2> needs to be replaced with <c3>isubst E t</c3>. <br/> <c4>Fixpoint wpgen (t:trm) : formula := mkstruct (match t with ... | trm_app v1 v2 ⇒ fun Q ⇒ ∃ H, H \\* \\[triple (isubst E t) H Q] ..</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) : formula :=<br />\n      mkstruct (match t with<br />\n        ...<br />\n        | trm_app v<sub>1</sub> v<sub>2</sub> ⇒ fun Q ⇒ ∃ H, H <span class=\"gray-font\">\\</span>* <span class=\"gray-font\">\\</span>[triple (isubst E t) H Q]<br />\n        ..\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "h3",
+   "src": "The Function Definition Case",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "p",
+   "src": "Suppose <c1>t</c1> is a function definition, for example <c2>trm_fun x t1</c2>. Here again, the formula <c3>wpgen E t</c3> is interpreted as the weakest precondition of <c4>isubst E t</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 95,
+   "kind": "p",
+   "src": "By unfolding the definition of <c1>isubst</c1> in the case where <c2>t</c2> is <c3>trm_fun x t1</c3>, we obtain <c4>trm_fun x (isubst (rem x E) t1)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">isubst</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">(rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E)</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 96,
+   "kind": "p",
+   "src": "The corresponding value is <c1>trm_val x (isubst (rem x E) t1)</c1>. The weakest precondition for that value is <c2>fun Q ⇒ Q (val_fun x (isubst (rem x E) t1))</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_val</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">(rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E)</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">(val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">(rem</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">E)</span> <span class=\"inlinecode\">t<sub>1</sub>))</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 97,
+   "kind": "p",
+   "src": "Thus, <c1>wpgen E t</c1> handles functions (and recursive functions) as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 98,
+   "kind": "h3",
+   "src": "<c1>wpgen</c1>: At Last, an Executable Function",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 99,
+   "kind": "p",
+   "src": "At last, we arrive at a definition of <c1>wpgen</c1> that type-checks in Rocq and that can be used to effectively compute weakest preconditions in Separation Logic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 100,
+   "kind": "p",
+   "src": "In the next chapter, we will establish the soundness of the <c1>wpgen</c1>. For the moment, we simply state the soundness theorem, then explain how it can be exploited for verifying concrete programs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 101,
+   "kind": "p",
+   "src": "The entailment above asserts in particular that we can derive <c1>triple t H Q</c1> by proving <c2>H ==&gt; wpgen t Q</c2>. A useful corollary combines this soundness theorem with the rule <c3>triple_app_fun</c3>, which allows establishing triples for functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">triple_app_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 102,
+   "kind": "p",
+   "src": "Recall <c1>triple_app_fun</c1> from chapter <c2>Rules</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_app_fun</span>",
+    "c2": "<a href=\"Rules.html\"><span class=\"inlineref\">Rules</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 103,
+   "kind": "p",
+   "src": "Reformulating the rule above into a rule for <c1>wpgen</c1> takes 3 steps.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 104,
+   "kind": "p",
+   "src": "First, we rewrite the premise <c1>triple (subst x v2 t1) H Q</c1> using <c2>wp</c2>. It becomes <c3>H ==&gt; wp (subst x v2 t1) Q</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">H</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 105,
+   "kind": "p",
+   "src": "Second, we observe that the term <c1>subst x v2 t1</c1> is equal to <c2>isubst ((x,v2)::nil) t1</c2>. (This equality is captured by the lemma <c3>subst_eq_isubst_one</c3> proved in the next chapter.) Thus, the heap predicate <c4>wp (subst x v2 t1) Q</c4> is equivalent to <c5>wp (isubst ((x,v2)::nil) t1)</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">isubst</span> <span class=\"inlinecode\">((x,v<sub>2</sub>)::nil)</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">subst_eq_isubst_one</span>",
+    "c4": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(subst</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">v<sub>2</sub></span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c5": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">((x,v<sub>2</sub>)::nil)</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 106,
+   "kind": "p",
+   "src": "Third, according to <c1>wpgen_sound</c1>, <c2>wp (isubst ((x,v2)::nil) t1)</c2> is entailed by <c3>wpgen ((x,v2)::nil) t1</c3>. Thus, we can use the latter as premise in place of the former. We thereby obtain the following lemma, which is at the heart of the implementation of the tactic <c4>xwp</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen_sound</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">(isubst</span> <span class=\"inlinecode\">((x,v<sub>2</sub>)::nil)</span> <span class=\"inlinecode\">t<sub>1</sub>)</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">((x,v<sub>2</sub>)::nil)</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">xwp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 107,
+   "kind": "h3",
+   "src": "Executing <c1>wpgen</c1> on a Concrete Program",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 108,
+   "kind": "p",
+   "src": "Let us exploit <c1>triple_app_fun_from_wpgen</c1> to demonstrate the computation of <c2>wpgen</c2> on a practical program. Recall the function <c3>incr</c3> (defined in Rules), and its specification below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_app_fun_from_wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 109,
+   "kind": "comment",
+   "src": "(* Read the goal here... *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 110,
+   "kind": "p",
+   "src": "At the end of the above proof fragment, the goal takes the form <c1>H ==&gt; F Q</c1>, where <c2>H</c2> denotes the precondition, <c3>Q</c3> the postcondition, and <c4>F</c4> is a formula describing the body of the function <c5>incr</c5>. Inside this formula, the reader can spot triples for the primitive operations involved. Observe that the goal is nevertheless somewhat hard to relate to the original program. In what follows, we explain how to remedy the situation by setting up <c6>wpgen</c6> so that its output is human-readable and resembles the original source code.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">F</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">H</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">F</span>",
+    "c5": "<span class=\"inlinecode\">incr</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 111,
+   "kind": "h3",
+   "src": "Consequence and Frame Properties for <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 112,
+   "kind": "h4",
+   "src": "Exercise: 3 stars, standard, especially useful (wpgen_conseq)",
+   "table": {},
+   "auto": "연습문제: 별 3개, 표준, 특히 유용 (wpgen_conseq)"
+  },
+  {
+   "id": 113,
+   "kind": "p",
+   "src": "Prove that <c1>wpgen E t</c1> satisfies the same consequence rule as <c2>wp t</c2>. The statement is directly adapted from <c3>wp_conseq</c3>, from <c4>WPsem</c4>. Hint: begin the proof with <c5>intros t. induction t.</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wp_conseq</span>",
+    "c4": "<a href=\"WPsem.html\"><span class=\"inlineref\">WPsem</span></a>",
+    "c5": "<span class=\"inlinecode\">intros</span> <span class=\"inlinecode\">t.</span> <span class=\"inlinecode\">induction</span> <span class=\"inlinecode\">t.</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 114,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 115,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, especially useful (wpgen_frame)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 특히 유용 (wpgen_frame)"
+  },
+  {
+   "id": 116,
+   "kind": "p",
+   "src": "Prove that <c1>wpgen E t</c1> satisfies the same frame rule as <c2>wp t</c2>. The statement is directly adapted from <c3>wp_frame</c3>, from <c4>WPsem</c4>. The sequence case is not easy.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">wp_frame</span>",
+    "c4": "<a href=\"WPsem.html\"><span class=\"inlineref\">WPsem</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 117,
+   "kind": "h2",
+   "src": "Optimizing the Readability of <c1>wpgen</c1>'s Output",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 118,
+   "kind": "p",
+   "src": "To improve the readability of the formulae produced by <c1>wpgen</c1>, we take the following 3 steps:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 119,
+   "kind": "p",
+   "src": "first, we modify the presentation of <c1>wpgen</c1> so that the <c2>fun (Q:val→hprop) ⇒</c2> appears insides the branches of the <c3>match t with</c3> rather than around it,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">(Q:val→hprop)</span> <span class=\"inlinecode\">⇒</span>",
+    "c3": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">with</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 120,
+   "kind": "p",
+   "src": "second, we introduce one auxiliary definition for each branch of the <c1>match t with</c1>, and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">with</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 121,
+   "kind": "p",
+   "src": "third, we introduce a Notation for each of these auxiliary definitions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 122,
+   "kind": "h3",
+   "src": "Reability Step 1: Moving the Function below the Branches.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 123,
+   "kind": "p",
+   "src": "We distribute the <c1>fun Q</c1> into the branches of the <c2>match t</c2>. Concretely, we change from: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x (isubst (rem x E) t1)) ... end.</c3> to the equivalent form: <br/> <c4>Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)-&gt;hprop := match t with | trm_val v ⇒ fun (Q:val→hprop) ⇒ Q v | trm_fun x t1 ⇒ fun (Q:val→hprop) ⇒ Q (val_fun x (isubst (rem x E) t1)) ... end.</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\"> Fixpoint wpgen (E:ctx) (t:trm) (Q:val→hprop) : hprop :=<br />\n   match t with<br />\n   | trm_val v     ⇒  Q v<br />\n   | trm_fun x t<sub>1</sub>  ⇒  Q (val_fun x (isubst (rem x E) t<sub>1</sub>))<br />\n   ...<br />\n   end.\n</span>",
+    "c4": "<span class=\"inlinecode\"> Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>hprop :=<br />\n   match t with<br />\n   | trm_val v     ⇒  fun (Q:val→hprop) ⇒ Q v<br />\n   | trm_fun x t<sub>1</sub>  ⇒  fun (Q:val→hprop) ⇒ Q (val_fun x (isubst (rem x E) t<sub>1</sub>))<br />\n   ...<br />\n   end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 124,
+   "kind": "p",
+   "src": "The result type of <c1>wpgen E t</c1> is <c2>(val→hprop)-&gt;hprop</c2>. Hereafter, we let <c3>formula</c3> be a shorthand for this type. This shorthand will improve readability, especially when defining the <c4>mkstruct</c4> combinator, which has type <c5>formula→formula</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">(val→hprop)<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>hprop</span>",
+    "c3": "<span class=\"inlinecode\">formula</span>",
+    "c4": "<span class=\"inlinecode\">mkstruct</span>",
+    "c5": "<span class=\"inlinecode\">formula→formula</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 125,
+   "kind": "h3",
+   "src": "Readability Steps 2 and 3 for the Case of Sequences",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 126,
+   "kind": "p",
+   "src": "We next introduce auxiliary definitions to denote the result of each of the branches of the <c1>match t</c1> construct. Concretely, we change from <br/> <c2>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with ... | trm_seq t1 t2 ⇒ fun Q ⇒ (wpgen E t1) (fun v ⇒ wpgen E t2 Q) ... end.</c2> to the equivalent form: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : formula := match t with ... | trm_seq t1 t2 ⇒ wpgen_seq (wpgen E t1) (wpgen E t2) ... end.</c3> where <c4>wpgen_seq</c4> is defined below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      match t with<br />\n      ...<br />\n      | trm_seq t<sub>1</sub> t<sub>2</sub> ⇒  fun Q ⇒ (wpgen E t<sub>1</sub>) (fun v ⇒ wpgen E t<sub>2</sub> Q)<br />\n      ...<br />\n      end.\n</span>",
+    "c3": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      match t with<br />\n      ...<br />\n      | trm_seq t<sub>1</sub> t<sub>2</sub> ⇒  wpgen_seq (wpgen E t<sub>1</sub>) (wpgen E t<sub>2</sub>)<br />\n      ...<br />\n     end.\n</span>",
+    "c4": "<span class=\"inlinecode\">wpgen_seq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 127,
+   "kind": "p",
+   "src": "Here, <c1>F1</c1> and <c2>F2</c2> denote the results of the recursive calls, <c3>wpgen E t1</c3> and <c4>wpgen E t2</c4>, respectively.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">F<sub>1</sub></span>",
+    "c2": "<span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 128,
+   "kind": "p",
+   "src": "With the above definitions, <c1>wgpen E (trm_seq t1 t2)</c1> evaluates to <c2>wp_seq (wpgen E t1) (wpgen E t2)</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wgpen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">(trm_seq</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">t<sub>2</sub>)</span>",
+    "c2": "<span class=\"inlinecode\">wp_seq</span> <span class=\"inlinecode\">(wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">(wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t<sub>2</sub>)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 129,
+   "kind": "p",
+   "src": "Finally, we introduce a piece of notation for each case. For sequence, we set up the notation defined next to so that any formula of the form <c1>wpgen_seq F1 F2</c1> gets displayed as <c2>Seq F1 ; F2</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen_seq</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c2": "<span class=\"inlinecode\">Seq</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">F<sub>2</sub></span> <span class=\"inlinecode\"></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 130,
+   "kind": "p",
+   "src": "Thanks to this notation, the <c1>wpgen</c1> of a sequence <c2>t1 ; t2</c2> displays as <c3>Seq F1 ; F2</c3> where <c4>F1</c4> and <c5>F2</c5> denote the <c6>wpgen</c6> of <c7>t1</c7> and <c8>t2</c8>, respectively. The \"format\" clause in the notation definition is there only to improve the pretty-printing of formulae. The semantics of <c9>'/'</c9> is to encourage a line break. The semantics of square brackets is to delimit blocks. The \"v\" character next to the leading bracket encourages a vertical alignement of the blocks. Double spaces in the format clause indicate the need to pretty-print a single space, as opposed to an empty spacing.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">Seq</span> <span class=\"inlinecode\">F<sub>1</sub></span> <span class=\"inlinecode\">;</span> <span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c4": "<span class=\"inlinecode\">F<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span>",
+    "c7": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c8": "<span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c9": "<span class=\"inlinecode\">'/'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 131,
+   "kind": "h3",
+   "src": "Readability Step 2: Auxiliary Definitions for other Constructs",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 132,
+   "kind": "p",
+   "src": "We generalize the approach illustrated above for sequences to every other term construct...",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 133,
+   "kind": "p",
+   "src": "The new definition of <c1>wpgen</c1> reads as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 134,
+   "kind": "h3",
+   "src": "Readability Step 3: Notations for Auxiliary Definitions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 135,
+   "kind": "p",
+   "src": "We generalize the notation introduced for sequences to every other term construct. The corresponding notation is defined below. To avoid a conflict with the TLC notation for classical conditionals, we write <c1>If_</c1> in place of <c2>If</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">If_</span>",
+    "c2": "<span class=\"inlinecode\">If</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 136,
+   "kind": "p",
+   "src": "In addition, we introduce a handy notation for the result of <c1>wpgen t</c1> where <c2>t</c2> denotes an application. (We cover here only functions of arity one or two. The file <c3>LibSepReference.v</c3> provides arity-generic definitions.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span>",
+    "c2": "<span class=\"inlinecode\">t</span>",
+    "c3": "<span class=\"inlinecode\">LibSepReference.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 137,
+   "kind": "h3",
+   "src": "Demo of <c1>wpgen</c1> with Notation.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 138,
+   "kind": "p",
+   "src": "Here again, we temporarily axiomatize the soundness result for the purpose of looking at how that result can be exploited in practice.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 139,
+   "kind": "p",
+   "src": "Consider again the example of <c1>incr</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 140,
+   "kind": "comment",
+   "src": "(* Read the goal here... It is of the form H ==&gt; F Q,\n\n            where F vaguely looks like the code of the body of incr. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 141,
+   "kind": "p",
+   "src": "Up to whitespace, alpha-renaming, removal of parentheses, and removal of quotes after <c1>Let</c1> and <c2>If</c2>), the formula <c3>F</c3> reads as: <br/> <c4>Let n := App val_get p in Let m := App (val_add n) 1 in App (val_set p) m</c4>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Let</span>",
+    "c2": "<span class=\"inlinecode\">If</span>",
+    "c3": "<span class=\"inlinecode\">F</span>",
+    "c4": "<span class=\"inlinecode\">      Let n := App val_get p in<br />\n      Let m := App (val_add n) 1 in<br />\n      App (val_set p) m\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 142,
+   "kind": "p",
+   "src": "With the introduction of intermediate definitions for <c1>wpgen</c1> and the introduction of associated notations for each term construct, what we have achieved is that the output of <c2>wpgen</c2> is, for any input term <c3>t</c3>, a human- readable formula whose display closely resembles the source code of <c4>t</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">t</span>",
+    "c4": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 143,
+   "kind": "h2",
+   "src": "Extension of <c1>wpgen</c1> to Handle Structural Rules",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 144,
+   "kind": "p",
+   "src": "The definition of <c1>wpgen</c1> proposed so far integrates the logic of the reasoning rules for terms. The lemmas <c2>wpgen_conseq</c2> and <c3>wpgen_frame</c3> established earlier establish that <c4>wpgen</c4> moreover supports the structural rules of the logic. Yet, when we are in the middle of the verification of a concrete program <c5>t</c5>, the expression <c6>wpgen nil t</c6> is already simplified, making it hard to exploit the lemmas <c7>wpgen_conseq</c7> and <c8>wpgen_frame</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_conseq</span>",
+    "c3": "<span class=\"inlinecode\">wpgen_frame</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span>",
+    "c5": "<span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">nil</span> <span class=\"inlinecode\">t</span>",
+    "c7": "<span class=\"inlinecode\">wpgen_conseq</span>",
+    "c8": "<span class=\"inlinecode\">wpgen_frame</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 145,
+   "kind": "p",
+   "src": "In order to support convenient application of these rules during the verification of concrete programs, we tweak the definition of <c1>wpgen</c1> in such a way that, even after simplification, it obviously satisfies both the rule of consequence and the frame rule.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 146,
+   "kind": "h3",
+   "src": "Introduction of <c1>mkstruct</c1> in the Definition of <c2>wpgen</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 147,
+   "kind": "p",
+   "src": "The tweak consists of introducing, at every step of the recursion of <c1>wpgen</c1>, a special predicate called <c2>mkstruct</c2> to capture the possibility of applying structural rules. <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)-&gt;hprop := mkstruct ( match t with | trm_val v ⇒ wpgen_val v ... end).</c3> With this definition, any output of <c4>wpgen E t</c4> is necessarily of the form <c5>mkstruct F</c5>, for some formula <c6>F</c6> describing the weakest precondition of <c7>t</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : (val→hprop)<span class=\"nowrap\"><span style=\"font-size:85%;\"><span style=\"vertical-align:5%;\"><span style=\"letter-spacing:-.2em;\">-</span></span>&gt;</span></span>hprop :=<br />\n      mkstruct (<br />\n        match t with<br />\n        | trm_val v ⇒ wpgen_val v<br />\n        ...<br />\n        end).\n</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c5": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F</span>",
+    "c6": "<span class=\"inlinecode\">F</span>",
+    "c7": "<span class=\"inlinecode\">t</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 148,
+   "kind": "p",
+   "src": "The next step is to investigate what properties <c1>mkstruct</c1> should satisfy.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 149,
+   "kind": "h3",
+   "src": "Properties of <c1>mkstruct</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 150,
+   "kind": "p",
+   "src": "Because <c1>mkstruct</c1> appears between the prototype and the <c2>match</c2> in the body of <c3>wpgen</c3>, it must have type <c4>formula→formula</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>",
+    "c2": "<span class=\"inlinecode\">match</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">formula→formula</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 151,
+   "kind": "p",
+   "src": "Next, <c1>mkstruct</c1> should satisfy reasoning rules that mimic the statements of the frame rule and the consequence rule in weakest-precondition style (<c2>wp_frame</c2> and <c3>wp_conseq</c3>).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>",
+    "c2": "<span class=\"inlinecode\">wp_frame</span>",
+    "c3": "<span class=\"inlinecode\">wp_conseq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 152,
+   "kind": "p",
+   "src": "In addition, the user manipulating a formula produced by <c1>wpgen</c1> should be able to discard the predicate <c2>mkstruct</c2> from the head of the output when there is no need to apply the frame rule or the rule of consequence. The erasure property is captured by the following entailment.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 153,
+   "kind": "p",
+   "src": "Moreover, in order to complete the soundness proof for <c1>wpgen</c1>, the predicate <c2>mkstruct</c2> should be covariant: if <c3>F1</c3> entails <c4>F2</c4>, then <c5>mkstruct F1</c5> should entail <c6>mkstruct F2</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">F<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">F<sub>2</sub></span>",
+    "c5": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F<sub>1</sub></span>",
+    "c6": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F<sub>2</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 154,
+   "kind": "h3",
+   "src": "Realization of <c1>mkstruct</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 155,
+   "kind": "p",
+   "src": "The great news is that there exists a predicate satisfying the four required properties of <c1>mkstruct</c1>. The definition may appear magic at first, and indeed there is no need to deeply understand it or the proofs that follow. The only critical observation is that there exists a predicate <c2>mkstruct</c2> satisfying the required properties.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 156,
+   "kind": "p",
+   "src": "The magic wand may appear somewhat puzzling, but the above statement is reminiscent from the statement of <c1>wp_ramified</c1>, which captures the expressive power of all the structural reasoning rules of Separation Logic at once. If we unfold the definition of the magic wand, we can see more clearly that <c2>mkstruct F</c2> is a formula that describes a program that produces a postcondition <c3>Q</c3> when executed in the current state if and only if the formula <c4>F</c4> describes a program that produces a postcondtion <c5>Q1</c5> in a subset of the current state and if the postcondition <c6>Q1</c6> augmented with the remainder of the current state (i.e., the piece described by <c7>H</c7>) corresponds to the postcondition <c8>Q</c8>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp_ramified</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F</span>",
+    "c3": "<span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">F</span>",
+    "c5": "<span class=\"inlinecode\">Q<sub>1</sub></span>",
+    "c6": "<span class=\"inlinecode\">Q<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">H</span>",
+    "c8": "<span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 157,
+   "kind": "p",
+   "src": "The four properties of <c1>mkstruct</c1> can be easily verified.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 158,
+   "kind": "h3",
+   "src": "Definition of <c1>wpgen</c1> with <c2>mkstruct</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 159,
+   "kind": "p",
+   "src": "The final definition of <c1>wpgen</c1> refines the previous one by inserting the <c2>mkstruct</c2> predicate at the front of the <c3>match t with</c3> construct.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">match</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">with</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 160,
+   "kind": "p",
+   "src": "To avoid clutter in reading the output of <c1>wpgen</c1>, we introduce a lightweight shorthand to denote <c2>mkstruct F</c2>, allowing it to display simply as <c3>`F</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F</span>",
+    "c3": "<span class=\"inlinecode\">`F</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 161,
+   "kind": "p",
+   "src": "Once again, we temporarily axiomatize the soundness result for the purpose of looking at how that result can be exploited in practice.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 162,
+   "kind": "h2",
+   "src": "Implementation of X-tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 163,
+   "kind": "h3",
+   "src": "X-lemmas for Implementing X-tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 164,
+   "kind": "p",
+   "src": "The last major step in the setup of our verification framework consists of lemmas and tactics to assist in the processing of formulas produced by <c1>wpgen</c1>. For each term construct, and for <c2>mkstruct</c2>, we introduce a dedicated lemma, called \"x...-lemma\", to help with the elimination of that construct.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 165,
+   "kind": "p",
+   "src": "<c1>xstruct_lemma</c1> is a reformulation of <c2>mkstruct_erase</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstruct_lemma</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct_erase</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 166,
+   "kind": "p",
+   "src": "<c1>xval_lemma</c1> reformulates the definition of <c2>wpgen_val</c2>. It just unfolds the definition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xval_lemma</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_val</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 167,
+   "kind": "p",
+   "src": "<c1>xlet_lemma</c1> reformulates the definition of <c2>wpgen_let</c2>. It just unfolds the definition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xlet_lemma</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_let</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 168,
+   "kind": "p",
+   "src": "Likewise, <c1>xseq_lemma</c1> reformulates <c2>wpgen_seq</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xseq_lemma</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_seq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 169,
+   "kind": "p",
+   "src": "<c1>xapp_lemma</c1> applies to goals produced by <c2>wpgen</c2> on an application. In such cases, the proof obligation is of the form <c3>H ==&gt; (wpgen_app t) Q</c3>. <c4>xapp_lemma</c4> reformulates the frame-consequence rule in a way that enables exploiting a specification triple for a function to reason about a call to that function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_lemma</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">(wpgen_app</span> <span class=\"inlinecode\">t)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">xapp_lemma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 170,
+   "kind": "p",
+   "src": "<c1>xwp_lemma</c1> is another name for <c2>triple_app_fun_from_wpgen</c2>. It is used for establishing a triple for a function application.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp_lemma</span>",
+    "c2": "<span class=\"inlinecode\">triple_app_fun_from_wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 171,
+   "kind": "h3",
+   "src": "Example Proofs using X-lemmas",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 172,
+   "kind": "p",
+   "src": "Let us illustrate how \"x-lemmas\" help clarifying verification proof scripts.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 173,
+   "kind": "comment",
+   "src": "(* Here the wpgen function computes. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 174,
+   "kind": "comment",
+   "src": "(* Observe how each node begin with mkstruct.\n\n     Observe how program variables are all eliminated. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 175,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, especially useful (triple_succ_using_incr_with_xlemmas)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 특히 유용 (triple_succ_using_incr_with_xlemmas)"
+  },
+  {
+   "id": 176,
+   "kind": "p",
+   "src": "Using x-lemmas, simplify the proof of <c1>triple_succ_using_incr</c1>, which was carried out using triples in chapter <c2>Rules</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">triple_succ_using_incr</span>",
+    "c2": "<a href=\"Rules.html\"><span class=\"inlineref\">Rules</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 177,
+   "kind": "h3",
+   "src": "Definition of X-tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 178,
+   "kind": "p",
+   "src": "Next, for each x-lemma, we introduce a dedicated tactic to apply that lemma and perform the associated bookkeeping. <c1>xstruct</c1> eliminates the leading <c2>mkstruct</c2> that appears in a goal of the form <c3>H ==&gt; mkstruct F Q</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstruct</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">mkstruct</span> <span class=\"inlinecode\">F</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 179,
+   "kind": "p",
+   "src": "The tactics <c1>xval</c1>, <c2>xseq</c2> and <c3>xlet</c3> invoke the corresponding x-lemmas, after calling <c4>xstruct</c4> if a leading <c5>mkstruct</c5> is in the way.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xval</span>",
+    "c2": "<span class=\"inlinecode\">xseq</span>",
+    "c3": "<span class=\"inlinecode\">xlet</span>",
+    "c4": "<span class=\"inlinecode\">xstruct</span>",
+    "c5": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 180,
+   "kind": "p",
+   "src": "<c1>xapp_nosubst</c1> applys <c2>xapp_lemma</c2>, after calling <c3>xseq</c3> or <c4>xlet</c4> if applicable. Further on, we will define <c5>xapp</c5> as an enhanced version of <c6>xapp_nosubst</c6> that is able to automatically perform substitutions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst</span>",
+    "c2": "<span class=\"inlinecode\">xapp_lemma</span>",
+    "c3": "<span class=\"inlinecode\">xseq</span>",
+    "c4": "<span class=\"inlinecode\">xlet</span>",
+    "c5": "<span class=\"inlinecode\">xapp</span>",
+    "c6": "<span class=\"inlinecode\">xapp_nosubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 181,
+   "kind": "p",
+   "src": "<c1>xwp</c1> applys <c2>xwp_lemma</c2>, then requests Rocq to evaluate the <c3>wpgen</c3> function. (For technical reasons, in the definition shown below we need to explicitly request the unfolding of <c4>wpgen_var</c4>.)",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp</span>",
+    "c2": "<span class=\"inlinecode\">xwp_lemma</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span>",
+    "c4": "<span class=\"inlinecode\">wpgen_var</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 182,
+   "kind": "p",
+   "src": "Now let us revisit the previous proof scripts using x-tactics instead of x-lemmas. The reader is invited to contemplate the gain in conciseness.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 183,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, especially useful (triple_succ_using_incr_with_xtactics)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 특히 유용 (triple_succ_using_incr_with_xtactics)"
+  },
+  {
+   "id": 184,
+   "kind": "p",
+   "src": "Using x-tactics, prove <c1>succ_using_incr</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">succ_using_incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 185,
+   "kind": "h3",
+   "src": "Improved Postprocessing for <c1>xapp</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 186,
+   "kind": "p",
+   "src": "The above proofs frequently exhibit the patterns <c1>intros ? →</c1> or <c2>intros ? x →</c2> for some variable <c3>x</c3>. This pattern is typically occurs whenever the specification of the function being called in the code features a postcondition of the form <c4>fun v ⇒ \\[v = ..]</c4> or of the form <c5>fun v ⇒ \\[v = ..] \\* ..</c5>. Let us devise a tactic called <c6>xapp</c6> to automatically handle this pattern.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">intros</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">→</span>",
+    "c2": "<span class=\"inlinecode\">intros</span> <span class=\"inlinecode\">?</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">→</span>",
+    "c3": "<span class=\"inlinecode\">x</span>",
+    "c4": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">..]</span>",
+    "c5": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">v</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[v</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">..]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>*</span> <span class=\"inlinecode\">..</span>",
+    "c6": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 187,
+   "kind": "p",
+   "src": "The pattern in its implementation matches on the shape of the goal being produced by a call to <c1>xapp_nosubst</c1>. It attempts to perform the introduction and the substitution. The reader need not follow through the details of this Ltac definition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 188,
+   "kind": "comment",
+   "src": "(* for internal use only *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 189,
+   "kind": "h3",
+   "src": "Database of Specification Lemmas for the <c1>xapp</c1> Tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 190,
+   "kind": "p",
+   "src": "Explicitly providing arguments to <c1>xapp_nosubst</c1> or <c2>xapp</c2> is tedious. To avoid this effort, we set up a database of specification lemmas. Using this database, <c3>xapp</c3> can automatically look up the relevant specification. The actual CFML tool uses a proper lookup table binding function names to specification lemmas. In this course, however, we'll rely on a simpler mechanism, based on standard hints for <c4>eauto</c4>. In this setting, we can register specification lemmas using the <c5>Hint Resolve ... : triple</c5> command, as illustrated below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_nosubst</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">xapp</span>",
+    "c4": "<span class=\"inlinecode\">eauto</span>",
+    "c5": "<span class=\"inlinecode\">Hint</span> <span class=\"inlinecode\">Resolve</span> <span class=\"inlinecode\">...</span> <span class=\"inlinecode\">:</span> <span class=\"inlinecode\">triple</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 191,
+   "kind": "p",
+   "src": "The argument-free variants <c1>xapp_subst</c1> and <c2>xapp</c2> are implemented by invoking <c3>eauto with triple</c3> to retrieve the relevant specification.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp_subst</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">eauto</span> <span class=\"inlinecode\">with</span> <span class=\"inlinecode\">triple</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 192,
+   "kind": "p",
+   "src": "One shortcoming of the version of the <c1>xapp</c1> tactic that leverages the <c2>triple</c2> database is that it is not able to automatically apply specifications that involve a premise that <c3>eauto</c3> cannot solve. To exploit such specifications, we need to provide the specification explicitly using <c4>xapp E</c4>. This tactic is defined in <c5>LibSepReference.v</c5>. Its implementation is a bit technical, we do not describe it here.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">triple</span>",
+    "c3": "<span class=\"inlinecode\">eauto</span>",
+    "c4": "<span class=\"inlinecode\">xapp</span> <span class=\"inlinecode\">E</span>",
+    "c5": "<span class=\"inlinecode\">LibSepReference.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 193,
+   "kind": "h3",
+   "src": "Demo of Verification using X-tactics",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 194,
+   "kind": "p",
+   "src": "The tactics defined in the previous sections may be used to complete proofs like done in the first two chapters of the course. For example, here is the proof of the increment function.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 195,
+   "kind": "p",
+   "src": "In summary, we have shown how to leverage <c1>wpgen</c1>, x-lemmas and x-tactics to implement the core of a practical verification framework based on Separation Logic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 196,
+   "kind": "h2",
+   "src": "Reasoning about Local Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 197,
+   "kind": "p",
+   "src": "Consider the following program, which defines a local function named <c1>f</c1> for incrementing a reference cell <c2>p</c2>, then invokes <c3>f()</c3> twice. The purpose of this example is to illustrate how to reason about a local function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">f()</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 198,
+   "kind": "p",
+   "src": "There are two possible approaches to reasoning about this code.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 199,
+   "kind": "p",
+   "src": "In the first approach, we store the hypothesis capturing that <c1>f</c1> has for code <c2>fun () → incr p</c2>, and each time we encounter a call to <c3>f</c3>, we \"inline\" the code of <c4>f</c4> at the call site. This approach is very effective when <c5>f</c5> has a unique occurrence. However, if <c6>f</c6> has multiple occurrences, then the user has to reason several times about the same code pattern.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">()</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">incr</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 200,
+   "kind": "p",
+   "src": "The second approach yields a modular proof. When reasoning about the definition of <c1>f</c1>, we assert and prove a specification for <c2>f</c2>, then immediately discard any information revealing what the code of <c3>f</c3> is. Then, each time we encounter a call to <c4>f</c4>, we use <c5>xapp</c5> to leverage the specification of the local function <c6>f</c6>, exactly like we have been doing everywhere for reasoning about calls to top-level functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">xapp</span>",
+    "c6": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 201,
+   "kind": "p",
+   "src": "Let us illustrate the two approaches, and introduce on the way a few additional x-tactics relevant for local functions.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 202,
+   "kind": "h3",
+   "src": "1. Reasoning about Local Functions by Inlining",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 203,
+   "kind": "p",
+   "src": "To begin with, let us naively attempt to use the tactics <c1>xlet</c1> and <c2>xval</c2> to reason about the function definitions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xlet</span>",
+    "c2": "<span class=\"inlinecode\">xval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 204,
+   "kind": "p",
+   "src": "At this point, we have the formula for the body of the function <c1>incrtwice</c1>, which binds (under the name <c2>v</c2>) the value <c3>fun {\"u\"} ⇒ {incr p}</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incrtwice</span>",
+    "c2": "<span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 205,
+   "kind": "p",
+   "src": "By typing <c1>xlet</c1>, we focus on this value <c2>fun {\"u\"} ⇒ {incr p}</c2>. The tactic <c3>xval</c3> then substitutes this value throughout the remaining of the formula.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xlet</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>",
+    "c3": "<span class=\"inlinecode\">xval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 206,
+   "kind": "p",
+   "src": "Because the body of <c1>incrtwice</c1> contains two calls to the local function <c2>f</c2>, the resulting formula contains two copies of the function <c3>fun {\"u\"} ⇒ {incr p}</c3>. This kind of duplication, in general, is problematic, because the size of the formulae grow significantly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incrtwice</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 207,
+   "kind": "p",
+   "src": "We therefore introduce a variant of the <c1>xlet</c1> tactic, called <c2>xletval</c2>, that processes let-bindings by introducing an equality in the Rocq context. For example, for our local function <c3>f</c3>, a fresh hypothesis named <c4>f</c4> of type <c5>val</c5> is introduced, and an hypothesis of type asserting that <c6>f</c6> is equal to <c7>fun {\"u\"} ⇒ {incr p}</c7> is provided to characterize the value <c8>f</c8>. Let us first defined the tactic <c9>xval</c9>, then illustrate its usage.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xlet</span>",
+    "c2": "<span class=\"inlinecode\">xletval</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">val</span>",
+    "c6": "<span class=\"inlinecode\">f</span>",
+    "c7": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>",
+    "c8": "<span class=\"inlinecode\">f</span>",
+    "c9": "<span class=\"inlinecode\">xval</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 208,
+   "kind": "p",
+   "src": "The tactic <c1>xletval</c1> applies to formulae arising from terms of the form <c2>let x = v1 in t2</c2>. It processes the binding <c3>let x = v1</c3> by introducing in the goal a universal quantification over a variable <c4>x</c4> and over an hypothesis of type <c5>x = v1</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xletval</span>",
+    "c2": "<span class=\"inlinecode\">let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">v<sub>1</sub></span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">let</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">v<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">x</span>",
+    "c5": "<span class=\"inlinecode\">x</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">v<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 209,
+   "kind": "p",
+   "src": "As announced, reasoning about the local function definition using <c1>xletval</c1> introduces a name <c2>f</c2> and an hypothesis <c3>Hf</c3> of type <c4>f = &lt;{ fun {\"u\"} ⇒ {incr p} }&gt;</c4> There remains to reason about calls to the function <c5>f</c5>. Let us first show how it could be done step by step. We will subsequently define a tactic, named <c6>xappfun</c6>, to improve conciseness. To reason about the remaining of the code of <c7>incrtwice</c7>, we begin by focusing on the first call to <c8>f()</c8>, using <c9>xseq</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xletval</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">Hf</span>",
+    "c4": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">&lt;{</span> <span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span> <span class=\"inlinecode\">}&gt;</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">xappfun</span>",
+    "c7": "<span class=\"inlinecode\">incrtwice</span>",
+    "c8": "<span class=\"inlinecode\">f()</span>",
+    "c9": "<span class=\"inlinecode\">xseq</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 210,
+   "kind": "p",
+   "src": "At this stage, we can remove the leading <c1>mkstruct</c1>, unfold the definition of <c2>wgpgen_app</c2>, and simplify the resulting statement using <c3>xsimpl</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkstruct</span>",
+    "c2": "<span class=\"inlinecode\">wgpgen_app</span>",
+    "c3": "<span class=\"inlinecode\">xsimpl</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 211,
+   "kind": "p",
+   "src": "We are left with proving that <c1>f()</c1> admits a certain behaviour, under the hypothesis that the code of <c2>f</c2> is <c3>fun {\"u\"} ⇒ {incr p}</c3>. We can make progress by invoking the tactic <c4>xwp</c4>, exactly as we do for reasoning about top-level functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f()</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>",
+    "c4": "<span class=\"inlinecode\">xwp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 212,
+   "kind": "p",
+   "src": "There remains to reason about the code from the body of the function <c1>f</c1>, that is, the instruction <c2>incr p</c2>. We can use <c3>xapp</c3> for that purpose.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">incr</span> <span class=\"inlinecode\">p</span>",
+    "c3": "<span class=\"inlinecode\">xapp</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 213,
+   "kind": "p",
+   "src": "We could similarly handle the second call to <c1>f</c1>, then complete the proof. Let us show how to do so in the next lemma, after introducing a tactic to factorize the proof pattern for reasoning about calls to local functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 214,
+   "kind": "p",
+   "src": "The tactic <c1>xappfun</c1> applies to formulae arising from function calls of the form <c2>f v</c2> where <c3>f</c3> is a local function previously handled using <c4>xletval</c4>. Essentially, this tactic inline the formula associated with the body of <c5>f</c5>, specializing the body to the argument <c6>v</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xappfun</span>",
+    "c2": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">v</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">xletval</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 215,
+   "kind": "p",
+   "src": "Let us revisit the previous proof using this new tactic <c1>xappfun</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xappfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 216,
+   "kind": "comment",
+   "src": "(* Reason about the definition of f. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 217,
+   "kind": "comment",
+   "src": "(* Reason about the 1st call to f. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 218,
+   "kind": "comment",
+   "src": "(* Reason about the call to incr triggered by the 1st call to f. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 219,
+   "kind": "comment",
+   "src": "(* Reason about the 2nd call to f. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 220,
+   "kind": "comment",
+   "src": "(* Reason about the call to incr triggered by the 2nd call to f. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 221,
+   "kind": "comment",
+   "src": "(* Conclude the proof. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 222,
+   "kind": "p",
+   "src": "This completes the presentation of the first approach. As illustrated in the example proof above, reasoning twice about the body of the function <c1>f</c1> leads to some duplication. The second approach shows how to avoid duplication, by stating and proving a specification for <c2>f</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 223,
+   "kind": "h3",
+   "src": "2. Reasoning about Local Functions Modularly",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 224,
+   "kind": "p",
+   "src": "In the second approach, immediately after obtaining the hypothesis that <c1>f</c1> has code <c2>fun {\"u\"} ⇒ {incr p}</c2>, we establish a specification for <c3>f</c3>, expressed using a triple, then discard the hypothesis about the code of <c4>f</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">fun</span> <span class=\"inlinecode\">{\"u\"}</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">{incr</span> <span class=\"inlinecode\">p}</span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 225,
+   "kind": "p",
+   "src": "We begin the proof like the previous one.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 226,
+   "kind": "p",
+   "src": "As soon as <c1>f</c1> is introduced, we assert the specification of this function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 227,
+   "kind": "p",
+   "src": "To establish this specification, we inline the code of <c1>f</c1>. This is the one and only place where we inline the code of <c2>f</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 228,
+   "kind": "p",
+   "src": "Then, we complete the verification of <c1>f</c1> as usual.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 229,
+   "kind": "p",
+   "src": "We have introduced an hypothesis <c1>Sf</c1> that characterizes the behavior of <c2>f</c2> by means of a triple. We can drop the hypothesis about the code of <c3>f</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Sf</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 230,
+   "kind": "p",
+   "src": "The remaining of the proof now proceeds just like if <c1>f</c1> was a top-level function, using <c2>xapp</c2> for reasoning about each call to <c3>f</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 231,
+   "kind": "p",
+   "src": "The tactic <c1>xfun</c1> applies to a formula arising from terms of the form <c2>let f = (fun x → t1) in t2</c2>. This tactic simulates the invokation of <c3>assert</c3> over the desired specification for <c4>f</c4>. The tactic <c5>xfun</c5> takes as argument the desired specification for the function. For example, in the proof of <c6>incrtwice</c6> we will use a call of the form: <br/> <c7>xfun (fun f ⇒ ∀ (m:int), triple &lt;{ f () }&gt; (p ~~&gt; m) (fun _ ⇒ p ~~&gt; (m+1)))</c7>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">let</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">→</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">t<sub>2</sub></span>",
+    "c3": "<span class=\"inlinecode\">assert</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">xfun</span>",
+    "c6": "<span class=\"inlinecode\">incrtwice</span>",
+    "c7": "<span class=\"inlinecode\">    xfun (fun f ⇒ ∀ (m:int),<br />\n      triple &lt;{ f () }&gt; (p ~~&gt; m) (fun _ ⇒ p ~~&gt; (m+1)))\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 232,
+   "kind": "p",
+   "src": "We are ready, at last, to show an elegant proof script for <c1>incrtwice</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">incrtwice</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 233,
+   "kind": "p",
+   "src": "The key step is to invoke <c1>xfun</c1> by providing the desired specification for the local function <c2>f</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 234,
+   "kind": "p",
+   "src": "The verification of the local function <c1>f</c1> is similar to that of any top-level function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">f</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 235,
+   "kind": "p",
+   "src": "There remains to assign a name to the function and its specification.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 236,
+   "kind": "p",
+   "src": "The rest of the proof is the same as before.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 237,
+   "kind": "p",
+   "src": "In summary, we have presented the tactic <c1>xfun</c1> for reasoning about local functions using the exact same mechanisms as for reasoning about top-level functions. The only difference is that the specification is not provided by the user as a lemma, but as an argument to <c2>xfun</c2>. Using the tactic <c3>xfun</c3> leads to modular proofs, whereby the body of the local function is only processed once by the user.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">xfun</span>",
+    "c3": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 238,
+   "kind": "h3",
+   "src": "3. Exercises on Local Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 239,
+   "kind": "p",
+   "src": "This section presents an exercice involving the verification of a program featuring a simple local functions, which consists of the 'successor' function.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 240,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (triple_succtwice_using_xletval)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (triple_succtwice_using_xletval)"
+  },
+  {
+   "id": 241,
+   "kind": "p",
+   "src": "Verify the function <c1>succtwice</c1> using <c2>xletval</c2> and <c3>xappfun</c3>, without using <c4>xfun</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">succtwice</span>",
+    "c2": "<span class=\"inlinecode\">xletval</span>",
+    "c3": "<span class=\"inlinecode\">xappfun</span>",
+    "c4": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 242,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (triple_succtwice_using_xfun)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (triple_succtwice_using_xfun)"
+  },
+  {
+   "id": 243,
+   "kind": "p",
+   "src": "Verify the function <c1>succtwice</c1> using <c2>xfun</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">succtwice</span>",
+    "c2": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 244,
+   "kind": "p",
+   "src": "A more challenging exercise, named <c1>forloop</c1>, may be found near the end of the chapter. It can be resolved using the tactic <c2>xfun</c2>, even without reading all the text from the 'optional material' section.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forloop</span>",
+    "c2": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 245,
+   "kind": "h2",
+   "src": "Proof Structure and Proof Automation",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 246,
+   "kind": "p",
+   "src": "When looking at a proof of the form <c1>xwp. xapp. xapp. xapp. xsimpl.</c1>, where the application of tactics is fully directed by the code to be verified, one might wander why we do not take x-tactics one step further in terms of automation. Concretely, why not introduce a tactic for repeatedly applying the relevant x-tactics as far as possible?",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xwp.</span> <span class=\"inlinecode\">xapp.</span> <span class=\"inlinecode\">xapp.</span> <span class=\"inlinecode\">xapp.</span> <span class=\"inlinecode\">xsimpl.</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 247,
+   "kind": "p",
+   "src": "Such a tactic -- let's call it <c1>xgo</c1> -- can indeed be defined, and can prove handy for proving short programs compactly. However, it often turns out to be counterproductive when verifying nontrivial programs. Let us explain why.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xgo</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 248,
+   "kind": "p",
+   "src": "In a nontrivial proof, calls to x-tactics do not appear in sequence: they are interleaved with conventional Rocq tactics for discharging side conditions. Typically, when reasoning about a function whose specification contains preconditions, <c1>xapp</c1> generates one subgoal for each precondition. Now, suppose that we have a sequence made of 3 such function calls. The proof script would look like: <br/> <c2>xapp. { prove_side_1_1. } { prove_side_1_2. } xapp. { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. } xapp. { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">    xapp. { prove_side_1_1. } { prove_side_1_2. }<br />\n    xapp. { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. }<br />\n    xapp. { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 249,
+   "kind": "p",
+   "src": "If we use <c1>xgo</c1> instead of 3 calls to <c2>xapp</c2>, we replace 3 calls to <c3>xapp</c3> with a single call to <c4>xgo</c4>, which may seem at first sight like to be improvement. However, the proof script now looks like: <br/> <c5>xgo. { prove_side_1_1. } { prove_side_1_2. } { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. } { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }</c5>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xgo</span>",
+    "c2": "<span class=\"inlinecode\">xapp</span>",
+    "c3": "<span class=\"inlinecode\">xapp</span>",
+    "c4": "<span class=\"inlinecode\">xgo</span>",
+    "c5": "<span class=\"inlinecode\">    xgo. { prove_side_1_1. } { prove_side_1_2. }<br />\n    { prove_side_2_1. } { prove_side_2_2. } { prove_side_2_3. }<br />\n    { prove_side_3_1. } { prove_side_3_2. } { prove_side_3_3. }\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 250,
+   "kind": "p",
+   "src": "With <c1>xgo</c1>, all the side-conditions are produced at once. Why is this a problem? Well suppose that either the code or the specifications of the functions being called are later modified. When we re-play the proof script with <c2>xgo</c2>, a number of proof obligations will be added, others will be removed. The user will have no obvious way of associating proof obligations with the function call they arise from. In summary, in nontrivial proofs, the use of <c3>xgo</c3> just to make the proof script a tiny bit more concise makes proof scripts much harder to maintain.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xgo</span>",
+    "c2": "<span class=\"inlinecode\">xgo</span>",
+    "c3": "<span class=\"inlinecode\">xgo</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 251,
+   "kind": "p",
+   "src": "One way to make proof script more concise without harming maintainability is to use a tactic call <c1>xstep</c1>. A call to <c2>xstep n</c2> invokes <c3>n</c3> times in a row the relevant x-tactic, with only the last of these x-tactics being allowed to produce subgoals. With <c4>xstep n</c4>, we are able to factorize consecutive calls to certain x-tactics, yet we are forced to keep all the x-tactics that participate in structuring the proof scripts.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstep</span>",
+    "c2": "<span class=\"inlinecode\">xstep</span> <span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">n</span>",
+    "c4": "<span class=\"inlinecode\">xstep</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 252,
+   "kind": "p",
+   "src": "A useful generalization is the tactic <c1>xstep* n</c1>, which is like <c2>xstep n</c2> except that the x-tactics before the last one are allowed to produce subgoals as long as these subgoals are all solved by automation. The tactic <c3>xgo*</c3> can now be defined as <c4>xstep* n</c4> for the maximal possible value of <c5>n</c5>, with a check that all the code has been processed, i.e., that the point of a <c6>xsimpl</c6> has been reached. Examples of usage of <c7>xstep</c7> and <c8>xgo</c8> are beyond the scope of this course.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xstep*</span> <span class=\"inlinecode\">n</span>",
+    "c2": "<span class=\"inlinecode\">xstep</span> <span class=\"inlinecode\">n</span>",
+    "c3": "<span class=\"inlinecode\">xgo*</span>",
+    "c4": "<span class=\"inlinecode\">xstep*</span> <span class=\"inlinecode\">n</span>",
+    "c5": "<span class=\"inlinecode\">n</span>",
+    "c6": "<span class=\"inlinecode\">xsimpl</span>",
+    "c7": "<span class=\"inlinecode\">xstep</span>",
+    "c8": "<span class=\"inlinecode\">xgo</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 253,
+   "kind": "h1",
+   "src": "Optional Material",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 254,
+   "kind": "h2",
+   "src": "Additional Tactics <c1>xconseq</c1> and <c2>xframe</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xconseq</span>",
+    "c2": "<span class=\"inlinecode\">xframe</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 255,
+   "kind": "p",
+   "src": "The tactic <c1>xconseq</c1> applies the weakening rule; from the perspective of the user, it replaces the current postcondition with a stronger one. Optionally, the tactic can be passed an explicit argument, using the syntax <c2>xconseq Q</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xconseq</span>",
+    "c2": "<span class=\"inlinecode\">xconseq</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 256,
+   "kind": "p",
+   "src": "The tactic is implemented by applying the lemma <c1>xconseq_lemma</c1>, stated below.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xconseq_lemma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 257,
+   "kind": "h4",
+   "src": "Exercise: 1 star, standard, optional (xconseq_lemma)",
+   "table": {},
+   "auto": "연습문제: 별 1개, 표준, 선택 (xconseq_lemma)"
+  },
+  {
+   "id": 258,
+   "kind": "p",
+   "src": "Prove the <c1>xconseq_lemma</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xconseq_lemma</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 259,
+   "kind": "p",
+   "src": "The tactic <c1>xframe</c1> enables applying the frame rule on a formula produced by <c2>wpgen</c2>. The syntax <c3>xframe H</c3> is used to specify the heap predicate to keep, and the syntax <c4>xframe_out H</c4> is used to specify the heap predicate to frame out---everything else is kept.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xframe</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">xframe</span> <span class=\"inlinecode\">H</span>",
+    "c4": "<span class=\"inlinecode\">xframe_out</span> <span class=\"inlinecode\">H</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 260,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (xframe_lemma)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (xframe_lemma)"
+  },
+  {
+   "id": 261,
+   "kind": "p",
+   "src": "Prove the <c1>xframe_lemma</c1>. Exploit the properties of <c2>mkstruct</c2>; do not try to unfold the definition of <c3>mkstruct</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xframe_lemma</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">mkstruct</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 262,
+   "kind": "p",
+   "src": "Let's illustrate the use of <c1>xframe</c1> on an example.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xframe</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 263,
+   "kind": "p",
+   "src": "Instead of calling <c1>xapp</c1>, we put aside <c2>q ~~&gt; m</c2> and focus on <c3>p ~~&gt; n</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xapp</span>",
+    "c2": "<span class=\"inlinecode\">q</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">m</span>",
+    "c3": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 264,
+   "kind": "comment",
+   "src": "(* equivalent to xframe_out (q ~~&gt; m). *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 265,
+   "kind": "p",
+   "src": "Then we can work in a smaller state that mentions only <c1>p ~~&gt; n</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 266,
+   "kind": "p",
+   "src": "Finally we check the check that the current state augmented with the framed predicate <c1>q ~~&gt; m</c1> matches with the claimed postcondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">q</span> <span class=\"inlinecode\">~~&gt;</span> <span class=\"inlinecode\">m</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 267,
+   "kind": "h2",
+   "src": "Evaluation of <c1>wpgen</c1> Recursively inside Local Functions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 268,
+   "kind": "h3",
+   "src": "1. Motivation for <c1>wpgen</c1> to Recurse in Local Functions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 269,
+   "kind": "p",
+   "src": "So far in the chapter, in the definition of <c1>wpgen</c1>, we have treated the constructions <c2>trm_fun</c2> and <c3>trm_fix</c3> as terms directly constructing a value, following the same pattern as for the construction <c4>trm_val</c4>. <br/> <c5>Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop := match t with | trm_val v ⇒ Q v | trm_fun x t1 ⇒ Q (val_fun x t1) | trm_fix f x t1 ⇒ Q (val_fix f x t1) ... end.</c5> This section explains how to extend the definition of <c6>wpgen</c6> to make it recurse inside the body of the function definitions. Doing so does not increase expressiveness, because the user had the possibility of manually requesting the computation of <c7>wpgen</c7> on a function value of the form <c8>val_fun</c8> or <c9>val_fix</c9>. However, having <c10>wpgen</c10> automatically recurse into function bodies simplifies and improves the efficiency of the implementation of the <c11>xfun</c11> tactic.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">trm_fun</span>",
+    "c3": "<span class=\"inlinecode\">trm_fix</span>",
+    "c4": "<span class=\"inlinecode\">trm_val</span>",
+    "c5": "<span class=\"inlinecode\">    Fixpoint wpgen (t:trm) (Q:val→hprop) : hprop :=<br />\n      match t with<br />\n      | trm_val v      ⇒ Q v<br />\n      | trm_fun x t<sub>1</sub>   ⇒ Q (val_fun x t<sub>1</sub>)<br />\n      | trm_fix f x t<sub>1</sub> ⇒ Q (val_fix f x t<sub>1</sub>)<br />\n      ...<br />\n      end.\n</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span>",
+    "c7": "<span class=\"inlinecode\">wpgen</span>",
+    "c8": "<span class=\"inlinecode\">val_fun</span>",
+    "c9": "<span class=\"inlinecode\">val_fix</span>",
+    "c10": "<span class=\"inlinecode\">wpgen</span>",
+    "c11": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 270,
+   "kind": "p",
+   "src": "The new definition of <c1>wpgen</c1> takes the shape shown below, for well-suited definitions of <c2>wpgen_fun</c2> and <c3>wpgen_fix</c3> yet to be introduced. In the code snippet below, <c4>vx</c4> denotes a value to which the function may be applied, and <c5>vf</c5> denotes the value associated with the function itself. This value is involved where the function defined by <c6>trm_fix f x t1</c6> invokes itself recursively inside its body <c7>t1</c7>. <br/> <c8>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with | trm_val v ⇒ wpgen_val v | trm_fun x t1 ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t1) | trm_fix f x t1 ⇒ wpgen_fix (fun vf vx ⇒ wpgen ((f,vf)::(x,vx)::E) t1) ... end.</c8>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_fun</span>",
+    "c3": "<span class=\"inlinecode\">wpgen_fix</span>",
+    "c4": "<span class=\"inlinecode\">vx</span>",
+    "c5": "<span class=\"inlinecode\">vf</span>",
+    "c6": "<span class=\"inlinecode\">trm_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c8": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct match t with<br />\n      | trm_val v      ⇒ wpgen_val v<br />\n      | trm_fun x t<sub>1</sub>   ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t<sub>1</sub>)<br />\n      | trm_fix f x t<sub>1</sub> ⇒ wpgen_fix (fun vf vx ⇒ wpgen ((f,vf)::(x,vx)::E) t<sub>1</sub>)<br />\n      ...<br />\n      end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 271,
+   "kind": "h3",
+   "src": "2. A New Definition of <c1>wpgen</c1> that Recurses in Local Functions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 272,
+   "kind": "p",
+   "src": "For simplicity, let us assume for now the substitution context <c1>E</c1> to be empty and ignore the presence of the predicate <c2>mkstruct</c2>. Our first task is to provide a definition for <c3>wpgen (trm_fun x t1) Q</c3>, expressed in terms of <c4>wpgen t1</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">E</span>",
+    "c2": "<span class=\"inlinecode\">mkstruct</span>",
+    "c3": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>1</sub></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 273,
+   "kind": "p",
+   "src": "Let <c1>vf</c1> denote the function <c2>val_fun x t1</c2>, which the term <c3>trm_fun x t1</c3> evaluates to. The heap predicate <c4>wpgen (trm_fun x t1) Q</c4> should assert that that the postcondition <c5>Q</c5> holds of the result value <c6>vf</c6>, i.e., that <c7>Q vf</c7> should hold.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\">val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c5": "<span class=\"inlinecode\">Q</span>",
+    "c6": "<span class=\"inlinecode\">vf</span>",
+    "c7": "<span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">vf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 274,
+   "kind": "p",
+   "src": "Rather than specifying that <c1>vf</c1> is equal to <c2>val_fun x t1</c2> as we were doing previously, we would like to specify that <c3>vf</c3> denotes a function whose body admits <c4>wpgen t1</c4> as weakest precondition. To that end, we define the heap predicate <c5>wpgen (trm_fun x t1) Q</c5> to be of the form <c6>\\∀ vf, \\[P vf] \\−∗ Q vf</c6> for a carefully crafted predicate <c7>P</c7> that describes the behavior of the function by means of its weakest precondition. This predicate <c8>P</c8> is defined further on.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\">val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">vf</span>",
+    "c4": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c6": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">vf,</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P</span> <span class=\"inlinecode\">vf]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">vf</span>",
+    "c7": "<span class=\"inlinecode\">P</span>",
+    "c8": "<span class=\"inlinecode\">P</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 275,
+   "kind": "p",
+   "src": "The universal quantification on <c1>vf</c1> is intended to hide away from the user the fact that <c2>vf</c2> actually denotes <c3>val_fun x t1</c3>. It would be correct to replace <c4>\\∀ vf, ...</c4> with <c5>let vf := val_fun x t1 in ...</c5>, yet we are purposely trying to abstract away from the syntax of <c6>t1</c6>, hence the universal quantification of <c7>vf</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\">vf</span>",
+    "c3": "<span class=\"inlinecode\">val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">vf,</span> <span class=\"inlinecode\">...</span>",
+    "c5": "<span class=\"inlinecode\">let</span> <span class=\"inlinecode\">vf</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">val_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">in</span> <span class=\"inlinecode\">...</span>",
+    "c6": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c7": "<span class=\"inlinecode\">vf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 276,
+   "kind": "p",
+   "src": "In the heap predicate <c1>\\∀ vf, \\[P vf] \\−∗ Q vf</c1>, the magic wand features a left-hand side of the form <c2>\\[P vf]</c2> intended to provide to the user the knowledge of the weakest precondition of the body <c3>t1</c3> of the function, in such a way that the user is able to derive the specification aimed for the local function <c4>vf</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">vf,</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P</span> <span class=\"inlinecode\">vf]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P</span> <span class=\"inlinecode\">vf]</span>",
+    "c3": "<span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c4": "<span class=\"inlinecode\">vf</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 277,
+   "kind": "p",
+   "src": "Concretely, the proposition <c1>P vf</c1> should enable the user establishing properties of applications of the form <c2>trm_app vf vx</c2>, where <c3>vf</c3> denotes the function and <c4>vx</c4> denotes an argument to which the function is applied.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span> <span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">vf</span> <span class=\"inlinecode\">vx</span>",
+    "c3": "<span class=\"inlinecode\">vf</span>",
+    "c4": "<span class=\"inlinecode\">vx</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 278,
+   "kind": "p",
+   "src": "To figure out the details of the statement of <c1>P</c1>, it is useful to recall from chapter <c2>WPgen</c2> the statement of the lemma <c3>triple_app_fun_from_wpgen</c3>, which we used for reasoning about top-level functions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">P</span>",
+    "c2": "<a href=\"WPgen.html\"><span class=\"inlineref\">WPgen</span></a>",
+    "c3": "<span class=\"inlinecode\">triple_app_fun_from_wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 279,
+   "kind": "p",
+   "src": "The lemma above enables establishing a triple for an application <c1>trm_app vf vx</c1> with precondition <c2>H'</c2> and postcondition <c3>Q'</c3>, from the premise <c4>H' ==&gt; wgen ((x,vx)::nil) t1 Q'</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">trm_app</span> <span class=\"inlinecode\">vf</span> <span class=\"inlinecode\">vx</span>",
+    "c2": "<span class=\"inlinecode\">H'</span>",
+    "c3": "<span class=\"inlinecode\">Q'</span>",
+    "c4": "<span class=\"inlinecode\">H'</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wgen</span> <span class=\"inlinecode\">((x,vx)::nil)</span> <span class=\"inlinecode\">t<sub>1</sub></span> <span class=\"inlinecode\">Q'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 280,
+   "kind": "p",
+   "src": "It therefore makes sense, in our definition of the predicate <c1>wpgen (trm_fun x t1) Q</c1>, which we said would take the form <c2>\\∀ vf, \\[P vf] \\−∗ Q vf</c2>, to define <c3>P vf</c3> as: <br/> <c4>∀ vx H' Q', (H' ==&gt; wpgen ((x,vx)::nil) t1 Q') → triple (trm_app vf vx) H' Q'</c4> Overall, the definition of <c5>wpgen E t</c5> is as follows. Note that the occurence of <c6>nil</c6> is replaced with <c7>E</c7> to account for the case of a nonempty context. <br/> <c8>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with ... | trm_fun x t1 ⇒ fun Q ⇒ let P vf := (∀ vx H' Q', H' ==&gt; wpgen ((x,vx)::E) t1 Q' → triple (trm_app vf vx) H' Q') in \\∀ vf, \\[P vf] \\−∗ Q vf ... end.</c8>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c2": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">vf,</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P</span> <span class=\"inlinecode\">vf]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">vf</span>",
+    "c3": "<span class=\"inlinecode\">P</span> <span class=\"inlinecode\">vf</span>",
+    "c4": "<span class=\"inlinecode\">    ∀ vx H' Q', (H' ==&gt; wpgen ((x,vx)::nil) t<sub>1</sub> Q') →<br />\n                     triple (trm_app vf vx) H' Q'\n</span>",
+    "c5": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">E</span> <span class=\"inlinecode\">t</span>",
+    "c6": "<span class=\"inlinecode\">nil</span>",
+    "c7": "<span class=\"inlinecode\">E</span>",
+    "c8": "<span class=\"inlinecode\">  Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n    mkstruct match t with<br />\n    ...<br />\n    | trm_fun x t<sub>1</sub> ⇒ fun Q ⇒<br />\n       let P vf :=<br />\n         (∀ vx H' Q',<br />\n            H' ==&gt; wpgen ((x,vx)::E) t<sub>1</sub> Q' →<br />\n            triple (trm_app vf vx) H' Q') in<br />\n       \\∀ vf, <span class=\"gray-font\">\\</span>[P vf] <span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span> Q vf<br />\n   ...<br />\n   end.\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 281,
+   "kind": "p",
+   "src": "The actual definition of <c1>wpgen</c1> exploits an intermediate definition called <c2>wpgen_fun</c2>, as shown below: <br/> <c3>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with ... | trm_fun x t1 ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t1) ... end.</c3> where <c4>wpgen_fun</c4> could be defined as follows:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_fun</span>",
+    "c3": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct match t with<br />\n      ...<br />\n      | trm_fun x t<sub>1</sub> ⇒ wpgen_fun (fun vx ⇒ wpgen ((x,vx)::E) t<sub>1</sub>)<br />\n      ...<br />\n      end.\n</span>",
+    "c4": "<span class=\"inlinecode\">wpgen_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 282,
+   "kind": "p",
+   "src": "In the definition above, the assumption about <c1>vf</c1>, enclosed above in brackets, can be slightly simplfied, by using <c2>wp</c2> instead of <c3>triple</c3>, allowing to eliminate <c4>H'</c4>. This observation leads to a more concise definition of <c5>wpgen_fun</c5>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">vf</span>",
+    "c2": "<span class=\"inlinecode\">wp</span>",
+    "c3": "<span class=\"inlinecode\">triple</span>",
+    "c4": "<span class=\"inlinecode\">H'</span>",
+    "c5": "<span class=\"inlinecode\">wpgen_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 283,
+   "kind": "h4",
+   "src": "Exercise: 2 stars, standard, optional (wpgen_fun_eq)",
+   "table": {},
+   "auto": "연습문제: 별 2개, 표준, 선택 (wpgen_fun_eq)"
+  },
+  {
+   "id": 284,
+   "kind": "p",
+   "src": "Prove that <c1>wpgen_fun'</c1> is equivalent to <c2>wpgen_fun</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen_fun'</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_fun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 285,
+   "kind": "p",
+   "src": "Like for other auxiliary functions associated with <c1>wpgen</c1>, we introduce a custom notation for <c2>wpgen_fun</c2>. Here, we let <c3>Fun x := F</c3> stand for <c4>wpgen_fun (fun x ⇒ F)</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">wpgen_fun</span>",
+    "c3": "<span class=\"inlinecode\">Fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">F</span>",
+    "c4": "<span class=\"inlinecode\">wpgen_fun</span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">F)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 286,
+   "kind": "h3",
+   "src": "3. Treatment of Recursive Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 287,
+   "kind": "p",
+   "src": "The formula produced by <c1>wpgen</c1> for a recursive function <c2>trm_fix f x t1</c2> is almost the same as for a non-recursive function. The main difference is that we need to add a binding in the context from the name <c3>f</c3> to the value <c4>vf</c4>. Like for <c5>trm_fun</c5>, the heap predicate <c6>wpgen (trm_fix f x t1) Q</c6> is of the form <c7>\\∀ vf, \\[P vf] \\−∗ Q vf</c7>. The predicate <c8>P</c8> is similar to that for <c9>trm_fun</c9>, the only difference is that the context <c10>E</c10> needs to be extended not with one but with two bindings: one for the argument, and one for the function. Concretely, <c11>P</c11> is defined as: <br/> <c12>∀ vx H' Q', H' ==&gt; wpgen ((f,vf)::(x,vx)::E) t1 Q' → triple (trm_app vf vx) H' Q'</c12> Like for <c13>wpgen_fun</c13>, we can make the definition more concise by eliminating <c14>H'</c14>. Concretely, we define:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">trm_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub></span>",
+    "c3": "<span class=\"inlinecode\">f</span>",
+    "c4": "<span class=\"inlinecode\">vf</span>",
+    "c5": "<span class=\"inlinecode\">trm_fun</span>",
+    "c6": "<span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">(trm_fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">t<sub>1</sub>)</span> <span class=\"inlinecode\">Q</span>",
+    "c7": "<span class=\"inlinecode\">\\∀</span> <span class=\"inlinecode\">vf,</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span>[P</span> <span class=\"inlinecode\">vf]</span> <span class=\"inlinecode\"><span class=\"gray-font\">\\</span><span class=\"nowrap\">−∗</span></span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">vf</span>",
+    "c8": "<span class=\"inlinecode\">P</span>",
+    "c9": "<span class=\"inlinecode\">trm_fun</span>",
+    "c10": "<span class=\"inlinecode\">E</span>",
+    "c11": "<span class=\"inlinecode\">P</span>",
+    "c12": "<span class=\"inlinecode\">    ∀ vx H' Q',<br />\n      H' ==&gt; wpgen ((f,vf)::(x,vx)::E) t<sub>1</sub> Q' →<br />\n      triple (trm_app vf vx) H' Q'\n</span>",
+    "c13": "<span class=\"inlinecode\">wpgen_fun</span>",
+    "c14": "<span class=\"inlinecode\">H'</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 288,
+   "kind": "p",
+   "src": "Then we integrate this definition is <c1>wpgen</c1> as shown below. <br/> <c2>Fixpoint wpgen (E:ctx) (t:trm) : formula := mkstruct match t with | .. | trm_fix f x t1 ⇒ wpgen_fix (fun vf v ⇒ wpgen ((f,vf)::(x,v)::E) t1) | .. end</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>",
+    "c2": "<span class=\"inlinecode\">    Fixpoint wpgen (E:ctx) (t:trm) : formula :=<br />\n      mkstruct match t with<br />\n      | ..<br />\n      | trm_fix f x t<sub>1</sub> ⇒ wpgen_fix (fun vf v ⇒ wpgen ((f,vf)::(x,v)::E) t<sub>1</sub>)<br />\n      | ..<br />\n      end\n</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 289,
+   "kind": "p",
+   "src": "Here again, we introduce a piece of notation for <c1>wpgen_fix</c1>. We let <c2>Fix f x := F</c2> stand for <c3>wpgen_fix (fun f x ⇒ F)</c3>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen_fix</span>",
+    "c2": "<span class=\"inlinecode\">Fix</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">:=</span> <span class=\"inlinecode\">F</span>",
+    "c3": "<span class=\"inlinecode\">wpgen_fix</span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">f</span> <span class=\"inlinecode\">x</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">F)</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 290,
+   "kind": "h3",
+   "src": "4. Final Definition of <c1>wpgen</c1>, with Processing a Local Functions",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 291,
+   "kind": "p",
+   "src": "The final definition of <c1>wpgen</c1>, including the recursive processing of local function definitions, appears below. Note that we here aim at supporting only local functions with one argument. The proper treatment of n-ary local functions would require a nested recursive function for accumulating the list of arguments involved in each local function. It is beyond the scope of this course.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 292,
+   "kind": "h3",
+   "src": "5. Tactic for Reasoning About Functions",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 293,
+   "kind": "p",
+   "src": "This section refines the tactic <c1>fun</c1>, to reflect on the fact that the new definition of <c2>wpgen</c2> removes the need for the user to invoke <c3>xwp</c3> by hand for reasoning about the body of local functions. The tactic <c4>xfun</c4> presented here may be invoked either with or without providing a specification for the local function. If no specification is provided, the formula associated with the local function is taken as specification. This formula corresponds to the \"most general specification\" of the function. Exploiting this formula has a similar effect as inlining the code of the local function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">fun</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>",
+    "c3": "<span class=\"inlinecode\">xwp</span>",
+    "c4": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 294,
+   "kind": "p",
+   "src": "First, we describe the tactic <c1>xfun S</c1>, where <c2>S</c2> describes the specification of the local function. A typical call is of the form <c3>xfun (fun (f:val) ⇒ ∀ ..., triple (f ..) .. ..)</c3>. The tactic <c4>xfun S</c4> generates two subgoals. The first one requires the user to establish the specification <c5>S</c5> for the function. The second one requires the user to prove that the rest of the program is correct, in a context where the local function can be assumed to satisfy the specification <c6>S</c6>. The definition of <c7>xfun S</c7> appears next. It is not required to understand the details. An example use case appears further on.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span> <span class=\"inlinecode\">S</span>",
+    "c2": "<span class=\"inlinecode\">S</span>",
+    "c3": "<span class=\"inlinecode\">xfun</span> <span class=\"inlinecode\">(fun</span> <span class=\"inlinecode\">(f:val)</span> <span class=\"inlinecode\">⇒</span> <span class=\"inlinecode\">∀</span> <span class=\"inlinecode\">...,</span> <span class=\"inlinecode\">triple</span> <span class=\"inlinecode\">(f</span> <span class=\"inlinecode\">..)</span> <span class=\"inlinecode\">..</span> <span class=\"inlinecode\">..)</span>",
+    "c4": "<span class=\"inlinecode\">xfun</span> <span class=\"inlinecode\">S</span>",
+    "c5": "<span class=\"inlinecode\">S</span>",
+    "c6": "<span class=\"inlinecode\">S</span>",
+    "c7": "<span class=\"inlinecode\">xfun</span> <span class=\"inlinecode\">S</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 295,
+   "kind": "p",
+   "src": "Second, we describe the tactic <c1>xfun</c1> with no argument. It applies to a goal of the form <c2>H ==&gt; wpgen_fun Fof Q</c2>. The tactic <c3>xfun</c3> simply provides an hypothesis about the local function. The user may subsequently exploit this hypothesis for reasoning about a call to that function, just like if the code of the function was inlined at its call site. In practice, the use of <c4>xfun</c4> without argument is most relevant for local functions that are invoked exactly once. For example, higher-order iterators such as <c5>List.iter</c5> or <c6>List.map</c6> are typically invoked with an ad-hoc functions that appears exactly once.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">H</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wpgen_fun</span> <span class=\"inlinecode\">Fof</span> <span class=\"inlinecode\">Q</span>",
+    "c3": "<span class=\"inlinecode\">xfun</span>",
+    "c4": "<span class=\"inlinecode\">xfun</span>",
+    "c5": "<span class=\"inlinecode\">List.iter</span>",
+    "c6": "<span class=\"inlinecode\">List.map</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 296,
+   "kind": "p",
+   "src": "A generalization of <c1>xfun</c1> that handles recursive functions may be defined following exactly the same pattern. Details may be found in the file <c2>LibSepReference.v</c2>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">LibSepReference.v</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 297,
+   "kind": "p",
+   "src": "This completes our presentation of a version of <c1>wpgen</c1> that recursively processes the local definition of non-recursive functions. A practical example is presented next.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 298,
+   "kind": "h3",
+   "src": "6. Example Revisited with the New <c1>wpgen</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 299,
+   "kind": "p",
+   "src": "We import here the definitions from <c1>LibSepReference</c1>, which provides the a definition of <c2>wpgen</c2> that recurse in function bodies exactly as defined in subsection 4 above, and which defines all the other x-tactics as previously but for this recursive version of [wpgen].",
+   "table": {
+    "c1": "<span class=\"inlinecode\">LibSepReference</span>",
+    "c2": "<span class=\"inlinecode\">wpgen</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 300,
+   "kind": "p",
+   "src": "Consider again the example program <c1>myincr</c1>, whose code is:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">myincr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 301,
+   "kind": "p",
+   "src": "We first illustrate a call to <c1>xfun</c1> with an explicit specification. Here, the function <c2>f</c2> is specified as incrementing the reference <c3>p</c3>. Observe that the body function of the function <c4>f</c4> is verified only once. The reasoning about the two calls to the function <c5>f</c5> that appears in the code are done with respect to the specification that we provide as argument to <c6>xfun</c6> in the proof script.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">p</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">xfun</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 302,
+   "kind": "comment",
+   "src": "(* Hf is the name of the hypothesis on the body of f *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 303,
+   "kind": "comment",
+   "src": "(* exploits triple_incr *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 304,
+   "kind": "comment",
+   "src": "(* exploits Hf. *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 305,
+   "kind": "p",
+   "src": "We next illustrate a call to <c1>xfun</c1> without argument. The \"generic specification\" that comes as hypothesis about the local function is a proposition that describes the behavior of the function in terms of the weakest-precondition of its body. When reasoning about a call to the function, one can invoke this generic specification. The effect is equivalent to that of inlining the code of the function at its call site. The example shown below contains two calls to the function <c2>f</c2>. The script invokes <c3>xfun</c3> without argument. Then, each of the two calls to <c4>f</c4> executes a call to <c5>incr</c5>. Thus the proof script involves two calls to <c6>xapp</c6> that each exploit the specification <c7>triple_incr</c7>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">xfun</span>",
+    "c2": "<span class=\"inlinecode\">f</span>",
+    "c3": "<span class=\"inlinecode\">xfun</span>",
+    "c4": "<span class=\"inlinecode\">f</span>",
+    "c5": "<span class=\"inlinecode\">incr</span>",
+    "c6": "<span class=\"inlinecode\">xapp</span>",
+    "c7": "<span class=\"inlinecode\">triple_incr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 306,
+   "kind": "comment",
+   "src": "(* exploits Hf *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 307,
+   "kind": "h3",
+   "src": "7. Exercise on a Local Recursive Function",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 308,
+   "kind": "p",
+   "src": "Consider a program that uses a local function to encode a for-loop. This program generalizes the <c1>repeat</c1> program presented in the chapter <c2>Repr</c2>. The loop function takes as argument the loop bounds <c3>a</c3> and <c4>b</c4>, as well a function <c5>f</c5> describing the body of the loop. A locally defined, recursive function named <c6>g</c6> is used to execute <c7>f i</c7> for every integer value of <c8>i</c8> in the range from <c9>a</c9> inclusive to <c10>b</c10> exclusive.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>",
+    "c2": "<a href=\"Repr.html\"><span class=\"inlineref\">Repr</span></a>",
+    "c3": "<span class=\"inlinecode\">a</span>",
+    "c4": "<span class=\"inlinecode\">b</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">g</span>",
+    "c7": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">i</span>",
+    "c8": "<span class=\"inlinecode\">i</span>",
+    "c9": "<span class=\"inlinecode\">a</span>",
+    "c10": "<span class=\"inlinecode\">b</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 309,
+   "kind": "p",
+   "src": "Like for the function <c1>repeat</c1>, the specification of <c2>forloop</c2> is expressed using an invariant, named <c3>I</c3>, of type <c4>int→hprop</c4>. The hypothesis on <c5>f</c5> asserts that a call to <c6>f i</c6> takes a state satisfying <c7>I i</c7> to a state satisfying <c8>I (i+1)</c8>. For simplicity, we specify the function only in the case where <c9>a ≤ b</c9>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">repeat</span>",
+    "c2": "<span class=\"inlinecode\">forloop</span>",
+    "c3": "<span class=\"inlinecode\">I</span>",
+    "c4": "<span class=\"inlinecode\">int→hprop</span>",
+    "c5": "<span class=\"inlinecode\">f</span>",
+    "c6": "<span class=\"inlinecode\">f</span> <span class=\"inlinecode\">i</span>",
+    "c7": "<span class=\"inlinecode\">I</span> <span class=\"inlinecode\">i</span>",
+    "c8": "<span class=\"inlinecode\">I</span> <span class=\"inlinecode\">(i+1)</span>",
+    "c9": "<span class=\"inlinecode\">a</span> <span class=\"inlinecode\">≤</span> <span class=\"inlinecode\">b</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 310,
+   "kind": "h4",
+   "src": "Exercise: 4 stars, standard, especially useful (triple_forloop)",
+   "table": {},
+   "auto": "연습문제: 별 4개, 표준, 특히 유용 (triple_forloop)"
+  },
+  {
+   "id": 311,
+   "kind": "p",
+   "src": "Verify the function <c1>forloop</c1>. Hint: provide the specification of <c2>g</c2> to <c3>xfun</c3>. To set up the induction, use the sequence: <c4>intros i. induction_wf IH: (upto b) i. intros Hi.</c4>. Besides, the tactics <c5>math_rewrite</c5> is helpful at one point in the proof.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forloop</span>",
+    "c2": "<span class=\"inlinecode\">g</span>",
+    "c3": "<span class=\"inlinecode\">xfun</span>",
+    "c4": "<span class=\"inlinecode\">intros</span> <span class=\"inlinecode\">i.</span> <span class=\"inlinecode\">induction_wf</span> <span class=\"inlinecode\">IH:</span> <span class=\"inlinecode\">(upto</span> <span class=\"inlinecode\">b)</span> <span class=\"inlinecode\">i.</span> <span class=\"inlinecode\">intros</span> <span class=\"inlinecode\">Hi.</span>",
+    "c5": "<span class=\"inlinecode\">math_rewrite</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 312,
+   "kind": "h2",
+   "src": "Historical Notes",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 313,
+   "kind": "p",
+   "src": "Many verification tools for Hoare Logic are based on weakest-precondition generators. Typically, a tool takes as input source code annotated with specifications and invariants and produces a logical formula that entails the correctness of the program. This logical formula is typically expressed in first-order logic and is discharged using automated tools such as SMT solvers.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 314,
+   "kind": "p",
+   "src": "In contrast, the weakest-precondition generator presented in this chapter applies to un-annotated code. It thus produces a logical formula that does not depend at all on the specifications and invariants. Such formula, which can be constructed in a systematic manner, is called a \"characteristic formula\" in the literature. The notion of characteristic formulae was introduced in work by <c1>[Hennessy and Milner 1985]</c1> on process calculi. It was first applied to program logics by <c2>[Honda, Berger, and Yoshida 2006]</c2> and to Separation Logic in the PhD work of <c3>[Charguéraud 2010]</c3>, which led to CFML.",
+   "table": {
+    "c1": "<a href=\"Bib.html#Hennessy-and Milner 1985\"><span class=\"inlineref\">[Hennessy and Milner 1985]</span></a>",
+    "c2": "<a href=\"Bib.html#Honda,-Berger, and Yoshida 2006\"><span class=\"inlineref\">[Honda, Berger, and Yoshida 2006]</span></a>",
+    "c3": "<a href=\"Bib.html#Charguéraud-2010\"><span class=\"inlineref\">[Charguéraud 2010]</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 315,
+   "kind": "p",
+   "src": "In general, a characteristic formula provides not just a sound but also a complete description of the semantics of a program. In Charguéraud's PhD thesis, completeness is established on paper, and a mechanized proof in Rocq is provided only for the simple IMP language. Even if a result of the form <c1>wp t Q ==&gt; wpgen t Q</c1> were proved in Rocq, such a completeness result would be relatively unsatisfying. Indeed, this entailment asserts that if a program admits a behavior, then the program logic can be used to establish that this program admits that behavior. Yet, this statement does not capture the existence of a <i>pretty</i> Separation Logic proof featuring local reasoning that is, allowing for maximal usage of the frame rule.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">wp</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span> <span class=\"inlinecode\">==&gt;</span> <span class=\"inlinecode\">wpgen</span> <span class=\"inlinecode\">t</span> <span class=\"inlinecode\">Q</span>"
+   },
+   "auto": null
+  }
+ ]
+}

@@ -1,0 +1,264 @@
+<chunk chapter="lf/Auto" n="3" of="4">
+<seg id="94" kind="h1">The <c1>eapply</c1> and <c2>eauto</c2> tactics</seg>
+<seg id="95" kind="p">To close the chapter, let's look at one more convenience feature of Rocq: its ability to delay instantiation of quantifiers. To motivate this feature, recall this example from the <c1>Imp</c1> chapter:</seg>
+<code-context>
+Example ceval_example1:
+
+  empty_st =[
+
+    X := 2;
+
+    if (X ≤ 1)
+
+      then Y := 3
+
+      else Z := 4
+
+    end
+
+  ]=&gt; (Z !-&gt; 4 ; X !-&gt; 2).
+
+Proof.
+
+  (* We supply the intermediate state st'... *)
+
+  apply E_Seq with (st' := X !-&gt; 2).
+
+  - apply E_Asgn. reflexivity.
+
+  - apply E_IfFalse.
+
+    + reflexivity.
+
+    + apply E_Asgn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="96" kind="comment">(* We supply the intermediate state st'... *)</seg>
+<seg id="97" kind="p">In the first step of the proof, we had to explicitly provide a longish expression to help Rocq instantiate a "hidden" argument to the <c1>E_Seq</c1> constructor. This was needed because the definition of <c2>E_Seq</c2>... <br/> <c3>E_Seq : ∀ c1 c2 st st' st'', st =[ c1 ]=&gt; st' → st' =[ c2 ]=&gt; st'' → st =[ c1 ; c2 ]=&gt; st''</c3> is quantified over a variable, <c4>st'</c4>, that does not appear in its conclusion, so unifying its conclusion with the goal state doesn't help Rocq find a suitable value for this variable. If we leave out the <c5>with</c5>, this step fails ("Error: Unable to find an instance for the variable <c6>st'</c6>").</seg>
+<seg id="98" kind="p">What's silly about this error is that the appropriate value for <c1>st'</c1> will actually become obvious in the very next step, where we apply <c2>E_Asgn</c2>. If Rocq could just wait until we get to this step, there would be no need for us to give the value explicitly. This is exactly what the <c3>eapply</c3> tactic allows:</seg>
+<code-context>
+Example ceval'_example1:
+
+  empty_st =[
+
+    X := 2;
+
+    if (X ≤ 1)
+
+      then Y := 3
+
+      else Z := 4
+
+    end
+
+  ]=&gt; (Z !-&gt; 4 ; X !-&gt; 2).
+
+Proof.
+
+  (* 1 *) eapply E_Seq. (* introduces ?st' existential variable *)
+
+  - (* 2 *) apply E_Asgn. (* instantiates ?st' with X !-&gt; ?n;
+
+                       using a fresh existential variable ?n *)
+
+    (* 3 *) simpl. reflexivity. (* instantiates ?n with 2 *)
+
+  - (* 4 *) apply E_IfFalse.
+
+    + reflexivity.
+
+    + apply E_Asgn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="99" kind="comment">(* introduces ?st' existential variable *)</seg>
+<seg id="100" kind="comment">(* instantiates ?st' with X !-&gt; ?n;
+
+                       using a fresh existential variable ?n *)</seg>
+<seg id="101" kind="comment">(* instantiates ?n with 2 *)</seg>
+<seg id="102" kind="p">The <c1>eapply H</c1> tactic behaves just like <c2>apply H</c2> except that, after it finishes unifying the goal state with the conclusion of <c3>H</c3>, it skips checking whether all the variables that were introduced in the process have been given concrete values during unification.</seg>
+<seg id="103" kind="p">If you step through the proof above, you'll see that the goal state at position <c1>1</c1> mentions the <i>existential variable</i> <c2>?st'</c2> in both of the generated subgoals. The next step (which gets us to position <c3>2</c3>) replaces <c4>?st'</c4> with a concrete value. This new value contains a new existential variable <c5>?n</c5>, which is instantiated in its turn by the following <c6>reflexivity</c6> step, position <c7>3</c7>. When we start working on the second subgoal (position <c8>4</c8>), we observe that the occurrence of <c9>?st'</c9> in this subgoal has been replaced by the value that it was given during the first subgoal.</seg>
+<seg id="104" kind="p">Several of the tactics that we've seen so far, including <c1>∃</c1>, <c2>constructor</c2>, and <c3>auto</c3>, have variants similar to <c4>eapply</c4>.</seg>
+<seg id="105" kind="p">For instance, in addition to <c1>∃</c1> Rocq also provides an <c2>eexists</c2> tactic. To prove a goal of the form <c3>∃ x, P x</c3>, the <c4>∃ t</c4> tactic requires us to supply a concrete term <c5>t</c5>, changing the goal to <c6>P t</c6>. The <c7>eexists</c7> tactic instead introduces a fresh existential variable <c8>?x</c8> in its place, leaving us with the goal <c9>P ?x</c9>. The value of <c10>?x</c10> has to be determined by unification in some later proof step.</seg>
+<code-context>
+Example eexists_example : ∃ s',
+
+  (Y !-&gt; 1 ; X !-&gt; 2) =[
+
+    if (X ≤ Y)
+
+      then Z := Y - X
+
+      else Y := X + Z
+
+    end
+
+  ]=&gt; s'.
+
+Proof.
+
+  eexists. eapply E_IfFalse.
+
+  - reflexivity.
+
+  - eapply E_Asgn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="106" kind="p">Similarly, <c1>econstructor</c1> is to <c2>constructor</c2> what <c3>eapply</c3> is to <c4>apply</c4>. In the proof of <c5>ceval'_example1</c5>, we could have written <c6>econstructor</c6> in place of <c7>eapply E_Seq</c7>: Rocq would pick the matching constructor (<c8>E_Seq</c8>) and leave the intermediate state as an existential variable, to be determined by a later step. Here is that proof again, using <c9>econstructor</c9>.</seg>
+<code-context>
+Example econstructor_example :
+
+  empty_st =[
+
+    X := 2;
+
+    if (X ≤ 1)
+
+      then Y := 3
+
+      else Z := 4
+
+    end
+
+  ]=&gt; (Z !-&gt; 4 ; X !-&gt; 2).
+
+Proof.
+
+  econstructor.
+
+  - apply E_Asgn. reflexivity.
+
+  - apply E_IfFalse.
+
+    + reflexivity.
+
+    + apply E_Asgn. reflexivity.
+
+Qed.
+</code-context>
+<seg id="107" kind="p">The <c1>eauto</c1> tactic works like <c2>auto</c2>, except that it uses <c3>eapply</c3> instead of <c4>apply</c4>. Before using it in an example, we give some hints to <c5>eauto</c5> about using the constructors of <c6>ceval</c6> and the definitions of <c7>state</c7> and <c8>total_map</c8> as part of its proof search.</seg>
+<code-context>
+Hint Constructors ceval : core.
+
+(* HIDE CH: I think better would be to choose another example that
+
+   doesn't need `Hint Transparent` *)
+
+Hint Transparent state total_map : core.
+
+Example eauto_example : ∃ s',
+
+  (Y !-&gt; 1 ; X !-&gt; 2) =[
+
+    if (X ≤ Y)
+
+      then Z := Y - X
+
+      else Y := X + Z
+
+    end
+
+  ]=&gt; s'.
+
+Proof. info_eauto. Qed.
+</code-context>
+<seg id="108" kind="comment">(* HIDE CH: I think better would be to choose another example that
+
+   doesn't need `Hint Transparent` *)</seg>
+<seg id="109" kind="p"><c1>info_eauto</c1> shows us which facts <c2>eauto</c2> uses.</seg>
+<seg id="110" kind="p">Pro tip: One might think that, since <c1>eapply</c1> and <c2>eauto</c2> are more powerful than <c3>apply</c3> and <c4>auto</c4>, we should just use them all the time. Unfortunately, they are also significantly slower especially <c5>eauto</c5>. Rocq experts tend to use <c6>apply</c6> and <c7>auto</c7> most of the time, only switching to the <c8>e</c8> variants when the ordinary variants don't do the job.</seg>
+<seg id="111" kind="h1">Constraints on Existential Variables</seg>
+<seg id="112" kind="p">In order for <c1>Qed</c1> to succeed, all existential variables need to be determined by the end of the proof. Otherwise Rocq will (rightly) refuse to accept the proof. Remember that the Rocq tactics build proof objects, and proof objects containing existential variables are not complete.</seg>
+<code-context>
+Lemma silly1 : ∀ (P : nat → nat → Prop) (Q : nat → Prop),
+
+  (∀ x y : nat, P x y) →
+
+  (∀ x y : nat, P x y → Q x) →
+
+  Q 42.
+
+Proof.
+
+  intros P Q HP HQ. eapply HQ. apply HP. Unshelve. exact 0.
+</code-context>
+<seg id="113" kind="p">Rocq gives a warning after <c1>apply HP</c1>: "All the remaining goals are on the shelf," means that we've finished all our top-level proof obligations but along the way we've put some aside to be done later, and we have not finished those. Trying to close the proof with <c2>Qed</c2> would yield an error. (Try it!)</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="114" kind="p">An additional constraint is that existential variables cannot be instantiated with terms containing ordinary variables that did not exist at the time the existential variable was created. (The reason for this technical restriction is that allowing such instantiation would lead to inconsistency of Rocq's logic.)</seg>
+<code-context>
+Lemma silly2 :
+
+  ∀ (P : nat → nat → Prop) (Q : nat → Prop),
+
+  (∃ y, P 42 y) →
+
+  (∀ x y : nat, P x y → Q x) →
+
+  Q 42.
+
+Proof.
+
+  intros P Q HP HQ. eapply HQ. destruct HP as [y HP'].
+
+  Fail apply HP'.
+</code-context>
+<seg id="115" kind="p">The error we get, with some details elided, is: <br/> <c1>cannot instantiate "?y" because "y" is not in its scope</c1> In this case there is an easy fix: doing <c2>destruct HP</c2> <i>before</i> doing <c3>eapply HQ</c3>.</seg>
+<code-context>
+Abort.
+
+Lemma silly2_fixed :
+
+  ∀ (P : nat → nat → Prop) (Q : nat → Prop),
+
+  (∃ y, P 42 y) →
+
+  (∀ x y : nat, P x y → Q x) →
+
+  Q 42.
+
+Proof.
+
+  intros P Q HP HQ. destruct HP as [y HP'].
+
+  eapply HQ. apply HP'.
+
+Qed.
+</code-context>
+<seg id="116" kind="p">The <c1>apply HP'</c1> in the last step unifies the existential variable in the goal with the variable <c2>y</c2>.</seg>
+<seg id="117" kind="p">Note that the <c1>assumption</c1> tactic doesn't work in this case, since it cannot handle existential variables. However, Rocq also provides an <c2>eassumption</c2> tactic that solves the goal if one of the premises matches the goal up to instantiations of existential variables. We can use it instead of <c3>apply HP'</c3> if we like.</seg>
+<code-context>
+Lemma silly2_eassumption : ∀ (P : nat → nat → Prop) (Q : nat → Prop),
+
+  (∃ y, P 42 y) →
+
+  (∀ x y : nat, P x y → Q x) →
+
+  Q 42.
+
+Proof.
+
+  intros P Q HP HQ. destruct HP as [y HP']. eapply HQ. eassumption.
+
+Qed.
+</code-context>
+<seg id="118" kind="p">The <c1>eauto</c1> tactic will use <c2>eapply</c2> and <c3>eassumption</c3>, streamlining the proof even further.</seg>
+<code-context>
+Lemma silly2_eauto : ∀ (P : nat → nat → Prop) (Q : nat → Prop),
+
+  (∃ y, P 42 y) →
+
+  (∀ x y : nat, P x y → Q x) →
+
+  Q 42.
+
+Proof.
+
+  intros P Q HP HQ. destruct HP as [y HP']. eauto.
+
+Qed.
+</code-context>
+</chunk>

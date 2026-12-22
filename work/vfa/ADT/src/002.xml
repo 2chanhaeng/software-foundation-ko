@@ -1,0 +1,570 @@
+<chunk chapter="vfa/ADT" n="2" of="4">
+<seg id="45" kind="h2">A Revised <c1>ETable</c1></seg>
+<seg id="46" kind="p">To prove that <c1>elements</c1> is correct, we need to know that trees satisfy the BST invariant. So, we declare a function <c2>rep_ok</c2> in the interface, and use it as a precondition for values of type <c3>table</c3>. We also add axioms to state that the ADT operations produce values that satisfy the representation invariant, i.e., it is a postcondition. And, we add a specification of <c4>bound</c4>.</seg>
+<code-context>
+Module Type ETable.
+
+  Include Table.
+
+  Parameter rep_ok : table → Prop.
+
+  Parameter bound : key → table → bool.
+
+  Parameter elements : table → list (key × V).
+</code-context>
+<seg id="47" kind="p"><c1>empty</c1> and <c2>set</c2> produce valid representations.</seg>
+<code-context>
+  Axiom empty_ok : rep_ok empty.
+
+  Axiom set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+</code-context>
+<seg id="48" kind="p">The specification of <c1>bound</c1>:</seg>
+<code-context>
+  Axiom bound_empty : ∀ (k : key),
+
+      bound k empty = false.
+
+  Axiom bound_set_same : ∀ (k : key) (v : V) (t : table),
+
+      bound k (set k v t) = true.
+
+  Axiom bound_set_other : ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → bound k' (set k v t) = bound k' t.
+</code-context>
+<seg id="49" kind="p">The specification of <c1>elements</c1>:</seg>
+<code-context>
+  Axiom elements_complete : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t →
+
+      bound k t = true →
+
+      get k t = v →
+
+      In (k, v) (elements t).
+
+  Axiom elements_correct : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t →
+
+      In (k, v) (elements t) →
+
+      bound k t = true ∧ get k t = v.
+
+End ETable.
+
+Module TreeETable (VT : ValType) &lt;: ETable.
+
+  Include TreeTable VT.
+
+  Definition rep_ok (t : table) : Prop :=
+
+    BST t.
+
+  Definition bound (k : key) (t : table) : bool :=
+
+    SearchTree.bound k t.
+
+  Definition elements (t : table) : list (key × V) :=
+
+    SearchTree.elements t.
+
+  Theorem empty_ok : rep_ok empty.
+
+  Proof.
+
+    apply empty_tree_BST.
+
+  Qed.
+
+  Theorem set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+
+  Proof.
+
+    apply insert_BST.
+
+  Qed.
+
+  Theorem bound_empty : ∀ (k : key),
+
+      bound k empty = false.
+
+  Proof.
+
+    reflexivity.
+
+  Qed.
+
+  Theorem bound_set_same : ∀ (k : key) (v : V) (t : table),
+
+      bound k (set k v t) = true.
+
+  Proof.
+
+    intros k v t. unfold bound, set. induction t; bdall.
+
+  Qed.
+
+  Theorem bound_set_other : ∀ (k k' : key) (v : V) (t : table),
+
+… (생략: 코드 850자)
+</code-context>
+<seg id="50" kind="p">Now we can use the table.</seg>
+<code-context>
+Module StringTreeETableExample.
+
+  Module StringTreeETable := TreeETable StringVal.
+
+  Import StringTreeETable.
+
+  Open Scope string_scope.
+
+  Example ex1 :
+
+    In (0, "A") (elements (set 0 "A" (set 1 "B" empty))).
+
+  Proof.
+
+    apply elements_complete;
+
+      auto using empty_ok, set_ok, bound_set_same, get_set_same.
+
+  Qed.
+
+End StringTreeETableExample.
+</code-context>
+<seg id="51" kind="h1">Encapsulation with the Coq Module System (Advanced)</seg>
+<seg id="52" kind="p">Functor <c1>TreeETable</c1>, above, reveals internal implementation details that your data structures class probably taught you are better kept private. For example, the constructors <c2>E</c2> and <c3>T</c3> of trees and the implementation of <c4>get</c4> are publicly exposed:</seg>
+<code-context>
+Example exposed_trees_ex :
+
+  (StringTreeETableExample.StringTreeETable.get 0 (T E 0 "A" E) = "A")%string.
+
+Proof.
+
+  unfold StringTreeETableExample.StringTreeETable.get. (* we can see lookup *)
+
+  reflexivity.
+
+Qed.
+</code-context>
+<seg id="53" kind="comment">(* we can see lookup *)</seg>
+<seg id="54" kind="p">Like many languages, Coq makes it possible to <i>encapsulate</i> these details, meaning that they become hidden outside the module. It's a simple matter of changing the <c1>&lt;:</c1> syntax to <c2>:</c2> in the functor's type. The only change in the implementation below is that one character.</seg>
+<seg id="55" kind="p">The <c1>:</c1> syntax makes the module type <i>opaque</i>: only what is revealed in the type is available for code outside the module to use. The <c2>&lt;:</c2> syntax, however, makes the module type <i>transparent</i>: the module must conform to the type, but everything about the module is still revealed.</seg>
+<code-context>
+Module TreeETableFullyEncapsulated (VT : ValType) : ETable.
+
+  Include TreeTable VT.
+
+  Definition rep_ok (t : table) : Prop :=
+
+    BST t.
+
+  Definition bound (k : key) (t : table) : bool :=
+
+    SearchTree.bound k t.
+
+  Definition elements (t : table) : list (key × V) :=
+
+    SearchTree.elements t.
+
+  Theorem empty_ok : rep_ok empty.
+
+  Proof.
+
+    apply empty_tree_BST.
+
+  Qed.
+
+  Theorem set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+
+  Proof.
+
+    apply insert_BST.
+
+  Qed.
+
+  Theorem bound_empty : ∀ (k : key),
+
+      bound k empty = false.
+
+  Proof.
+
+    reflexivity.
+
+  Qed.
+
+  Theorem bound_set_same : ∀ (k : key) (v : V) (t : table),
+
+      bound k (set k v t) = true.
+
+  Proof.
+
+    intros k v t. unfold bound, set. induction t; bdall.
+
+  Qed.
+
+  Theorem bound_set_other : ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → bound k' (set k v t) = bound k' t.
+
+  Proof.
+
+    intros k k' v t Hneq. unfold bound, set. induction t; bdall.
+
+  Qed.
+
+  Theorem elements_complete : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t →
+
+      bound k t = true →
+
+      get k t = v →
+
+      In (k, v) (elements t).
+
+  Proof.
+
+    intros k v t Hbound Hlookup.
+
+… (생략: 코드 528자)
+</code-context>
+<seg id="56" kind="p">Unfortunately, the module is now too encapsulated to be useful:</seg>
+<code-context>
+Module OverlyEncapsulatedExample.
+
+  Module StringTreeETableFullyEncapsulated := TreeETableFullyEncapsulated StringVal.
+
+  Import StringTreeETableFullyEncapsulated.
+
+  Open Scope string_scope.
+
+  Fail Example ex1 : get 0 empty = "".
+
+  (* fails with an error about "" not having type V *)
+
+End OverlyEncapsulatedExample.
+</code-context>
+<seg id="57" kind="comment">(* fails with an error about "" not having type V *)</seg>
+<seg id="58" kind="p">The problem is that the module now hides not only the internal implementation, but also the value type <c1>V</c1>. The functor was instantiated on <c2>StringVal</c2>, which defines that type as <c3>string</c3>. But the output of the functor has type <c4>ETable</c4>, which doesn't reveal anything about <c5>V</c5> except that it is a <c6>Type</c6>. Note in the output of the following command how <c7>V</c7> is printed like an axiom would be, indicating that nothing is known (externally) about its implementation:</seg>
+<code-context>
+Print OverlyEncapsulatedExample.StringTreeETableFullyEncapsulated.V.
+</code-context>
+<seg id="59" kind="p">We need to selectively expose certain implementation details. We've just seen that <c1>V</c1> should be exposed. Along with it, we'll also want <c2>default</c2> to be exposed. We can accomplish that with an advanced feature of Coq's module system. The Coq manual doesn't give this feature a name, but OCaml (in which Coq is implemented) calls it a <i>sharing constraint</i>, so we'll use that term here. A sharing constraint enables us to constrain definitions shared by modules to be the same.</seg>
+<code-context>
+Module Type SimpleTable.
+
+  Parameter key : Type.
+
+  Parameter V : Type.
+
+  Parameter default : V.
+
+  Parameter table : Type.
+
+  (* We omit everything else for sake of a simple example. *)
+
+End SimpleTable.
+
+Module SimpleStringTable1 : SimpleTable.
+
+  Definition key := nat.
+
+  Definition V := string.
+
+  Definition default : string := "".
+
+  Definition table := tree V.
+
+End SimpleStringTable1.
+
+(* V is abstract. *)
+
+Print SimpleStringTable1.V.
+
+Module Type SimpleTable2 := SimpleTable with Definition V := string.
+
+Module SimpleStringTable2 : SimpleTable2.
+
+  Definition key := nat.
+
+  Definition V := string.
+
+  Definition default : string := "".
+
+  Definition table := tree V.
+
+End SimpleStringTable2.
+
+(* V is exposed, but default is abstract. *)
+
+Print SimpleStringTable2.V.
+
+Print SimpleStringTable2.default.
+
+Module Type SimpleTable3 := SimpleTable
+
+  with Definition V := string
+
+  with Definition default := ""%string.
+
+Module SimpleStringTable3 : SimpleTable3.
+
+  Definition key := nat.
+
+  Definition V := string.
+
+  Definition default : string := "".
+
+  Definition table := tree V.
+
+End SimpleStringTable3.
+
+(* Both V and default are exposed. *)
+
+Print SimpleStringTable3.V.
+
+… (생략: 코드 34자)
+</code-context>
+<seg id="60" kind="comment">(* We omit everything else for sake of a simple example. *)</seg>
+<seg id="61" kind="comment">(* V is abstract. *)</seg>
+<seg id="62" kind="comment">(* V is exposed, but default is abstract. *)</seg>
+<seg id="63" kind="comment">(* Both V and default are exposed. *)</seg>
+<seg id="64" kind="p">Putting sharing constraints to use, let's expose <c1>V</c1> and <c2>default</c2> in our implementation of tree-based tables.</seg>
+<code-context>
+Module TreeETableEncapsulated (VT : ValType) : (ETable with Definition V := VT.V with Definition default := VT.default).
+
+  Include TreeTable VT.
+
+  Definition rep_ok (t : table) : Prop :=
+
+    BST t.
+
+  Definition bound (k : key) (t : table) : bool :=
+
+    SearchTree.bound k t.
+
+  Definition elements (t : table) : list (key × V) :=
+
+    SearchTree.elements t.
+
+  Theorem empty_ok : rep_ok empty.
+
+  Proof.
+
+    apply empty_tree_BST.
+
+  Qed.
+
+  Theorem set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+
+  Proof.
+
+    apply insert_BST.
+
+  Qed.
+
+  Theorem bound_empty : ∀ (k : key),
+
+      bound k empty = false.
+
+  Proof.
+
+    reflexivity.
+
+  Qed.
+
+  Theorem bound_set_same : ∀ (k : key) (v : V) (t : table),
+
+      bound k (set k v t) = true.
+
+  Proof.
+
+    intros k v t. unfold bound, set. induction t; bdall.
+
+  Qed.
+
+  Theorem bound_set_other : ∀ (k k' : key) (v : V) (t : table),
+
+      k ≠ k' → bound k' (set k v t) = bound k' t.
+
+  Proof.
+
+    intros k k' v t Hneq. unfold bound, set. induction t; bdall.
+
+  Qed.
+
+  Theorem elements_complete : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t →
+
+      bound k t = true →
+
+      get k t = v →
+
+… (생략: 코드 1195자)
+</code-context>
+<seg id="65" kind="comment">(* We can't directly simplify, because get is encapsulated. *)</seg>
+<seg id="66" kind="comment">(* But we can use the specifications exposed in the interface. *)</seg>
+<seg id="67" kind="comment">(* We can't fabricate trees with T and E anymore, because tree
+
+     is encapsulated. *)</seg>
+<seg id="68" kind="p">Note what we've happily achieved: we can reason about the behavior of an ADT entirely from its specification, rather than depending on the implementation code. This is what specification comments in interfaces attempt to achieve in real-world code.</seg>
+<seg id="70" kind="p">Develop a nicely-encapsulated interface and implementation of tree-based tables that exposes the rest of the specification of <c1>elements</c1> from <c2>SearchTree</c2>, including the inverses of correctness and completenesss, sortedness, and non-duplication. Send us your solution, so we can include it!</seg>
+<seg id="71" kind="h1">Model-based Specification</seg>
+<seg id="72" kind="p">The interfaces above have been based on equational specification of tables. Let's consider model-based specifications. Recall from <c1>SearchTree</c1> that in this style of specification, we</seg>
+<seg id="73" kind="p">introduce an abstraction function (or relation) that associates a <i>concrete value</i> of the ADT implementation with an <i>abstract value</i> in an already well-understood type; and</seg>
+<seg id="74" kind="p">show that the concrete and abstract operations are related in a sensible way.</seg>
+<seg id="75" kind="p">We begin by defining a new map operation, <c1>bound</c1>, and redefining existing operations to make them more clear in the table specification we are about to write.</seg>
+<code-context>
+Definition map_update {V : Type}
+
+           (k : key) (v : V) (m : partial_map V) : partial_map V :=
+
+  update m k v.
+
+Definition map_find {V : Type} := @find V.
+
+Definition empty_map {V : Type} := @Maps.empty V.
+</code-context>
+<seg id="76" kind="p">Now we can define an interface for tables that includes an abstraction function <c1>Abs</c1>, and specifications written in terms of it.</seg>
+<code-context>
+Module Type ETableAbs.
+
+  Parameter table : Type.
+
+  Definition key := nat.
+
+  Parameter V : Type.
+
+  Parameter default : V.
+
+  Parameter empty : table.
+
+  Parameter get : key → table → V.
+
+  Parameter set : key → V → table → table.
+
+  Parameter bound : key → table → bool.
+
+  Parameter elements : table → list (key × V).
+
+  Parameter Abs : table → partial_map V.
+
+  Parameter rep_ok : table → Prop.
+
+  Axiom empty_ok :
+
+      rep_ok empty.
+
+  Axiom set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+
+  Axiom empty_relate :
+
+      Abs empty = empty_map.
+
+  Axiom bound_relate : ∀ (t : table) (k : key),
+
+      rep_ok t →
+
+      map_bound k (Abs t) = bound k t.
+
+  Axiom lookup_relate : ∀ (t : table) (k : key),
+
+      rep_ok t →
+
+      map_find default k (Abs t) = get k t.
+
+  Axiom insert_relate : ∀ (t : table) (k : key) (v : V),
+
+      rep_ok t →
+
+      map_update k v (Abs t) = Abs (set k v t).
+
+  Axiom elements_relate : ∀ (t : table),
+
+      rep_ok t →
+
+      Abs t = map_of_list (elements t).
+
+End ETableAbs.
+</code-context>
+<seg id="78" kind="p">Implement <c1>ETableAbs</c1> using association lists as the representation type.</seg>
+<code-context>
+Module ListETableAbs (VT : ValType) &lt;: ETableAbs.
+
+  Definition V := VT.V.
+
+  Definition default := VT.default.
+
+  Definition key := nat.
+
+  Definition table := list (key × V).
+
+  Definition empty : table
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Fixpoint get (k : key) (t : table) : V
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition set (k : key) (v : V) (t : table) : table
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Fixpoint bound (k : key) (t : table) : bool
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition elements (t : table) : list (key × V)
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition Abs (t : table) : partial_map V
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Definition rep_ok (t : table) : Prop
+
+    (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+  Theorem empty_ok : rep_ok empty.
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+  Theorem set_ok : ∀ (k : key) (v : V) (t : table),
+
+      rep_ok t → rep_ok (set k v t).
+
+  Proof.
+
+    (* FILL IN HERE *) Admitted.
+
+… (생략: 코드 858자)
+</code-context>
+<seg id="79" kind="comment">(* Instantiate functor for sake of autograding. *)</seg>
+<seg id="81" kind="p">Give an implementation of <c1>ETableAbs</c1> using the abstraction function <c2>Abs</c2> from <c3>SearchTree</c3>. All the proofs of the <c4>relate</c4> axioms should be simple applications of the lemmas already proved as exercises in that chapter.</seg>
+<code-context>
+(* Do not modify the following line: *)
+
+Definition manual_grade_for_TreeTableModel : option (nat×string) := None.
+
+☐
+</code-context>
+<seg id="84" kind="p">Repeat the previous exercise, this time using the alternative <c1>Abs'</c1> function from <c2>SearchTree</c2>. Hint: Just tweak your solution to the previous exercise.</seg>
+</chunk>

@@ -1,0 +1,335 @@
+<chunk chapter="slf/Wand" n="3" of="5">
+<seg id="91" kind="p">To see why, instantiate <c1>H1</c1> with <c2>\[False]</c2>. The predicate <c3>\[False] \−∗ (H2 \* H3)</c3> is equivalent to <c4>True</c4>, hence imposes no restriction on the heap. But, to establish <c5>(\[False] \−∗ H2) \* H3</c5>, we would need to exhibit a piece of heap satisfiying <c6>H3</c6>.</seg>
+<seg id="93" kind="p">Prove that <c1>H1</c1> entails <c2>H2 \−∗ (H2 \* H1)</c2>.</seg>
+<code-context>
+Lemma himpl_hwand_hstar_same_r : ∀ H1 H2,
+
+  H1 ==&gt; (H2 \−∗ (H2 \* H1)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="95" kind="p">Prove that <c1>H1 \* ((H1 \* H2) \−∗ H3)</c1> simplifies to <c2>H2 \−∗ H3</c2>.</seg>
+<code-context>
+Lemma hwand_cancel_part : ∀ H1 H2 H3,
+
+  H1 \* ((H1 \* H2) \−∗ H3) ==&gt; (H2 \−∗ H3).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="97" kind="p">Prove that <c1>H1 \−∗ H2</c1> entails to <c2>(H1 \* H3) \−∗ (H2 \* H3)</c2>. Hint: use <c3>xsimpl</c3>.</seg>
+<code-context>
+Lemma hwand_frame : ∀ H1 H2 H3,
+
+  H1 \−∗ H2 ==&gt; (H1 \* H3) \−∗ (H2 \* H3).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="99" kind="p">Prove the following inversion lemma for <c1>hwand</c1>. This lemma essentially captures the fact that <c2>hwand</c2> entails the alternative definition named <c3>hwand'</c3>.</seg>
+<code-context>
+Lemma hwand_inv : ∀ h1 h2 H1 H2,
+
+  (H1 \−∗ H2) h2 →
+
+  H1 h1 →
+
+  Fmap.disjoint h1 h2 →
+
+  H2 (h1 \u h2).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Hwand.
+</code-context>
+<seg id="100" kind="h2">Definition of the Magic Wand Operator for Postconditions: <c1>qwand</c1></seg>
+<code-context>
+Module Qwand.
+
+Import Hwand.
+</code-context>
+<seg id="101" kind="p">In what follows, we generalize the magic wand to operate on postconditions, introducing a heap predicate of the form <c1>Q1 \−−∗ Q2</c1>, of type <c2>hprop</c2>.</seg>
+<seg id="102" kind="p">Note that the magic wand between two postconditions produces a heap predicate, not a postcondition.</seg>
+<seg id="103" kind="p">There are two ways to define the operator <c1>qwand</c1>. The first is to follow the same pattern as for <c2>hwand</c2>, that is, to quantify some heap predicate <c3>H0</c3> such that <c4>H0</c4> starred with <c5>Q1</c5> yields <c6>Q2</c6>.</seg>
+<code-context>
+Definition qwand' (Q1 Q2:val→hprop) : hprop :=
+
+  \∃ H0, H0 \* \[ Q1 \*+ H0 ===&gt; Q2 ].
+</code-context>
+<seg id="104" kind="p">The second possibility is to define <c1>qwand</c1> directly on top of <c2>hwand</c2>, by means of the <c3>hforall</c3> quantifier.</seg>
+<code-context>
+Definition qwand (Q1 Q2:val→hprop) : hprop :=
+
+  \∀ v, (Q1 v) \−∗ (Q2 v).
+
+Notation "Q1 \−−∗ Q2" := (qwand Q1 Q2) (at level 43).
+</code-context>
+<seg id="105" kind="p">As we establish later in this chapter, <c1>qwand</c1> and <c2>qwand'</c2> both define the same operator. We prefer taking <c3>qwand</c3> as the definition because in practice instantiating the universal quantifier is the most useful way to exploit a magic wand between postconditions. This specialization operation is formalized next. This result is a direct consequence of the specialization result for <c4>\∀</c4>.</seg>
+<code-context>
+Lemma qwand_specialize : ∀ (v:val) (Q1 Q2:val→hprop),
+
+  (Q1 \−−∗ Q2) ==&gt; (Q1 v \−∗ Q2 v).
+
+Proof using.
+
+  intros. unfold qwand. applys himpl_hforall_l v. xsimpl.
+
+Qed.
+</code-context>
+<seg id="106" kind="p">The predicate <c1>qwand</c1> satisfies numerous properties that are direct counterparts of the properties on <c2>hwand</c2>. First, <c3>qwand</c3> satisfies a characteristic equivalence rule.</seg>
+<code-context>
+Lemma qwand_equiv : ∀ H Q1 Q2,
+
+      H ==&gt; (Q1 \−−∗ Q2)
+
+  ↔ (Q1 \*+ H) ===&gt; Q2.
+
+Proof using.
+
+  intros. iff M.
+
+  { intros x. xchange M. xchange (qwand_specialize x).
+
+    xchange (hwand_cancel (Q1 x)). }
+
+  { applys himpl_hforall_r. intros x. applys himpl_hwand_r.
+
+    xchange (M x). }
+
+Qed.
+</code-context>
+<seg id="107" kind="p">Second, <c1>qwand</c1> satisfies a cancellation rule.</seg>
+<code-context>
+Lemma qwand_cancel : ∀ Q1 Q2,
+
+  Q1 \*+ (Q1 \−−∗ Q2) ===&gt; Q2.
+
+Proof using. intros. rewrite &lt;- qwand_equiv. applys qimpl_refl. Qed.
+</code-context>
+<seg id="108" kind="p">Third, the operation <c1>Q1 \−−∗ Q2</c1> is contravariant in <c2>Q1</c2> and covariant in <c3>Q2</c3>.</seg>
+<code-context>
+Lemma qwand_himpl : ∀ Q1 Q1' Q2 Q2',
+
+  Q1' ===&gt; Q1 →
+
+  Q2 ===&gt; Q2' →
+
+  (Q1 \−−∗ Q2) ==&gt; (Q1' \−−∗ Q2').
+
+Proof using.
+
+  introv M1 M2. rewrite qwand_equiv. intros x.
+
+  xchange (qwand_specialize x). xchange M1.
+
+  xchange (hwand_cancel (Q1 x)). xchange M2.
+
+Qed.
+</code-context>
+<seg id="109" kind="p">Fourth the operation <c1>Q1 \−−∗ Q2</c1> can absorb in its RHS resources to which it is starred.</seg>
+<code-context>
+Lemma hstar_qwand : ∀ Q1 Q2 H,
+
+  (Q1 \−−∗ Q2) \* H ==&gt; Q1 \−−∗ (Q2 \*+ H).
+
+Proof using.
+
+  intros. rewrite qwand_equiv. xchange (@qwand_cancel Q1).
+
+Qed.
+</code-context>
+<seg id="111" kind="p">Prove that <c1>H</c1> entails <c2>Q \−−∗ (Q \*+ H)</c2>.</seg>
+<code-context>
+Lemma himpl_qwand_hstar_same_r : ∀ H Q,
+
+  H ==&gt; Q \−−∗ (Q \*+ H).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="113" kind="p">Prove that <c1>H \* ((Q1 \*+ H) \−−∗ Q2)</c1> simplifies to <c2>Q1 \−−∗ Q2</c2>. Hint: use <c3>xchange</c3>.</seg>
+<code-context>
+Lemma qwand_cancel_part : ∀ H Q1 Q2,
+
+  H \* ((Q1 \*+ H) \−−∗ Q2) ==&gt; (Q1 \−−∗ Q2).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End Qwand.
+</code-context>
+<seg id="114" kind="h2">Simplifications of Magic Wands using <c1>xsimpl</c1></seg>
+<seg id="115" kind="p">We can extend the tactic <c1>xsimpl</c1> to recognize the magic wand and automatically perform a number of obvious simplifications. This extension is implemented in the file <c2>LibSepSimpl</c2>, which exports the version of <c3>xsimpl</c3> illustrated here.</seg>
+<code-context>
+Module XsimplDemo.
+</code-context>
+<seg id="116" kind="p"><c1>xsimpl</c1> is able to spot a magic wand that cancels out. For example, if an iterated separating conjunction includes both <c2>H2 \−∗ H3</c2> and <c3>H2</c3>, then these two heap predicates can be simplified into <c4>H3</c4>.</seg>
+<code-context>
+Lemma xsimpl_demo_hwand_cancel : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* (H2 \−∗ H3) \* H4 \* H2 ==&gt; H5.
+
+Proof using. intros. xsimpl. Abort.
+</code-context>
+<seg id="117" kind="p"><c1>xsimpl</c1> is able to simplify uncurried magic wands. For example, if an iterated separating conjunction includes <c2>(H1 \* H2 \* H3) \−∗ H4</c2> and <c3>H2</c3>, the two predicates can be simplified into <c4>(H1 \* H3) \−∗ H4</c4>.</seg>
+<code-context>
+Lemma xsimpl_demo_hwand_cancel_partial : ∀ H1 H2 H3 H4 H5 H6,
+
+  ((H1 \* H2 \* H3) \−∗ H4) \* H5 \* H2 ==&gt; H6.
+
+Proof using. intros. xsimpl. Abort.
+</code-context>
+<seg id="118" kind="p"><c1>xsimpl</c1> automatically applies the introduction rule <c2>himpl_hwand_r</c2> when the right-hand-side, after prior simplification, reduces to just a magic wand. In the example below, <c3>H1</c3> is first cancelled out from both sides, then <c4>H3</c4> is moved from the RHS to the LHS.</seg>
+<code-context>
+Lemma xsimpl_demo_himpl_hwand_r : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H2 ==&gt; H1 \* (H3 \−∗ (H4 \* H5)).
+
+Proof using. intros. xsimpl. Abort.
+</code-context>
+<seg id="119" kind="p"><c1>xsimpl</c1> can iterate a number of simplifications involving different magic wands.</seg>
+<code-context>
+Lemma xsimpl_demo_hwand_iter : ∀ H1 H2 H3 H4 H5,
+
+  H4 \* H3 ==&gt; H5 →
+
+  H2 \* (H1 \−∗ H3) \* H4 \* (H2 \−∗ H1) ==&gt; H5.
+
+Proof using. intros. xsimpl. auto. Qed.
+</code-context>
+<seg id="120" kind="p"><c1>xsimpl</c1> can iterate simplifications on both sides.</seg>
+<code-context>
+Lemma xsimpl_demo_hwand_iter_2 : ∀ H1 H2 H3 H4 H5,
+
+  H1 \* H2 \* ((H1 \* H3) \−∗ (H4 \−∗ H5)) \* H4 ==&gt; ((H2 \−∗ H3) \−∗ H5).
+
+Proof using. intros. xsimpl. Qed.
+</code-context>
+<seg id="121" kind="p"><c1>xsimpl</c1> is also able to deal with the magic wand for postconditions. In particular, it is able to simplify the conjunction of <c2>Q1 \−−∗ Q2</c2> and <c3>Q1 v</c3> into <c4>Q2 v</c4>.</seg>
+<code-context>
+Lemma xsimpl_demo_qwand_cancel : ∀ v (Q1 Q2:val→hprop) H1 H2,
+
+  (Q1 \−−∗ Q2) \* H1 \* (Q1 v) ==&gt; H2.
+
+Proof using. intros. xsimpl. Abort.
+</code-context>
+<seg id="122" kind="p"><c1>xsimpl</c1> is able to prove entailments whose right-hand side is a magic wand.</seg>
+<code-context>
+Lemma xsimpl_hwand_frame : ∀ H1 H2 H3,
+
+  (H1 \−∗ H2) ==&gt; ((H1 \* H3) \−∗ (H2 \* H3)).
+
+Proof using.
+
+  intros.
+
+  (* xsimpl's first step is to turn the goal into
+
+     (H1 \−∗ H2) \* (H1 \* H3) ==&gt; (H2 \* H3). *)
+
+  xsimpl.
+
+Qed.
+
+End XsimplDemo.
+</code-context>
+<seg id="123" kind="comment">(* xsimpl's first step is to turn the goal into
+
+     (H1 \−∗ H2) \* (H1 \* H3) ==&gt; (H2 \* H3). *)</seg>
+<seg id="124" kind="h2">Summary of All the Separation Logic Operators</seg>
+<code-context>
+Module SummaryHprop.
+</code-context>
+<seg id="125" kind="p">The core operators are defined as functions over heaps.</seg>
+<code-context>
+  Definition hempty : hprop :=
+
+    fun h ⇒ (h = Fmap.empty).
+
+  Definition hsingle (p:loc) (v:val) : hprop :=
+
+    fun h ⇒ (h = Fmap.single p v).
+
+  Definition hstar (H1 H2 : hprop) : hprop :=
+
+    fun h ⇒ ∃ h1 h2, H1 h1
+
+                                ∧ H2 h2
+
+                                ∧ Fmap.disjoint h1 h2
+
+                                ∧ h = Fmap.union h1 h2.
+
+  Definition hexists A (J:A→hprop) : hprop :=
+
+    fun h ⇒ ∃ x, J x h.
+
+  Definition hforall (A : Type) (J : A → hprop) : hprop :=
+
+    fun h ⇒ ∀ x, J x h.
+</code-context>
+<seg id="126" kind="p">The remaining operators can be defined in terms of the core operators.</seg>
+<code-context>
+Module ReaminingOperatorsDerived.
+
+  Definition hpure (P:Prop) : hprop :=
+
+    \∃ (p:P), \[].
+
+  Definition hand (H1 H2 : hprop) : hprop :=
+
+    \∀ (b:bool), if b then H1 else H2.
+
+  Definition hor (H1 H2 : hprop) : hprop :=
+
+    \∃ (b:bool), if b then H1 else H2.
+
+  Definition hwand (H1 H2 : hprop) : hprop :=
+
+    \∃ H0, H0 \* \[ (H1 \* H0) ==&gt; H2 ].
+
+  Definition qwand (Q1 Q2 : val→hprop) : hprop :=
+
+    \∀ v, (Q1 v) \−∗ (Q2 v).
+
+End ReaminingOperatorsDerived.
+</code-context>
+<seg id="127" kind="p">Of course, these derived operators could also be defined directly as predicate over heaps. The definitions are shown below. However, establishing properties of such low-level definitions requires more effort than establishing properties for the derived definitions shown above. Indeed, when operators are defined as derived operations, their properties may be established with help of the powerful entailment simplification tactic <c1>xsimpl</c1>.</seg>
+<code-context>
+Module ReaminingOperatorsDirect.
+
+  Definition hpure (P:Prop) : hprop :=
+
+    fun h ⇒ (h = Fmap.empty) ∧ P.
+
+  Definition hor (H1 H2 : hprop) : hprop :=
+
+    fun h ⇒ H1 h ∨ H2 h.
+
+  Definition hand (H1 H2 : hprop) : hprop :=
+
+    fun h ⇒ H1 h ∧ H2 h.
+
+  Definition hwand (H1 H2:hprop) : hprop :=
+
+    fun h ⇒ ∀ h', Fmap.disjoint h h' → H1 h' → H2 (h \u h').
+
+  Definition qwand (Q1 Q2:val→hprop) : hprop :=
+
+    fun h ⇒ ∀ v h', Fmap.disjoint h h' → Q1 v h' → Q2 v (h \u h').
+
+End ReaminingOperatorsDirect.
+
+End SummaryHprop.
+</code-context>
+</chunk>

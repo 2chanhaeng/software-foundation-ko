@@ -1,0 +1,218 @@
+<chunk chapter="slf/Records" n="2" of="4">
+<seg id="28" kind="h2">Reasoning about Reads from Record Fields</seg>
+<code-context>
+Declare Scope trm_scope_ext.
+</code-context>
+<seg id="29" kind="p">The read operation is described by an expression of the form <c1>val_get_field k p</c1>, where <c2>k</c2> denotes a field name and <c3>p</c3> denotes the location of a record.</seg>
+<seg id="30" kind="p">Observe that <c1>k</c1> is <i>not</i> a program value of type <c2>val</c2>, but rather a name for a natural number.</seg>
+<seg id="31" kind="p">The expression <c1>val_get_field</c1> has type <c2>field → val</c2>, and for a given field <c3>k</c3> the expression <c4>val_get_field k</c4> is a value, which may be applied in the program syntax to a pointer <c5>p</c5>.</seg>
+<code-context>
+Parameter val_get_field : field → val.
+</code-context>
+<seg id="32" kind="p">The read operation <c1>val_get_field k p</c1> is written <c2>p`.k</c2>.</seg>
+<code-context>
+Notation "t1 '`.' k" :=
+
+  (val_get_field k t1)
+
+  (in custom trm at level 56, k at level 0, format "t1 '`.' k" )
+
+  : trm_scope_ext.
+</code-context>
+<seg id="33" kind="p">The operation <c1>val_get_field k p</c1> can be specified at three levels.</seg>
+<seg id="34" kind="p">First, its small-footprint specification operates at the level of a single field, described by <c1>p`.k ~~&gt; v</c1>. The specification is very similar to that of <c2>val_get</c2>. The return value is exactly <c3>v</c3>.</seg>
+<code-context>
+Parameter triple_get_field : ∀ p k v,
+
+  triple (val_get_field k p)
+
+    (p`.k ~~&gt; v)
+
+    (fun r ⇒ \[r = v] \* (p`.k ~~&gt; v)).
+</code-context>
+<seg id="35" kind="p">Second, the read operation <c1>val_get_field</c1> can be specified with respect to a list of fields, described in the form <c2>hfields kvs p</c2>. To that end, we introduce a function called <c3>hfields_lookup</c3> for extracting the value <c4>v</c4> associated with a field <c5>k</c5> in a list of record fields <c6>kvs</c6>. Note that the operation <c7>hfields_lookup k kvs</c7> returns an <c8>option val</c8>, because we cannot presume that the field <c9>k</c9> occurs in <c10>kvs</c10>.</seg>
+<code-context>
+Fixpoint hfields_lookup (k:field) (kvs:hrecord_fields) : option val :=
+
+  match kvs with
+
+  | nil ⇒ None
+
+  | (ki,vi)::kvs' ⇒ if Nat.eq_dec k ki
+
+                       then Some vi
+
+                       else hfields_lookup k kvs'
+
+  end.
+</code-context>
+<seg id="36" kind="p">Under the assumption that <c1>hfields_lookup k kvs</c1> returns <c2>Some v</c2>, the read operation <c3>val_get_field k p</c3> is specified to return <c4>v</c4>.</seg>
+<code-context>
+Parameter triple_get_field_hfields : ∀ kvs p k v,
+
+  hfields_lookup k kvs = Some v →
+
+  triple (val_get_field k p)
+
+    (hfields kvs p)
+
+    (fun r ⇒ \[r = v] \* hfields kvs p).
+</code-context>
+<seg id="37" kind="p">Third, the read operation <c1>val_get_field</c1> can be specified with respect to the predicate <c2>hrecord kvs p</c2>, describing the full record, including its header. The corresponding specification shown below follows a similar pattern as the specification of <c3>hfield</c3>.</seg>
+<code-context>
+Parameter triple_get_field_hrecord : ∀ kvs p k v,
+
+  hfields_lookup k kvs = Some v →
+
+  triple (val_get_field k p)
+
+    (hrecord kvs p)
+
+    (fun r ⇒ \[r = v] \* hrecord kvs p).
+</code-context>
+<seg id="38" kind="h2">Reasoning about Writes To Record Fields</seg>
+<seg id="39" kind="p">The write operation is described by an expression of the form <c1>val_set_field k p v</c1>, where <c2>k</c2> denotes a field name, and where <c3>p</c3> denotes the location of a record, and where <c4>v</c4> is the new value for the field.</seg>
+<code-context>
+Parameter val_set_field : field → val.
+</code-context>
+<seg id="40" kind="p">The operation <c1>val_set_field k p v</c1> is abbreviated <c2>Set p`.k ':= v</c2>.</seg>
+<code-context>
+Notation "t1 '`.' k ':=' t2" :=
+
+  (val_set_field k t1 t2)
+
+  (in custom trm at level 56, k at level 0, format "t1 '`.' k  ':=' t2")
+
+  : trm_scope_ext.
+</code-context>
+<seg id="41" kind="p">As for the read operation, the write operation can be specified at three levels. First, it may be specified at the level of an individual field.</seg>
+<code-context>
+Parameter triple_set_field : ∀ v p k v',
+
+  triple (val_set_field k p v)
+
+    (p`.k ~~&gt; v')
+
+    (fun _ ⇒ p`.k ~~&gt; v).
+</code-context>
+<seg id="42" kind="p">Alternatively, it may be specified in terms of <c1>hfields</c1> or <c2>hrecord</c2>, using an auxiliary function called <c3>hrecord_update</c3>. This function computes an updated list of fields to reflect the action of a write operation.</seg>
+<seg id="43" kind="p">Concretely, <c1>hrecord_update k w kvs</c1> replaces the contents of the field named <c2>k</c2> with the value <c3>w</c3>. It returns a description <c4>kvs'</c4> of the record fields, provided the update operation succeeded, i.e., provided that the field <c5>k</c5> on which the update is to be performed actually occurs in the list <c6>kvs</c6>.</seg>
+<code-context>
+Fixpoint hfields_update (k:field) (v:val) (kvs:hrecord_fields)
+
+                        : option hrecord_fields :=
+
+  match kvs with
+
+  | nil ⇒ None
+
+  | (ki,vi)::kvs' ⇒ if Nat.eq_dec k ki
+
+                       then Some ((k,v)::kvs')
+
+                       else match hfields_update k v kvs' with
+
+                            | None ⇒ None
+
+                            | Some LR ⇒ Some ((ki,vi)::LR)
+
+                            end
+
+  end.
+</code-context>
+<seg id="44" kind="p">The specification in terms of <c1>hfields</c1> is as follows.</seg>
+<code-context>
+Parameter triple_set_field_hfields : ∀ kvs kvs' k p v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  triple (val_set_field k p v)
+
+    (hfields kvs p)
+
+    (fun _ ⇒ hfields kvs' p).
+</code-context>
+<seg id="45" kind="p">The specification in terms of <c1>hrecord</c1> follows a similar pattern.</seg>
+<code-context>
+Parameter triple_set_field_hrecord : ∀ kvs kvs' k p v,
+
+  hfields_update k v kvs = Some kvs' →
+
+  triple (val_set_field k p v)
+
+    (hrecord kvs p)
+
+    (fun _ ⇒ hrecord kvs' p).
+</code-context>
+<seg id="46" kind="h2">Reasoning about Record Allocation with Initializers</seg>
+<seg id="47" kind="p">In ML, records may only be allocated by providing values to initialize every field. This allocation operation can be defined in an arity-generic way. However, to avoid technicalities, we here present only its specialization for arity 2. For example, the notation <c1>`{ head := x; tail := q }</c1> stands for the term <c2>(val_new_hrecord_2 head tail) x q</c2>.</seg>
+<seg id="48" kind="p">Here, <c1>val_new_hrecord_2</c1> is a Rocq function that expects two names as arguments and produces a value. For example, the expression <c2>val_new_hrecord_2 head tail</c2> is a value that may be applied to two arguments in the program syntax.</seg>
+<code-context>
+Parameter val_new_hrecord_2 : field → field → val.
+
+Notation "`{ k1 := v1 ; k2 := v2 }" :=
+
+  (val_new_hrecord_2 k1 k2 v1 v2)
+
+  (in custom trm at level 65,
+
+   k1, k2 at level 0,
+
+   v1, v2 at level 65).
+</code-context>
+<seg id="49" kind="p">The record allocation operation <c1>`{ k1 := v1 ; k2 := v2 }</c1> is specified as follows. The premises <c2>k1 = 0</c2> and <c3>k2 = 1</c3> enforce the field names to be provided in increasing order, starting from zero. The postcondition describes a record at address <c4>p</c4> using the predicate <c5>p ~~~&gt; `{ k1 := v1 ; k2 := v2 }</c5>, i.e., <c6>hrecord ((k1,v1)::(k2,v2)::nil) p</c6>.</seg>
+<code-context>
+Parameter triple_new_hrecord_2 : ∀ (k1 k2:field) (v1 v2:val),
+
+  k1 = 0%nat →
+
+  k2 = 1%nat →
+
+  triple &lt;{ `{ k1 := v1; k2 := v2 } }&gt;
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ k1 := v1 ; k2 := v2 }).
+</code-context>
+<seg id="50" kind="p">For example, the operation <c1>mcons x q</c1> allocates a list cell with head value <c2>x</c2> and tail pointer <c3>q</c3>.</seg>
+<code-context>
+Definition mcons : val :=
+
+  val_new_hrecord_2 head tail.
+
+Lemma triple_mcons : ∀ (x q:val),
+
+  triple (mcons x q)
+
+    \[]
+
+    (funloc p ⇒ p ~~~&gt; `{ head := x ; tail := q }).
+
+Proof using. intros. applys* triple_new_hrecord_2. Qed.
+</code-context>
+<seg id="51" kind="p">This completes the presentation of the formalization of the mechanisms for reasoning about records. These mechanisms were illustrated throughout the chapter <c1>Repr</c1>.</seg>
+<seg id="52" kind="h1">Optional Material</seg>
+<code-context>
+Module Realization.
+
+Import ProgramSyntax.
+
+Open Scope trm_scope_ext.
+</code-context>
+<seg id="53" kind="p">In this section, we explain how <c1>val_get_field</c1>, <c2>val_set_field</c2>, and <c3>val_new_hrecord_2</c3> can be realized in terms of block allocation and pointer arithmetic, following the same approach as in the previous chapter on arrays. In particular, we use a similar proof set up.</seg>
+<code-context>
+Global Transparent hfield.
+
+#[local] Hint Extern 1 (_ ≥ _) ⇒ math : triple.
+
+Ltac is_additional_arith_type T ::=
+
+  match T with
+
+  | loc ⇒ constr:(true)
+
+  | field ⇒ constr:(true)
+
+  end.
+</code-context>
+</chunk>

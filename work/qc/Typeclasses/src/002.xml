@@ -1,0 +1,347 @@
+<chunk chapter="qc/Typeclasses" n="2" of="7">
+<seg id="35" kind="h2">Parameterized Instances: New Typeclasses from Old</seg>
+<seg id="36" kind="p">What about a <c1>Show</c1> instance for pairs?</seg>
+<seg id="37" kind="p">Since we can have pairs of any types, we'll want to parameterize our <c1>Show</c1> instance by two types. Moreover, we'll need to constrain both of these types to be instances of <c2>Show</c2>.</seg>
+<code-context>
+#[export] Instance showPair {A B : Type} `{Show A} `{Show B} : Show (A × B) :=
+
+  {
+
+    show p :=
+
+      let (a,b) := p in
+
+        "(" ++ show a ++ "," ++  show b ++ ")"
+
+  }.
+
+Compute (show (true,42)).
+</code-context>
+<seg id="38" kind="p">Similarly, here is an <c1>Eq</c1> instance for pairs...</seg>
+<code-context>
+#[export] Instance eqPair {A B : Type} `{Eq A} `{Eq B} : Eq (A × B) :=
+
+  {
+
+    eqb p1 p2 :=
+
+      let (p1a,p1b) := p1 in
+
+      let (p2a,p2b) := p2 in
+
+      andb (p1a =? p2a) (p1b =? p2b)
+
+  }.
+</code-context>
+<seg id="39" kind="p">...and here is <c1>Show</c1> for lists:</seg>
+<code-context>
+Fixpoint showListAux {A : Type} (s : A → string) (l : list A) : string :=
+
+  match l with
+
+    | nil ⇒ ""
+
+    | cons h nil ⇒ s h
+
+    | cons h t ⇒ append (append (s h) ", ") (showListAux s t)
+
+  end.
+
+#[export] Instance showList {A : Type} `{Show A} : Show (list A) :=
+
+  {
+
+    show l := append "[" (append (showListAux show l) "]")
+
+  }.
+</code-context>
+<seg id="41" kind="p">Write an <c1>Eq</c1> instance for lists and <c2>Show</c2> and <c3>Eq</c3> instances for the <c4>option</c4> type constructor.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="43" kind="p">Generalize your solution to the <c1>boolArrowBool</c1> exercise to build an equality instance for any type of the form <c2>bool→A</c2>, where <c3>A</c3> itself is an <c4>Eq</c4> type. Show that it works for <c5>bool→bool→nat</c5>.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="44" kind="h2">Class Hierarchies</seg>
+<seg id="45" kind="p">We often want to organize typeclasses into hierarchies. For example, we might want a typeclass <c1>Ord</c1> for "ordered types" that support both equality and a less-or-equal comparison operator.</seg>
+<seg id="46" kind="p">A possible (but bad) way to do this is to define a new class with two associated functions:</seg>
+<code-context>
+Class OrdBad A :=
+
+  {
+
+    eqbad : A → A → bool;
+
+    lebad : A → A → bool
+
+  }.
+</code-context>
+<seg id="47" kind="p">The reason this is bad is because we now need to use a new equality operator (<c1>eqbad</c1>) if we want to test for equality on ordered values.</seg>
+<code-context>
+Definition lt {A: Type} `{Eq A} `{OrdBad A} (x y : A) : bool :=
+
+  andb (lebad x y) (negb (eqbad x y)).
+</code-context>
+<seg id="48" kind="p">A much better way is to parameterize the definition of <c1>Ord</c1> on an <c2>Eq</c2> class constraint:</seg>
+<code-context>
+Class Ord A `{Eq A} : Type :=
+
+  {
+
+    le : A → A → bool
+
+  }.
+
+Notation "x &lt;=? y" := (le x y) (at level 70).
+
+Check Ord.
+</code-context>
+<seg id="49" kind="p">(The old class <c1>Eq</c1> is sometimes called a "superclass" of <c2>Ord</c2>, but, again, this terminology is potentially confusing: Try to avoid thinking about analogies with object-oriented programming!)</seg>
+<seg id="50" kind="p">When we define instances of <c1>Ord</c1>, we just have to implement the <c2>le</c2> operation.</seg>
+<code-context>
+#[export] Instance natOrd : Ord nat :=
+
+  {
+
+    le := Nat.leb
+
+  }.
+</code-context>
+<seg id="51" kind="p">Functions expecting to be instantiated with an instance of <c1>Ord</c1> now have two class constraints, one witnessing that they have an associated <c2>eqb</c2> operation, and one for <c3>le</c3>.</seg>
+<code-context>
+Definition max {A: Type} `{Eq A} `{Ord A} (x y : A) : A :=
+
+  if le x y then y else x.
+</code-context>
+<seg id="53" kind="p">What does Rocq say if the <c1>Ord</c1> class constraint is left out of the definition of <c2>max</c2>? What about the <c3>Eq</c3> class constraint? <c4>☐</c4></seg>
+<seg id="55" kind="p">Define <c1>Ord</c1> instances for options and pairs.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="57" kind="p">For a little more practice, define an <c1>Ord</c1> instance for lists.</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+<seg id="58" kind="h1">How It Works</seg>
+<seg id="59" kind="p">Typeclasses in Rocq are a powerful tool, but the expressiveness of the Rocq logic makes it hard to implement sanity checks like Haskell's "overlapping instances" detector.</seg>
+<seg id="60" kind="p">As a result, using Rocq's typeclasses effectively -- and figuring out what is wrong when things don't work -- requires a clear understanding of the underlying mechanisms.</seg>
+<seg id="61" kind="h2">Implicit Generalization</seg>
+<seg id="62" kind="p">The first thing to understand is exactly what the "backtick" notation means in declarations of classes, instances, and functions using typeclasses. This is actually a quite generic mechanism, called <i>implicit generalization</i>, that was added to Rocq to support typeclasses but that can also be used to good effect elsewhere.</seg>
+<seg id="63" kind="p">The basic idea is that unbound variables mentioned in bindings marked with <c1>`</c1> are automatically bound in front of the binding where they occur.</seg>
+<seg id="64" kind="p">To enable this behavior for a particular variable, say <c1>A</c1>, we first declare <c2>A</c2> to be implicitly generalizable:</seg>
+<code-context>
+Generalizable Variables A.
+</code-context>
+<seg id="65" kind="p">By default, Rocq only implicitly generalizes variables declared in this way, to avoid puzzling behavior in case of typos. There is also a <c1>Generalize Variables All</c1> command, but it's probably not a good idea to use it!</seg>
+<seg id="66" kind="p">Now, for example, we can shorten the declaration of the <c1>showOne</c1> function by omitting the binding for <c2>A</c2> at the front.</seg>
+<code-context>
+Definition showOne1 `{Show A} (a : A) : string :=
+
+  "The value is " ++ show a.
+</code-context>
+<seg id="67" kind="p">Rocq will notice that the occurrence of <c1>A</c1> inside the <c2>`{...}</c2> is unbound and automatically insert the binding that we wrote explicitly before.</seg>
+<code-context>
+Print showOne1.
+
+(* ==&gt;
+
+    showOne1 =
+
+      fun (A : Type) (H : Show A) (a : A) =&gt; "The value is " ++ show a
+
+           : forall A : Type, Show A -&gt; A -&gt; string
+
+
+
+    Arguments A, H are implicit and maximally inserted
+
+*)
+</code-context>
+<seg id="68" kind="comment">(* ==&gt;
+
+    showOne1 =
+
+      fun (A : Type) (H : Show A) (a : A) =&gt; "The value is " ++ show a
+
+           : forall A : Type, Show A -&gt; A -&gt; string
+
+
+
+    Arguments A, H are implicit and maximally inserted
+
+*)</seg>
+<seg id="69" kind="p">The "implicit and maximally generalized" annotation on the last line means that the automatically inserted bindings are treated as if they had been written with <c1>{...}</c1>, rather than <c2>(...)</c2>. The "implicit" part means that the type argument <c3>A</c3> and the <c4>Show</c4> witness <c5>H</c5> are usually expected to be left implicit: whenever we write <c6>showOne1</c6>, Rocq will automatically insert two unification variables as the first two arguments. This automatic insertion can be disabled by writing <c7>@</c7>, so a bare occurrence of <c8>showOne1</c8> means the same as <c9>@showOne1 _ _</c9>. The "maximally inserted" part says that these arguments should inserted automatically even when there is no following explicit argument.</seg>
+<seg id="70" kind="p">In fact, even the <c1>`{Show A}</c1> form hides one bit of implicit generalization: the bound name of the <c2>Show</c2> constraint itself. You will sometimes see class constraints written more explicitly, like this...</seg>
+<code-context>
+Definition showOne2 `{_ : Show A} (a : A) : string :=
+
+  "The value is " ++ show a.
+</code-context>
+<seg id="71" kind="p">... or even like this:</seg>
+<code-context>
+Definition showOne3 `{H : Show A} (a : A) : string :=
+
+  "The value is " ++ show a.
+</code-context>
+<seg id="72" kind="p">The advantage of the latter form is that it gives a name that can be used, in the body, to explicitly refer to the supplied evidence for <c1>Show A</c1>. This can be useful when things get complicated and you want to make your code more explicit so you can better understand and control what's happening.</seg>
+<seg id="73" kind="p">We can actually go one bit further and omit <c1>A</c1> altogether, with no change in meaning (though, again, this may be more confusing than helpful):</seg>
+<code-context>
+Definition showOne4 `{Show} a : string :=
+
+  "The value is " ++ show a.
+</code-context>
+<seg id="74" kind="p">If we ask Rocq to print the arguments that are normally implicit, we see that all these definitions are exactly the same internally.</seg>
+<code-context>
+Set Printing Implicit.
+
+Print showOne.
+
+Print showOne1.
+
+Print showOne2.
+
+Print showOne3.
+
+Print showOne4.
+
+(* ==&gt;
+
+    showOne =
+
+        fun (A : Type) (H : Show A) (a : A) =&gt;
+
+          "The value is " ++ @show A H a
+
+      : forall A : Type, Show A -&gt; A -&gt; string
+
+*)
+
+Unset Printing Implicit.
+</code-context>
+<seg id="75" kind="comment">(* ==&gt;
+
+    showOne =
+
+        fun (A : Type) (H : Show A) (a : A) =&gt;
+
+          "The value is " ++ @show A H a
+
+      : forall A : Type, Show A -&gt; A -&gt; string
+
+*)</seg>
+<seg id="76" kind="p">The examples we've seen so far illustrate how implicit generalization works, but you may not be convinced yet that it is actually saving enough keystrokes to be worth the trouble of adding such a fancy mechanism to Rocq. Where things become more convincing is when classes are organized into hierarchies. For example, here is an alternate definition of the <c1>max</c1> function:</seg>
+<code-context>
+Definition max1 `{Ord A} (x y : A) :=
+
+  if le x y then y else x.
+</code-context>
+<seg id="77" kind="p">If we print out <c1>max1</c1> in full detail, we can see that the implicit generalization around <c2>`{Ord A}</c2> led Rocq to fill in not only a binding for <c3>A</c3> but also a binding for <c4>H</c4>, which it can see must be of type <c5>Eq A</c5> because it appears as the second argument to <c6>Ord</c6>. (And why is <c7>Ord</c7> applied here to two arguments instead of just the one, <c8>A</c8>, that we wrote? Because <c9>Ord</c9>'s arguments are maximally inserted!)</seg>
+<code-context>
+Set Printing Implicit.
+
+Print max1.
+
+(* ==&gt;
+
+     max1 =
+
+       fun (A : Type) (H : Eq A) (H0 : @Ord A H) (x y : A) =&gt;
+
+         if @le A H H0 x y then y else x
+
+
+
+   : forall (A : Type) (H : Eq A),
+
+       @Ord A H -&gt; A -&gt; A -&gt; A
+
+*)
+
+Check Ord.
+
+(* ==&gt; Ord : forall A : Type, Eq A -&gt; Type *)
+
+Unset Printing Implicit.
+</code-context>
+<seg id="78" kind="comment">(* ==&gt;
+
+     max1 =
+
+       fun (A : Type) (H : Eq A) (H0 : @Ord A H) (x y : A) =&gt;
+
+         if @le A H H0 x y then y else x
+
+
+
+   : forall (A : Type) (H : Eq A),
+
+       @Ord A H -&gt; A -&gt; A -&gt; A
+
+*)</seg>
+<seg id="79" kind="comment">(* ==&gt; Ord : forall A : Type, Eq A -&gt; Type *)</seg>
+<seg id="80" kind="p">For completeness, a couple of final points about implicit generalization. First, it can be used in situations where no typeclasses at all are involved. For example, we can use it to write quantified propositions mentioning free variables, following the common informal convention that these are to be quantified implicitly.</seg>
+<code-context>
+Generalizable Variables x y.
+
+Lemma commutativity_property : `{x + y = y + x}.
+
+Proof. intros. lia. Qed.
+
+Check commutativity_property.
+</code-context>
+<seg id="81" kind="p">The previous examples have all shown implicit generalization being used to fill in forall binders. It will also create <c1>fun</c1> binders, when this makes sense:</seg>
+<code-context>
+Definition implicit_fun := `{x + y}.
+</code-context>
+<seg id="82" kind="p">Defining a function in this way is not very natural, however. In particular, the arguments are all implicit and maximally inserted (as can be seen if we print out its definition)...</seg>
+<code-context>
+Print implicit_fun.
+</code-context>
+<seg id="83" kind="p">... so we will need to use @ to actually apply the function:</seg>
+<code-context>
+(* Compute (implicit_fun 2 3). *)
+
+(* ==&gt;
+
+    Error: Illegal application (Non-functional construction):
+
+    The expression "implicit_fun" of type "nat"
+
+    cannot be applied to the term
+
+     "2" : "nat"
+
+*)
+
+Compute (@implicit_fun 2 3).
+</code-context>
+<seg id="84" kind="comment">(* Compute (implicit_fun 2 3). *)</seg>
+<seg id="85" kind="comment">(* ==&gt;
+
+    Error: Illegal application (Non-functional construction):
+
+    The expression "implicit_fun" of type "nat"
+
+    cannot be applied to the term
+
+     "2" : "nat"
+
+*)</seg>
+<seg id="86" kind="p">Writing <c1>`(...)</c1>, with parentheses instead of curly braces, causes Rocq to perform the same implicit generalization step, but does <i>not</i> mark the inserted binders themselves as implicit.</seg>
+<code-context>
+Definition implicit_fun1 := `(x + y).
+
+Print implicit_fun1.
+
+Compute (implicit_fun1 2 3).
+</code-context>
+</chunk>

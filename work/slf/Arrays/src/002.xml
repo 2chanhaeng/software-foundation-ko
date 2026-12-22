@@ -1,0 +1,120 @@
+<chunk chapter="slf/Arrays" n="2" of="6">
+<seg id="25" kind="h2">Small-Footprint Specifications for Array Operations</seg>
+<seg id="26" kind="p">The large-footprint specifications presented above are sufficently expressive for verifying sequential programs manipulating arrays, but they are too limited for verifying a parallel program that concurrently updates two independent segments of an array. Indeed, even the verification of certain sequential programs can benefit from the use of smaller-footprint specifications, which require the ownership not of the whole array but only of a specific subset of the array cells.</seg>
+<seg id="27" kind="p">For example, the divide-and-conquer <c1>quicksort</c1> function sorts the elements in a given range of cells. Even though <c2>quicksort</c2> is not a concurrent function, using a small-footprint specification avoids the need to explicitly state the fact that cells of the array outside of the segment targeted by a recursive call remain unmodified.</seg>
+<seg id="28" kind="p">In what follows, we present small-footprint specifications for operating on individual cells and for operating on array segments, then present the proof of quicksort.</seg>
+<seg id="29" kind="p">Small-footprint specifications are expressed using heap predicates for individual array and header cells.</seg>
+<seg id="30" kind="p">The heap predicate <c1>hcell v p i</c1> asserts that the cell at index <c2>i</c2> in the array <c3>p</c3> stores the value <c4>v</c4>.</seg>
+<seg id="31" kind="p">Internally, as explained below, <c1>hcell v p i</c1> can be defined as <c2>(p+1+i) ~~&gt; v</c2>, with the <c3>+1</c3> corresponding to the header cell.</seg>
+<code-context>
+Parameter hcell : ∀ (v:val) (p:loc) (i:int), hprop.
+</code-context>
+<seg id="32" kind="p">The heap predicate <c1>hheader n p</c1> asserts that the header cell of the array at address <c2>p</c2> stores the length <c3>n</c3>. Internally, <c4>hheader n p</c4> can be defined as <c5>p ~~&gt; n</c5>.</seg>
+<code-context>
+Parameter hheader : ∀ (n:int) (p:loc), hprop.
+</code-context>
+<seg id="33" kind="p">To read the length of an array, it is sufficient to provide the heap predicate associated with the header field of that array. In other words, there is no need to have the ownership of any cell of an array for reading its length.</seg>
+<code-context>
+Parameter triple_array_length_hheader : ∀ n p,
+
+  triple (val_array_length p)
+
+    (hheader n p)
+
+    (fun r ⇒ \[r = (n:int)] \* hheader n p).
+</code-context>
+<seg id="34" kind="p">To read or write in a given array cell, it is sufficient to provide the <c1>hcell</c1> predicate associated with that cell. There is no need to own the header cell or other cells of the array.</seg>
+<code-context>
+Parameter triple_array_get_hcell : ∀ p i v,
+
+  triple (val_array_get p i)
+
+    (hcell v p i)
+
+    (fun r ⇒ \[r = v] \* hcell v p i).
+
+Parameter triple_array_set_hcell : ∀ p i v w,
+
+  triple (val_array_set p i v)
+
+    (hcell w p i)
+
+    (fun _ ⇒ hcell v p i).
+</code-context>
+<seg id="35" kind="p">Note: technically, an ML runtime performs bound checks on <c1>get</c1> and <c2>set</c2> operations, to ensure that the indices provided fall within the array. These bound-checks operations do involve a read to the header field. Thus, it may appear that the header cell ought to be involved in the specification of <c3>get</c3> and <c4>set</c4>. However, providing the <c5>hheader</c5> predicate is not actually required for verifying the correctness a program. If one wanted to formally verify a <i>runtime system</i>, on the other hand, one would argue instead that headers are read-only cells, and that the access permissions over such cells can be "divided" among the client code and the runtime system. The realization of this "division" mechanism is based on the use of "fractional permissions", a Separation Logic concept that is just beyond the scope of the present course.</seg>
+<seg id="36" kind="h2">Heap Predicate for Array Segments</seg>
+<seg id="37" kind="p">So far, we have presented small-footprint specifications expressed in terms of <c1>hheader</c1> and <c2>hcell</c2>. But the creation of an array via <c3>val_array_make n v</c3> produces a heap predicate of the form <c4>harray L p</c4>. Thus, it remains to explain how to convert an <c5>harray</c5> predicate into the separating conjunction of an <c6>hheader</c6> predicate and a set of <c7>hcell</c7> predicates.</seg>
+<seg id="38" kind="p">The auxiliary predicate <c1>hseg L p j</c1> describes an "array segment": it describes the iterated separating conjunction of the predicate <c2>hcell</c2> over a set of consecutive cells starting at index <c3>j</c3>, with elements described by the list <c4>L</c4>. For example, <c5>hseg (x0::x1::x2::nil) p j</c5> corresponds to <c6>hcell x0 p (j+0) \* hcell x1 p (j+1) \* hcell x2 p (j+2)</c6>. Internally, this corresponds to the cells at address <c7>p+1+j</c7>, <c8>p+2+j</c8>, and <c9>p+3+j</c9>, skipping the header cell located at address <c10>p+j</c10>.</seg>
+<code-context>
+Fixpoint hseg (L:list val) (p:loc) (j:int) : hprop :=
+
+  match L with
+
+  | nil ⇒ \[]
+
+  | x::L' ⇒ (hcell x p j) \* (hseg L' p (j+1))
+
+  end.
+</code-context>
+<seg id="39" kind="p">If the list <c1>L</c1> is empty, then <c2>hseg nil p j</c2> is equivalent to the empty heap predicate. In particular, it does not assert that <c3>j</c3> is a valid index in the array. (The proofs of this lemma and the following one appear further in the file.)</seg>
+<code-context>
+Parameter hseg_nil : ∀ p j,
+
+  hseg nil p j = \[].
+</code-context>
+<seg id="40" kind="p">If the list <c1>L</c1> is a singleton, then <c2>hseg (v::nil) p j</c2> is equivalent to <c3>hcell v p j</c3>.</seg>
+<code-context>
+Parameter hseg_one : ∀ v p j,
+
+  hseg (v::nil) p j = hcell v p j.
+</code-context>
+<seg id="41" kind="p">A key result captures how a range of consecutive cells may be split in two parts. Concretely, a heap predicate describing a segment with elements <c1>(L1++L2)</c1> can be split into a predicate describing a first segment with elements <c2>L1</c2> and another predicate describing a second segment with elements <c3>L2</c3>. The two parts can be merged back into the original form at any time, as captured by the equality symbol in the statement below.</seg>
+<code-context>
+Parameter hseg_app : ∀ p j L1 L2,
+
+    hseg (L1 ++ L2) p j
+
+  = hseg L1 p j \* hseg L2 p (j + length L1).
+</code-context>
+<seg id="42" kind="p">For verifying programs, two corollaries are convenient. The lemma <c1>hseg_cons</c1> isolates the first cell of a segment, whereas the lemma <c2>hseg_last</c2> isolates the last cell of a segment.</seg>
+<code-context>
+Lemma hseg_cons : ∀ v p j L,
+
+  hseg (v::L) p j = hcell v p j \* hseg L p (j+1).
+
+Proof using. auto. Qed.
+
+Lemma hseg_last : ∀ v p j L,
+
+  hseg (L&amp;v) p j = hseg L p j \* hcell v p (j+length L).
+
+Proof using. intros. rewrite hseg_app. rewrite hseg_cons, hseg_nil. xsimpl. Qed.
+</code-context>
+<seg id="43" kind="p">These two corollaries themselves admit additional reformulations that help merge back the isolated head and tail cells.</seg>
+<seg id="44" kind="p">Their statements do not constraint the offsets to be syntactically of the form <c1>j + 1</c1> or <c2>j + length L1</c2>, but instead introduce arithmetic equalities that the tactic <c3>math</c3> can generally handle.</seg>
+<code-context>
+Lemma hseg_cons_r : ∀ L v p j1 j2,
+
+  j2 = j1 + 1 →
+
+  hcell v p j1 \* hseg L p j2 ==&gt; hseg (v::L) p j1.
+
+Proof using. intros. subst. rewrite* hseg_cons. Qed.
+
+Lemma hseg_app_r : ∀ p L1 L2 j1 j2,
+
+  j2 = j1 + length L1 →
+
+  hseg L1 p j1 \* hseg L2 p j2 ==&gt; hseg (L1 ++ L2) p j1.
+
+Proof using. intros. subst. rewrite* hseg_app. Qed.
+
+Lemma hseg_last_r : ∀ v p j L j',
+
+  j' = (j+length L) →
+
+  hseg L p j \* hcell v p j' ==&gt; hseg (L&amp;v) p j.
+
+Proof using. intros. subst. rewrite* hseg_last. Qed.
+</code-context>
+</chunk>

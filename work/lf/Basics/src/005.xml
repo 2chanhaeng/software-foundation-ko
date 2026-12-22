@@ -1,0 +1,144 @@
+<chunk chapter="lf/Basics" n="5" of="8">
+<seg id="158" kind="h1">Proof by Rewriting</seg>
+<seg id="159" kind="p">The following theorem is a bit more interesting than the ones we've seen:</seg>
+<code-context>
+Theorem plus_id_example : ∀ n m:nat,
+
+  n = m →
+
+  n + n = m + m.
+</code-context>
+<seg id="160" kind="p">Instead of making a universal claim about all numbers <c1>n</c1> and <c2>m</c2>, it talks about a more specialized property that only holds when <c3>n = m</c3>. The arrow symbol is pronounced "implies."</seg>
+<seg id="161" kind="p">As before, we need to be able to reason by assuming we are given such numbers <c1>n</c1> and <c2>m</c2>. We also need to assume the hypothesis <c3>n = m</c3>. The <c4>intros</c4> tactic will serve to move all three of these from the goal into assumptions in the current context.</seg>
+<seg id="162" kind="p">Since <c1>n</c1> and <c2>m</c2> are arbitrary numbers, we can't just use simplification to prove this theorem. Instead, we prove it by observing that, if we are assuming <c3>n = m</c3>, then we can replace <c4>n</c4> with <c5>m</c5> in the goal statement and obtain an equality with the same expression on both sides. The tactic that tells Rocq to perform this replacement is called <c6>rewrite</c6>.</seg>
+<code-context>
+Proof.
+
+  (* move both quantifiers into the context: *)
+
+  intros n m.
+
+  (* move the hypothesis into the context: *)
+
+  intros H.
+
+  (* rewrite the goal using the hypothesis: *)
+
+  rewrite → H.
+
+  reflexivity. Qed.
+</code-context>
+<seg id="163" kind="comment">(* move both quantifiers into the context: *)</seg>
+<seg id="164" kind="comment">(* move the hypothesis into the context: *)</seg>
+<seg id="165" kind="comment">(* rewrite the goal using the hypothesis: *)</seg>
+<seg id="166" kind="p">The first line of the proof moves the universally quantified variables <c1>n</c1> and <c2>m</c2> into the context. The second moves the hypothesis <c3>n = m</c3> into the context and gives it the name <c4>H</c4>. The third tells Rocq to rewrite the current goal (<c5>n + n = m + m</c5>) by replacing the left side of the equality hypothesis <c6>H</c6> with the right side.</seg>
+<seg id="167" kind="p">(The arrow symbol in the <c1>rewrite</c1> has nothing to do with implication: it tells Rocq to apply the rewrite from left to right. Indeed, we can omit the arrow, and Rocq will default to rewriting left to right. To rewrite from right to left, use <c2>rewrite &lt;-</c2>. Try making this change in the above proof and see what changes.)</seg>
+<seg id="169" kind="p">Remove "<c1>Admitted.</c1>" and fill in the proof. (Note that the theorem has <i>two</i> hypotheses -- <c2>n = m</c2> and <c3>m = o</c3> -- each to the left of an implication arrow.)</seg>
+<code-context>
+Theorem plus_id_exercise : ∀ n m o : nat,
+
+  n = m → m = o → n + m = m + o.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="170" kind="p">The <c1>Admitted</c1> command tells Rocq that we want to skip trying to prove this theorem and just accept it as a given. This is often useful for developing longer proofs: we can state subsidiary lemmas that we believe will be useful for making some larger argument, use <c2>Admitted</c2> to accept them on faith for the moment, and continue working on the main argument until we are sure it makes sense; then we can go back and fill in the proofs we skipped.</seg>
+<seg id="171" kind="p">Be careful, though: every time you say <c1>Admitted</c1> you are leaving a door open for total nonsense to enter Rocq's safe, formally checked world!</seg>
+<seg id="172" kind="p">The <c1>Check</c1> command can also be used to examine the statements of previously declared lemmas and theorems. The two examples below are lemmas about multiplication that are proved in the standard library. (We will see how to prove them ourselves in the next chapter.)</seg>
+<code-context>
+Check mult_n_O.
+
+(* ===&gt; forall n : nat, 0 = n * 0 *)
+
+Check mult_n_Sm.
+
+(* ===&gt; forall n m : nat, n * m + n = n * S m *)
+</code-context>
+<seg id="173" kind="comment">(* ===&gt; forall n : nat, 0 = n * 0 *)</seg>
+<seg id="174" kind="comment">(* ===&gt; forall n m : nat, n * m + n = n * S m *)</seg>
+<seg id="175" kind="p">We can use the <c1>rewrite</c1> tactic with a previously proved theorem instead of a hypothesis from the context. If the statement of the previously proved theorem involves quantified variables, as in the example below, Rocq will try to fill in appropriate values for them by matching the body of the previous theorem statement against the current goal.</seg>
+<code-context>
+Theorem mult_n_0_m_0 : ∀ p q : nat,
+
+  (p × 0) + (q × 0) = 0.
+
+Proof.
+
+  intros p q.
+
+  rewrite &lt;- mult_n_O.
+
+  rewrite &lt;- mult_n_O.
+
+  reflexivity. Qed.
+</code-context>
+<seg id="177" kind="p">Use <c1>mult_n_Sm</c1> and <c2>mult_n_O</c2> to prove the following theorem. (Recall that <c3>1</c3> is <c4>S O</c4>.)</seg>
+<code-context>
+Theorem mult_n_1 : ∀ p : nat,
+
+  p × 1 = p.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="178" kind="h1">Proof by Case Analysis</seg>
+<seg id="179" kind="p">Of course, not everything can be proved by simple calculation and rewriting: In general, unknown, hypothetical values (arbitrary numbers, booleans, lists, etc.) can block simplification. For example, if we try to prove the following fact using the <c1>simpl</c1> tactic as above, we get stuck. (We then use the <c2>Abort</c2> command to give up on it for the moment.)</seg>
+<code-context>
+Theorem plus_1_neq_0_firsttry : ∀ n : nat,
+
+  (n + 1) =? 0 = false.
+
+Proof.
+
+  intros n.
+
+  simpl. (* does nothing! *)
+
+Abort.
+</code-context>
+<seg id="180" kind="comment">(* does nothing! *)</seg>
+<seg id="181" kind="p">The reason for getting stuck is that the definitions of both <c1>eqb</c1> and <c2>+</c2> begin by performing a <c3>match</c3> on their first argument. Here, the first argument to <c4>+</c4> is the unknown number <c5>n</c5> and the argument to <c6>eqb</c6> is the compound expression <c7>n + 1</c7>; neither can be simplified.</seg>
+<seg id="182" kind="p">To make progress, we need to consider the possible forms of <c1>n</c1>, separately. If <c2>n</c2> is <c3>O</c3>, then we can calculate the final result of <c4>(n + 1) =? 0</c4> and check that it is, indeed, <c5>false</c5>. And if <c6>n = S n'</c6> for some <c7>n'</c7>, then -- although we don't know exactly what number <c8>n + 1</c8> represents -- we can calculate that at least it will begin with one <c9>S</c9>; and this is enough to calculate that, again, <c10>(n + 1) =? 0</c10> will yield <c11>false</c11>.</seg>
+<seg id="183" kind="p">The tactic that tells Rocq to consider separate cases where <c1>n = O</c1> and <c2>n = S n'</c2> is called <c3>destruct</c3>.</seg>
+<code-context>
+Theorem plus_1_neq_0 : ∀ n : nat,
+
+  (n + 1) =? 0 = false.
+
+Proof.
+
+  intros n. destruct n as [| n'] eqn:E.
+
+  - reflexivity.
+
+  - reflexivity. Qed.
+</code-context>
+<seg id="184" kind="p">The <c1>destruct</c1> generates <i>two</i> subgoals, which we must then prove, separately, in order to get Rocq to accept the theorem.</seg>
+<seg id="185" kind="p">The annotation "<c1>as [| n']</c1>" is called an <i>intro pattern</i>. It tells Rocq what variable names to introduce in each subgoal. In general, what goes between the square brackets is a <i>list of lists</i> of names, separated by <c2>|</c2>. In this case, the first component is empty, since the <c3>O</c3> constructor doesn't take any arguments. The second component gives a single name, <c4>n'</c4>, since <c5>S</c5> is a unary constructor.</seg>
+<seg id="186" kind="p">In each subgoal, Rocq remembers the assumption about <c1>n</c1> that is relevant for this subgoal -- either <c2>n = 0</c2> or <c3>n = S n'</c3> for some n'. The <c4>eqn:E</c4> annotation tells <c5>destruct</c5> to give the name <c6>E</c6> to this equation. (Leaving off the <c7>eqn:E</c7> annotation causes Rocq to elide these assumptions in the subgoals. This slightly streamlines proofs where the assumptions are not explicitly used, but it is better practice to keep them for the sake of documentation, as they can help keep you oriented when working with the subgoals.)</seg>
+<seg id="187" kind="p">The <c1>-</c1> signs on the second and third lines are called <i>bullets</i>, and they mark the parts of the proof that correspond to the two generated subgoals. The part of the proof script that comes after a bullet is the entire proof for the corresponding subgoal. In this example, each of the subgoals is easily proved by a single use of <c2>reflexivity</c2>, which itself performs some simplification -- e.g., the second one simplifies <c3>(S n' + 1) =? 0</c3> to <c4>false</c4> by first rewriting <c5>(S n' + 1)</c5> to <c6>S (n' + 1)</c6>, then unfolding <c7>eqb</c7>, and then simplifying the <c8>match</c8>.</seg>
+<seg id="188" kind="p">Marking cases with bullets is optional: if bullets are not present, Rocq simply expects you to prove each subgoal in sequence, one at a time. But it is a good idea to use bullets, and you should make a habit of doing it! For one thing, bullets make the structure of a proof apparent, improving readability. Moreover, bullets instruct Rocq to ensure that a subgoal is complete before trying to verify the next one, preventing proofs for different subgoals from getting mixed up. These issues become especially important in larger developments, where fragile proofs can lead to long debugging sessions!</seg>
+<seg id="189" kind="p">There are no hard and fast rules for how proofs should be formatted in Rocq -- e.g., where lines should be broken and how sections of the proof should be indented to indicate their nested structure. However, if the places where multiple subgoals are generated are marked with explicit bullets at the beginning of lines, then the proof will be readable almost no matter what choices are made about other aspects of layout.</seg>
+<seg id="190" kind="p">This is also a good place to mention one other piece of somewhat obvious advice about line lengths. Beginning Rocq users sometimes tend to the extremes, either writing each tactic on its own line or writing entire proofs on a single line. Good style lies somewhere in the middle. One reasonable guideline is to limit yourself to 80 (or, if you have a wide screen or good eyes, 120) character lines.</seg>
+<seg id="191" kind="p">The <c1>destruct</c1> tactic can be used with any inductively defined datatype. For example, we use it next to prove that boolean negation is involutive -- i.e., that negation is its own inverse.</seg>
+<code-context>
+Theorem negb_involutive : ∀ b : bool,
+
+  negb (negb b) = b.
+
+Proof.
+
+  intros b. destruct b eqn:E.
+
+  - reflexivity.
+
+  - reflexivity. Qed.
+</code-context>
+<seg id="192" kind="p">Note that the <c1>destruct</c1> here has no <c2>as</c2> clause because none of the subcases of the <c3>destruct</c3> need to bind any variables, so there is no need to specify any names. In fact, we can omit the <c4>as</c4> clause from <i>any</i> <c5>destruct</c5> and Rocq will fill in variable names automatically. This is generally considered bad style, since Rocq often makes confusing choices of names when left to its own devices.</seg>
+</chunk>

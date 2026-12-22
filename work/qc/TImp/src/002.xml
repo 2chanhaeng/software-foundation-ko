@@ -1,0 +1,258 @@
+<chunk chapter="qc/TImp" n="2" of="6">
+<seg id="42" kind="h2">Deciding <c1>bound_to</c1> (optional)</seg>
+<seg id="43" kind="p">We can now decide whether <c1>bound_to m x a</c1> holds for a given arrangement of <c2>m</c2>, <c3>x</c3> and <c4>a</c4>. On a first reading, you may prefer to skip the next few paragraphs (until the start of the <c5>Context</c5> subsection), which deal with partially automating the proofs for such instances.</seg>
+<code-context>
+#[export] Instance dec_bound_to {A : Type} Gamma x (T : A)
+
+         `{D : ∀ (x y : A), Dec (x = y)}
+
+          : Dec (bound_to Gamma x T).
+
+Proof.
+
+  constructor. unfold ssrbool.decidable.
+
+  destruct (map_get Gamma x) eqn:Get.
+</code-context>
+<seg id="44" kind="p">After unfolding <c1>decidable</c1> and destructing <c2>map_get Gamma x</c2>, we are left with two subgoals. In the first, we know that <c3>map_get Gamma x = Some a</c3> and effectively want to decide whether <c4>map_get Gamma x = Some T</c4> or not. Which means we need to decide whether <c5>a = T</c5>. Thankfully, we can decide that using our hypothesis <c6>D</c6>.</seg>
+<code-context>
+  - destruct (D a T) as [[Eq | NEq]]; subst.
+</code-context>
+<seg id="45" kind="p">At this point, the first goal can be immediately decided positevely using constructor.</seg>
+<code-context>
+    + left. constructor. auto.
+</code-context>
+<seg id="46" kind="p">In the second subgoal, we can show that <c1>bound_to</c1> doesn't hold.</seg>
+<code-context>
+    + right; intro Contra; inversion Contra; subst; clear Contra.
+
+      congruence.
+</code-context>
+<seg id="47" kind="p">Both of these tactic patterns are very common in non-trival <c1>Dec</c1> instances. It is worth we automating them a bit using LTac.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="48" kind="p">A lot of the time, we can immediately decide a property positivly using constructor applications. That is captured in <c1>solve_left</c1>.</seg>
+<code-context>
+Ltac solve_left  := try solve [left; econstructor; eauto].
+</code-context>
+<seg id="49" kind="p">Much of the time, we can also immediately decide that a property <i>doesn't</i> hold by assuming it, doing inversion, and using <c1>congruence</c1>.</seg>
+<code-context>
+Ltac solve_right :=
+
+  let Contra := fresh "Contra" in
+
+  try solve [right; intro Contra; inversion Contra; subst;
+
+             clear Contra; eauto; congruence].
+</code-context>
+<seg id="50" kind="p">We group both in a single tactic, which does nothing at all if it fails to solve a goal, thanks to <c1>try solve</c1>.</seg>
+<code-context>
+Ltac solve_sum := solve_left; solve_right.
+</code-context>
+<seg id="51" kind="p">We can now prove the <c1>Dec</c1> instance quite concisely.</seg>
+<code-context>
+#[export] Instance dec_bound_to {A : Type} Gamma x (T : A)
+
+         `{D : ∀ (x y : A), Dec (x = y)}
+
+  : Dec (bound_to Gamma x T).
+
+
+
+Proof.
+
+  constructor. unfold ssrbool.decidable.
+
+  destruct (map_get Gamma x) eqn:Get; solve_sum.
+
+  destruct (D a T) as [[Eq | NEq]]; subst; solve_sum.
+
+Defined.
+</code-context>
+<seg id="52" kind="h2">Contexts</seg>
+<seg id="53" kind="p">Typing contexts in TImp are just maps from identifiers to types.</seg>
+<code-context>
+Definition context := Map ty.
+</code-context>
+<seg id="54" kind="p">Given a context <c1>Gamma</c1> and a type <c2>T</c2>, we can try to generate a random <c3>identifier</c3> whose binding in <c4>Gamma</c4> is <c5>T</c5>.</seg>
+<seg id="55" kind="p">We use <c1>List.filter</c1> to extract all of the elements in <c2>Gamma</c2> whose type is equal to <c3>T</c3> and then, for each <c4>(a,T')</c4> that remains, return the name <c5>a</c5>. We use the <c6>oneOf_</c6> combinator to pick an generator from this list at random.</seg>
+<seg id="56" kind="p">Since the filtered list might be empty we return an <c1>option</c1>, we use <c2>ret None</c2> as the default element for <c3>oneOf_</c3>.</seg>
+<code-context>
+Definition gen_typed_id_from_context (Gamma : context) (T : ty)
+
+            : G (option id) :=
+
+  oneOf_ (ret None)
+
+         (List.map (fun '(x,T') ⇒ ret (Some x))
+
+                   (List.filter (fun '(x,T') ⇒ T = T'?) Gamma)).
+</code-context>
+<seg id="57" kind="p">We also need to generate typing contexts.</seg>
+<seg id="58" kind="p">Given some natural number <c1>n</c1> to serve as the size of the context, we first create its domain, <c2>n</c2> fresh identifiers. We then create <c3>n</c3> arbitrary types with <c4>vectorOf</c4>, using the <c5>Gen</c5> instance for <c6>ty</c6> we derived earlier. Finally, we zip (<c7>List.combine</c7>) the domain with the ranges which creates the (list-based) map.</seg>
+<code-context>
+Definition gen_context (n : nat) : G context :=
+
+  let domain := get_fresh_ids n [] in
+
+  range &lt;- vectorOf n arbitrary ;;
+
+  ret (List.combine domain range).
+</code-context>
+<seg id="59" kind="h1">Expressions</seg>
+<seg id="60" kind="p">We are now ready to introduce the syntax of expressions in TImp. The original Imp had two distinct types of expressions, arithmetic and boolean expressions; variables were only allowed to range over natural numbers. In TImp, we extend variables to range over boolean values as well, and we collapse expressions into a single type <c1>exp</c1>.</seg>
+<code-context>
+Inductive exp : Type :=
+
+  | EVar : id → exp
+
+  | ENum : nat → exp
+
+  | EPlus : exp → exp → exp
+
+  | EMinus : exp → exp → exp
+
+  | EMult : exp → exp → exp
+
+  | ETrue : exp
+
+  | EFalse : exp
+
+  | EEq : exp → exp → exp
+
+  | ELe : exp → exp → exp
+
+  | ENot : exp → exp
+
+  | EAnd : exp → exp → exp.
+</code-context>
+<seg id="61" kind="p">To print expressions we derive a <c1>Show</c1> Instance.</seg>
+<code-context>
+QCDerive Show for exp.
+</code-context>
+<seg id="62" kind="h2">Typed Expressions</seg>
+<seg id="63" kind="p">The following inductive relation characterizes well-typed expressions of a particular type. It is straightforward, using <c1>bound_to</c1> to access the typing context in the variable case</seg>
+<code-context>
+Reserved Notation "Gamma '|⊢' e '\IN' T" (at level 40).
+
+Inductive has_type : context → exp → ty → Prop :=
+
+| Ty_Var : ∀ x T Gamma,
+
+    bound_to Gamma x T → Gamma |⊢ EVar x \IN T
+
+| Ty_Num : ∀ Gamma n,
+
+    Gamma |⊢ ENum n \IN TNat
+
+| Ty_Plus : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TNat → Gamma |⊢ e2 \IN TNat →
+
+    Gamma |⊢ EPlus e1 e2 \IN TNat
+
+| Ty_Minus : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TNat → Gamma |⊢ e2 \IN TNat →
+
+    Gamma |⊢ EMinus e1 e2 \IN TNat
+
+| Ty_Mult : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TNat → Gamma |⊢ e2 \IN TNat →
+
+    Gamma |⊢ EMult e1 e2 \IN TNat
+
+| Ty_True : ∀ Gamma, Gamma |⊢ ETrue \IN TBool
+
+| Ty_False : ∀ Gamma, Gamma |⊢ EFalse \IN TBool
+
+| Ty_Eq : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TNat → Gamma |⊢ e2 \IN TNat →
+
+    Gamma |⊢ EEq e1 e2 \IN TBool
+
+| Ty_Le : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TNat → Gamma |⊢ e2 \IN TNat →
+
+    Gamma |⊢ ELe e1 e2 \IN TBool
+
+| Ty_Not : ∀ Gamma e,
+
+    Gamma |⊢ e \IN TBool →  Gamma |⊢ ENot e \IN TBool
+
+| Ty_And : ∀ Gamma e1 e2,
+
+    Gamma |⊢ e1 \IN TBool → Gamma |⊢ e2 \IN TBool →
+
+    Gamma |⊢ EAnd e1 e2 \IN TBool
+
+
+
+where "Gamma '|⊢' e '\IN' T" := (has_type Gamma e T).
+</code-context>
+<seg id="64" kind="p">While the typing relation is almost entirely standard, there is a choice to make about the <c1>Ty_Eq</c1> rule. The <c2>Ty_Eq</c2> constructor above requires that the arguments to an equality check are both arithmetic expressions (just like it was in Imp), which simplifies some of the discussion in the remainder of the chapter. We could have allowed for equality checks between booleans as well - that will become an exercise at the end of this chapter.</seg>
+<seg id="65" kind="p">Once again, we need a decidable instance for the typing relation of TImp. You can skip to the next exercise if you are not interested in specific proof details. Or read later in the chapter about how to automatically derive such instances!</seg>
+<seg id="66" kind="p">We will need a bit more automation for this proof. We will have a lot of hypotheses of the form: <br/> <c1>IH : ∀ (T : ty) (Gamma : context), ssrbool.decidable (Gamma |⊢ e1 \IN T)</c1></seg>
+<seg id="67" kind="p">Using a brute-force approach, we instantiate such <c1>IH</c1> with both <c2>TNat</c2> and <c3>TBool</c3>, destruct them and then call <c4>solve_sum</c4>.</seg>
+<seg id="68" kind="p">The <c1>pose proof</c1> tactic introduces a new hypothesis in our context, while <c2>clear IH</c2> removes it so that we don't try the same instantiations again and again.</seg>
+<code-context>
+Ltac solve_inductives Gamma :=
+
+  repeat (match goal with
+
+      [ IH : ∀ _ _, _ ⊢ _ ] ⇒
+
+      let H1 := fresh "H1" in
+
+      pose proof (IH TNat Gamma) as H1;
+
+      let H2 := fresh "H2" in
+
+      pose proof (IH TBool Gamma) as H2;
+
+      clear IH;
+
+      destruct H1; destruct H2; solve_sum
+
+    end).
+</code-context>
+<seg id="69" kind="p">Typing in TImp is decidable: given an expression <c1>e</c1>, a context <c2>Gamma</c2> and a type <c3>T</c3>, we can decide whether <c4>has_type Gamma e T</c4> holds.</seg>
+<code-context>
+#[export] Instance dec_has_type (e : exp) (Gamma : context) (T : ty)
+
+  : Dec (Gamma |⊢ e \IN T).
+
+
+
+Proof with solve_sum.
+
+  constructor.
+
+  generalize dependent Gamma.
+
+  generalize dependent T.
+
+  induction e; intros T Gamma; unfold ssrbool.decidable;
+
+    try solve [destruct T; solve_sum];
+
+    try solve [destruct T; solve_inductives Gamma].
+
+  (* bound_to case: *)
+
+  destruct (dec_bound_to Gamma i T); destruct dec; solve_sum.
+
+Defined.
+</code-context>
+<seg id="70" kind="comment">(* bound_to case: *)</seg>
+<seg id="72" kind="p">Derive <c1>Arbitrary</c1> for expressions. To see how good it is at generating <i>well-typed</i> expressions, write a conditional property <c2>cond_prop</c2> that is (trivially) always true, with the precondition that some expression is well-typed. Try to check that property like this: <br/> <c3>QuickChickWith (updMaxSize stdArgs 3) cond_prop.</c3> This idiom sets the maximum-size parameter for all generators to <c4>3</c4>, rather the default, which is something larger like 10. When generating examples, QuickChick will start with size 0, gradually increase the size until the maximum size is reached, and then start over. What happens when you vary the size bound?</seg>
+<code-context>
+(* FILL IN HERE *)
+
+☐
+</code-context>
+</chunk>

@@ -1,0 +1,788 @@
+{
+ "volume": "vc",
+ "chapter": "VSU_main",
+ "title_name": "VSU_main",
+ "has_subtitle": true,
+ "images": [],
+ "segments": [
+  {
+   "id": 1,
+   "kind": "subtitle",
+   "src": "linking all the VSUs together with main VSU",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 2,
+   "kind": "p",
+   "src": "This file is not only a VSU for the \"main\" function, but also shows how to link all the VSUs together to make a complete verified program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 3,
+   "kind": "p",
+   "src": "The <c1>main()</c1> function is special, in VST's separation logic, in that the SEP clause of its precondition contains <i>all</i> the global variables of <i>all</i> the modules.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main()</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 4,
+   "kind": "p",
+   "src": "That won't be very noticeable in this example (stdlib/stack/triang/main), because none of the modules has global variables. But in general, each module has its own \"extern\" or \"static\" global variables, initialized or default-zero-initialized. They constitute the initial footprint (in the separation-logic sense) of the program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 5,
+   "kind": "p",
+   "src": "We might expect that each module -- each .c file, or each VSU -- manages (some subset of) its own global variables as \"private with a hidden representation\". Clients of the module can refer to this using an abstract predicate, an APD.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 6,
+   "kind": "p",
+   "src": "Indeed, the <c1>mem_mgr</c1> predicate serves exactly this role: it serves as an abstraction for the data structures that the malloc/free system uses to manage its free-list. When we write,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mem_mgr</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 7,
+   "kind": "pre",
+   "src": "     Precondition: PROP ... LOCAL ... SEP(mem_mgr M gv; other_stuff)\n       p = malloc(n);\n     Precondition: PROP ... LOCAL ... SEP(data_at ...; mem_mgr M gv; other_stuff)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 8,
+   "kind": "p",
+   "src": "the <c1>mem_mgr M gv</c1> in the postcondition stands for a <i>different state</i> of the free-list (with one item removed from it) compared to the <c2>mem_mgr M gv</c2> in the precondition.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mem_mgr</span> <span class=\"inlinecode\">M</span> <span class=\"inlinecode\">gv</span>",
+    "c2": "<span class=\"inlinecode\">mem_mgr</span> <span class=\"inlinecode\">M</span> <span class=\"inlinecode\">gv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 9,
+   "kind": "p",
+   "src": "When verifying any program in VST, the precondition of main (written as <c1>main_pre</c1>) contains all of these global variables. The <c2>start_function</c2> tactic for VSUs has the job of abstracting these into into module-specific APDs, using the mkInitPred lemma that comes with each VSU, as you will see.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main_pre</span>",
+    "c2": "<span class=\"inlinecode\">start_function</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 10,
+   "kind": "h1",
+   "src": "The VSU for main",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 11,
+   "kind": "p",
+   "src": "This VSU has the standard preamble:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 12,
+   "kind": "h2",
+   "src": "Funspec for main function",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 13,
+   "kind": "p",
+   "src": "Because the funspec for main refers to all the initial values of all the global variables of all the modules, before writing <c1>main_spec</c1> we must link all the modules together into a single program.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main_spec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 14,
+   "kind": "p",
+   "src": "First, gain access to the VSUs that we have built.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 15,
+   "kind": "p",
+   "src": "Those VSUs are parametrized by Abstract Predicate Definitions (APDs),",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 16,
+   "kind": "p",
+   "src": "<c1>M</c1>, the internal data representation of the malloc/free library, and",
+   "table": {
+    "c1": "<span class=\"inlinecode\">M</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 17,
+   "kind": "p",
+   "src": "<c1>STACK</c1>, the internal data representation of the stack module.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">STACK</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 18,
+   "kind": "p",
+   "src": "For example, the StackVSU is parametrized by M, and the TriangVSU is parametrized by both M and STACK.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 19,
+   "kind": "p",
+   "src": "But now in linking the whole program together, we must instantiate those parameters with the actual representations defined in their respective VSUs:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 20,
+   "kind": "p",
+   "src": "Each VSU has",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 21,
+   "kind": "p",
+   "src": "<c1>Externs</c1> : functions entirely external to the whole C program, such as system calls and assembly-language functions that we won't prove in VST. The function-specifications (funspecs) that we give for these functions are <i>axioms</i> (but see \"Connecting Higher-Order Separation Logic to a First-Order Outside World\" by Mansky et al. 2020 to see how these axioms can be proved as theorems in Rocq).",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Externs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 22,
+   "kind": "p",
+   "src": "<c1>Imports</c1>: functions external to <i>this</i> module, but which will be proved in other VSUs; the <c2>Imports</c2> list says what funspecs we assume about them.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Imports</span>",
+    "c2": "<span class=\"inlinecode\">Imports</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 23,
+   "kind": "p",
+   "src": "<c1>Exports</c1>: functions exported from this module, with funspecs guaranteed by proofs.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Exports</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 24,
+   "kind": "p",
+   "src": "<c1>G</c1>: funspecs of <i>internal</i> functions of the module. Since these functions are not exported, not used in other modules, we don't need to \"publish\" these funspecs; they existed only in support of <c2>semax_body</c2> proofs of the exported functions. Therefore, the <c3>G</c3> list is private to the VSU, and hidden by Rocq's opacity mechanisms.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">G</span>",
+    "c2": "<span class=\"inlinecode\">semax_body</span>",
+    "c3": "<span class=\"inlinecode\">G</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 25,
+   "kind": "p",
+   "src": "Let's examine the Externs, Imports, and Exports of StackVSU and TriangVSU:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 26,
+   "kind": "comment",
+   "src": "(* nil *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 27,
+   "kind": "comment",
+   "src": "(* malloc, free, exit *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 28,
+   "kind": "comment",
+   "src": "(* newstack, push, pop *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 29,
+   "kind": "comment",
+   "src": "(* triang *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 30,
+   "kind": "p",
+   "src": "We link together <c1>stackVSU</c1> and <c2>triangVSU</c2> to make <c3>stacktriangVSU1</c3>:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">stackVSU</span>",
+    "c2": "<span class=\"inlinecode\">triangVSU</span>",
+    "c3": "<span class=\"inlinecode\">stacktriangVSU1</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 31,
+   "kind": "p",
+   "src": "When we link VSUs, C=linkVSUs(A,B), the Imports of C are the union of the Imports of A and B, <i>minus</i> the defined functions (and externs) of A and B. So, for example, newstack,push,pop are imported by triangVSU, but they are not in the Imports of stacktriangVSU because they are provided by stackVSU.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 32,
+   "kind": "p",
+   "src": "Similarly, the Exports of C are the union of the Exports of A and B.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 33,
+   "kind": "comment",
+   "src": "(* newstack, push, pop, triang *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 34,
+   "kind": "p",
+   "src": "If we view stack+triang as a module, then what is the client view? (Hint: the client is main.c, so what functions does main() call?) The client computes the triangular number of N. So therefore this module should not export <c1>newstack,push,pop</c1> to the client; it should export only <c2>triang</c2>. The stack functions are there only to support the triang function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">newstack,push,pop</span>",
+    "c2": "<span class=\"inlinecode\">triang</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 35,
+   "kind": "p",
+   "src": "To make a stack+triang VSU that exports only triang, we start with stacktriangVSU1, and privatize the three functions that we want to hide from clients. As follows:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 36,
+   "kind": "p",
+   "src": "Having done that, we can examine the exports of this new VSU:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 37,
+   "kind": "p",
+   "src": "Next, let's examine the MallocFreeVSU:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 38,
+   "kind": "p",
+   "src": "What we learn here (which we could have known already by reading VSU_stdlib.v) is that malloc,free,exit are <i>external</i> functions, not implemented within the entire C program we are verifying. Once the MallocFree module (stdlib.c) re-exports them, the clients (such as stackVSU) will treat them as ordinary Imports, not knowing the difference.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 39,
+   "kind": "p",
+   "src": "We link the stacktriangVSU with the MallocFreeVSU. We can do the privateExports step at the same time, without needing a separate Definition.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 40,
+   "kind": "p",
+   "src": "We call this the \"core\" VSU for a specific reason: It's everything except main(). We have to treat main() specially, because the <c1>main</c1> function is the one that receives the initial values of all the global variables -- even the ones in other modules. This is just a feature of how Separation Logic accounts for these variables.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 41,
+   "kind": "p",
+   "src": "So therefore, the \"recipe\" is this: First, construct the coreVSU that includes everything except main; then construct the whole_prog that's the entire program including main:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 42,
+   "kind": "p",
+   "src": "The main point about whole_prog is that it contains the intializers for every global variable <i>including</i> main.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 43,
+   "kind": "p",
+   "src": "The funspec for <c1>main</c1> should have precondition <c2>main_pre p z gv</c2>, where",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main</span>",
+    "c2": "<span class=\"inlinecode\">main_pre</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">z</span> <span class=\"inlinecode\">gv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 44,
+   "kind": "p",
+   "src": "<c1>p</c1> is the program (e.g., all the .c files linked together),",
+   "table": {
+    "c1": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 45,
+   "kind": "p",
+   "src": "<c1>z</c1> is the \"external oracle\" characterizing the initial state of the outside world,",
+   "table": {
+    "c1": "<span class=\"inlinecode\">z</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 46,
+   "kind": "p",
+   "src": "<c1>gv</c1> is the usual global-variable mapping.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">gv</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 47,
+   "kind": "p",
+   "src": "Because our stacktriang program doesn't interact with the outside world, the type of its external oracle can be simply <c1>unit</c1>, and for <c2>z</c2> we can use <c3>tt</c3>. Which is to say, we have been using NullExtension.Espec as the Espec for all our VSUs in this program, and <c4>@OK_ty NullExtension.Espec = tt</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">unit</span>",
+    "c2": "<span class=\"inlinecode\">z</span>",
+    "c3": "<span class=\"inlinecode\">tt</span>",
+    "c4": "<span class=\"inlinecode\">@OK_ty</span> <span class=\"inlinecode\">NullExtension.Espec</span> <span class=\"inlinecode\">=</span> <span class=\"inlinecode\">tt</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 48,
+   "kind": "p",
+   "src": "The definition <c1>main_pre p z gv</c1> calculates a separation-logic mpred that characterizes all the initialized global variables of the program <c2>p</c2>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main_pre</span> <span class=\"inlinecode\">p</span> <span class=\"inlinecode\">z</span> <span class=\"inlinecode\">gv</span>",
+    "c2": "<span class=\"inlinecode\">p</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 49,
+   "kind": "p",
+   "src": "The postcondition of <c1>main_spec</c1>, in this case, says that it returns the 10th triangular number.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">main_spec</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 50,
+   "kind": "p",
+   "src": "Soon we will prove <c1>semax_body V G f_main main_spec</c1>, where <c2>f_main</c2> is the function-body from main.c, and main_spec is the funspec just above.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_body</span> <span class=\"inlinecode\">V</span> <span class=\"inlinecode\">G</span> <span class=\"inlinecode\">f_main</span> <span class=\"inlinecode\">main_spec</span>",
+    "c2": "<span class=\"inlinecode\">f_main</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 51,
+   "kind": "comment",
+   "src": "(* VC main2.f_main *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 52,
+   "kind": "p",
+   "src": "In order to prove a semax_body, we need a CompSpecs (which is an implicit parameter of @semax_body). We compute this in the ordinary way from VC.main2.prog, just as you would in any module.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 53,
+   "kind": "p",
+   "src": "It's important to build this <c1>Instance</c1> <i>after</i> the <c2>Require</c2> statements just above, so that this is the <c3>compspecs</c3> instance that typeclass-resolution will find, instead of finding <c4>VSU_stdlib.CompSpecs</c4>, <c5>VSU_stack.CompSpecs</c5>, etc.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Instance</span>",
+    "c2": "<span class=\"inlinecode\">Require</span>",
+    "c3": "<span class=\"inlinecode\">compspecs</span>",
+    "c4": "<span class=\"inlinecode\">VSU_stdlib.CompSpecs</span>",
+    "c5": "<span class=\"inlinecode\">VSU_stack.CompSpecs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 54,
+   "kind": "p",
+   "src": "The <c1>body_main</c1> lemma will need a Vprog, which in this case must be the <c2>varspecs</c2> for the whole program:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">body_main</span>",
+    "c2": "<span class=\"inlinecode\">varspecs</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 55,
+   "kind": "p",
+   "src": "The Gprog for main is, as usual, the funspecs of all the functions in this module plus the Imports of this module.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 56,
+   "kind": "h1",
+   "src": "Proof of body_main",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 57,
+   "kind": "p",
+   "src": "The <c1>semax_body</c1> proof for <c2>main</c2> is <i>almost</i> like any other, except that before <c3>start_function</c3> we do <c4>pose proof Core_VSU</c4>. This signals to <c5>start_function</c5> that it can use the <c6>mkInitPred</c6> lemmas from <c7>Core_VSU</c7> to process all the global variables",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_body</span>",
+    "c2": "<span class=\"inlinecode\">main</span>",
+    "c3": "<span class=\"inlinecode\">start_function</span>",
+    "c4": "<span class=\"inlinecode\">pose</span> <span class=\"inlinecode\">proof</span> <span class=\"inlinecode\">Core_VSU</span>",
+    "c5": "<span class=\"inlinecode\">start_function</span>",
+    "c6": "<span class=\"inlinecode\">mkInitPred</span>",
+    "c7": "<span class=\"inlinecode\">Core_VSU</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 58,
+   "kind": "comment",
+   "src": "(* See \"Exercise: Delete\" below to see why this is needed *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 59,
+   "kind": "p",
+   "src": "Now the SEP clause of the precondition is, <c1>(Spec_stdlib.mem_mgr M gv; has_ext tt)</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\"></span> <span class=\"inlinecode\">(Spec_stdlib.mem_mgr</span> <span class=\"inlinecode\">M</span> <span class=\"inlinecode\">gv;</span> <span class=\"inlinecode\">has_ext</span> <span class=\"inlinecode\">tt)</span> <span class=\"inlinecode\"></span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 60,
+   "kind": "p",
+   "src": "In general, there will be one clause for each VSU that has a state predicate, plus a <c1>has_ext</c1> clause to characterize the external world. In this program, which does no I/O, the external world is trivial, characterized by the unit value <c2>tt</c2>. In this program, just one of the modules has a state predicate; that's the <c3>stdlib</c3> module with its <c4>mem_mgr</c4> predicate. That was put into the SEP clause by <c5>start_function</c5>, signalled to do so by <c6>pose proof Core_VSU</c6>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">has_ext</span>",
+    "c2": "<span class=\"inlinecode\">tt</span>",
+    "c3": "<span class=\"inlinecode\">stdlib</span>",
+    "c4": "<span class=\"inlinecode\">mem_mgr</span>",
+    "c5": "<span class=\"inlinecode\">start_function</span>",
+    "c6": "<span class=\"inlinecode\">pose</span> <span class=\"inlinecode\">proof</span> <span class=\"inlinecode\">Core_VSU</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 61,
+   "kind": "p",
+   "src": "Now, as usual prove correctness of the function body. Start with a <c1>forward_call(XX)</c1> to the <c2>triang</c2> function. The parameter XX will depend on what you have put in the WITH clause of the <c3>triang_spec</c3> in <c4>Spec_triang</c4>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">forward_call(XX)</span>",
+    "c2": "<span class=\"inlinecode\">triang</span>",
+    "c3": "<span class=\"inlinecode\">triang_spec</span>",
+    "c4": "<a href=\"Spec_triang.html\"><span class=\"inlineref\">Spec_triang</span></a>"
+   },
+   "auto": null
+  },
+  {
+   "id": 62,
+   "kind": "comment",
+   "src": "(* FILL IN HERE *)",
+   "table": {},
+   "auto": "(* 여기를 채우세요 *)"
+  },
+  {
+   "id": 63,
+   "kind": "p",
+   "src": "Exercise: Once you've finished the proof of <c1>body_main</c1>, go back and delete the <c2>fold M</c2> near the top of <c3>body_main</c3>, and proceed to the point immediately after the <c4>forward_call</c4>. You'll probably see an extra proof obligation here, which is provable by (fold M; cancel). That suggests why the <c5>fold M</c5> is useful at the top of the function.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">body_main</span>",
+    "c2": "<span class=\"inlinecode\">fold</span> <span class=\"inlinecode\">M</span>",
+    "c3": "<span class=\"inlinecode\">body_main</span>",
+    "c4": "<span class=\"inlinecode\">forward_call</span>",
+    "c5": "<span class=\"inlinecode\">fold</span> <span class=\"inlinecode\">M</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 64,
+   "kind": "h1",
+   "src": "The Main Component, the Whole Component",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 65,
+   "kind": "p",
+   "src": "There are several different concepts (and types) here:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 66,
+   "kind": "p",
+   "src": "<c1>Clight.program</c1> is the Abstract Syntax Tree (AST) of a Clight program as produced by clightgen;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Clight.program</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 67,
+   "kind": "p",
+   "src": "<c1>QP.program</c1> is an alternate version of that AST that's more efficient to link computationally in Rocq;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">QP.program</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 68,
+   "kind": "p",
+   "src": "<c1>Component</c1> is a set of correctness proofs (and other property proofs) about a QP.program;",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Component</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 69,
+   "kind": "p",
+   "src": "<c1>VSU</c1> is a <c2>Component</c2> with its internal funspecs hidden by Rocq's abstraction mechanism (sigT), and with the component's varspecs in a standard form.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">VSU</span>",
+    "c2": "<span class=\"inlinecode\">Component</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 70,
+   "kind": "p",
+   "src": "Unlike ordinary modules, we don't turn main.c (or the module containing main()) into a VSU; it's slightly nonstandard because it imports the \"varspecs\" of all the other modules (i.e., global-variable-initializer specifications). We make a <c1>Component</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">Component</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 71,
+   "kind": "p",
+   "src": "Now, for each function in the Main module, we have a solve_SF_internal just as we would (for ordinary components) after <c1>mkVSU</c1>.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">mkVSU</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 72,
+   "kind": "p",
+   "src": "The arguments of MainCompType (above) are,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 73,
+   "kind": "p",
+   "src": "nil, the Externs of Main, just in case main() calls some system-calls directly (in this case, there are none);",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 74,
+   "kind": "p",
+   "src": "(QPprog prog), the main.c program,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 75,
+   "kind": "p",
+   "src": "coreVSU, the VSU of the entire program except main.c;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 76,
+   "kind": "p",
+   "src": "whole_prog, the whole program including main.c+core;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 77,
+   "kind": "p",
+   "src": "snd main_spec, the funspec of the main function;",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 78,
+   "kind": "p",
+   "src": "emp, the separation-logic characterization of all the global variables of main.c (in this case, there are none).",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 79,
+   "kind": "p",
+   "src": "Having made the Main component, we link it with the coreVSU to form the Component corresponding to the whole program.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 80,
+   "kind": "h1",
+   "src": "Soundness!",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 81,
+   "kind": "p",
+   "src": "VST's program logic is proved sound with respect to the operational semantics of Clight. That means,",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 82,
+   "kind": "p",
+   "src": "if you prove in VST that some program satisfies its specification, written as <c1>@semax_prog Espec CompSpecs prog init V G</c1>",
+   "table": {
+    "c1": "<span class=\"inlinecode\">@semax_prog</span> <span class=\"inlinecode\">Espec</span> <span class=\"inlinecode\">CompSpecs</span> <span class=\"inlinecode\">prog</span> <span class=\"inlinecode\">init</span> <span class=\"inlinecode\">V</span> <span class=\"inlinecode\">G</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 83,
+   "kind": "p",
+   "src": "then (in the operational semantics of CompCert Clight) it will behave according to that specification.",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 84,
+   "kind": "comment",
+   "src": "(*\n\n   semax_prog : forall {Espec : OracleKind},\n\n          compspecs -&gt; Clight.program -&gt; OK_ty -&gt; varspecs -&gt; funspecs -&gt; Prop *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 85,
+   "kind": "p",
+   "src": "<c1>semax_prog</c1> basically means that all the function-bodies in prog satisfy their funspecs in G, along with some other useful side-conditions.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_prog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 86,
+   "kind": "p",
+   "src": "If we could just prove <c1>semax_prog</c1> about a program, then we could apply the following soundness theorem to prove it runs correctly:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_prog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 87,
+   "kind": "p",
+   "src": "That's a complicated theorem-statement, but the main premise is",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 88,
+   "kind": "p",
+   "src": "meaning \"you proved the program correct\", and the main conclusion is",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 89,
+   "kind": "p",
+   "src": "meaning \"the program runs safely, interacting correctly as specified with its external environment.\"",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 90,
+   "kind": "p",
+   "src": "What we want from the VSU system is a proof that the C program you get by linking all these VSUs together (with the MainComponent) satisfies <c1>semax_prog</c1>. And here is that theorem:",
+   "table": {
+    "c1": "<span class=\"inlinecode\">semax_prog</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 91,
+   "kind": "p",
+   "src": "And you can see what was just proved by unfolding WholeProgSafeType:",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 92,
+   "kind": "comment",
+   "src": "(*   {G : funspecs\n\n       | semax_prog (prog_of_component WholeComp) tt (QPvarspecs whole_prog) G} *)",
+   "table": {},
+   "auto": null
+  },
+  {
+   "id": 93,
+   "kind": "p",
+   "src": "or in other words, there exists a complete set <c1>G</c1> of funspecs (for all the functions in the program) such that the Clight program corresponding to the WholeComponent is proved correct. Now we could apply <c2>whole_program_sequential_safety_ext</c2> to get the corollary that the program runs correctly.",
+   "table": {
+    "c1": "<span class=\"inlinecode\">G</span>",
+    "c2": "<span class=\"inlinecode\">whole_program_sequential_safety_ext</span>"
+   },
+   "auto": null
+  },
+  {
+   "id": 94,
+   "kind": "h2",
+   "src": "Next Chapter: <c1>VSU_stdlib2</c1>",
+   "table": {
+    "c1": "<a href=\"VSU_stdlib2.html\"><span class=\"inlineref\">VSU_stdlib2</span></a>"
+   },
+   "auto": null
+  }
+ ]
+}

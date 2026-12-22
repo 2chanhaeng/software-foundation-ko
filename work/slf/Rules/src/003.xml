@@ -1,0 +1,269 @@
+<chunk chapter="slf/Rules" n="3" of="4">
+<seg id="81" kind="h2">Program Verification using the Reasoning Rules</seg>
+<seg id="82" kind="p">We now have at hand all the necessary rules for carrying out actual verification proofs in Separation Logic.</seg>
+<code-context>
+Module ExamplePrograms.
+
+Export ProgramSyntax.
+</code-context>
+<seg id="83" kind="h3">Proof of <c1>incr</c1></seg>
+<seg id="84" kind="p">First, we consider the verification of the increment function, which is written in OCaml syntax as:</seg>
+<seg id="85" kind="p"><c1>let incr p = p := !p + 1</c1> and in "A-normal form" as:</seg>
+<seg id="86" kind="p"><c1>let incr p = let n = !p in let m = n+1 in p := m</c1> Using the construct from our embedded programming language, the definition of <c2>incr</c2> is formalized as shown below.</seg>
+<code-context>
+Definition incr : val :=
+
+  val_fun "p" (
+
+    trm_let "n" (trm_app val_get (trm_var "p")) (
+
+    trm_let "m" (trm_app (trm_app val_add
+
+                             (trm_var "n")) (val_int 1)) (
+
+    trm_app (trm_app val_set (trm_var "p")) (trm_var "m")))).
+</code-context>
+<seg id="87" kind="p">Alternatively, using notation and coercions, the same program can be written more concisely.</seg>
+<code-context>
+Definition incr' : val :=
+
+  &lt;{ fun 'p ⇒
+
+       let 'n = ! 'p in
+
+       let 'm = 'n + 1 in
+
+       'p := 'm }&gt;.
+</code-context>
+<seg id="88" kind="p">Let us check that the two definitions are indeed the same.</seg>
+<code-context>
+Lemma incr_eq_incr' :
+
+  incr = incr'.
+
+Proof using. reflexivity. Qed.
+</code-context>
+<seg id="89" kind="p">Recall from the first chapter the specification of the increment function. Its precondition requires a singleton state of the form <c1>p ~~&gt; n</c1>. Its postcondition describes a state of the form <c2>p ~~&gt; (n+1)</c2>.</seg>
+<code-context>
+Lemma triple_incr : ∀ (p:loc) (n:int),
+
+  triple (trm_app incr p)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n+1)).
+</code-context>
+<seg id="90" kind="p">In chapter <c1>Basic</c1>, we have seen that the proof of this lemma can be completed by the short script <c2>xwp. xapp. xapp. xapp. xsimpl.</c2>. The purpose of the detailed proof that follows is to explain how the x-tactics operate. It shows how, under the hood, the proof exploits:</seg>
+<seg id="91" kind="p">the structural reasoning rules,</seg>
+<seg id="92" kind="p">the reasoning rules for terms,</seg>
+<seg id="93" kind="p">the specification of the primitive functions,</seg>
+<seg id="94" kind="p">the <c1>xsimpl</c1> tactic for simplifying entailments.</seg>
+<seg id="95" kind="p">Executing the proof script step by step leads to the display of intermediate proof obligations that involve Rocq existential variables, a.k.a. "evars", whose name is prefixed by a question mark, e.g., "?x". These placeholders are typically introduced by <c1>applys</c1> (which calls <c2>eapply</c2>), and are typically instantiated when solving subgoals.</seg>
+<code-context>
+Proof using.
+</code-context>
+<seg id="96" kind="p">Initialize the proof</seg>
+<code-context>
+  intros. applys triple_app_fun.
+</code-context>
+<seg id="97" kind="p">Provide the argument name and body for <c1>incr</c1>.</seg>
+<code-context>
+  { reflexivity. }
+</code-context>
+<seg id="98" kind="p">Compute the substitution from program variable <c1>"p"</c1> to Rocq variable <c2>p</c2></seg>
+<code-context>
+  simpl.
+</code-context>
+<seg id="99" kind="p">Reason about <c1>let n = ..</c1>. Observe that this introduces an evar <c2>?Q1</c2>, which denotes the postcondition of <c3>!p</c3>.</seg>
+<code-context>
+  applys triple_let.
+</code-context>
+<seg id="100" kind="p">In the body of the let-binding, reason about <c1>!p</c1>. Here we are in a favorable situation, where there is no need to apply a consequence or frame rule.</seg>
+<code-context>
+  { apply triple_get. }
+</code-context>
+<seg id="101" kind="p">Observe how <c1>?Q1</c1> has been instantiated as <c2>fun r ⇒ \[r = n] \* p ~~&gt; n</c2>. We next introduce a name <c3>n'</c3> for the result of <c4>!p</c4></seg>
+<code-context>
+  intros n'.
+</code-context>
+<seg id="102" kind="p">Once again, we compute the substitution of a program variable.</seg>
+<code-context>
+  simpl.
+</code-context>
+<seg id="103" kind="p">We substitute away the equality <c1>n' = n</c1>.</seg>
+<code-context>
+  apply triple_hpure. intros →.
+</code-context>
+<seg id="104" kind="p">Reason about <c1>let m = ..</c1>. Observe the introduction of another evar <c2>?Q1</c2>.</seg>
+<code-context>
+  applys triple_let.
+</code-context>
+<seg id="105" kind="p">Apply the frame rule to put aside <c1>p ~~&gt; n</c1>.</seg>
+<code-context>
+  { applys triple_conseq_frame.
+</code-context>
+<seg id="106" kind="p">We reason about <c1>n+1</c1> in the empty state. Doing so instantiates <c2>?Q1</c2>.</seg>
+<code-context>
+    { applys triple_add. }
+
+    { xsimpl. }
+
+    { xsimpl. } }
+</code-context>
+<seg id="107" kind="p">We name <c1>m'</c1> the result of <c2>n+1</c2>.</seg>
+<code-context>
+  intros m'. simpl.
+</code-context>
+<seg id="108" kind="p">We can extract the equality <c1>m' = n + 1</c1> and substitute it away.</seg>
+<code-context>
+  apply triple_hpure. intros →.
+</code-context>
+<seg id="109" kind="p">Finally, we reason about <c1>p := m</c1>.</seg>
+<code-context>
+  applys triple_conseq_frame.
+
+    { applys triple_set. }
+
+    { xsimpl. }
+
+    { xsimpl. }
+
+Qed.
+</code-context>
+<seg id="110" kind="h3">Proof of <c1>succ_using_incr</c1></seg>
+<seg id="111" kind="p">Recall from <c1>Basic</c1> the function <c2>succ_using_incr</c2>.</seg>
+<code-context>
+Definition succ_using_incr : val :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'r = val_ref 'n in
+
+       incr 'r;
+
+       let 'x = ! 'r in
+
+       val_free 'r;
+
+       'x }&gt;.
+</code-context>
+<seg id="112" kind="p">Recall the specification of <c1>succ_using_incr</c1>.</seg>
+<code-context>
+Lemma triple_succ_using_incr : ∀ (n:int),
+
+  triple (trm_app succ_using_incr n)
+
+    \[]
+
+    (fun v ⇒ \[v = val_int (n+1)]).
+</code-context>
+<seg id="114" kind="p">Verify the function <c1>triple_succ_using_incr</c1>. Hint: follow the pattern of <c2>triple_incr</c2>. Use <c3>applys triple_seq</c3> for reasoning about a sequence. Use <c4>applys triple_val</c4> for reasoning about the final return value, namely <c5>x</c5>.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ExamplePrograms.
+</code-context>
+<seg id="115" kind="p">The job of the following chapters is to introduce additional technology to streamline the proof process, notably by:</seg>
+<seg id="116" kind="p">automating the application of the frame rule, and</seg>
+<seg id="117" kind="p">eliminating the need to manipulate program variables and substitutions during verification.</seg>
+<seg id="118" kind="h1">More Details</seg>
+<seg id="119" kind="p">This "More Details" section presents several additional reasoning rules.</seg>
+<seg id="120" kind="h2">Triple for Terms with Same Semantics</seg>
+<code-context>
+Module ProofsSameSemantics.
+</code-context>
+<seg id="121" kind="p">A general principle is that if, according to the semantics, the terms <c1>t1</c1> and <c2>t2</c2> admit the same behaviors, then <c3>t1</c3> and <c4>t2</c4> satisfy the same triples. The statement can also be reformulated in an asymmetric fashion: if <c5>t2</c5> admits no more behaviors than <c6>t1</c6>, then <c7>t2</c7> satisfies all the triples that <c8>t1</c8> satisfies. This section explains how to formalize this asymmetric statement, which is more general and more useful in practice.</seg>
+<seg id="122" kind="p">The judgment <c1>eval_like t1 t2</c1> asserts that if <c2>t1</c2> terminates and produces results in <c3>Q</c3>, then so does <c4>t2</c4>.</seg>
+<code-context>
+Definition eval_like (t1 t2:trm) : Prop :=
+
+  ∀ s Q, eval s t1 Q → eval s t2 Q.
+</code-context>
+<seg id="124" kind="p">Prove that when the relation <c1>eval_like t1 t2</c1> holds, any triple that <c2>t2</c2> satisfies any triple that <c3>t1</c3> satisfies.</seg>
+<code-context>
+Lemma triple_eval_like : ∀ t1 t2 H Q,
+
+  eval_like t1 t2 →
+
+  triple t1 H Q →
+
+  triple t2 H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="125" kind="p">The remaining of this section presents 4 examples applications of this reasoning principle. To begin with, consider the term <c1>let x = t in x</c1>, represented as <c2>trm_let x t x</c2> for a variable named <c3>x</c3>. This term reduces to <c4>t</c4>, hence the relation <c5>eval_like t (trm_let x t x)</c5> holds.</seg>
+<code-context>
+Lemma eval_like_eta_reduction : ∀ (t:trm) (x:var),
+
+  eval_like t (trm_let x t x).
+
+Proof using.
+
+  introv R. applys eval_let R.
+
+  simpl. rewrite var_eq_spec. case_if.
+
+  introv Hv. applys eval_val Hv.
+
+Qed.
+</code-context>
+<seg id="127" kind="p">Prove that the symmetric relation <c1>eval_like (trm_let x t x) t</c1> also holds.</seg>
+<code-context>
+Lemma eval_like_eta_expansion : ∀ (t:trm) (x:var),
+
+  eval_like (trm_let x t x) t.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="129" kind="p">Conclude that <c1>t</c1> and <c2>trm_let x t x</c2> satisfy exactly the same set of triples. (This result will be exploited in chapter <c3>Affine</c3>, for proving the equivalence of two versions of the garbage collection rule.)</seg>
+<code-context>
+Lemma eta_same_triples : ∀ (t:trm) (x:var) H Q,
+
+   triple t H Q ↔ triple (trm_let x t x) H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="130" kind="p">Another application of the reasoning rule <c1>triple_eval_like</c1> is to revisit the proof of <c2>triple_app_fun</c2> by arguing that <c3>trm_app (val_fun x t1) v2</c3> reduces to <c4>subst x v2 t1</c4>, hence they admit the same behavior.</seg>
+<code-context>
+Lemma triple_app_fun : ∀ x v1 v2 t1 H Q,
+
+  v1 = val_fun x t1 →
+
+  triple (subst x v2 t1) H Q →
+
+  triple (trm_app v1 v2) H Q.
+
+Proof using.
+
+  introv E M1. applys triple_eval_like M1.
+
+  introv R. applys eval_app_fun E R.
+
+Qed.
+</code-context>
+<seg id="131" kind="p">A even more interesting application is a rule that allows to modify the parenthesis structure of a sequence, from <c1>t1; (t2; t3)</c1> to <c2>(t1;t2); t3</c2>. Such a change in the parenthesis structure of a sequence might be helfpul to apply the frame rule around <c3>t1;t2</c3>, for example.</seg>
+<seg id="133" kind="p">Prove that the term <c1>t1; (t2; t3)</c1>, which corresponds to the natural parsing of <c2>t1; t2; t3</c2>, satisfies any triple that the term <c3>(t1;t2); t3</c3> satisfies.</seg>
+<code-context>
+Lemma triple_trm_seq_assoc : ∀ t1 t2 t3 H Q,
+
+  triple (trm_seq (trm_seq t1 t2) t3) H Q →
+
+  triple (trm_seq t1 (trm_seq t2 t3)) H Q.
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+End ProofsSameSemantics.
+</code-context>
+</chunk>

@@ -1,0 +1,259 @@
+<chunk chapter="slf/Basic" n="6" of="7">
+<seg id="162" kind="h2">A Recursive Function with State</seg>
+<seg id="163" kind="p">Let's now tackle a recursive function involving some mutable state. The function <c1>repeat_incr p m</c1> makes, <c2>m</c2> times, a call to <c3>incr p</c3>, where <c4>m</c4> is assumed to be nonnegative.</seg>
+<seg id="164" kind="p">In the concrete syntax for programs, conditionals without an 'else' branch are written <c1>if t1 then t2 end</c1>. The keyword <c2>end</c2> avoids ambiguities in cases where this construct is followed by a semicolon.</seg>
+<code-context>
+Definition repeat_incr : val :=
+
+  &lt;{ fix 'f 'p 'm ⇒
+
+       let 'b = 'm &gt; 0 in
+
+       if 'b then
+
+         incr 'p;
+
+         let 'x = 'm - 1 in
+
+         'f 'p 'x
+
+       end }&gt;.
+</code-context>
+<seg id="165" kind="p">The specification for <c1>repeat_incr p</c1> requires that the initial state contains a reference <c2>p</c2> with some integer contents <c3>n</c3>, that is, <c4>p ~~&gt; n</c4>. Its postcondition asserts that the resulting state is <c5>p ~~&gt; (n+m)</c5>, which is the result after incrementing, <c6>m</c6> times, the reference <c7>p</c7>. Observe that this postcondition is only valid under the assumption that <c8>m ≥ 0</c8>.</seg>
+<code-context>
+Lemma triple_repeat_incr : ∀ (m n:int) (p:loc),
+
+  m ≥ 0 →
+
+  triple (repeat_incr p m)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n + m)).
+</code-context>
+<seg id="167" kind="p">Prove the specification of the function <c1>repeat_incr</c1>, by following the template of the proof of <c2>triple_factorec'</c2>.</seg>
+<seg id="168" kind="p">Hint: begin the proof with <c1>intros m. induction_wf IH: ...</c1>, without introducing <c2>n</c2> or <c3>p</c3>, otherwise the induction principle obtained is too weak.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="169" kind="p">In the previous examples of recursive functions, the induction was always performed on the first argument quantified in the specification. When the decreasing argument is not the first one, additional manipulations are required for re-generalizing into the goal the variables that may change during the course of the induction. Here is an example illustrating how to deal with such a situation.</seg>
+<code-context>
+Lemma triple_repeat_incr' : ∀ (p:loc) (n m:int),
+
+  m ≥ 0 →
+
+  triple (repeat_incr p m)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n + m)).
+
+Proof using.
+</code-context>
+<seg id="170" kind="p">First, we introduce all variables and hypotheses.</seg>
+<code-context>
+  intros p n m Hm.
+</code-context>
+<seg id="171" kind="p">Next, we generalize variables and hypotheses that are not constant during the recursion, using the TLC tactic <c1>gen</c1>, which is similar to Rocq's tactics <c2>revert</c2> and <c3>dependent generalize</c3>.</seg>
+<code-context>
+  gen n Hm.
+</code-context>
+<seg id="172" kind="p">Then, we set up the induction.</seg>
+<code-context>
+  induction_wf IH: (downto 0) m. unfold downto in IH.
+</code-context>
+<seg id="173" kind="p">Finally, we re-introduce the generalized hypotheses.</seg>
+<code-context>
+  intros.
+</code-context>
+<seg id="174" kind="p">The rest of the proof is exactly the same as before.</seg>
+<code-context>
+Abort.
+</code-context>
+<seg id="175" kind="h2">Trying to Prove Incorrect Specifications</seg>
+<seg id="176" kind="p">We established for <c1>repeat_incr p m</c1> a specification featuring the hypothesis <c2>m ≥ 0</c2>, but what if we had omitted this hypothesis? At which step would we get stuck in the proof? What feedback would we get at that point?</seg>
+<seg id="177" kind="p">Certainly, we expect the proof to get stuck if <c1>m &lt; 0</c1>. Indeed, in this case, the call to <c2>repeat_incr p m</c2> terminates immediately, so the final state is <c3>p ~~&gt; n</c3>, like the initial state, and the final state does not match the claimed postcondition <c4>p ~~&gt; (n + m)</c4>. Let us investigate how the proof of lemma <c5>triple_repeat_incr</c5> breaks.</seg>
+<code-context>
+Lemma triple_repeat_incr_incorrect : ∀ (p:loc) (n m:int),
+
+  triple (repeat_incr p m)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n + m)).
+
+Proof using.
+
+  intros. gen n. induction_wf IH: (downto 0) m. unfold downto in IH.
+
+  intros. xwp. xapp. xif; intros C.
+
+  { (* In the 'then' branch: m &gt; 0 *)
+
+    xapp. xapp. xapp. { math. } xsimpl. math. }
+
+  { (* In the 'else' branch: m ≤ 0 *)
+
+    xval.
+</code-context>
+<seg id="178" kind="comment">(* In the 'then' branch: m &gt; 0 *)</seg>
+<seg id="179" kind="comment">(* In the 'else' branch: m ≤ 0 *)</seg>
+<seg id="180" kind="p">At this point, we are requested to justify that the current state <c1>p ~~&gt; n</c1> matches the postcondition <c2>p ~~&gt; (n + m)</c2>, which amounts to proving <c3>n = n + m</c3>.</seg>
+<code-context>
+    xsimpl.
+
+Abort.
+</code-context>
+<seg id="181" kind="p">When the specification includes the assumption <c1>m ≥ 0</c1>, we can prove this equality because the fact that we are in the else branch means that <c2>m ≤ 0</c2>, thus <c3>m = 0</c3>. However, without the assumption <c4>m ≥ 0</c4>, the value of <c5>m</c5> could very well be negative. In that case, the equality <c6>n = n + m</c6> is unprovable. As users, the proof obligation <c7>(m ≤ 0) → (n = n + m)</c7> gives us a very strong hint that either the code or the specification is not handling the case <c8>m &lt; 0</c8> properly.</seg>
+<seg id="182" kind="p">This concludes our example attempt at proving an incorrect specification.</seg>
+<seg id="183" kind="p">There exists a valid specification for <c1>repeat_incr</c1> that does not constrain <c2>m</c2> but instead specifies that, regardless of the value of <c3>m</c3>, the state evolves from <c4>p ~~&gt; n</c4> to <c5>p ~~&gt; (n + max 0 m)</c5>. The corresponding proof script exploits two characteristic properties of the function <c6>max</c6>.</seg>
+<code-context>
+Lemma max_l : ∀ n m,
+
+  n ≥ m →
+
+  max n m = n.
+
+Proof using. intros. unfold max. case_if; math. Qed.
+
+Lemma max_r : ∀ n m,
+
+  n ≤ m →
+
+  max n m = m.
+
+Proof using. intros. unfold max. case_if; math. Qed.
+</code-context>
+<seg id="184" kind="p">Here is the most general specification for the function <c1>repeat_incr</c1>.</seg>
+<seg id="186" kind="p">Prove the general specification for the function <c1>repeat_incr</c1>, covering also the case <c2>m &lt; 0</c2>.</seg>
+<code-context>
+Lemma triple_repeat_incr' : ∀ (p:loc) (n m:int),
+
+  triple (repeat_incr p m)
+
+    (p ~~&gt; n)
+
+    (fun _ ⇒ p ~~&gt; (n + max 0 m)).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="187" kind="h2">A Recursive Function Involving two References</seg>
+<seg id="188" kind="p">Consider the function <c1>step_transfer p q</c1>, which repeatedly increments a reference <c2>p</c2> and decrements a reference <c3>q</c3>, as long as the contents of <c4>q</c4> is positive.</seg>
+<code-context>
+Definition step_transfer :=
+
+  &lt;{ fix 'f 'p 'q ⇒
+
+       let 'm = !'q in
+
+       let 'b = 'm &gt; 0 in
+
+       if 'b then
+
+         incr 'p;
+
+         decr 'q;
+
+         'f 'p 'q
+
+       end }&gt;.
+</code-context>
+<seg id="189" kind="p">The specification of <c1>step_transfer</c1> is essentially the same as that of the function <c2>transfer</c2> presented previously, the only difference being that we now assume the contents of <c3>q</c3> to be nonnegative.</seg>
+<code-context>
+Lemma triple_step_transfer : ∀ p q n m,
+
+  m ≥ 0 →
+
+  triple (step_transfer p q)
+
+    (p ~~&gt; n \* q ~~&gt; m)
+
+    (fun _ ⇒ p ~~&gt; (n + m) \* q ~~&gt; 0).
+</code-context>
+<seg id="191" kind="p">Verify the function <c1>step_transfer</c1>. Hint: to set up the induction, follow the pattern from <c2>triple_repeat_incr'</c2>.</seg>
+<code-context>
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="192" kind="h2">Computing Factorial using State</seg>
+<seg id="193" kind="p">To conclude this chapter, consider a function that computes factorial using mutable state.</seg>
+<seg id="194" kind="p">A standard OCaml implementation would be:</seg>
+<seg id="195" kind="p">Rather than explaining how to handle for loops at this stage, let us instead encode the loop using an auxiliary recursive function.</seg>
+<seg id="196" kind="p">The auxiliary function <c1>factoimp_aux r i n</c1> performs the operations of the above for-loop starting at loop index <c2>i</c2>, until reaching <c3>n</c3>. The main function <c4>factoimp n</c4> computes the factorial of <c5>n</c5> in a fresh reference cell named <c6>r</c6>. Then, it returns the contents of <c7>r</c7>.</seg>
+<code-context>
+Definition factoimp_aux : val :=
+
+  &lt;{ fix 'f 'r 'i 'n ⇒
+
+       let 'b = 'i &lt; 'n in
+
+       if 'b then
+
+         let 'j = 'i + 1 in
+
+         let 's = !'r in
+
+         let 'p = 's * 'j in
+
+         'r := 'p;
+
+         'f 'r 'j 'n
+
+       end }&gt;.
+
+Definition factoimp : val :=
+
+  &lt;{ fun 'n ⇒
+
+       let 'r = ref 1 in
+
+       factoimp_aux 'r 1 'n;
+
+       let 'm = !'r in
+
+       free 'r;
+
+       'm }&gt;.
+</code-context>
+<seg id="198" kind="p">Verify the function <c1>triple_factoimp_aux</c1>. Hint: the set up of the induction is provided. Use <c2>facto_succ</c2> in the proof.</seg>
+<code-context>
+Lemma triple_factoimp_aux : ∀ (r:loc) (i n:int),
+
+  0 ≤ i ≤ n →
+
+  triple (factoimp_aux r i n)
+
+    (r ~~&gt; facto i)
+
+    (fun _ ⇒ r ~~&gt; facto n).
+
+Proof using.
+
+  introv. induction_wf IH: (upto n) i. introv Hn.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="200" kind="p">Now verify the function <c1>factoimp</c1>. Hint: use <c2>xapp triple_factoimp_aux</c2> to reason about the call to the auxiliary function <c3>factoimp_aux</c3>. Use <c4>facto_init</c4>. For simplicity, we assume <c5>n ≥ 1</c5> instead of <c6>n ≥ 0</c6>. In the optional material section further on, we explain how to generalize the proof to handle the case <c7>n = 0</c7></seg>
+<code-context>
+Lemma triple_factoimp : ∀ n,
+
+  n ≥ 1 →
+
+  triple (factoimp n)
+
+    \[]
+
+    (fun r ⇒ \[r = facto n]).
+
+Proof using. (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

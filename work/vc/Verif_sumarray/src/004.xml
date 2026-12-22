@@ -1,0 +1,144 @@
+<chunk chapter="vc/Verif_sumarray" n="4" of="5">
+<seg id="137" kind="p">and indeed, this subgoal is solved.</seg>
+<seg id="138" kind="h3">Proving that the loop body preserves the loop invariant</seg>
+<code-context>
+- hint.
+</code-context>
+<seg id="139" kind="p">The third subgoal of <c1>forward_while</c1> is to prove that the loop body preserves the loop invariant. We must forward-symbolic-execute through the loop body.</seg>
+<seg id="140" kind="p">SEE ALSO: VC.pdf Chapter 17 (<i>Array subscripts</i>)</seg>
+<seg id="141" kind="p">Examine the proof goal at the beginning of the loop body. Above the line is the variable <c1>i</c1>, introduced automatically by <c2>forward_while</c2> from the existential <c3>EX i:Z</c3> in the loop invariant.</seg>
+<seg id="142" kind="p">The first C command in the loop body is the array subscript, <c1>_x = a[_i];</c1>. In order to prove this statement, the <c2>forward</c2> tactic needs to be able to prove that <c3>i</c3> is within bounds of the array. When we try <c4>forward</c4>, it fails:</seg>
+<code-context>
+Fail forward. (* x = ai *)
+</code-context>
+<seg id="143" kind="comment">(* x = ai *)</seg>
+<seg id="144" kind="p"><c1>forward</c1> fails and tells us to first make <c2>0 ≤ i &lt; Zlength contents</c2> provable. This auxiliary fact will help it prove that the array subscript <c3>i</c3> is within the bounds of the array <c4>a</c4>. It asks us to assert and prove some fact strong enough to imply this.</seg>
+<seg id="145" kind="p">Above the line we have <c1>0&lt;=i</c1> and <c2>i&lt;size</c2>, so if we could prove <c3>Zlength contents = size</c3> that would be enough. Unfortunately, it won't work to do <c4>assert (Zlength contents = size)</c4> because there is not enough information above the line to prove that.</seg>
+<seg id="146" kind="p">SEE ALSO: VST.pdf, Chapter "assert_PROP"</seg>
+<seg id="147" kind="p">The required information to prove <c1>Zlength contents = size</c1> comes from the <i>precondition</i> of the current <c2>semax</c2> goal. In the precondition, we have</seg>
+<seg id="148" kind="pre">   data_at sh (tarray tuint size) (map Vint (map Int.repr contents)) a</seg>
+<seg id="149" kind="p">The <c1>data_at</c1> predicate always enforces that the "contents" list for an array is exactly the same length as the size of the array.</seg>
+<seg id="150" kind="p">To make use of precondition facts in an assertion, use <c1>assert_PROP</c1>.</seg>
+<code-context>
+assert_PROP (Zlength contents = size). {
+</code-context>
+<seg id="151" kind="p">The proof goal is an entailment, with the current precondition on the left, and the proposition to be proved on the right. As usual, to prove an entailment, we use the <c1>entailer!</c1> tactic to simplify the proof goal:</seg>
+<code-context>
+  entailer!.
+</code-context>
+<seg id="152" kind="p">Indeed, <c1>entailer!</c1> has done almost all the work. If you want to see how <c2>entailer!</c2> did it, undo the last step and use these two tactics: <c3>go_lower. saturate_local.</c3> The job of <c4>go_lower</c4> is to process the PROP and LOCAL parts of the entailment; and <c5>saturate_local</c5> derives all the propositional facts derivable from the <c6>mpred</c6>s on the left-hand-side, and puts those facts above the line. In this case, above the line is, <c7>Zlength (unfold_reptype (map Vint (map Int.repr contents))) = size</c7> which is the fact we need.</seg>
+<code-context>
+  hint.
+</code-context>
+<seg id="153" kind="p">The <c1>hint</c1> suggests that <c2>list_solve</c2> solves this goal, <c3>Zlength contents = Zlength (map Vint (map Int.repr contents))</c3>. Indeed, <c4>list_solve</c4> knows a lot of things about the interaction of list operators: <c5>Zlength, map, sublist,</c5> etc.</seg>
+<seg id="154" kind="p">Or, we can solve the goal "by hand":</seg>
+<code-context>
+  do 2 rewrite Zlength_map. reflexivity.
+
+}
+
+hint.
+</code-context>
+<seg id="155" kind="p">Now that we have <c1>Zlength contents = size</c1> above the line, we can go <c2>forward</c2> through the array-subscript statement.</seg>
+<code-context>
+forward. (* x = a[i]; *)
+</code-context>
+<seg id="156" kind="p">Now <c1>forward</c1> through the rest of the loop body.</seg>
+<code-context>
+forward. (* s += x; *)
+
+forward. (* i++; *)
+</code-context>
+<seg id="157" kind="p">SEE ALSO: VC.pdf Chapter 18 (<i>At the end of the loop body</i>)</seg>
+<seg id="158" kind="p">We have reached the end of the loop body, and it's time to prove that the <i>current precondition</i> (which is the postcondition of the loop body) entails the loop invariant.</seg>
+<code-context>
+ Exists (i+1).
+
+ entailer!.
+
+ f_equal. f_equal.
+</code-context>
+<seg id="159" kind="p">Here the proof goal is,</seg>
+<seg id="160" kind="pre">   sum_Z (sublist 0 (i + 1) contents) =
+   sum_Z (sublist 0 i contents) + Znth i contents</seg>
+<seg id="161" kind="p">We will prove this in stages:</seg>
+<seg id="162" kind="pre">   sum_Z (sublist 0 (i + 1) contents) =
+   sum_Z (sublist 0 i contents ++ sublist i (i+1) contents) =
+   sum_Z (sublist 0 i contents) + sum_Z (sublist i (i+1) contents) =
+   sum_Z (sublist 0 i contents) + sum_Z (Znth i contents :: nil) =
+   sum_Z (sublist 0 i contents) + Znth i contents</seg>
+<code-context>
+ rewrite (sublist_split 0 i (i+1)) by lia.
+
+ rewrite sum_Z_app. rewrite (sublist_one i) by lia.
+
+ simpl. lia.
+</code-context>
+<seg id="163" kind="p">After the loop, our precondition is the conjunction of the loop invariant and the negation of the loop test.</seg>
+<seg id="164" kind="p">SEE ALSO: VC.pdf Chapter 19 (<i>Returning from a function</i>)</seg>
+<code-context>
+- hint.
+</code-context>
+<seg id="165" kind="p">You can always go <c1>forward</c1> through a <c2>return</c2> statement. The resulting proof goal is an entailment, that the current precondition implies the function's postcondition.</seg>
+<code-context>
+forward. (* return s; *)
+</code-context>
+<seg id="166" kind="comment">(* return s; *)</seg>
+<seg id="167" kind="p">Here we prove that the postcondition of the function body entails the postcondition demanded by the function specification.</seg>
+<code-context>
+entailer!.
+
+hint.
+
+autorewrite with sublist in *⊢.
+
+hint.
+
+autorewrite with sublist.
+
+hint.
+
+reflexivity.
+
+Qed.
+</code-context>
+<seg id="168" kind="h2">Global variables and main()</seg>
+<seg id="169" kind="p">SEE ALSO: VC.pdf Chapter 20 (<i>Global variables and main</i>)</seg>
+<code-context>
+(* Contents of the extern global initialized array "_four" *)
+
+Definition four_contents := [1; 2; 3; 4].
+
+Lemma body_main:  semax_body Vprog Gprog f_main main_spec.
+
+Proof.
+
+  start_function.
+</code-context>
+<seg id="170" kind="comment">(* Contents of the extern global initialized array "_four" *)</seg>
+<seg id="171" kind="p">C programs may have extern global variables, either with explicit initializers or implicitly initialized to zero. Because they live in memory, they need to be described by a separation logic predicate, a "resource" that gets passed from one function to another via the SEP part of funspec preconditions and postconditions. Initially, all the global-variable resources are passed into the <c1>main</c1> function, as its precondition. The built-in operator <c2>main_pre</c2> calculates this precondition of <c3>main</c3> by examining all the global declarations of the program.</seg>
+<seg id="172" kind="p">In this program, there is one global variable,</seg>
+<seg id="173" kind="pre">    unsigned four[4] = {1,2,3,4};</seg>
+<seg id="174" kind="p">and we can see its SEP assertion in the precondition of the current proof goal:</seg>
+<seg id="175" kind="pre">   data_at Ews (tarray tuint 4)
+           (map Vint [Int.repr 1; Int.repr 2; Int.repr 3; Int.repr 4])
+           (gv _four)</seg>
+<seg id="176" kind="p">SEE ALSO: VC.pdf Chapter 21 (<i>Function calls</i>)</seg>
+<seg id="177" kind="p">We are ready to prove the function-call, <c1>s = sumarray(four,4);</c1> We use the <c2>forward_call</c2> tactic, and for the argument we must supply a tuple of values that instantiates the WITH clause of the called function's funspec. In <c3>DECLARE _sumarray</c3>, the <c4>WITH</c4> clause reads, <c5>WITH a: val, sh : share, contents : list Z, size: Z</c5>. Therefore the argument to <c6>forward_call</c6> must be a four-tuple of type, <c7>(val × share × list Z × Z)</c7>.</seg>
+<code-context>
+forward_call (*  s = sumarray(four,4); *)
+
+  (gv _four, Ews, four_contents, 4).
+</code-context>
+<seg id="178" kind="comment">(*  s = sumarray(four,4); *)</seg>
+<seg id="179" kind="p">The subgoal of <c1>forward_call</c1> is that we have to prove the PROP part of the <c2>sumarray</c2> function's precondition.</seg>
+<code-context>
+repeat constructor; computable.
+</code-context>
+<seg id="180" kind="p">Now we are after the function-call, and we can go forward through the return statement.</seg>
+<code-context>
+forward. (* return s; *)
+
+Qed.
+</code-context>
+</chunk>

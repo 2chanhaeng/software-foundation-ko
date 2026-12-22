@@ -1,0 +1,141 @@
+<chunk chapter="lf/ProofObjects" n="1" of="4">
+<seg id="1" kind="subtitle">The Curry-Howard Correspondence</seg>
+<code-context>
+Set Warnings "-notation-overridden,-notation-incompatible-prefix".
+
+From LF Require Export IndProp.
+</code-context>
+<seg id="2" kind="p">"Algorithms are the computational content of proofs." (Robert Harper)</seg>
+<seg id="3" kind="p">We have seen that Rocq has mechanisms both for <i>programming</i>, using inductive data types like <c1>nat</c1> or <c2>list</c2> and functions over these types, and for <i>proving</i> properties of these programs, using inductive propositions (like <c3>ev</c3>), implication, universal quantification, and the like. So far, we have mostly treated these mechanisms as if they were quite separate, and for many purposes this is a good way to think. But we have also seen hints that Rocq's programming and proving facilities are closely related. For example, the keyword <c4>Inductive</c4> is used to declare both data types and propositions, and <c5>→</c5> is used both to describe the type of functions on data and logical implication. This is not just a syntactic accident! In fact, programs and proofs in Rocq are almost the same thing. In this chapter we will study this connection in more detail.</seg>
+<seg id="4" kind="p">We have already seen the fundamental idea: provability in Rocq is always witnessed by <i>evidence</i>. When we construct the proof of a basic proposition, we are actually building a tree of evidence, which can be thought of as a concrete data structure.</seg>
+<seg id="5" kind="p">If the proposition is an implication like <c1>A → B</c1>, then its proof is an evidence <i>transformer</i>: a recipe for converting evidence for A into evidence for B. So at a fundamental level, proofs are simply programs that manipulate evidence.</seg>
+<seg id="6" kind="p">Question: If evidence is data, what are propositions themselves?</seg>
+<seg id="7" kind="p">Answer: They are types!</seg>
+<seg id="8" kind="p">Look again at the formal definition of the <c1>ev</c1> property.</seg>
+<code-context>
+Inductive ev : nat → Prop :=
+
+  | ev_0                       : ev 0
+
+  | ev_SS (n : nat) (H : ev n) : ev (S (S n)).
+</code-context>
+<seg id="9" kind="p">We can pronounce the ":" here as either "has type" or "is a proof of." For example, the second line in the definition of <c1>ev</c1> declares that <c2>ev_0 : ev 0</c2>. Instead of "<c3>ev_0</c3> has type <c4>ev 0</c4>," we can say that "<c5>ev_0</c5> is a proof of <c6>ev 0</c6>."</seg>
+<seg id="10" kind="p">This pun between types and propositions -- between <c1>:</c1> as "has type" and <c2>:</c2> as "is a proof of" or "is evidence for" -- is called the <i>Curry-Howard correspondence</i>. It proposes a deep connection between the world of logic and the world of computation:</seg>
+<seg id="11" kind="pre">                 propositions  ~  types
+                 proofs        ~  programs</seg>
+<seg id="12" kind="p">See <c1>[Wadler 2015]</c1> for a brief history and modern exposition.</seg>
+<seg id="13" kind="p">Many useful insights follow from this connection. To begin with, it gives us a natural interpretation of the type of the <c1>ev_SS</c1> constructor:</seg>
+<code-context>
+Check ev_SS
+
+  : ∀ n,
+
+      ev n →
+
+      ev (S (S n)).
+</code-context>
+<seg id="14" kind="p">This can be read "<c1>ev_SS</c1> is a constructor that takes two arguments -- a number <c2>n</c2> and evidence for the proposition <c3>ev n</c3> -- and yields evidence for the proposition <c4>ev (S (S n))</c4>."</seg>
+<seg id="15" kind="p">Now let's look again at an earlier proof involving <c1>ev</c1>.</seg>
+<code-context>
+Theorem ev_4 : ev 4.
+
+Proof.
+
+  apply ev_SS. apply ev_SS. apply ev_0. Qed.
+</code-context>
+<seg id="16" kind="p">Just as with ordinary data values and functions, we can use the <c1>Print</c1> command to see the <i>proof object</i> that results from this proof script.</seg>
+<code-context>
+Print ev_4.
+
+(* ===&gt; ev_4 = ev_SS 2 (ev_SS 0 ev_0)
+
+      : ev 4  *)
+</code-context>
+<seg id="17" kind="comment">(* ===&gt; ev_4 = ev_SS 2 (ev_SS 0 ev_0)
+
+      : ev 4  *)</seg>
+<seg id="18" kind="p">Indeed, we can also write down this proof object directly, with no need for a proof script at all:</seg>
+<code-context>
+Check (ev_SS 2 (ev_SS 0 ev_0))
+
+  : ev 4.
+</code-context>
+<seg id="19" kind="p">The expression <c1>ev_SS 2 (ev_SS 0 ev_0)</c1> instantiates the parameterized constructor <c2>ev_SS</c2> with the specific arguments <c3>2</c3> and <c4>0</c4> plus the corresponding proof objects for its premises <c5>ev 2</c5> and <c6>ev 0</c6>. Alternatively, we can think of <c7>ev_SS</c7> as a primitive "evidence constructor" that, when applied to a particular number, wants to be further applied to evidence that this number is even; its type, <br/> <c8>∀ n, ev n → ev (S (S n)),</c8> expresses this functionality, in the same way that the polymorphic type <c9>∀ X, list X</c9> expresses the fact that the constructor <c10>nil</c10> can be thought of as a function from types to empty lists with elements of that type.</seg>
+<seg id="20" kind="p">We saw in the <c1>Logic</c1> chapter that we can use function application syntax to instantiate universally quantified variables in lemmas, as well as to supply evidence for assumptions that these lemmas impose. For instance:</seg>
+<code-context>
+Theorem ev_4': ev 4.
+
+Proof.
+
+  apply (ev_SS 2 (ev_SS 0 ev_0)).
+
+Qed.
+</code-context>
+<seg id="21" kind="h1">Proof Scripts</seg>
+<seg id="22" kind="p">The <i>proof objects</i> we've been discussing lie at the core of how Rocq operates. When Rocq is following a proof script, what is happening internally is that it is gradually constructing a proof object -- a term whose type is the proposition being proved. The tactics between <c1>Proof</c1> and <c2>Qed</c2> tell it how to build up a term of the required type. To see this process in action, let's use the <c3>Show Proof</c3> command to display the current state of the proof tree at various points in the following tactic proof.</seg>
+<code-context>
+Theorem ev_4'' : ev 4.
+
+Proof.
+
+  Show Proof.
+
+  apply ev_SS.
+
+  Show Proof.
+
+  apply ev_SS.
+
+  Show Proof.
+
+  apply ev_0.
+
+  Show Proof.
+
+Qed.
+</code-context>
+<seg id="23" kind="p">At any given moment, Rocq has constructed a term with a "hole" (indicated by <c1>?Goal</c1> here, and so on), and it knows what type of evidence is needed to fill this hole.</seg>
+<seg id="24" kind="p">Each hole corresponds to a subgoal, and the proof is finished when there are no more subgoals. At this point, the evidence we've built is stored in the global context under the name given in the <c1>Theorem</c1> command.</seg>
+<seg id="25" kind="p">Tactic proofs are convenient, but they are not essential in Rocq: in principle, we can always just construct the required evidence by hand. Then we can use <c1>Definition</c1> (rather than <c2>Theorem</c2>) to introduce a global name for this evidence.</seg>
+<code-context>
+Definition ev_4''' : ev 4 :=
+
+  ev_SS 2 (ev_SS 0 ev_0).
+</code-context>
+<seg id="26" kind="p">All these different ways of building the proof lead to exactly the same evidence being saved in the global environment.</seg>
+<code-context>
+Print ev_4.
+
+(* ===&gt; ev_4    =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)
+
+Print ev_4'.
+
+(* ===&gt; ev_4'   =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)
+
+Print ev_4''.
+
+(* ===&gt; ev_4''  =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)
+
+Print ev_4'''.
+
+(* ===&gt; ev_4''' =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)
+</code-context>
+<seg id="27" kind="comment">(* ===&gt; ev_4    =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)</seg>
+<seg id="28" kind="comment">(* ===&gt; ev_4'   =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)</seg>
+<seg id="29" kind="comment">(* ===&gt; ev_4''  =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)</seg>
+<seg id="30" kind="comment">(* ===&gt; ev_4''' =   ev_SS 2 (ev_SS 0 ev_0) : ev 4 *)</seg>
+<seg id="32" kind="p">Give a tactic proof and a proof object showing that <c1>ev 8</c1>.</seg>
+<code-context>
+Theorem ev_8 : ev 8.
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+Definition ev_8' : ev 8
+
+  (* REPLACE THIS LINE WITH ":= _your_definition_ ." *). Admitted.
+
+☐
+</code-context>
+</chunk>

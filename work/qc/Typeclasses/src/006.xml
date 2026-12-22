@@ -1,0 +1,100 @@
+<chunk chapter="qc/Typeclasses" n="6" of="7">
+<seg id="225" kind="h2">Nontermination</seg>
+<seg id="226" kind="p">An even more annoying way that typeclass instantiation can go wrong is by simply diverging. Here is a small example of how this can happen.</seg>
+<seg id="227" kind="p">Declare a typeclass involving two types parameters <c1>A</c1> and <c2>B</c2> -- say, a silly typeclass that can be inhabited by arbitrary functions from <c3>A</c3> to <c4>B</c4>:</seg>
+<code-context>
+Class MyMap (A B : Type) : Type :=
+
+  {
+
+    mymap : A → B
+
+  }.
+</code-context>
+<seg id="228" kind="p">Declare instances for getting from <c1>bool</c1> to <c2>nat</c2>...</seg>
+<code-context>
+#[export] Instance MyMap1 : MyMap bool nat :=
+
+  {
+
+    mymap b := if b then 0 else 42
+
+  }.
+</code-context>
+<seg id="229" kind="p">... and from <c1>nat</c1> to <c2>string</c2>:</seg>
+<code-context>
+#[export] Instance MyMap2 : MyMap nat string :=
+
+  {
+
+    mymap := fun n : nat ⇒
+
+      if le n 20 then "Pretty small" else "Pretty big"
+
+  }.
+
+Definition e1 := mymap true.
+
+Compute e1.
+
+Definition e2 := mymap 42.
+
+Compute e2.
+</code-context>
+<seg id="230" kind="p">Notice that these two instances don't automatically get us from <c1>bool</c1> to <c2>string</c2>:</seg>
+<code-context>
+Fail Definition e3 : string := mymap false.
+</code-context>
+<seg id="231" kind="p">We can try to fix this by defining a generic instance that combines an instance from <c1>A</c1> to <c2>B</c2> and an instance from <c3>B</c3> to <c4>C</c4>:</seg>
+<code-context>
+#[export] Instance MyMap_trans {A B C : Type} `{MyMap A B} `{MyMap B C} : MyMap A C :=
+
+  { mymap a := mymap (mymap a) }.
+</code-context>
+<seg id="232" kind="p">This does get us from <c1>bool</c1> to <c2>string</c2> automatically:</seg>
+<code-context>
+Definition e3 : string := mymap false.
+
+Compute e3.
+</code-context>
+<seg id="233" kind="p">However, although this example seemed to work, we are actually in a state of great peril: If we happen to ask for an instance that doesn't exist, the search procedure will diverge.</seg>
+<code-context>
+(*
+
+Definition e4 : list nat := mymap false.
+
+*)
+</code-context>
+<seg id="234" kind="comment">(*
+
+Definition e4 : list nat := mymap false.
+
+*)</seg>
+<seg id="236" kind="p">Why, exactly, did the search diverge? Enable typeclass debugging, uncomment the above <c1>Definition</c1>, and see what gets printed. (You may want to do this from the command line rather than from inside an IDE, to make it easier to kill.)</seg>
+<seg id="237" kind="h1">Alternative Structuring Mechanisms</seg>
+<seg id="238" kind="p">Typeclasses are just one of several mechanisms that can be used in Coq for structuring large developments. Others include:</seg>
+<seg id="239" kind="p">canonical structures</seg>
+<seg id="240" kind="p">bare dependent records</seg>
+<seg id="241" kind="p">modules and functors</seg>
+<seg id="242" kind="p">An introduction to canonical structures and comparisons between canonical structures and typeclasses can be found here:</seg>
+<seg id="243" kind="p">Assia Mahboubi and Enrico Tassi. Canonical Structures for the working Coq user. In Sandrine Blazy, Christine Paulin, and David Pichardie, editors, ITP 2013, 4th Conference on Interactive Theorem Proving, volume 7998 of LNCS, pages 19–34, Rennes, France, 2013. Springer. <c1>https://hal.inria.fr/hal-00816703v1/document</c1></seg>
+<seg id="244" kind="p">Gonthier et al., "How to make ad hoc proof automation less ad hoc", JFP 23 (4): 357–401, 2013. (This explains some weaknesses of typeclasses and why canonical structures are used in in the <c1>mathcomp</c1> libraries.)</seg>
+<seg id="245" kind="p">A useful discussion of typeclasses vs. dependent records is: <a1>https://stackoverflow.com/questions/29872260/coq-typeclasses-vs-dependent-records</a1></seg>
+<seg id="246" kind="h1">Advice from Experts</seg>
+<seg id="247" kind="p">In the process of preparing this chapter, we asked people on the <c1>coq-club</c1> mailing list for their best tips on preventing and debugging typeclass confusions, and on best practices for choosing between typeclasses and other large-scale structuring mechanisms such as modules and canonical structures. We received a number of generous replies, which we should eventually digest and incorporate into the material above. For the moment, they are recorded here essentially as posted (lightly edited for ease of reading).</seg>
+<seg id="248" kind="h2">Matthieu Sozeau</seg>
+<seg id="249" kind="p">The fact that typeclass resolution resorts to unrestricted proof search is a blessing and a curse for sure. Errors tell you only that proof search failed and the initial problem while in general you need to look at the trace of resolution steps to figure out what's missing or, in the worst case, making search diverge. If you are writing obviously recursive instances, not mixing computation with the search (e.g. Unfolding happening in the indices necessary for instances to match), and not creating dependent subgoals then you're basically writing Haskell 98-style instances and should get the same "simplicity".</seg>
+<seg id="250" kind="p">I think for more elaborate use cases (terms in indices, dependencies and computation), when encountering unexpected failure the debug output (Set Typeclasses Debug) is necessary. Testing the logic program, using Checks for example is a good way to explore the proof search results. One can also debug interactively by switching to the tactic mode and looking at the <c1>typeclasses eauto</c1> behavior. We're facing the same issues as logic programming and I don't know of a silver bullet to debug these programs.</seg>
+<seg id="251" kind="p">For common issues a newcomer is likely to get, there are missing instances which can be prevented/tested using some coverage tests, divergence which can be understood by looking at the trace (usually it's because of a dangerous instance like transitivity or symmetry which has to be restricted or removed, and sometimes because of a conversion which makes an instance always applicable), and ambiguity when the user does not get the instance he expected (due to overlapping mainly, priorities can help here).</seg>
+<seg id="252" kind="p">One advantage of modules (over typeclasses) is that everything is explicit but the abstraction cost a bit higher as you usually have to functorize whole modules instead of individual functions, and often write down signatures separate from the implementations. One rule of thumb is that if there are potentially multiple instances of the same interface for the same type/index then a module is preferable, but adding more indexes to distinguish the instances is also possible.</seg>
+<seg id="253" kind="h2">John Wiegley</seg>
+<seg id="254" kind="p">One thing that always gets me is that overlapping instances are easy to write with no warning from Rocq (unlike Haskell, which ensures that resolution always pick a single instance). This requires me to often use: <br/> <c1>Typeclasses eauto := debug.</c1> and switch to my *coq* buffer to see which lookup did not resolve to the instance I was expecting. This is usually fixed by one of two things:</seg>
+<seg id="255" kind="p">Change the "priority" of the overlapping instance (something we cannot do in Haskell).</seg>
+<seg id="256" kind="p">Change the Instance to a Definition -- which I can still use it as an explicitly passed dictionary, but this removes it from resolution.</seg>
+<seg id="257" kind="p">Another scenario that often bites me is when I define an instance for a type class, and then intend to write a function using the type class and forget to provide it as an argument. In Haskell this would be an error, but in Rocq it just resolves to whatever the last globally defined instance was.</seg>
+<seg id="258" kind="p">For example, say I write a function that uses a functor, but forget to mention the functor: <br/> <c1>Definition foo (C D : Category) (x y : C) (f : x ~&gt; y) : fobj x ~&gt; fobj y := fmap f.</c1> In Haskell this gives an error stating that no Functor is available. In Rocq, it type checks using the highest priority <c2>C --&gt; D</c2> functor instance in scope. I typically discover that this has happened when I try to use <c3>foo</c3> and find the Functor to be too specific, or by turning on Printing All and looking at the definition of `foo`. However, there are times when `foo` is deep down in an expression, and then it's not obvious *at all* why it's failing.</seg>
+<seg id="259" kind="p">The other way to solve this is to manually ensure there are no Instance definitions that might overlap, such as a generic <c1>Instance</c1> for <c2>C --&gt; D</c2>, but only instances from specific categories to specific categories (though again, I might define several functors of that same type). It would be nice if I could make this situation into an error.</seg>
+<seg id="260" kind="p">Finally, there is the dreaded "diamond problem", when referring to type classes as record members rather than type indices: <br/> <c1>Class Foo := { method : Type → Type }. Class Bar := { bar_is_foo :&gt; Foo }. Class Baz := { baz_is_foo :&gt; Foo }. Class Oops := { oops_is_bar :&gt; Bar oops_is_baz :&gt; Baz }. Oops</c1> refers to two <c2>Foos</c2>, and I need explicit evidence to know when they are the same <c3>Foo</c3>. I work around this using indices: <br/> <c4>Class Foo := { method : Type → Type }. Class Bar (F : Foo) := { }. Class Baz (F : Foo) := { }. Class Oops (F : Foo) := { oops_is_bar :&gt; Bar F oops_is_baz :&gt; Baz F }.</c4> Only those classes which might be multiply-inherited need to be lifted like this. It forces me to use Sections to avoid repetition, but allows Rocq to see that base classes sharing is plainly evident.</seg>
+<seg id="261" kind="p">The main gotcha here for the newcomer is that it is not obvious at all when the diamond problem is what you're facing, since when it hits the parameters are hidden indices, and you end up with goals like: <br/> <c1>A, B : Type F : Foo O : Oops H : @method (@bar_is_foo (@oops_is_bar O)) A = @method F B -------------------- @method F A = @method F B</c1> You can't apply here without simplying in H. However, what you see at first is: <br/> <c2>A, B : Type F : Foo O : Oops H : method A = method B -------------------- method A = method B</c2> As a newcomer, knowing to turn on Printing All is just not obvious here, but it quickly becomes something you learn to do whenever what looks obvious is not.</seg>
+<seg id="262" kind="p">Other than these things, I use type classes heavily in my own libraries, and very much enjoy the facility they provide. I have a category-theory library that is nearly all type classes, and I ran into every one of the problems described above, before learning how to "work with Rocq" to make things happy.</seg>
+</chunk>

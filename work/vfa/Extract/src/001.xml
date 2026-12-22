@@ -1,0 +1,277 @@
+<chunk chapter="vfa/Extract" n="1" of="2">
+<seg id="1" kind="subtitle">Running Coq Programs in OCaml</seg>
+<seg id="2" kind="p">Coq's <c1>Extraction</c1> feature enables you to write a functional program inside Coq, use Coq's logic to prove some correctness properties about it, and translate it into an OCaml program that you can compile with your optimizing OCaml compiler. Haskell is also supported.</seg>
+<seg id="3" kind="p">The <c1>Extraction</c1> chapter of <i>Logical Foundations</i> has a simple example of Coq's program extraction features, but it's not required reading. This chapter starts from scratch and goes deeper.</seg>
+<seg id="4" kind="h1">Extraction</seg>
+<seg id="5" kind="p">As an example, let's extract insertion sort, which we implemented in <c1>Sort</c1>.</seg>
+<code-context>
+Fixpoint ins (i : nat) (l : list nat) :=
+
+  match l with
+
+  | [] ⇒ [i]
+
+  | h :: t ⇒ if i &lt;=? h then i :: h :: t else h :: ins i t
+
+  end.
+
+Fixpoint sort (l : list nat) : list nat :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | h :: t ⇒ ins h (sort t)
+
+  end.
+</code-context>
+<seg id="6" kind="p">The <c1>Extraction</c1> command prints out a function as OCaml code.</seg>
+<code-context>
+Extraction sort.
+</code-context>
+<seg id="7" kind="p">You can see the translation of <c1>sort</c1> from Rocq to OCaml in your IDE. Examine it there, and notice the similarities and differences. To get the whole program, we need <c2>Recursive Extraction</c2>:</seg>
+<code-context>
+Recursive Extraction sort.
+</code-context>
+<seg id="8" kind="p">The first thing you see there is a redefinition of the <c1>bool</c1> type. But OCaml already has a <c2>bool</c2> type whose inductive structure is isomorphic. We want our extracted functions to be compatible with, i.e. callable by, ordinary OCaml code. So we want to use OCaml's standard definition of <c3>bool</c3> in place of Coq's inductive definition, <c4>bool</c4>. You'll notice the same issue with lists. The following directive causes Coq to use OCaml's definitions of <c5>bool</c5> and <c6>list</c6> in the extracted code:</seg>
+<code-context>
+Extract Inductive bool ⇒ "bool" [ "true" "false" ].
+
+Extract Inductive list ⇒ "list" [ "[]" "(::)" ].
+
+Recursive Extraction sort.
+</code-context>
+<seg id="9" kind="p">But the program still uses a unary representation of natural numbers: the number 7 is really <c1>(S (S (S (S (S (S (S O)))))))</c1>, which in OCaml will be a data structure that's seven pointers deep. The <c2>leb</c2> function takes linear time, proportional to the difference in value between <c3>n</c3> and <c4>m</c4>.</seg>
+<seg id="10" kind="p">We could instead use Coq's <c1>Z</c1>, which is a binary representation of integers. But that is logarithmic-time, not constant.</seg>
+<code-context>
+From Stdlib Require Import ZArith.
+
+Open Scope Z_scope.
+
+Fixpoint insZ (i : Z) (l : list Z) :=
+
+  match l with
+
+  | [] ⇒ [i]
+
+  | h :: t ⇒ if i &lt;=? h then i :: h :: t else h :: insZ i t
+
+  end.
+
+Fixpoint sortZ (l : list Z) : list Z :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | h :: t ⇒ insZ h (sortZ t)
+
+  end.
+
+Recursive Extraction sortZ.
+</code-context>
+<seg id="11" kind="p">Of course, for that extraction to be meaningful, we would need to prove that <c1>sortZ</c1> is a sorting algorithm.</seg>
+<seg id="12" kind="p">Other alternatives include:</seg>
+<seg id="13" kind="p">Extract <c1>nat</c1> directly to OCaml <c2>int</c2>. But <c3>int</c3> is finite (2^63 in modern implementations), so there are theorems we could prove in Coq that wouldn't hold in OCaml.</seg>
+<seg id="14" kind="p">Use Coq's <c1>Int63</c1>, which faithfully models 63-bit cyclic arithmetic, and extract directly to OCaml <c2>int</c2>. But that's painful.</seg>
+<seg id="15" kind="p">Define and axiomatize our own lightweight abstract type of naturals, but extract it to OCaml <c1>int</c1>. But, this is dangerous! If our axioms are inconsistent, we can prove anything at all. If they are not faithful to OCaml, our proofs will be meaningless.</seg>
+<seg id="16" kind="h1">Lightweight Extraction to <c1>int</c1></seg>
+<seg id="17" kind="p">We begin by positing a Coq type <c1>int</c1> that will be extracted to OCaml's <c2>int</c2>:</seg>
+<code-context>
+Parameter int : Type.
+
+Extract Inlined Constant int ⇒ "int".
+</code-context>
+<seg id="18" kind="p">We'll abstract OCaml <c1>int</c1> to Coq <c2>Z</c2>. Every <c3>int</c3> does have a representation as a <c4>Z</c4>, though the other direction cannot hold.</seg>
+<code-context>
+Parameter Abs : int → Z.
+
+Axiom Abs_inj: ∀ (n m : int), Abs n = Abs m → n = m.
+</code-context>
+<seg id="19" kind="p">Nothing else is known so far about <c1>int</c1>. Let's add less-than operators, which are extracted to OCaml's:</seg>
+<code-context>
+Parameter ltb: int → int → bool.
+
+Extract Inlined Constant ltb ⇒ "( &lt; )".
+
+Axiom ltb_lt : ∀ (n m : int), ltb n m = true ↔ Abs n &lt; Abs m.
+
+Parameter leb: int → int → bool.
+
+Extract Inlined Constant leb ⇒ "( &lt;= )".
+
+Axiom leb_le : ∀ (n m : int), leb n m = true ↔ Abs n ≤ Abs m.
+</code-context>
+<seg id="20" kind="p">Those axioms are sound: OCaml's <c1>&lt;</c1> and <c2>≤</c2> are consistent with Coq's on any <c3>int</c3>. Note that we do not give extraction directives for <c4>Abs</c4>, <c5>ltb_lt</c5>, or <c6>leb_le</c6>. They will not appear in programs, only in proofs --which are not meant to be extracted.</seg>
+<seg id="21" kind="p">You could imagine doing the same thing we just did with <c1>( + )</c1>, but that would be wrong:</seg>
+<seg id="22" kind="p">The first two lines are OK: there really is a <c1>+</c1> function in OCaml, and its type really is <c2>int → int → int</c2>.</seg>
+<seg id="23" kind="p">But <c1>ocaml_plus_plus</c1> is unsound. From it, you could prove,</seg>
+<seg id="24" kind="p">which is not true in OCaml because of overflow.</seg>
+<seg id="25" kind="p">In <c1>Perm</c1> we proved several theorems showing that Boolean operators were reflected in propositions. Below, we do that for <c2>int</c2> and <c3>Z</c3> comparisons.</seg>
+<code-context>
+Lemma int_ltb_reflect : ∀ x y, reflect (Abs x &lt; Abs y) (ltb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. apply ltb_lt.
+
+Qed.
+
+Lemma int_leb_reflect : ∀ x y, reflect (Abs x ≤ Abs y) (leb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. apply leb_le.
+
+Qed.
+
+Lemma Z_eqb_reflect : ∀ x y, reflect (x = y) (Z.eqb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. apply Z.eqb_eq.
+
+Qed.
+
+Lemma Z_ltb_reflect : ∀ x y, reflect (x &lt; y) (Z.ltb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. apply Z.ltb_lt.
+
+Qed.
+
+Lemma Z_leb_reflect : ∀ x y, reflect (x ≤ y) (Z.leb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. apply Z.leb_le.
+
+Qed.
+
+Lemma Z_gtb_reflect : ∀ x y, reflect (x &gt; y) (Z.gtb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. rewrite Z.gtb_ltb. rewrite Z.gt_lt_iff. apply Z.ltb_lt.
+
+Qed.
+
+Lemma Z_geb_reflect : ∀ x y, reflect (x ≥ y) (Z.geb x y).
+
+Proof.
+
+  intros x y.
+
+  apply iff_reflect. symmetry. rewrite Z.geb_leb. rewrite Z.ge_le_iff. apply Z.leb_le.
+
+Qed.
+</code-context>
+<seg id="26" kind="p">Now we upgrade <c1>bdall</c1> to work with <c2>Z</c2> and <c3>int</c3>.</seg>
+<code-context>
+Hint Resolve
+
+     int_ltb_reflect int_leb_reflect
+
+     Z_eqb_reflect Z_ltb_reflect Z_leb_reflect Z_gtb_reflect Z_geb_reflect
+
+  : bdestruct.
+
+Ltac bdestruct_guard:=
+
+  match goal with
+
+  | ⊢ context [ if Nat.eqb ?X ?Y then _ else _] ⇒ bdestruct (Nat.eqb X Y)
+
+  | ⊢ context [ if Nat.ltb ?X ?Y then _ else _] ⇒ bdestruct (Nat.ltb X Y)
+
+  | ⊢ context [ if Nat.leb ?X ?Y then _ else _] ⇒ bdestruct (Nat.leb X Y)
+
+  | ⊢ context [ if Z.eqb ?X ?Y then _ else _] ⇒ bdestruct (Z.eqb X Y)
+
+  | ⊢ context [ if Z.ltb ?X ?Y then _ else _] ⇒ bdestruct (Z.ltb X Y)
+
+  | ⊢ context [ if Z.leb ?X ?Y then _ else _] ⇒ bdestruct (Z.leb X Y)
+
+  | ⊢ context [ if Z.gtb ?X ?Y then _ else _] ⇒ bdestruct (Z.gtb X Y)
+
+  | ⊢ context [ if Z.geb ?X ?Y then _ else _] ⇒ bdestruct (Z.geb X Y)
+
+  | ⊢ context [ if ltb ?X ?Y then _ else _] ⇒ bdestruct (ltb X Y)
+
+  | ⊢ context [ if leb ?X ?Y then _ else _] ⇒ bdestruct (leb X Y)
+
+  end.
+
+Ltac bdall :=
+
+  repeat (simpl; bdestruct_guard; try lia; auto).
+</code-context>
+<seg id="27" kind="h1">Insertion Sort, Extracted</seg>
+<seg id="28" kind="p">We're ready to state insertion sort with <c1>int</c1>, and to extract it:</seg>
+<code-context>
+Fixpoint ins_int (i : int) (l : list int) :=
+
+  match l with
+
+  | [] ⇒ [i]
+
+  | h :: t ⇒ if leb i h then i :: h :: t else h :: ins_int i t
+
+  end.
+
+Fixpoint sort_int (l : list int) : list int :=
+
+  match l with
+
+  | [] ⇒ []
+
+  | h :: t ⇒ ins_int h (sort_int t)
+
+  end.
+
+Recursive Extraction sort_int.
+</code-context>
+<seg id="29" kind="p">Again, for that extraction to be meaningful, we need to prove that <c1>sort_int</c1> is a sorting algorithm. We can do that with the same techniques we used in <c2>Sort</c2>. In particular, <c3>lia</c3> works with <c4>Z</c4>, so we can enjoy automation without having to do any unnecessary work axiomatizing and proving lemmas about <c5>int</c5>.</seg>
+<code-context>
+Inductive sorted : list int → Prop :=
+
+| sorted_nil:
+
+    sorted []
+
+| sorted_1: ∀ x,
+
+    sorted [x]
+
+| sorted_cons: ∀ x y l,
+
+    Abs x ≤ Abs y → sorted (y :: l) → sorted (x :: y :: l).
+
+Hint Constructors sorted : core.
+</code-context>
+<seg id="31" kind="p">Prove the correctness of <c1>sort_int</c1> by adapting your solution to <c2>insertion_sort_correct</c2> from <c3>Sort</c3>. Note that notations such as <c4>&lt;=?</c4> refer to <c5>nat</c5> comparisons, so you might need to adjust those in your proof.</seg>
+<code-context>
+Theorem sort_int_correct : ∀ (al : list int),
+
+    Permutation al (sort_int al) ∧ sorted (sort_int al).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+</chunk>

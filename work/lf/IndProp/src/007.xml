@@ -1,0 +1,637 @@
+<chunk chapter="lf/IndProp" n="7" of="10">
+<seg id="267" kind="h2">The "Weak" Pumping Lemma</seg>
+<seg id="268" kind="p">One of the first really interesting theorems in the theory of regular expressions is the so-called <i>pumping lemma</i>, which states, informally, that any sufficiently long string <c1>s</c1> matching a regular expression <c2>re</c2> can be "pumped" by repeating some middle section of <c3>s</c3> an arbitrary number of times to produce a new string also matching <c4>re</c4>. For the sake of simplicity, this exercise considers a slightly weaker theorem than is usually stated in courses on automata theory -- hence the name <c5>weak_pumping</c5>. The stronger one can be found below.</seg>
+<seg id="269" kind="p">To get started, we need to define "sufficiently long." Since we are working in a constructive logic, we actually need to be able to <i>calculate</i>, for each regular expression <c1>re</c1>, a minimum length for strings <c2>s</c2> to guarantee "pumpability."</seg>
+<code-context>
+Module Pumping.
+
+Fixpoint pumping_constant {T} (re : reg_exp T) : nat :=
+
+  match re with
+
+  | EmptySet ⇒ 1
+
+  | EmptyStr ⇒ 1
+
+  | Char _ ⇒ 2
+
+  | App re1 re2 ⇒
+
+      pumping_constant re1 + pumping_constant re2
+
+  | Union re1 re2 ⇒
+
+      pumping_constant re1 + pumping_constant re2
+
+  | Star r ⇒ pumping_constant r
+
+  end.
+</code-context>
+<seg id="270" kind="p">You may find these lemmas about the pumping constant useful when proving the pumping lemma below.</seg>
+<code-context>
+Lemma pumping_constant_ge_1 :
+
+  ∀ T (re : reg_exp T),
+
+    pumping_constant re ≥ 1.
+
+
+
+Proof.
+
+  intros T re. induction re.
+
+  - (* EmptySet *)
+
+    apply le_n.
+
+  - (* EmptyStr *)
+
+    apply le_n.
+
+  - (* Char *)
+
+    apply le_S. apply le_n.
+
+  - (* App *)
+
+    simpl.
+
+    apply le_trans with (n:=pumping_constant re1).
+
+    apply IHre1. apply le_plus_l.
+
+  - (* Union *)
+
+    simpl.
+
+    apply le_trans with (n:=pumping_constant re1).
+
+    apply IHre1. apply le_plus_l.
+
+  - (* Star *)
+
+    simpl. apply IHre.
+
+Qed.
+
+
+
+
+
+Lemma pumping_constant_0_false :
+
+  ∀ T (re : reg_exp T),
+
+    pumping_constant re = 0 → False.
+
+
+
+Proof.
+
+  intros T re H.
+
+  assert (Hp1 : pumping_constant re ≥ 1).
+
+  { apply pumping_constant_ge_1. }
+
+  rewrite H in Hp1. inversion Hp1.
+
+Qed.
+</code-context>
+<seg id="271" kind="comment">(* EmptySet *)</seg>
+<seg id="272" kind="comment">(* EmptyStr *)</seg>
+<seg id="273" kind="comment">(* Char *)</seg>
+<seg id="274" kind="comment">(* App *)</seg>
+<seg id="275" kind="comment">(* Union *)</seg>
+<seg id="276" kind="comment">(* Star *)</seg>
+<seg id="277" kind="p">Next, it is useful to define an auxiliary function that repeats a string (appends it to itself) some number of times.</seg>
+<code-context>
+Fixpoint napp {T} (n : nat) (l : list T) : list T :=
+
+  match n with
+
+  | 0 ⇒ []
+
+  | S n' ⇒ l ++ napp n' l
+
+  end.
+</code-context>
+<seg id="278" kind="p">This auxiliary lemma might also be useful in your proof of the pumping lemma.</seg>
+<code-context>
+Lemma napp_plus: ∀ T (n m : nat) (l : list T),
+
+  napp (n + m) l = napp n l ++ napp m l.
+
+
+
+Proof.
+
+  intros T n m l.
+
+  induction n as [|n IHn].
+
+  - reflexivity.
+
+  - simpl. rewrite IHn, app_assoc. reflexivity.
+
+Qed.
+
+
+
+
+
+Lemma napp_star :
+
+  ∀ T m s1 s2 (re : reg_exp T),
+
+    s1 =~ re → s2 =~ Star re →
+
+    napp m s1 ++ s2 =~ Star re.
+
+
+
+Proof.
+
+  intros T m s1 s2 re Hs1 Hs2.
+
+  induction m.
+
+  - simpl. apply Hs2.
+
+  - simpl. rewrite &lt;- app_assoc.
+
+    apply MStarApp.
+
+    + apply Hs1.
+
+    + apply IHm.
+
+Qed.
+</code-context>
+<seg id="279" kind="p">The (weak) pumping lemma itself says that, if <c1>s =~ re</c1> and if the length of <c2>s</c2> is at least the pumping constant of <c3>re</c3>, then <c4>s</c4> can be split into three substrings <c5>s1 ++ s2 ++ s3</c5> in such a way that <c6>s2</c6> can be repeated any number of times and the result, when combined with <c7>s1</c7> and <c8>s3</c8>, will still match <c9>re</c9>. Since <c10>s2</c10> is also guaranteed not to be the empty string, this gives us a (constructive!) way to generate strings matching <c11>re</c11> that are as long as we like.</seg>
+<seg id="280" kind="p">This proof is quite long, so to make it more tractable we've broken it up into a number of sub-proofs, which we then assemble to prove the main lemma.</seg>
+<seg id="281" kind="p">Your job is to complete the proofs of the helper lemmas; the main lemma relies on these. Several of the lemmas about <c1>le</c1> that were in an optional exercise earlier in this chapter may be useful here in particular, <c2>lt_ge_cases</c2> and <c3>plus_le</c3>.</seg>
+<code-context>
+Lemma weak_pumping_char : ∀ (T : Type) (x : T),
+
+  pumping_constant (Char x) ≤ length [x] →
+
+  ∃ s1 s2 s3 : list T,
+
+    [x] = s1 ++ s2 ++ s3 ∧
+
+    s2 ≠ [ ] ∧
+
+    (∀ m : nat, s1 ++ napp m s2 ++ s3 =~ Char x).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma weak_pumping_app : ∀ (T : Type)
+
+                         (s1 s2 : list T) (re1 re2 : reg_exp T),
+
+  s1 =~ re1 →
+
+  s2 =~ re2 →
+
+  (pumping_constant re1 ≤ length s1 →
+
+  ∃ s2 s3 s4 : list T,
+
+    s1 = s2 ++ s3 ++ s4 ∧
+
+    s3 ≠ [ ] ∧
+
+    (∀ m : nat, s2 ++ napp m s3 ++ s4 =~ re1)) →
+
+  (pumping_constant re2 ≤ length s2 →
+
+    ∃ s1 s3 s4 : list T,
+
+      s2 = s1 ++ s3 ++ s4 ∧
+
+      s3 ≠ [ ] ∧
+
+      (∀ m : nat, s1 ++ napp m s3 ++ s4 =~ re2)) →
+
+  pumping_constant (App re1 re2) ≤ length (s1 ++ s2) →
+
+  ∃ s0 s3 s4 : list T,
+
+    s1 ++ s2 = s0 ++ s3 ++ s4 ∧
+
+    s3 ≠ [ ] ∧
+
+    (∀ m : nat, s0 ++ napp m s3 ++ s4 =~ App re1 re2).
+
+Proof.
+
+  simpl. intros T s1 s2 re1 re2 Hmatch1 Hmatch2 IH1 IH2 Hlen.
+
+  assert (H : pumping_constant re1 ≤ length s1 ∨
+
+              pumping_constant re2 ≤ length s2).
+
+  {
+
+    (* FILL IN HERE *) admit.
+
+  }
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma weak_pumping_union_l : ∀ T (s1 : list T) (re1 re2 : reg_exp T),
+
+  s1 =~ re1 →
+
+  (pumping_constant re1 ≤ length s1 →
+
+    ∃ s2 s3 s4 : list T,
+
+      s1 = s2 ++ s3 ++ s4 ∧
+
+      s3 ≠ [ ] ∧
+
+      (∀ m : nat, s2 ++ napp m s3 ++ s4 =~ re1)) →
+
+  pumping_constant (Union re1 re2) ≤ length s1 →
+
+  ∃ s0 s2 s3 : list T,
+
+    s1 = s0 ++ s2 ++ s3 ∧
+
+    s2 ≠ [ ] ∧
+
+    (∀ m : nat, s0 ++ napp m s2 ++ s3 =~ Union re1 re2).
+
+Proof.
+
+  simpl. intros T s1 re1 re2 Hmatch IH Hlen.
+
+  assert (H : pumping_constant re1 ≤ length s1).
+
+  {
+
+    (* FILL IN HERE *) admit.
+
+  }
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma weak_pumping_union_r : ∀ T (s2 : list T) (re1 re2 : reg_exp T),
+
+  s2 =~ re2 →
+
+  (pumping_constant re2 ≤ length s2 →
+
+    ∃ s1 s3 s4 : list T,
+
+      s2 = s1 ++ s3 ++ s4 ∧
+
+      s3 ≠ [ ] ∧
+
+      (∀ m : nat, s1 ++ napp m s3 ++ s4 =~ re2)) →
+
+  pumping_constant (Union re1 re2) ≤ length s2 →
+
+  ∃ s1 s0 s3 : list T,
+
+    s2 = s1 ++ s0 ++ s3 ∧
+
+    s0 ≠ [ ] ∧
+
+    (∀ m : nat, s1 ++ napp m s0 ++ s3 =~ Union re1 re2).
+
+Proof.
+
+  (* Symmetric to the previous... *)
+
+  (* FILL IN HERE *) Admitted.
+</code-context>
+<seg id="285" kind="comment">(* Symmetric to the previous... *)</seg>
+<code-context>
+Lemma weak_pumping_star_zero : ∀ T (re : reg_exp T),
+
+  pumping_constant (Star re) ≤ @length T [] →
+
+  ∃ s1 s2 s3 : list T,
+
+    [ ] = s1 ++ s2 ++ s3 ∧
+
+    s2 ≠ [ ] ∧
+
+    (∀ m : nat, s1 ++ napp m s2 ++ s3 =~ Star re).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="288" kind="p">(You may also want the <c1>plus_le_cases</c1> lemma here.)</seg>
+<code-context>
+Lemma weak_pumping_star_app : ∀ T (s1 s2 : list T) (re : reg_exp T),
+
+  s1 =~ re →
+
+  s2 =~ Star re →
+
+  (pumping_constant re ≤ length s1 →
+
+    ∃ s2 s3 s4 : list T,
+
+      s1 = s2 ++ s3 ++ s4
+
+      ∧ s3 ≠ [ ] ∧
+
+      (∀ m : nat, s2 ++ napp m s3 ++ s4 =~ re)) →
+
+  (pumping_constant (Star re) ≤ length s2 →
+
+    ∃ s1 s3 s4 : list T,
+
+      s2 = s1 ++ s3 ++ s4 ∧
+
+      s3 ≠ [ ] ∧
+
+      (∀ m : nat, s1 ++ napp m s3 ++ s4 =~ Star re)) →
+
+  pumping_constant (Star re) ≤ length (s1 ++ s2) →
+
+  ∃ s0 s3 s4 : list T,
+
+    s1 ++ s2 = s0 ++ s3 ++ s4 ∧
+
+    s3 ≠ [ ] ∧
+
+    (∀ m : nat, s0 ++ napp m s3 ++ s4 =~ Star re).
+
+Proof.
+
+  simpl. intros T s1 s2 re Hmatch1 Hmatch2 IH1 IH2 Hlen.
+
+  rewrite app_length in ×.
+
+  assert (Hs1re1 : length s1 = 0
+
+                ∨ (length s1 ≠ 0 ∧ length s1 &lt; pumping_constant re)
+
+                ∨ pumping_constant re ≤ length s1).
+
+  {
+
+    destruct s1 as [| h s1'].
+
+    - (* FILL IN HERE *) admit.
+
+    - (* FILL IN HERE *) admit.
+
+  }
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<code-context>
+Lemma weak_pumping : ∀ T (re : reg_exp T) s,
+
+  s =~ re →
+
+  pumping_constant re ≤ length s →
+
+  ∃ s1 s2 s3,
+
+    s = s1 ++ s2 ++ s3 ∧
+
+    s2 ≠ [] ∧
+
+    ∀ m, s1 ++ napp m s2 ++ s3 =~ re.
+
+Proof.
+
+  intros T re s Hmatch.
+
+  induction Hmatch
+
+    as [ | x | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
+
+       | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
+
+       | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2 ].
+
+  - (* MEmpty *)
+
+    simpl. intros contra. inversion contra.
+
+  - apply weak_pumping_char.
+
+  - apply weak_pumping_app; assumption.
+
+  - apply weak_pumping_union_l; assumption.
+
+  - apply weak_pumping_union_r; assumption.
+
+  - apply weak_pumping_star_zero.
+
+  - apply weak_pumping_star_app; assumption.
+
+Qed.
+</code-context>
+<seg id="289" kind="h2">The (Strong) Pumping Lemma</seg>
+<seg id="291" kind="p">Now here is the usual version of the pumping lemma. In addition to requiring that <c1>s2 ≠ []</c1>, it also strengthens the result to include the claim that <c2>length s1 + length s2 ≤ pumping_constant re</c2>.</seg>
+<code-context>
+Lemma pumping : ∀ T (re : reg_exp T) s,
+
+  s =~ re →
+
+  pumping_constant re ≤ length s →
+
+  ∃ s1 s2 s3,
+
+    s = s1 ++ s2 ++ s3 ∧
+
+    s2 ≠ [] ∧
+
+    length s1 + length s2 ≤ pumping_constant re ∧
+
+    ∀ m, s1 ++ napp m s2 ++ s3 =~ re.
+</code-context>
+<seg id="292" kind="p">You may want to copy your proof of weak_pumping below.</seg>
+<code-context>
+Proof.
+
+  intros T re s Hmatch.
+
+  induction Hmatch
+
+    as [ | x | s1 re1 s2 re2 Hmatch1 IH1 Hmatch2 IH2
+
+       | s1 re1 re2 Hmatch IH | s2 re1 re2 Hmatch IH
+
+       | re | s1 s2 re Hmatch1 IH1 Hmatch2 IH2 ].
+
+  - (* MEmpty *)
+
+    simpl. intros contra. inversion contra.
+
+  (* FILL IN HERE *) Admitted.
+
+End Pumping.
+
+☐
+</code-context>
+<seg id="293" kind="h1">Case Study: Improving Reflection</seg>
+<seg id="294" kind="p">We've seen in the <c1>Logic</c1> chapter that we sometimes need to relate boolean computations to statements in <c2>Prop</c2>. But performing this conversion as we did there can result in tedious proof scripts. Consider the proof of the following theorem:</seg>
+<code-context>
+Theorem filter_not_empty_In : ∀ n l,
+
+  filter (fun x ⇒ n =? x) l ≠ [] → In n l.
+
+Proof.
+
+  intros n l. induction l as [|m l' IHl'].
+
+  - (* l = nil *)
+
+    simpl. intros H. apply H. reflexivity.
+
+  - (* l = m :: l' *)
+
+    simpl. destruct (n =? m) eqn:H.
+
+    + (* n =? m = true *)
+
+      intros _. rewrite eqb_eq in H.
+
+      rewrite H. left. reflexivity.
+
+    + (* n =? m = false *)
+
+      intros H'. right. apply IHl'. apply H'.
+
+Qed.
+</code-context>
+<seg id="295" kind="comment">(* l = nil *)</seg>
+<seg id="296" kind="comment">(* n =? m = true *)</seg>
+<seg id="297" kind="comment">(* n =? m = false *)</seg>
+<seg id="298" kind="p">In the first branch after <c1>destruct</c1>, we explicitly apply the <c2>eqb_eq</c2> lemma to the equation generated by destructing <c3>n =? m</c3>, to convert the assumption <c4>n =? m = true</c4> into the assumption <c5>n = m</c5>; only then could we <c6>rewrite</c6> using this assumption to complete the case.</seg>
+<seg id="299" kind="p">We can streamline this sort of reasoning by defining an inductive proposition that yields a better case-analysis principle for <c1>n =? m</c1>. Instead of generating the assumption <c2>(n =? m) = true</c2>, which usually requires some massaging before we can use it, this principle gives us right away the assumption we really need: <c3>n = m</c3>.</seg>
+<seg id="300" kind="p">Following the terminology introduced in <c1>Logic</c1>, we call this the "reflection principle for equality on numbers," and we say that the boolean <c2>n =? m</c2> is <i>reflected in</i> the proposition <c3>n = m</c3>.</seg>
+<code-context>
+Inductive reflect (P : Prop) : bool → Prop :=
+
+  | ReflectT (H :   P) : reflect P true
+
+  | ReflectF (H : ¬ P) : reflect P false.
+</code-context>
+<seg id="301" kind="p">The <c1>reflect</c1> property takes two arguments: a proposition <c2>P</c2> and a boolean <c3>b</c3>. It states that the property <c4>P</c4> <i>reflects</i> (intuitively, is equivalent to) the boolean <c5>b</c5>: that is, <c6>P</c6> holds if and only if <c7>b = true</c7>.</seg>
+<seg id="302" kind="p">To see this, notice that, by definition, the only way we can produce evidence for <c1>reflect P true</c1> is by showing <c2>P</c2> and then using the <c3>ReflectT</c3> constructor. If we invert this statement, this means that we can extract evidence for <c4>P</c4> from a proof of <c5>reflect P true</c5>.</seg>
+<seg id="303" kind="p">Similarly, the only way to show <c1>reflect P false</c1> is by tagging evidence for <c2>¬ P</c2> with the <c3>ReflectF</c3> constructor.</seg>
+<seg id="304" kind="p">To put these observations to work, we first prove that the statements <c1>P ↔ b = true</c1> and <c2>reflect P b</c2> are indeed equivalent. First, the left-to-right implication:</seg>
+<code-context>
+Theorem iff_reflect : ∀ P b, (P ↔ b = true) → reflect P b.
+
+Proof.
+
+  (* WORKED IN CLASS *)
+
+  intros P b H. destruct b eqn:Eb.
+
+  - apply ReflectT. rewrite H. reflexivity.
+
+  - apply ReflectF. rewrite H. intros H'. discriminate.
+
+Qed.
+</code-context>
+<seg id="305" kind="p">Now you prove the right-to-left implication:</seg>
+<code-context>
+Theorem reflect_iff : ∀ P b, reflect P b → (P ↔ b = true).
+
+Proof.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="307" kind="p">So we can think of <c1>reflect</c1> as a variant of the usual "if and only if" connective. The advantage of <c2>reflect</c2> is that, by destructing a hypothesis or lemma of the form <c3>reflect P b</c3>, we can perform case analysis on <c4>b</c4> while <i>at the same time</i> generating appropriate hypothesis in the two branches (<c5>P</c5> in the first subgoal and <c6>¬ P</c6> in the second).</seg>
+<seg id="308" kind="p">Let's use <c1>reflect</c1> to produce a smoother proof of <c2>filter_not_empty_In</c2>.</seg>
+<seg id="309" kind="p">We begin by recasting the <c1>eqb_eq</c1> lemma in terms of <c2>reflect</c2>:</seg>
+<code-context>
+Lemma eqb_spec : ∀ n m, reflect (n = m) (n =? m).
+
+Proof.
+
+  intros n m. apply iff_reflect. rewrite eqb_eq. reflexivity.
+
+Qed.
+</code-context>
+<seg id="310" kind="p">The proof of <c1>filter_not_empty_In</c1> now goes as follows. Notice how the calls to <c2>destruct</c2> and <c3>rewrite</c3> in the earlier proof of this theorem are combined here into a single call to <c4>destruct</c4>.</seg>
+<seg id="311" kind="p">(To see this clearly, execute the two proofs of <c1>filter_not_empty_In</c1> with Rocq and observe the differences in proof state at the beginning of the first case of the <c2>destruct</c2>.)</seg>
+<code-context>
+Theorem filter_not_empty_In' : ∀ n l,
+
+  filter (fun x ⇒ n =? x) l ≠ [] →
+
+  In n l.
+
+Proof.
+
+  intros n l. induction l as [|m l' IHl'].
+
+  - (* l =  *)
+
+    simpl. intros H. apply H. reflexivity.
+
+  - (* l = m :: l' *)
+
+    simpl. destruct (eqb_spec n m) as [EQnm | NEQnm].
+
+    + (* n = m *)
+
+      intros _. rewrite EQnm. left. reflexivity.
+
+    + (* n &lt;&gt; m *)
+
+      intros H'. right. apply IHl'. apply H'.
+
+Qed.
+</code-context>
+<seg id="313" kind="p">Use <c1>eqb_spec</c1> as above to prove the following:</seg>
+<code-context>
+Fixpoint count n l :=
+
+  match l with
+
+  | [] ⇒ 0
+
+  | m :: l' ⇒ (if n =? m then 1 else 0) + count n l'
+
+  end.
+
+Theorem eqb_spec_practice : ∀ n l,
+
+  count n l = 0 → ~(In n l).
+
+Proof.
+
+  intros n l Hcount. induction l as [| m l' IHl'].
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="314" kind="p">This small example shows reflection giving us a small gain in convenience; in larger developments, using <c1>reflect</c1> consistently can often lead to noticeably shorter and clearer proof scripts. We'll see many more examples in later chapters and in <i>Programming Language Foundations</i>.</seg>
+<seg id="315" kind="p">This way of using <c1>reflect</c1> was popularized by <i>SSReflect</i>, a Rocq library that has been used to formalize important results in mathematics, including the 4-color theorem and the Feit-Thompson theorem. The name SSReflect stands for <i>small-scale reflection</i>, i.e., the pervasive use of reflection to streamline small proof steps by turning them into boolean computations.</seg>
+</chunk>

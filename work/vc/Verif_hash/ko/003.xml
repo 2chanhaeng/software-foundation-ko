@@ -1,0 +1,80 @@
+<seg id="100">field_compatible</seg>
+<seg id="101">구조체의 개별 필드나 배열의 개별 칸을 어떻게 가리키는지 이야기해 봅시다.</seg>
+<seg id="102">첫째, <c1>data_at sh (Tstruct _ _)</c1>는 각 필드에 대한 개별 <c2>field_at</c2> 술어들의 논리곱과 동치입니다. (배열에 대해서도 비슷한 것이 성립합니다.)</seg>
+<seg id="103">(* 이 줄은 32비트 모드에서 필요하고, 64비트 모드에서는 해가 없습니다 *)</seg>
+<seg id="104">둘째, <c1>field_at sh t gfs z p</c1>는 <c2>data_at sh (tptr t) z (field_address t gfs p)</c2>와 동치입니다. 즉 <c3>field_address</c3>는 구조체의 시작 주소에서 그 구조체의 한 필드의 주소까지(배열의 원소에 대해서도 마찬가지로)의 오프셋을 바이트 단위로 기술하는 방법입니다.</seg>
+<seg id="105"><c2>struct cell</c2>의 <c1>_next</c1> 필드는 정수 필드 두 개 다음에 오는 세 번째 필드입니다. 이 필드들 사이에 패딩이 없다면(여기서는 그렇습니다) 구조체의 시작 주소에서 <c3>_next</c3> 필드의 시작 주소까지의 거리는 <c4>2*sizeof(tint)</c4>여야 합니다.</seg>
+<seg id="106">하지만 그 역은 성립하지 않습니다.</seg>
+<seg id="107">(* 증명할 수 없습니다! *)</seg>
+<seg id="108">하지만 전제를 하나 더 가정하면 이것을 증명할 수 있습니다.</seg>
+<seg id="109">왜 그럴까요? 답은 <c1>field_address</c1>의 정의에 있습니다.</seg>
+<seg id="110">(* =
+
+   fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+    if field_compatible_dec t gfs p
+
+    then offset_val (nested_field_offset t gfs) p
+
+    else Vundef *)</seg>
+<seg id="111">이 정의는 <c1>field_compatible t gfs p</c1>이면 필드의 주소가 (예를 들어) <c2>offset_val (2 × sizeof tint) p</c2>이지만, <c3>¬ field_compatible t gfs p</c3>이면 주소가 <c4>Vundef</c4>라는 뜻입니다. 즉 <c5>field_address t gfs p</c5>는 주소 <c6>p</c6>가 <c7>t</c7> 및 <c8>gfs</c8>와 호환될 때에만 정의됩니다. 그러면 <c9>field_compatible</c9>은 무엇일까요?</seg>
+<seg id="112"><c1>p</c1>를 주소, <c2>t</c2>를 C 언어의 타입이라고 합시다. <c3>t</c3> 타입의 객체를 주소 <c4>p</c4>에 두는 것이 적법한지 물을 수 있습니다. 항상 그렇지는 않습니다! 다음 조건이 모두 필요합니다.</seg>
+<seg id="113"><c1>isptr p</c1>: <c2>p</c2>는 정수나 미정의 값이 아니라 포인터 값(Vptr)이어야 합니다.</seg>
+<seg id="114"><c1>complete_legal_cosu_type t = true</c1>: <c2>t</c2>는 완전한 타입이어야 합니다. 예를 들어 <c3>typedef struct foo ×t</c3>라면 <c4>struct foo</c4>의 정의가 있어야 합니다.</seg>
+<seg id="115"><c1>size_compatible t p</c1>: 가능한 최대 주소 전에 적어도 <c2>sizeof t</c2> 바이트가 있어야 합니다.</seg>
+<seg id="116"><c1>align_compatible t p</c1>: <c2>t</c2> 타입의 각 하위 필드가 그 하위 필드의 데이터 타입이 요구하는 대로 적절히 정렬되도록, p는 필요에 따라 2, 4, 또는 8의 적절한 배수여야 합니다.</seg>
+<seg id="117"><c1>legal_nested_field t gfs</c1>: "필드 경로 <c3>gfs</c3>를 가진 <c2>t</c2> 타입의 객체를 주소 <c4>p</c4>에 두는 것이 적법한가?"라고 묻는다면, <c5>gfs</c5>가 <c6>t</c6> 타입에서 가능한 필드 경로라는 것도 알아야 합니다. 예를 들어 <c7>StructField _count</c7>는 <c8>tcell</c8> 타입에서 가능한 필드 경로이지만 <c9>StructField _s</c9>는 그렇지 않습니다. 그런 필드가 없기 때문입니다.</seg>
+<seg id="118"><c1>t, p, gfs</c1>의 이 모든 성질을 술어 <c2>field_compatible</c2> 하나에 담습니다.</seg>
+<seg id="119">(* =
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field t gfs  *)</seg>
+<seg id="120"><c1>_count</c1>는 <c2>struct cell</c2>의 필드입니다.</seg>
+<seg id="121"><c1>_s</c1>는 <c2>struct cell</c2>의 필드가 아닙니다.</seg>
+<seg id="122">0은 <c1>struct cell ×a[109]</c1>의 적법한 첨자입니다.</seg>
+<seg id="123">108은 <c1>struct cell ×a[109]</c1>의 적법한 첨자입니다.</seg>
+<seg id="124">109는 <c1>struct cell ×a[109]</c1>의 적법한 첨자가 아닙니다.</seg>
+<seg id="125">C 언어에서는 때때로 배열의 <i>바로 끝</i>을 가리키는 포인터가 필요합니다. 즉 <c1>struct cell ×a[109]</c1>가 주어졌을 때 포인터 값 <c2>&amp;a[109]</c2>를 원하는 경우입니다. 배열의 이 칸은 존재하지 않지만 이것은 적법합니다.</seg>
+<seg id="126">이를 위해 "바로 끝"을 허용하는 <c1>legal_nested_field</c1>의 변형이 필요합니다.</seg>
+<seg id="127">(* : type -&gt; list gfield -&gt; Prop *)</seg>
+<seg id="128">108은 <c1>struct cell ×a[109]</c1>의 주소를 취할 수 있는 첨자입니다.</seg>
+<seg id="129">109는 <c1>struct cell ×a[109]</c1>의 주소를 취할 수 있는 첨자입니다.</seg>
+<seg id="130">110은 <c1>struct cell ×a[109]</c1>의 주소를 취할 수 있는 첨자가 아닙니다.</seg>
+<seg id="131">다음 두 개념,</seg>
+<seg id="132"><c1>legal_nested_field</c1>(읽고 쓸 수 있는 필드)와</seg>
+<seg id="133"><c1>legal_nested_field0</c1>(주소를 취할 수 있는 필드)에</seg>
+<seg id="134">바탕을 두고, 각각 <c1>field_compatible</c1>과 <c2>field_compatible0</c2>이 있습니다.</seg>
+<seg id="135">(* =
+
+  fun {cs : compspecs} (t : type) (gfs : list gfield) (p : val) =&gt;
+
+  isptr p /\
+
+  complete_legal_cosu_type t = true /\
+
+  size_compatible t p /\
+
+  align_compatible t p /\
+
+  legal_nested_field0 t gfs  *)</seg>
+<seg id="136">field_compatible은 어디서 오는가</seg>
+<seg id="137">이 보조정리를 다시 봅시다.</seg>
+<seg id="138">(* : forall p (z: val),
+
+  field_compatible tcell StructField _next p -&gt;
+
+   data_at Ews (tptr tcell) z
+
+    (offset_val (2 * sizeof tint) p)
+
+ |-- field_at Ews tcell StructField _next z p. *)</seg>
+<seg id="139">이 보조정리는 <c1>field_compatible...</c1>이 줄 위에 있으면 적용할 수 있습니다. 그 가설을 어떻게 줄 위로 가져올 수 있을까요? <c2>entailer</c2>나 <c3>entailer!</c3>가 왼쪽 SEP 절의 <c4>data_at</c4>나 <c5>field_at</c5> 사실에서 이를 유도해 자동으로 넣어 주는 경우가 많습니다.</seg>

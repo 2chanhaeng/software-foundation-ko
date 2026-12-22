@@ -1,0 +1,229 @@
+<chunk chapter="plf/StlcProp" n="1" of="4">
+<seg id="1" kind="subtitle">Properties of STLC</seg>
+<code-context>
+Set Warnings "-notation-overridden,-parsing,-deprecated-hint-without-locality".
+
+From PLF Require Import Maps.
+
+From PLF Require Import Types.
+
+From PLF Require Import Stlc.
+
+From PLF Require Import Smallstep.
+
+Set Default Goal Selector "!".
+
+Module STLCProp.
+
+Import STLC.
+</code-context>
+<seg id="2" kind="p">In this chapter, we develop the fundamental theory of the Simply Typed Lambda Calculus -- in particular, the type safety theorem.</seg>
+<seg id="3" kind="h1">Canonical Forms</seg>
+<seg id="4" kind="p">As we saw for the very simple language in the <c1>Types</c1> chapter, the first step in establishing basic properties of reduction and types is to identify the possible <i>canonical forms</i> (i.e., well-typed values) belonging to each type. For <c2>Bool</c2>, these are again the boolean values <c3>true</c3> and <c4>false</c4>; for arrow types, they are lambda-abstractions.</seg>
+<seg id="5" kind="p">Formally, we will need these lemmas only for terms that are not only well typed but <i>closed</i> -- i.e., well typed in the empty context.</seg>
+<code-context>
+Lemma canonical_forms_bool : ∀ t,
+
+  &lt;{ empty |-- t \in Bool }&gt; →
+
+  value t →
+
+  (t = &lt;{true}&gt;) ∨ (t = &lt;{false}&gt;).
+
+
+
+Proof.
+
+  intros t HT HVal.
+
+  destruct HVal; auto.
+
+  inversion HT.
+
+Qed.
+
+
+
+
+
+Lemma canonical_forms_fun : ∀ t T1 T2,
+
+  &lt;{ empty |-- t \in T1 → T2 }&gt; →
+
+  value t →
+
+  ∃ x u, t = &lt;{\x:T1, u}&gt;.
+
+
+
+Proof.
+
+  intros t T1 T2 HT HVal.
+
+  destruct HVal as [x ? t1| |] ; inversion HT; subst.
+
+  ∃ x, t1. reflexivity.
+
+Qed.
+</code-context>
+<seg id="6" kind="h1">Progress</seg>
+<seg id="7" kind="p">The <i>progress</i> theorem tells us that closed, well-typed terms are not stuck: either a well-typed term is a value, or it can take a reduction step. The proof is a relatively straightforward extension of the progress proof we saw in the <c1>Types</c1> chapter. We give the proof in English first, then the formal version.</seg>
+<code-context>
+Theorem progress : ∀ t T,
+
+  &lt;{ empty |-- t \in T }&gt; →
+
+  value t ∨ ∃ t', t --&gt; t'.
+</code-context>
+<seg id="8" kind="p"><i>Proof</i>: By induction on the derivation of <c1>|-- t</c1> ∈ <c2>T</c2>.</seg>
+<seg id="9" kind="p">The last rule of the derivation cannot be <c1>T_Var</c1>, since a variable is never well typed in an empty context.</seg>
+<seg id="10" kind="p">The <c1>T_True</c1>, <c2>T_False</c2>, and <c3>T_Abs</c3> cases are trivial, since in each of these cases we can see by inspecting the rule that <c4>t</c4> is a value.</seg>
+<seg id="11" kind="p">If the last rule of the derivation is <c1>T_App</c1>, then <c2>t</c2> has the form <c3>t1 t2</c3> for some <c4>t1</c4> and <c5>t2</c5>, where <c6>|-- t1</c6> ∈ <c7>T2 → T</c7> and <c8>|-- t2</c8> ∈ <c9>T2</c9> for some type <c10>T2</c10>. The induction hypothesis for the first subderivation says that either <c11>t1</c11> is a value or else it can take a reduction step.</seg>
+<seg id="12" kind="p">If <c1>t1</c1> is a value, then consider <c2>t2</c2>, which by the induction hypothesis for the second subderivation must also either be a value or take a step.</seg>
+<seg id="13" kind="p">Suppose <c1>t2</c1> is a value. Since <c2>t1</c2> is a value with an arrow type, it must be a lambda abstraction; hence <c3>t1 t2</c3> can take a step by <c4>ST_AppAbs</c4>.</seg>
+<seg id="14" kind="p">Otherwise, <c1>t2</c1> can take a step, and hence so can <c2>t1 t2</c2> by <c3>ST_App2</c3>.</seg>
+<seg id="15" kind="p">If <c1>t1</c1> can take a step, then so can <c2>t1 t2</c2> by <c3>ST_App1</c3>.</seg>
+<seg id="16" kind="p">If the last rule of the derivation is <c1>T_If</c1>, then <c2>t = if t1 then t2 else t3</c2>, where <c3>t1</c3> has type <c4>Bool</c4>. The first IH says that <c5>t1</c5> either is a value or takes a step.</seg>
+<seg id="17" kind="p">If <c1>t1</c1> is a value, then since it has type <c2>Bool</c2> it must be either <c3>true</c3> or <c4>false</c4>. If it is <c5>true</c5>, then <c6>t</c6> steps to <c7>t2</c7>; otherwise it steps to <c8>t3</c8>.</seg>
+<seg id="18" kind="p">Otherwise, <c1>t1</c1> takes a step, and therefore so does <c2>t</c2> (by <c3>ST_If</c3>).</seg>
+<code-context>
+Proof with eauto.
+
+  intros t T Ht.
+
+  remember empty as Gamma.
+
+  induction Ht; subst Gamma; auto.
+
+  (* auto solves all three cases in which t is a value *)
+
+  - (* T_Var *)
+
+    (* contradictory: variables cannot be typed in an
+
+       empty context *)
+
+    discriminate H.
+
+  - (* T_App *)
+
+    (* t = t1 t2.  Proceed by cases on whether t1 is a
+
+       value or steps... *)
+
+    right. destruct IHHt1...
+
+    + (* t1 is a value *)
+
+      destruct IHHt2...
+
+      × (* t2 is also a value *)
+
+        eapply canonical_forms_fun in Ht1; [|assumption].
+
+        destruct Ht1 as [x [t0 H1]]. subst.
+
+        ∃ (&lt;{ [x:=t2]t0 }&gt;)...
+
+      × (* t2 steps *)
+
+        destruct H0 as [t2' Hstp]. ∃ (&lt;{t1 t2'}&gt;)...
+
+    + (* t1 steps *)
+
+      destruct H as [t1' Hstp]. ∃ (&lt;{t1' t2}&gt;)...
+
+  - (* T_If *)
+
+    right. destruct IHHt1...
+
+    + (* t1 is a value *)
+
+      destruct (canonical_forms_bool t1); subst; eauto.
+
+    + (* t1 also steps *)
+
+      destruct H as [t1' Hstp]. ∃ &lt;{if t1' then t2 else t3}&gt;...
+
+Qed.
+</code-context>
+<seg id="19" kind="comment">(* auto solves all three cases in which t is a value *)</seg>
+<seg id="20" kind="comment">(* contradictory: variables cannot be typed in an
+
+       empty context *)</seg>
+<seg id="21" kind="comment">(* t = t1 t2.  Proceed by cases on whether t1 is a
+
+       value or steps... *)</seg>
+<seg id="22" kind="comment">(* t1 is a value *)</seg>
+<seg id="23" kind="comment">(* t2 is also a value *)</seg>
+<seg id="24" kind="comment">(* t2 steps *)</seg>
+<seg id="25" kind="comment">(* t1 steps *)</seg>
+<seg id="26" kind="comment">(* t1 also steps *)</seg>
+<seg id="28" kind="p">Show that progress can also be proved by induction on terms instead of induction on typing derivations.</seg>
+<code-context>
+Theorem progress' : ∀ t T,
+
+     &lt;{ empty |-- t \in T }&gt; →
+
+     value t ∨ ∃ t', t --&gt; t'.
+
+Proof.
+
+  intros t.
+
+  induction t; intros T Ht; auto.
+
+  (* FILL IN HERE *) Admitted.
+
+☐
+</code-context>
+<seg id="30" kind="h1">Preservation</seg>
+<seg id="31" kind="p">The other half of the type soundness property is the preservation of types during reduction. For this part, we'll need to develop some technical machinery for reasoning about variables and substitution. Working from top to bottom (from the high-level property we are actually interested in to the lowest-level technical lemmas that are needed by various cases of the more interesting proofs), the story goes like this:</seg>
+<seg id="32" kind="p">The <i>preservation theorem</i> is proved by induction on a typing derivation and case analysis on the step relation, pretty much as we did in the <c1>Types</c1> chapter. The one case that is significantly different is the one for the <c2>ST_AppAbs</c2> rule, whose definition uses the substitution operation. To see that this step preserves typing, we need to know that the substitution itself does. So we prove a...</seg>
+<seg id="33" kind="p"><i>substitution lemma</i>, stating that substituting a (closed, well-typed) term <c1>s</c1> for a variable <c2>x</c2> in a term <c3>t</c3> preserves the type of <c4>t</c4>. The proof goes by induction on the form of <c5>t</c5> and requires looking at all the different cases in the definition of substitition. This time, for the variables case, we discover that we need to deduce from the fact that a term <c6>s</c6> has type S in the empty context the fact that <c7>s</c7> has type S in every context. For this we prove a...</seg>
+<seg id="34" kind="p"><i>weakening</i> lemma, showing that typing is preserved under "extensions" to the context <c1>Gamma</c1>.</seg>
+<seg id="35" kind="p">To make Rocq happy, though, we need to formalize the story in the opposite order, starting with weakening...</seg>
+<seg id="36" kind="h2">The Weakening Lemma</seg>
+<seg id="37" kind="p">First, we show that typing is preserved under "extensions" to the context <c1>Gamma</c1>. (Recall the definition of "includedin" from Maps.v.)</seg>
+<code-context>
+Lemma weakening : ∀ Gamma Gamma' t T,
+
+     includedin Gamma Gamma' →
+
+     &lt;{ Gamma  |-- t \in T }&gt;  →
+
+     &lt;{ Gamma' |-- t \in T }&gt;.
+
+
+
+Proof.
+
+  intros Gamma Gamma' t T H Ht.
+
+  generalize dependent Gamma'.
+
+  induction Ht; eauto using includedin_update.
+
+Qed.
+</code-context>
+<seg id="38" kind="p">The following simple corollary is what we actually need below.</seg>
+<code-context>
+Lemma weakening_empty : ∀ Gamma t T,
+
+     &lt;{ empty |-- t \in T }&gt; →
+
+     &lt;{ Gamma |-- t \in T }&gt;.
+
+
+
+Proof.
+
+  intros Gamma t T.
+
+  eapply weakening.
+
+  discriminate.
+
+Qed.
+</code-context>
+</chunk>
