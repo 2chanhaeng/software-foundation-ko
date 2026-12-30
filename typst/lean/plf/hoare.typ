@@ -456,7 +456,7 @@ theorem assertIff_def {P Q : Assertion} :
     P ↞↠ Q ↔ (P ↠ Q) ∧ (Q ↠ P) := by rfl
 ```
 
-VS Code에서 `↞↠` 기호를 입력하려면 `\llrr` 또는 `\ll-\rr-`라고 치면 됩니다.
+VS Code에서 `↞↠` 기호를 입력하려면 `\ll-\rr-`라고 치면 됩니다.
 
 #details(summary: [표기법 구현: 함의를 다시 출력하기])[
 이에 짝을 이루는 역정교화기는 단언 사이의 함의와 동치를 다시 `↠` 표기법과 `↞↠` 표기법으로 출력합니다.
