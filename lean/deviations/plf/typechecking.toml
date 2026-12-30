@@ -1,0 +1,132 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "PLF.Typechecking"
+coq = "plf/typechecking.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 22:15)"
+comments = '''
+"has_type"   = …  # 해즈타입
+"type_check" = …  # 타입체크
+"eqb_ty"     = …  # 이큐비티와이
+"Some"       = …  # 섬
+"None"       = …  # 넌
+"T"          = …  # 타우
+"T₁₁"        = …  # 타우 일일
+"T₁₂"        = …  # 타우 일이
+"T₁₁→T₁₂"    = …  # … 일이
+"fail"       = …  # 페일리어
+"tm"         = …  # 티엠
+"option"     = …  # 옵션
+"step"       = …  # 스텝
+'''
+
+[[deviation]]
+coq = 2
+what = "eqb_ty kept as a hand-written Bool function `eqbTy` (with `eqbTy_refl`, `eq_of_eqbTy`), not `DecidableEq`"
+why = "the base `Stlc.Ty`/`StlcExtended.Ty` derive no `DecidableEq`; the chapter defines the comparison in the text, and the proofs (and the exercises) use the two reflection lemmas exactly as the Coq proofs do; a prose note mentions `deriving instance DecidableEq for Ty`"
+part = "eqb_ty"
+
+[[deviation]]
+coq = 5
+what = "the bind notation `x <- e₁ ;; e₂` is not defined; an example shows that Lean's `do let x ← e₁; e₂ x` on `Option` is that match"
+why = "`Option` is a `Monad` in core; redefining the notation would clash with `do`"
+part = "여담: 표기법 개선하기 2"
+
+[[deviation]]
+coq = 6
+what = "`return`/`fail` notations replaced by examples `(return 3 : Option Nat) = some 3` and `(failure : Option Nat) = none`; `fail` → `failure`"
+why = "both are built in (`pure`, `Alternative.failure`)"
+part = "여담: 표기법 개선하기 4"
+
+[[deviation]]
+coq = 11
+what = "the Ltac megatactics become `macro`s with the same names and arguments; they refer to the hypothesis `h` by name (`set_option hygiene false`), use `rcases` for named case splits and `apply_rules using ExtStlcTyping` for Coq's `eauto`"
+why = "Lean has no Ltac; `cases … with | some τ => …` must close its goal, so a macro that leaves the case open needs `rcases`; `solve_by_elim`'s default depth (6) is too small for three-premise rules"
+part = "invert_typecheck"
+
+[[deviation]]
+coq = 12
+what = "the remaining cases and the final `(* FILL IN HERE *) Admitted.` become `--  여기를 채우세요` lines plus a final wildcard alternative `| _ => sorry`; `inversion Htc` becomes the pre-tactic `simp only [typeCheck] at h` of `induction … with`"
+why = "Lean's `induction … with` needs every case covered; the wildcard is the one blank for all cases the student has not written yet"
+part = "연습문제 1"
+
+[[deviation]]
+coq = 13
+what = "the automated script runs as the pre-tactic `induction h with (try simp_all [typeCheck, eqbTy_refl])`; the blank is `| _ => sorry`"
+why = "Coq leaves unsolved goals to `Admitted`; in Lean the wildcard alternative closes whatever the pre-tactic leaves (it is unused, silently, once the exercise is done)"
+part = "type_checking_complete"
+
+[[deviation]]
+coq = 22
+what = "`Tactic Notation auto_stepf` (`match type of H`, `destruct … eqn:`, `discriminate`) becomes a recursive `macro_rules` that uses `split at h`, unfolds `assert`, and ends with `contradiction` or `cases h; solve_by_elim [sound_valuef] using ExtStlcEval`"
+why = "no `match goal` in core Lean; `split` performs the same case analysis on `match`/`if`"
+part = "sound_stepf"
+
+[[deviation]]
+coq = 23
+what = "`induction t; simpl; intros t' H; auto_stepf H. … Admitted.` becomes `induction t generalizing t' with (simp only [stepf] at h; try auto_stepf h)` plus the blank `| _ => sorry`"
+why = "same pattern as coq 13"
+part = "연습문제 5"
+
+[[deviation]]
+coq = 27
+what = "`Import StepFunction` → `open TypecheckerExtensions StepFunction`"
+why = "the exercise combines the type checker with the step function"
+part = "연습문제 8"
+
+[[drop]]
+coq = "28"
+reason = "build timestamp of the Coq manuscript"
+part = "연습문제 9"
+
+[[prose]]
+after = 2
+coq = '\... 그리고 `eqb_ty`가 반환하는 불리언 결과와 그 입력들이 같다는 논리적 명제 사이에 늘 하던 양방향 연결을 세워야 합니다.'
+note = "Lean can derive the comparison; say why the chapter writes it by hand"
+part = "타입 비교 1"
+
+[[prose]]
+after = 4
+coq = "이 알고리즘의 성질을 살펴보기 전에, Haskell 스타일의 \"모나드\" 표기법을 써서 옵션을 이리저리 넘기는 배관 작업을 간소화해 좀 더 깔끔하게 다시 써 봅시다. 먼저, 실패할 수도 있는(즉, 옵션을 반환하는) 두 계산을 합성하는 표기법을 정의합니다."
+note = "Coq defines the bind notation; Lean's Option is already a Monad with do-notation"
+part = "여담: 표기법 개선하기 1"
+
+[[prose]]
+after = 5
+coq = "다음으로, `return`과 `fail`을 각각 `Some`과 `None`의 동의어로 정의합니다."
+note = "Coq defines return/fail as notations; in Lean they are Option's pure and failure"
+part = "여담: 표기법 개선하기 3"
+
+[[prose]]
+after = 26
+coq = "_Logical Foundations_의 #xlink(<lf-ImpParser>)[ImpParser] 장에서 설명한 Imp 파서를 길잡이 삼아, 확장된 STLC 프로그램을 위한 파서를 만들어 보세요. 그리고 이것을 위 연습문제들의 타입 검사 함수 및 단계 함수와 결합해 이 언어를 위한 완전한 타입 검사기와 인터프리터를 만드세요."
+note = "the Lean edition has no ImpParser chapter (yet); `<{ … }>` already parses at compile time"
+part = "연습문제 7"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }

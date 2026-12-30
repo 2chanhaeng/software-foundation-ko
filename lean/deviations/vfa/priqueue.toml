@@ -1,0 +1,123 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Priqueue"
+coq = "vfa/priqueue.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 12:04)"
+comments = '''
+# Side file of VFA.Priqueue (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph (or heading line) that
+# contains the excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"delete_max" = …  # 딜리트맥스
+'''
+
+[[deviation]]
+coq = 1
+what = "Module Type PRIQUEUE → structure PriorityQueue: each Parameter is a field (priqueue → the type field Priqueue), each Axiom a Prop-valued field; `Definition key := nat` → `abbrev Key : Type := Nat` before the structure; delete_max → deleteMax, priq → Priq, delete_max_None_relate → deleteMax_none_relate, delete_max_Some_priq/relate → deleteMax_some_priq/relate; Permutation → `~`; `Forall (ge k) ql` → `∀ x ∈ ql, k ≥ x`; fields take their data binders before the colon and keep the hypotheses as arrows"
+why = "a structure whose fields are a type, operations and laws is Lean's counterpart of a module type with a type parameter; Lean naming (camelCase functions, PascalCase Props); VFA conventions for Permutation and Forall"
+part = "priqueue"
+
+[[deviation]]
+coq = 2
+what = "Module List_Priqueue <: PRIQUEUE → namespace ListPriqueue; the `<:` check happens at the end, where the namespace's definitions and theorems are bundled into `listPriqueue : PriorityQueue`"
+why = "Lean has no module system; building the structure value is where Lean checks that every field is provided with the right type"
+part = "구현 1"
+
+[[deviation]]
+coq = 3
+what = "the commented-out `End List_Priqueue.` → an error block `example : PriorityQueue where` with Lean's 'Fields missing' message as output"
+why = "shows the error the Coq text invites the reader to provoke"
+part = "구현 3"
+
+[[deviation]]
+coq = 4
+what = "select: `i >=? h` → `i ≥ h`; `let (j, l') := select i t in …` kept as Lean's pattern `let`"
+why = "VFA convention: Prop comparisons in `if`"
+part = "select"
+
+[[deviation]]
+coq = 5
+what = "select_perm keeps Coq's `let (j, r) := select i l` statement; `intros i l; revert i. induction l; intros; simpl in *.` → `induction l generalizing i with (simp only [select])` + one sorry per alternative; select_biggest: `simpl in *` → `simp only [select] at h` (pre-tactic), `bdestruct (i >=? a)` → `bdestruct hia : i ≥ a`, `* destruct (select i al) eqn:?H.` → `· rcases e : select i al with ⟨j', bl'⟩`, then a sorry for the second bdestruct case; Forall (fun x => j >= x) bl → ∀ x ∈ bl, j ≥ x; 6 Lean blanks for 4 Coq blanks"
+why = "PORTING §5.3 (one sorry per open goal); bdestruct's hypothesis is named so that the skeleton can refer to it; rcases leaves the goal open as Coq's destruct does"
+part = "select_perm"
+
+[[deviation]]
+coq = 6
+what = "`Definition key := nat.` is not repeated (the implementation uses the chapter's Key, a comment says so); `Definition priqueue := list key` → `abbrev Priqueue`; result types written out"
+why = "Lean's structure has no key field to match; `abbrev` keeps `++` and the list instances available on Priqueue"
+part = "key"
+
+[[deviation]]
+coq = 7
+what = "priq → `def Priq (_ : Priqueue) : Prop := True`"
+why = "the argument is unused (unused-variable linter)"
+part = "priq"
+
+[[deviation]]
+coq = 8
+what = "Abs' with constructor Abs'.intro (Coq Abs_intro); `Definition Abs := Abs'` → `def Abs : Priqueue → List Key → Prop := Abs'`"
+why = "Lean constructor naming; explicit type"
+part = "Abs'"
+
+[[deviation]]
+coq = 9
+what = "the theorems that implement signature fields (can_relate … merge_relate) keep the field's shape (data before the colon, hypotheses as arrows); Coq `intros` → `intro _ …`; `exists p; constructor` kept; Permutation_refl → List.Perm.refl; `Proof. constructor. Qed.` on ∀-goals → `intro _ _` + `constructor`"
+why = "the statements read as the signature does; the trivial Priq hypotheses are unused, so they are introduced anonymously (no unused-variable warnings)"
+part = "can_relate"
+
+[[deviation]]
+coq = 13
+what = "End List_Priqueue → `end ListPriqueue` followed by `def listPriqueue : PriorityQueue where …` (one field per Parameter/Axiom, filled with the namespace's definitions and theorems) and `end VFA.Priqueue`"
+why = "the Lean form of Coq's check of the module against the signature"
+part = "큐 연산의 특성 1"
+
+[[prose]]
+after = 0
+coq = "`empty:` `priqueue`"
+note = "the operations' types in Lean notation: priqueue → Priqueue, key → Key, option → Option, delete_max → deleteMax"
+part = "Priqueue 1"
+
+[[prose]]
+after = 0
+coq = "`merge:` `priqueue`"
+note = "the merge operation's type in Lean notation"
+part = "Priqueue 2"
+
+[[prose]]
+after = 0
+coq = "== 모듈 시그니처"
+note = "heading: Lean has no module signatures; the signature is a structure (the replacement keeps the section label)"
+part = "Priqueue 3"
+
+[[prose]]
+after = 0
+coq = "키 타입으로 `nat`을 쓰는 것은 좀 우스운 일인데"
+note = "Module Type → structure PriorityQueue (fields for the type, the operations, priq/Abs and the laws); Lean's Nat compares efficiently in compiled code; no link to Extract (Coq extraction)"
+part = "Priqueue 4"
+
+[[prose]]
+after = 2
+coq = "저 모든 `Parameters`에 대한 `Definitions`를"
+note = "Parameters/Definitions/Axioms/Theorems, Module/Module Type, End List_Priqueue → fields of the structure, the namespace ListPriqueue and the final value listPriqueue; the commented-out `End` is a failing block in Lean"
+part = "구현 2"
+
+[[prose]]
+after = 3
+coq = "Selection.v 에 있는 `select` 함수를"
+note = "Selection.v → the Selection chapter"
+part = "몇 가지 준비 1"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, the `~` notation and Perm's scoped tactics (bdestruct, inv), as Coq's `From VFA Require Import Perm`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5", exercise = "select_perm_and_friends", blanks = "6", reason = "one per open goal: select_perm's two `induction` alternatives (Coq: one blank after `induction l; intros; simpl in *`); select_biggest's second `bdestruct` case (Coq: covered by the final `Admitted`)" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12", exercise = "simple_priq_proofs" }
+L014 = { coq = "13", reason = "closes ListPriqueue (Coq `End List_Priqueue`, where Coq checks the module against the signature), bundles it as a `PriorityQueue` value (the Lean form of that check), and closes the chapter namespace in place of the Coq timestamp" }

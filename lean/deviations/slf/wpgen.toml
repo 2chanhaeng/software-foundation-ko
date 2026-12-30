@@ -1,0 +1,444 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.WPgen"
+coq = "slf/wpgen.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 17:31)"
+comments = '''
+# Side file of SLF.WPgen (lean/PORTING.md, "Side files").
+# The original's slips that the Lean text would repeat (lean/PORTING.md §5.9, SLF)
+"wgen" = …  # 더블유피젠 (the Coq text misspells wpgen)
+"wgpen" = …  # 더블유피젠 (likewise)
+"wgpgen_app" = …  # …젠앱 (the Coq text misspells wpgen_app)
+"wp_seq" = …  # …젠섹 (the Coq text names WPsem's wp_seq for wpgen_seq)
+"xval (2)" = …  # 엑스렛밸 (the Coq text says xval for the xletval it defines next)
+"fun (2)" = …  # 엑스펀 (the Coq text says fun for xfun)
+"myincr" = …  # 인크트와이스 (the Coq text names myincr for incrtwice)
+'''
+
+[[deviation]]
+coq = 10
+what = "Coq's `Parameter wp_val` (restating WPsem's rule) → `recall-statement` of `SLF.WPsem.wp_val`; likewise blocks 12, 14, 16 (`wp_fun`, `wp_seq`, `wp_let`) and 37 (`triple_app_fun`, the library's)"
+why = "the rules are theorems of WPsem with the same statements; restating them as axioms would add axioms the Lean edition does not need"
+part = "wp_val"
+
+[[deviation]]
+coq = 22
+what = "`wp_if` is an axiom of the chapter"
+why = "WPsem's `wp_if` has a different statement (a `wp` of a Lean `if`); Coq's block is a `Parameter` too"
+part = "wp_if"
+
+[[deviation]]
+coq = 24
+what = "the naive definition is an `error` block whose message (failed termination) is pinned; Coq's `t` in the `trm_fun`/`trm_fix` cases is written `t₁`, `∃ H` is `\\exists H`"
+why = "Lean, like Coq, rejects the definition; the block shows why; Coq's code has these typos (it is never compiled)"
+part = "지금까지의 정의 요약 1"
+
+[[deviation]]
+coq = 40
+what = "Coq's `simpl.` after `triple_app_fun_from_wpgen` → `simp only [wpgen, isubst, lookup, var_eq, …]`; the attempt is an `error` block with its goal pinned"
+why = "`simp only` with the definitions to unfold is Lean's `simpl` here; a Lean theorem cannot end in `Abort`"
+part = "triple_incr"
+
+[[deviation]]
+coq = 46
+what = "`Definition formula` → `abbrev Formula`"
+why = "the bodies `fun Q => …` of the auxiliary definitions must elaborate against `Formula` as a function type"
+part = "formula"
+
+[[deviation]]
+coq = 50
+what = "Coq's `Notation` (with `format`) → a `local macro_rules` rule on the library's `wp` syntax plus a global delaborator; likewise blocks 53, 54, 70, 148, 152"
+why = "the `<[ … ]>` syntax and its layout are declared once in LibSepReference; the rules make it mean this chapter's definitions, the delaborators print them back"
+part = "순차의 경우에 대한 가독성 2단계와 3단계 3"
+
+[[deviation]]
+coq = 68
+what = "`mkstruct_conseq`: Coq's `xsimpl*` → `xsimpl; exact WQ`"
+why = "Lean's `xsimpl` leaves the entailment `∀ x, Q₁ x ==> Q₂ x`, which Coq's `*` closes with the hypothesis"
+part = "mkstruct_conseq"
+
+[[deviation]]
+coq = 78
+what = "`{ applys triple_get. }` → `· apply triple_get n`, `{ applys triple_set. }` → `· apply triple_set n`"
+why = "the value argument occurs only under a metavariable of the goal; Lean's `apply` inside a bullet makes it a goal (SLF-PORTING.md §9, Rules)"
+part = "x-보조정리를 사용한 증명 예제 1"
+
+[[deviation]]
+coq = 81
+what = "the chapter's x-tactics are `local` macros and elaborators inside `section XTactics`, closed before `ExampleLocalFunWpgenRec`"
+why = "they shadow the library's tactics of the same name only in this chapter's part that defines them (Coq: the chapter's Ltac definitions until `Import LibSepReference`)"
+part = "x-택틱의 정의 1"
+
+[[deviation]]
+coq = 83
+what = "Coq's Ltac `xapp_nosubst E` and `xseq_xlet_if_needed` → Lean elaborators (`applySpecTo`, `xappWith`), likewise `xstruct_if_needed` (82), `xapp_try_subst` (88), `xapp_nosubst` (90)"
+why = "goal inspection and spec application are meta code in Lean; the steps are Coq's (apply `xapp_lemma`, spec, `xsimpl`, `xpull`)"
+part = "x-택틱의 정의 3"
+
+[[deviation]]
+coq = 84
+what = "`xwp`: Coq's `simpl; unfold wpgen_var; simpl` → `simp only [wpgen, wpgenVar, isubst, lookup, rem, var_eq, …]`"
+why = "simp computes the definitions and the string comparisons of `var_eq`"
+part = "x-택틱의 정의 5"
+
+[[deviation]]
+coq = 89
+what = "`Hint Resolve … : triple` → `attribute [triple] …`, as a display"
+why = "the library already registers these specifications with the label attribute `triple`"
+part = "xapp 택틱을 위한 명세 보조정리 데이터베이스 2"
+
+[[deviation]]
+coq = 90
+what = "`solve [ eauto with triple ]` → try the hypotheses and the `@[triple]` lemmas, closing their premises by `assumption`"
+why = "no `eauto` hint databases in Lean"
+part = "xapp 택틱을 위한 명세 보조정리 데이터베이스 5"
+
+[[deviation]]
+coq = 110
+what = "`assert (Sf: …)` → `have Sf : … := by`"
+why = "Lean's `have` with a tactic proof is Coq's `assert`"
+part = "2. 모듈화된 지역 함수 추론 2"
+
+[[deviation]]
+coq = 147
+what = "`applys fun_ext_2. intros Fof Q.` → `funext Fof Q`"
+why = "Lean's function extensionality tactic"
+part = "wpgen_fun_eq"
+
+[[deviation]]
+coq = 154
+what = "`applys himpl_trans_r K` → `refine himpl_trans_r _ _ _ ?_ K` (also in block 155)"
+why = "`apply` cannot unify a conclusion `H ==> ?X` whose right side is still a metavariable (SLF-PORTING.md §9, Wand)"
+part = "xfun_spec_lemma"
+
+[[deviation]]
+coq = 156
+what = "`End WPgenRec. Module ExampleLocalFunWpgenRec.` → `end WPgenRec`, `end XTactics`, then reopen `WPgenRec` and `ExampleLocalFunWpgenRec`"
+why = "closing the section brings back the library's x-tactics, which is what Coq's following `Import LibSepReference` does"
+part = "6. 새 wpgen으로 다시 살펴보는 예제 1"
+
+[[deviation]]
+coq = 163
+what = "Coq's closing timestamp comment → `end SLF.WPgen`"
+why = "the chapter's namespace is closed at the end of the file"
+part = "역사적 배경 1"
+
+[[drop]]
+coq = "97"
+reason = "this step is in the error block of Coq block 96 (a Lean `theorem` cannot be left unfinished across blocks)"
+part = "1. 인라인을 통한 지역 함수 추론 1"
+
+[[drop]]
+coq = "98"
+reason = "this step is in the error block of Coq block 96, whose output shows the goal it leaves"
+part = "1. 인라인을 통한 지역 함수 추론 2"
+
+[[drop]]
+coq = "99"
+reason = "`Abort` has no Lean counterpart: the unfinished attempt is the error block of Coq block 96"
+part = "1. 인라인을 통한 지역 함수 추론 3"
+
+[[drop]]
+coq = "101"
+reason = "this step is in the error block of Coq block 100 (a Lean `theorem` cannot be left unfinished across blocks)"
+part = "1. 인라인을 통한 지역 함수 추론 4"
+
+[[drop]]
+coq = "102"
+reason = "this step is in the error block of Coq block 100"
+part = "1. 인라인을 통한 지역 함수 추론 5"
+
+[[drop]]
+coq = "103"
+reason = "this step is in the error block of Coq block 100"
+part = "1. 인라인을 통한 지역 함수 추론 6"
+
+[[drop]]
+coq = "104"
+reason = "this step is in the error block of Coq block 100, whose output shows the goal it leaves"
+part = "1. 인라인을 통한 지역 함수 추론 7"
+
+[[drop]]
+coq = "105"
+reason = "`Abort` has no Lean counterpart: the unfinished attempt is the error block of Coq block 100"
+part = "1. 인라인을 통한 지역 함수 추론 8"
+
+[[drop]]
+coq = "157"
+reason = "Coq's `Import LibSepReference` brings back the library's x-tactics: the chapter's are `local` to `section XTactics`, which the Lean block of Coq block 156 closes; the library's notations need no `Open Scope`"
+part = "6. 새 wpgen으로 다시 살펴보는 예제 3"
+
+[[prose]]
+after = 3
+coq = "의 진부분항에 대해 이루어지지 않으므로"
+note = "Lean rejects the definition too, but after trying both structural and well-founded recursion"
+part = "1단계: 항에 대한 재귀 함수로서의 wpgen 1"
+
+[[prose]]
+after = 6
+coq = "예를 들어 표기법 `Let'`"
+note = "Coq's Let' notation → the wp syntax <[ Let v := F₁ in F₂ ]>; the source term is <{ let x = t₁ in t₂ }>"
+part = "3단계: 보조 정의로 다시 쓴 wpgen 2"
+
+[[prose]]
+after = 24
+coq = "때문에 구조적으로 재귀하지 않으므로"
+note = "Lean's actual error (pinned under the block): structural recursion, then well-founded recursion on sizeOf, both fail"
+part = "지금까지의 정의 요약 2"
+
+[[prose]]
+after = 40
+coq = "힌트: 증명을 `intros`"
+note = "Coq's intros t. induction t. → Lean's induction with Trm.ind' (Trm and Val are mutually inductive)"
+part = "wpgen의 귀결 성질과 프레임 성질 1"
+
+[[prose]]
+after = 43
+coq = "셋째, 이 보조 정의마다 Notation을 하나씩 도입합니다."
+note = "Coq's Notation command → a reading rule (macro_rules) and a delaborator"
+part = "wpgen 출력의 가독성 높이기 1"
+
+[[prose]]
+after = 50
+coq = "표기법 정의의 \"format\" 절은"
+note = "Coq's Notation format clause → the library's wp syntax (with its layout), a macro_rules rule and a delaborator"
+part = "순차의 경우에 대한 가독성 2단계와 3단계 4"
+
+[[prose]]
+after = 52
+coq = "고전적 조건문에 대한 TLC 표기법과 충돌하지 않도록"
+note = "the TLC conflict is Coq's; the Lean library keeps the name If_"
+part = "가독성 3단계: 보조 정의를 위한 표기법 1"
+
+[[prose]]
+after = 53
+coq = "임의의 인자 개수에 대한 일반적인 정의를 제공합니다"
+note = "LibSepReference.v → the library module; its App syntax takes any number of arguments"
+part = "가독성 3단계: 보조 정의를 위한 표기법 3"
+
+[[prose]]
+after = 57
+coq = "뒤의 따옴표 제거를 무시하면"
+note = "the Lean notations have no quotes; only the bound names differ"
+part = "표기법을 사용한 wpgen 시연 4"
+
+[[prose]]
+after = 69
+coq = "가벼운 약칭을 도입하여"
+note = "Coq's backquote → U+2035 (a backquote opens a name literal in Lean)"
+part = "mkstruct를 사용한 wpgen의 정의 2"
+
+[[prose]]
+after = 83
+coq = "를 펼치도록 명시적으로 요청해야 합니다"
+note = "Coq's simpl; unfold wpgen_var → simp only with the definitions it must unfold"
+part = "x-택틱의 정의 4"
+
+[[prose]]
+after = 87
+coq = "패턴이나, 어떤 변수"
+note = "Coq's intros ? → / intros ? x → → Lean's rintro _ rfl / rintro _ x rfl"
+part = "xapp의 후처리 개선 1"
+
+[[prose]]
+after = 87
+coq = "이 Ltac 정의의 세부 사항까지"
+note = "Ltac → an elaborator"
+part = "xapp의 후처리 개선 2"
+
+[[prose]]
+after = 88
+coq = "의 표준 힌트에 기반한 더 단순한 메커니즘에"
+note = "Coq's Hint Resolve … : triple → the label attribute triple of SLF.TLC"
+part = "xapp 택틱을 위한 명세 보조정리 데이터베이스 1"
+
+[[prose]]
+after = 89
+coq = "을 호출하는 방식으로 구현됩니다."
+note = "eauto with triple → trying the hypotheses and the @[triple] lemmas, side conditions by assumption"
+part = "xapp 택틱을 위한 명세 보조정리 데이터베이스 3"
+
+[[prose]]
+after = 89
+coq = "가 풀 수 없는 전제가 들어 있는 명세는"
+note = "eauto → assumption; LibSepReference.v → the library's xapp, which also tries the xapp_side hook"
+part = "xapp 택틱을 위한 명세 보조정리 데이터베이스 4"
+
+[[prose]]
+after = 155
+coq = "자세한 내용은 파일 `LibSepReference.v`에서"
+note = "LibSepReference.v → the library's xfun, which also handles wpgenFix"
+part = "5. 함수에 대한 추론을 위한 택틱 1"
+
+[[prose]]
+after = 156
+coq = "의 정의들을 가져옵니다."
+note = "Coq's Import LibSepReference → closing the section XTactics, whose x-tactics are local"
+part = "6. 새 wpgen으로 다시 살펴보는 예제 2"
+
+[[prose]]
+after = 160
+coq = "가 증명의 한 지점에서 유용합니다"
+note = "Coq's intros/induction_wf syntax → Lean's; no math_rewrite here (rewrite with an equality proved by math)"
+part = "7. 지역 재귀 함수에 대한 연습문제 1"
+
+[[keep-name]]
+coq = "Rocq로 기계화한 증명은"
+note = "the mechanized completeness proof (for IMP) was done in Rocq"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41", exercise = "wpgen_conseq" }
+L042 = { coq = "42", exercise = "wpgen_frame" }
+L043 = { coq = "43" }
+L044 = { coq = "44" }
+L045 = { coq = "45" }
+L046 = { coq = "46" }
+L047 = { coq = "47" }
+L048 = { coq = "48" }
+L049 = { coq = "49" }
+L050 = { coq = "50" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53" }
+L054 = { coq = "54" }
+L055 = { coq = "55" }
+L056 = { coq = "56" }
+L057 = { coq = "57" }
+L058 = { coq = "58" }
+L059 = { coq = "59" }
+L060 = { coq = "60" }
+L061 = { coq = "61" }
+L062 = { coq = "62" }
+L063 = { coq = "63" }
+L064 = { coq = "64" }
+L065 = { coq = "65" }
+L066 = { coq = "66" }
+L067 = { coq = "67" }
+L068 = { coq = "68" }
+L069 = { coq = "69" }
+L070 = { coq = "70" }
+L071 = { coq = "71" }
+L072 = { coq = "72" }
+L073 = { coq = "73" }
+L074 = { coq = "74" }
+L075 = { coq = "75" }
+L076 = { coq = "76" }
+L077 = { coq = "77" }
+L078 = { coq = "78" }
+L079 = { coq = "79", exercise = "triple_succ_using_incr_with_xlemmas" }
+L080 = { coq = "80" }
+L081 = { coq = "81" }
+L082 = { coq = "82" }
+L083 = { coq = "83" }
+L084 = { coq = "84" }
+L085 = { coq = "85" }
+L086 = { coq = "86", exercise = "triple_succ_using_incr_with_xtactics" }
+L087 = { coq = "87" }
+L088 = { coq = "88" }
+L089 = { coq = "89" }
+L090 = { coq = "90" }
+L091 = { coq = "91" }
+L092 = { coq = "92" }
+L093 = { coq = "93" }
+L094 = { coq = "94" }
+L095 = { coq = "95" }
+L096 = { coq = "96" }
+L097 = { coq = "100" }
+L098 = { coq = "100" }
+L099 = { coq = "106" }
+L100 = { coq = "107" }
+L101 = { coq = "108" }
+L102 = { coq = "109" }
+L103 = { coq = "110" }
+L104 = { coq = "111" }
+L105 = { coq = "112" }
+L106 = { coq = "113" }
+L107 = { coq = "114" }
+L108 = { coq = "115" }
+L109 = { coq = "116" }
+L110 = { coq = "117" }
+L111 = { coq = "118" }
+L112 = { coq = "119" }
+L113 = { coq = "120" }
+L114 = { coq = "121" }
+L115 = { coq = "122" }
+L116 = { coq = "123", exercise = "triple_succtwice_using_xletval" }
+L117 = { coq = "124", exercise = "triple_succtwice_using_xfun" }
+L118 = { coq = "125" }
+L119 = { coq = "126" }
+L120 = { coq = "127" }
+L121 = { coq = "128", exercise = "xconseq_lemma" }
+L122 = { coq = "129" }
+L123 = { coq = "130" }
+L124 = { coq = "131", exercise = "xframe_lemma" }
+L125 = { coq = "132" }
+L126 = { coq = "133" }
+L127 = { coq = "134" }
+L128 = { coq = "135" }
+L129 = { coq = "136" }
+L130 = { coq = "137" }
+L131 = { coq = "138" }
+L132 = { coq = "139" }
+L133 = { coq = "140" }
+L134 = { coq = "141" }
+L135 = { coq = "142" }
+L136 = { coq = "143" }
+L137 = { coq = "144" }
+L138 = { coq = "145" }
+L139 = { coq = "146" }
+L140 = { coq = "147", exercise = "wpgen_fun_eq" }
+L141 = { coq = "148" }
+L142 = { coq = "149" }
+L143 = { coq = "150" }
+L144 = { coq = "151" }
+L145 = { coq = "152" }
+L146 = { coq = "153" }
+L147 = { coq = "154" }
+L148 = { coq = "155" }
+L149 = { coq = "156" }
+L150 = { coq = "158" }
+L151 = { coq = "159" }
+L152 = { coq = "160" }
+L153 = { coq = "161", exercise = "triple_forloop" }
+L154 = { coq = "162" }
+L155 = { coq = "163" }

@@ -1,0 +1,514 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "LF.Auto"
+coq = "lf/auto.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 00:00)"
+comments = '''
+# Side file of the port LF.Auto (see lean/PORTING.md, 5.6).
+#
+# The chapter is about Coq's automation; the Lean edition keeps its teaching
+# sequence with the Lean tool that plays the same role:
+#   auto / auto using / auto n      → solve_by_elim / solve_by_elim [..] / (maxDepth := n)
+#   debug auto / info_auto          → set_option trace.Meta.Tactic.solveByElim / show_term
+#   Hint Resolve/Constructors/Unfold → grind attributes (grind →, grind intro, grind)
+#   Ltac + match goal               → scoped macro / scoped elab (metaprogram)
+#   eapply / eexists / econstructor → apply / apply Exists.intro / constructor
+#   eassumption / eauto             → assumption / solve_by_elim
+#   congruence                      → grind
+# `Proof with` has no counterpart; the passage says so.
+# The chapter sits in LF after Imp, as in the original (until 2026-12-23 it
+# was in the Lean edition's Hoare Logic volume, and its links to LF were #xlink).
+"auto" = …  # 솔브 바이 엘림
+"congruence" = …  # 그라인드
+"H₁" = …  # 에이치 일
+"H₂" = …  # 에이치 이
+"rewrite" = …  # 알더블유
+"discriminate" = …  # 컨트래딕션
+"REPEAT" = …  # 리피트
+"E_RepeatEnd" = …  # …리피트엔드
+"E_RepeatLoop" = …  # …리피트루프
+"E_Seq" = …  # 이밸알 점 섹
+"eapply HQ" = …  # 어플라이 에이치큐
+"destruct HP" = …  # …에이치피
+'''
+
+[[deviation]]
+coq = 2
+what = "inversion and bullets → induction … generalizing <;> cases <;> subst_vars, then case alternatives naming the last inaccessible hypotheses; same for the later versions (17, 28, 30, 32, 35, 36, 53)"
+why = "Lean's cases on the second derivation plays inversion; `case` replaces Coq's automatically named H, H₅, IHE1_1"
+part = "ceval_deterministic"
+
+[[deviation]]
+coq = 7
+what = "auto 6 → solve_by_elim (maxDepth := 7); auto (doing nothing) → try solve_by_elim; debug auto → trace option"
+why = "solve_by_elim fails instead of doing nothing, and counts the final step one deeper than Coq's auto"
+part = "auto_example_3"
+
+[[deviation]]
+coq = 8
+what = "auto → solve_by_elim [Or.inr]"
+why = "solve_by_elim has no hint database with or_intror; its constructor step tries only Or.inl"
+part = "auto_example_4"
+
+[[deviation]]
+coq = 13
+what = "Hint Resolve / Hint Constructors / Hint Unfold (13–15) → grind attributes grind →, grind intro, grind"
+why = "solve_by_elim's label attributes cannot be declared in the file that uses them; grind's attributes are the Lean way to register facts for automation"
+part = "Auto 19"
+
+[[deviation]]
+coq = 16
+what = "Hint Resolve le_antisym + auto → grind (no hint needed); auto_example_7 is an error block (grind fails); Hint Unfold → attribute [local grind]"
+why = "grind knows ≤; it does not unfold unregistered definitions, which is the point of the Coq example"
+part = "auto_example_6'"
+
+[[deviation]]
+coq = 20
+what = "exercise pumping_constant_ge_1_redux → napp_star: reprove Automation's napp_star in one line"
+why = "Lean's Automation already proves pumping_constant_ge_1 in one line, so the Coq exercise is meaningless; napp_star has a six-line official proof and trains the same skill"
+part = "pumping_constant_ge_1"
+
+[[deviation]]
+coq = 29
+what = "Ltac match goal (find_rwd 29, find_eqn 31) → scoped elab metaprograms; find_eqn substitutes (subst) instead of rewrite … in *"
+why = "Lean's macros cannot match hypotheses; rw … at * with the instantiated induction hypothesis also rewrites the hypothesis itself"
+part = "find_rwd"
+
+[[deviation]]
+coq = 34
+what = "Coq notations for repeat … until … end → scoped imp_com syntax repeat {c} until (b), macro_rules and unexpanders, as Imp.Break extends Com"
+why = "Imp's concrete syntax is a Lean syntax category"
+part = "ceval"
+
+[[deviation]]
+coq = 40
+what = "eexists; eapply → apply Exists.intro; apply"
+why = "Lean's apply is Coq's eapply; apply Exists.intro leaves the witness as a metavariable"
+part = "eexists_example"
+
+[[deviation]]
+coq = 42
+what = "Hint Constructors ceval + Hint Transparent + info_eauto → show_term solve_by_elim [Exists.intro, EvalR constructors]"
+why = "no hint database; the state needs no transparency hint in Lean"
+part = "eauto_example"
+
+[[deviation]]
+coq = 43
+what = "eapply HQ. apply HP. Unshelve. exact 0. → apply hq; apply hp; exact 0 (complete proof)"
+why = "Lean does not shelve the goal for ?y; it stays an ordinary goal"
+part = "silly1"
+
+[[deviation]]
+coq = 48
+what = "eassumption → assumption"
+why = "Lean's assumption unifies metavariables"
+part = "silly2_eassumption"
+
+[[deviation]]
+coq = 51
+what = "congruence (51–53) → grind; in 53, try grind after try solve_by_elim"
+why = "Lean core has no congruence tactic; grind's congruence closure plays its role"
+part = "eq_example1'"
+
+[[drop]]
+coq = "18"
+reason = "Coq `Proof with auto` and `...`; Lean has no default tactic for a proof, the prose says so"
+part = "ceval_deterministic'_alt"
+
+[[drop]]
+coq = "44"
+reason = "Coq `Abort`; the Lean proof of silly1 is complete, its leftover goal closed by `exact 0`"
+part = "가설 찾기 26"
+
+[[drop]]
+coq = "46"
+reason = "the error message is the output O009 of L047"
+part = "가설 찾기 29"
+
+[[prose]]
+after = 1
+coq = "지금까지 우리는 Rocq 택틱 기능 가운데 수동으로 쓰는 부분만 사용했습니다."
+note = "Lean's tools: solve_by_elim for proof search, elab metaprograms for hypothesis matching, apply's metavariables; Automation already introduced simp and lia"
+part = "Auto 2"
+
+[[prose]]
+after = 1
+coq = "이 장의 끝에서는 `congruence`라는 것을 하나 더 소개합니다."
+note = "grind plays the role of congruence"
+part = "Auto 3"
+
+[[prose]]
+after = 1
+coq = "하지만 먼저 `auto` 택틱부터 시작합시다."
+note = "explains the case binders of the Lean proof"
+part = "Auto 4"
+
+[[prose]]
+after = 2
+coq = "== `auto` 택틱 <lf-Auto-lab503>"
+note = "section title"
+part = "Auto 5"
+
+[[prose]]
+after = 4
+coq = "`auto` 택틱은 `intros`와 `apply`를 어떻게든 조합해서 풀 수 있는 목표라면 모두 풀어 냅니다."
+note = "solve_by_elim also tries intro, but each intro counts toward the depth"
+part = "Auto 6"
+
+[[prose]]
+after = 4
+coq = "`auto`는 절대 실패하지 않고 증명 상태를 바꾸지도 않는다는 의미에서"
+note = "solve_by_elim fails with an error when it cannot close the goal"
+part = "Auto 7"
+
+[[prose]]
+after = 5
+coq = "- `assumption`으로 목표가 닫히면 끝납니다."
+note = "solve_by_elim's search: apply a hypothesis or lemma, recurse, backtrack; intro and constructor when nothing applies"
+part = "Auto 8"
+
+[[prose]]
+after = 5
+coq = "어떤 후보 경로도 완전한 증명으로 이어지지 않으면 `auto`는 아무것도 하지 않고 목표를 그대로 둡니다."
+note = "solve_by_elim fails"
+part = "Auto 9"
+
+[[prose]]
+after = 5
+coq = "`debug` `auto`를 써서 추적 기록을 볼 수 있습니다."
+note = "the trace option of solve_by_elim plays the role of debug auto"
+part = "Auto 10"
+
+[[prose]]
+after = 6
+coq = "`auto`가 탐색할 깊이에는 한계가 있습니다(기본값은 5)."
+note = "solve_by_elim's maxDepth is 6 by default"
+part = "Auto 11"
+
+[[prose]]
+after = 7
+coq = "현재 목표의 증명이 될 만한 것을 탐색할 때, `auto`는 현재 문맥의 가설들과 함께"
+note = "solve_by_elim has no hint database; its default set is small, Or.inr must be given"
+part = "Auto 12"
+
+[[prose]]
+after = 8
+coq = "`auto`가 어떤 사실들을 쓰고 있는지 보고 싶다면 대신 `info_auto`를 쓰면 됩니다."
+note = "show_term plays the role of info_auto"
+part = "Auto 13"
+
+[[prose]]
+after = 9
+coq = "`auto`는 기본 힌트 데이터베이스에서 다음 사실들을 사용했습니다."
+note = "Or.inr was given; And.intro (⟨_, _⟩) came from the constructor step"
+part = "Auto 14"
+
+[[prose]]
+after = 10
+coq = "`eq_refl`이 기본 힌트 데이터베이스에 있는 사실이므로"
+note = "rfl is in solve_by_elim's default set"
+part = "Auto 15"
+
+[[prose]]
+after = 11
+coq = "`auto`를 한 번 적용하는 동안에만 힌트 데이터베이스를 확장할 수 있습니다."
+note = "solve_by_elim [..] plays the role of auto using"
+part = "Auto 17"
+
+[[prose]]
+after = 12
+coq = "물론 어떤 개발에서든 증명에 아주 자주 쓰이는 특정한 생성자와 보조정리가 몇 가지 있기 마련입니다."
+note = "solve_by_elim's label attributes must be declared in another file; the Lean edition shows grind's attributes instead"
+part = "Auto 18"
+
+[[prose]]
+after = 13
+coq = "라고 쓰면 이런 것들을 전역 힌트 데이터베이스에 추가할 수 있습니다."
+note = "grind → registers a forward rule"
+part = "Auto 20"
+
+[[prose]]
+after = 14
+coq = "라고 쓰면 `c`의 귀납적 정의에 있는 생성자 _전부_에 대해"
+note = "grind intro registers all constructors"
+part = "Auto 22"
+
+[[prose]]
+after = 15
+coq = "여기서 `d`는 정의된 기호로, 이렇게 하면 `auto`가 `d`가 쓰인 곳을 펼칠 줄 알게 되어"
+note = "grind uses d's equation lemmas once d is registered; grind [d] for one call"
+part = "Auto 24"
+
+[[prose]]
+after = 15
+coq = "필요할 때만 활성화할 수 있는 특화된 힌트 데이터베이스를 정의하는 것도 가능합니다."
+note = "local and scoped attributes play the role of dedicated hint databases"
+part = "Auto 25"
+
+[[prose]]
+after = 15
+coq = "자세한 내용은 Rocq 참조 매뉴얼을 보세요."
+note = "Lean language reference"
+part = "Auto 26"
+
+[[prose]]
+after = 16
+coq = "예제 위에 있는 `Hint` `Unfold` `is_fortytwo` 명령이 필요하다는 점에 유의하세요."
+note = "grind does not unfold unregistered definitions; solve_by_elim unfolds at default transparency; grind knows ≤"
+part = "Auto 27"
+
+[[prose]]
+after = 17
+coq = "증명 안에서 특정 택틱을 여러 번 쓸 때는 `Proof` 명령의 변형을 써서"
+note = "Lean has no Proof with / ...; block 18 is dropped"
+part = "Auto 28"
+
+[[prose]]
+after = 19
+coq = "`auto`, `lia`, `;`을 써서 이 보조정리를 \"한\" 줄로 다시 증명해 보세요."
+note = "exercise rewritten: Automation already proves pumping_constant_ge_1 in one line; napp_star's official proof has six lines"
+part = "연습문제 2"
+
+[[prose]]
+after = 20
+coq = "자동화의 이점을 보여 주는 간단한 예로,"
+note = "regular expressions are formalized in Automation in the Lean edition; EmptyStr"
+part = "정규 표현식 최적화 연습문제 1"
+
+[[prose]]
+after = 23
+coq = "`auto`, `lia`, `repeat`, `;`, `try` 등을 써서"
+note = "the strong pumping lemma is an optional exercise of Automation in the Lean edition, with no official proof"
+part = "선택 사항인 펌핑 연습문제 1"
+
+[[prose]]
+after = 27
+coq = "첫 단계로, Ltac으로 작은 함수를 작성해서 문제의 스크립트 조각을 추상화할 수 있습니다."
+note = "a scoped macro plays the role of the Ltac function"
+part = "가설 찾기 3"
+
+[[prose]]
+after = 28
+coq = "Ltac의 `match` `goal` 기능을 쓰면 그렇게 할 수 있습니다."
+note = "Lean's macros have no match goal; an elab metaprogram scans the context"
+part = "가설 찾기 4"
+
+[[prose]]
+after = 29
+coq = "이 `match` `goal`은 등식 형태를 가진 서로 다른 두 가설"
+note = "explains the elab version of find_rwd"
+part = "가설 찾기 5"
+
+[[prose]]
+after = 31
+coq = "패턴 `∀` `x,` `?P` `x` `→` `?L` `=` `?R`은"
+note = "explains the elab version of find_eqn; it substitutes instead of rewriting"
+part = "가설 찾기 6"
+
+[[prose]]
+after = 36
+coq = "이 예제들은 Rocq에서 \"초자동화(hyper-automation)\"로 무엇을 할 수 있는지 맛보기로 보여 줄 뿐입니다."
+note = "metaprogramming instead of match goal"
+part = "가설 찾기 9"
+
+[[prose]]
+after = 36
+coq = "== `eapply`와 `eauto` 택틱 <lf-Auto-lab511>"
+note = "section title: Lean's apply already leaves metavariables"
+part = "가설 찾기 10"
+
+[[prose]]
+after = 36
+coq = "바로 양화사의 인스턴스화를 뒤로 미루는 기능입니다."
+note = "Imp is in this volume"
+part = "가설 찾기 11"
+
+[[prose]]
+after = 38
+coq = "에서는 결론에 나타나지 않는 변수 `st'`에 대해 양화가 이루어지므로,"
+note = "Lean's apply does not fail here; it leaves a metavariable"
+part = "가설 찾기 13"
+
+[[prose]]
+after = 38
+coq = "이 오류가 어처구니없는 이유는,"
+note = "Lean's apply behaves like Coq's eapply"
+part = "가설 찾기 14"
+
+[[prose]]
+after = 39
+coq = "`eapply` `H` 택틱은 `apply` `H`와 똑같이 동작하지만,"
+note = "Lean's apply"
+part = "가설 찾기 15"
+
+[[prose]]
+after = 39
+coq = "위의 증명을 한 단계씩 실행해 보면, 위치 `1`의 목표 상태에서 생성된"
+note = "metavariables; rfl; the extra goal case st'"
+part = "가설 찾기 16"
+
+[[prose]]
+after = 39
+coq = "지금까지 본 택틱 가운데 몇몇, 예를 들어"
+note = "Lean's other tactics leave metavariables too"
+part = "가설 찾기 17"
+
+[[prose]]
+after = 39
+coq = "예를 들어 Rocq는 `∃` 외에 `eexists` 택틱도 제공합니다."
+note = "exists t vs apply Exists.intro (Coq's eexists)"
+part = "가설 찾기 18"
+
+[[prose]]
+after = 40
+coq = "마찬가지로, `eapply`와 `apply`의 관계는 `econstructor`와 `constructor`의 관계와 같습니다."
+note = "constructor plays the role of econstructor"
+part = "가설 찾기 19"
+
+[[prose]]
+after = 41
+coq = "`eauto` 택틱은 `auto`처럼 동작하지만 `apply` 대신 `eapply`를 사용합니다."
+note = "solve_by_elim uses Lean's apply; no Hint Constructors, the constructors are listed"
+part = "가설 찾기 20"
+
+[[prose]]
+after = 42
+coq = "`info_eauto`를 쓰면 `eauto`가 어떤 사실들을 사용하는지 볼 수 있습니다."
+note = "show_term"
+part = "가설 찾기 21"
+
+[[prose]]
+after = 42
+coq = "전문가의 팁: `eapply`와 `eauto`가 `apply`와 `auto`보다 강력하니"
+note = "the tip about eapply/eauto has no Lean counterpart; a tip about search cost instead"
+part = "가설 찾기 22"
+
+[[prose]]
+after = 42
+coq = "== 존재 변수에 대한 제약 <lf-Auto-lab512>"
+note = "section title"
+part = "가설 찾기 23"
+
+[[prose]]
+after = 42
+coq = "`Qed`가 성공하려면 증명이 끝날 때까지 모든 존재 변수가 정해져야 합니다."
+note = "metavariables"
+part = "가설 찾기 24"
+
+[[prose]]
+after = 43
+coq = "Rocq는 `apply` `HP` 다음에 경고를 냅니다."
+note = "Lean does not shelve the goal for ?y; it stays an ordinary goal"
+part = "가설 찾기 25"
+
+[[prose]]
+after = 44
+coq = "또 다른 제약은, 존재 변수가 만들어진 시점에 존재하지 않던 일반 변수를 포함하는 항으로는"
+note = "metavariables"
+part = "가설 찾기 27"
+
+[[prose]]
+after = 45
+coq = "세부 사항을 일부 생략하면 우리가 받는 오류는 다음과 같습니다."
+note = "the error is the output of the block above; ?m.N ⋯ is the metavariable for ?y"
+part = "가설 찾기 28"
+
+[[prose]]
+after = 47
+coq = "마지막 단계의 `apply` `HP'` 택틱은 목표의 존재 변수를 변수 `y`와 단일화합니다."
+note = "metavariable"
+part = "가설 찾기 30"
+
+[[prose]]
+after = 47
+coq = "이 경우에는 `assumption` 택틱이 통하지 않는다는 점에 유의하세요."
+note = "Lean's assumption unifies metavariables; there is no eassumption"
+part = "가설 찾기 31"
+
+[[prose]]
+after = 48
+coq = "`eauto` 택틱은 `eapply`와 `eassumption`을 사용하므로"
+note = "solve_by_elim"
+part = "가설 찾기 32"
+
+[[prose]]
+after = 49
+coq = "== 등식 해결기: `congruence` 택틱 <lf-Auto-lab513>"
+note = "section title"
+part = "가설 찾기 33"
+
+[[prose]]
+after = 49
+coq = "그런 택틱 가운데 하나인 `lia`는 이미 #link(<lf-Imp>)[Imp]에서 소개했고,"
+note = "lia was introduced in Automation (another volume)"
+part = "가설 찾기 34"
+
+[[prose]]
+after = 50
+coq = "위의 증명에서 `rewrite`를 할 때 사용하는 것이 바로 이 합동 성질입니다."
+note = "rw; ProofObjects is in another volume"
+part = "가설 찾기 35"
+
+[[prose]]
+after = 50
+coq = "`congruence` 택틱은 해석되지 않은 함수와 그 밖의 기호들이 있는 동등성에 대한 결정 절차입니다."
+note = "grind is built around congruence closure, with more procedures on top"
+part = "가설 찾기 36"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "10" }
+L012 = { coq = "10" }
+L013 = { coq = "11" }
+L014 = { coq = "12" }
+L015 = { coq = "13" }
+L016 = { coq = "14" }
+L017 = { coq = "15" }
+L018 = { coq = "16" }
+L019 = { coq = "16" }
+L020 = { coq = "16" }
+L021 = { coq = "17" }
+L022 = { coq = "19" }
+L023 = { coq = "20", exercise = "pumping_constant_ge_1_redux" }
+L024 = { coq = "21" }
+L025 = { coq = "22" }
+L026 = { coq = "23", exercise = "re_opt_match_auto" }
+L027 = { coq = "24", exercise = "pumping_redux_strong" }
+L028 = { coq = "25" }
+L029 = { coq = "26" }
+L030 = { coq = "27" }
+L031 = { coq = "28" }
+L032 = { coq = "29" }
+L033 = { coq = "30" }
+L034 = { coq = "31" }
+L035 = { coq = "32" }
+L036 = { coq = "33" }
+L037 = { coq = "34" }
+L038 = { coq = "35" }
+L039 = { coq = "36" }
+L040 = { coq = "37" }
+L041 = { coq = "38" }
+L042 = { coq = "39" }
+L043 = { coq = "40" }
+L044 = { coq = "41" }
+L045 = { coq = "42" }
+L046 = { coq = "43" }
+L047 = { coq = "45" }
+L048 = { coq = "47" }
+L049 = { coq = "48" }
+L050 = { coq = "49" }
+L051 = { coq = "50" }
+L052 = { coq = "51" }
+L053 = { coq = "52" }
+L054 = { coq = "53" }
+L055 = { coq = "54", exercise = "automatic_solvers" }
+L056 = { coq = "55", reason = "closes the chapter namespace in place of the Coq timestamp" }

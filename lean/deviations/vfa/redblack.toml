@@ -1,0 +1,370 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Redblack"
+coq = "vfa/redblack.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:52)"
+comments = '''
+# Side file of VFA.Redblack (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+#
+# Keys are `Int64` (VFA.Extract's counterpart of Coq's axiomatized `int`);
+# comparisons are stated on `Int64` directly, so `Abs` disappears. Coq's
+# `repeat match goal` automation becomes `repeat' (first | … )` loops over
+# `split` (which finds the `if`/`match` to case on), `cases ‹pattern›` and
+# constructor applications.
+"int"         = …  # 인트 육십사
+"nat"         = …  # 냇
+"color"       = …  # 컬러
+"Black"       = …  # 블랙
+"balance_BST" = …  # …비에스티
+'''
+
+[[deviation]]
+coq = 1
+what = "key := int → `abbrev Key : Type := Int64`; color (Red | Black) → `Color` (red | black); tree → Tree with constructors E and T (opened with `open Tree (E T)`, `pp_nodot`); `Arguments E/T {V}` not needed; `empty_tree (V : Type)` (explicit V) → `emptyTree {V : Type}`"
+why = "VFA.Extract's Int64 is the Lean counterpart of Coq's int; Lean constructor naming; aligned with VFA.SearchTree (emptyTree, open Tree (E T))"
+part = "key"
+
+[[deviation]]
+coq = 2
+what = "`ltb x k` → `x < k`, `ltb k x` → `x > k` (Props in `if`)"
+why = "VFA conventions; `x > k` unfolds to `k < x`, Coq's `ltb k x`"
+part = "lookup"
+
+[[deviation]]
+coq = 3
+what = "Red/Black → .red/.black in patterns; ltb → </>; make_black → makeBlack"
+why = "Lean naming"
+part = "balance"
+
+[[deviation]]
+coq = 4
+what = "elements_aux → elementsAux"
+why = "Lean naming (as VFA.SearchTree)"
+part = "elements_aux"
+
+[[deviation]]
+coq = 5
+what = "the exploratory proof (destruct … then repeat match goal, ending in Abort) → an `error` block (expect=\"unsolved goals\") that handles the `x < k` branch with `split`/`nofun` and then `repeat' split; all_goals nofun`, leaving the other branch; the final proof's `repeat match goal` (if / color match / tree match / discriminate) → `repeat' (first | split | nofun)`"
+why = "Lean's `split` cases on the first `if` or `match` of the goal, which is what the Coq `match goal` arms do; `nofun` is `discriminate` for `T … ≠ E`; Abort → unfinished error block (upstream convention)"
+part = "ins_not_E"
+
+[[deviation]]
+coq = 6
+what = "ForallT over `Key → V → Prop`; BST constructors ST_E/ST_T → empty/node (as VFA.SearchTree), node's arguments implicit and hypotheses named hl hr hbl hbr; `Abs k' < Abs k` → `k' < k`; empty_tree_BST → emptyTree_bst proved by `unfold emptyTree; exact BST.empty`"
+why = "VFA's lia handles Int64 order directly, so the Abs detour is unnecessary; names as VFA.SearchTree"
+part = "ForallT"
+
+[[deviation]]
+coq = 7
+what = "`Theorem insert_BST … Abort.` → an `error` block `unfold insert` with the stuck goal as output; allow-warning for the unused hypothesis `h`"
+why = "Lean has no Abort; the block fails as Coq's does, and the unused-variable linter fires because the proof stops at once"
+part = "insert_BST"
+
+[[deviation]]
+coq = 8
+what = "balance_BST by hand (destruct with match goal, 58 cases, then a few cases by hand, Abort) → `error` block: `unfold balance; repeat' split` (6 cases), the first case by `BST.node`, the second partly by hand (rename_i, simp only [ForallT], obtain, cases, case hl/hbl/hbr), leaving a ForallT goal; expect=\"unsolved goals\""
+why = "Lean's split makes one goal per match arm (6, not 58); the hand proof stops where it needs the ForallT lemmas introduced later, as the Coq attempt stops after a few cases"
+part = "balance_BST"
+
+[[deviation]]
+coq = 12
+what = "`repeat match goal with … end; auto; try lia` → `repeat' (first | split | cases ‹BST (T _ _ _ _ _)› | cases ‹_ ∧ _› | apply BST.node | simp only [ForallT] at * | refine ⟨?_, ?_⟩ | assumption | lia)` in an `error` block (expect=\"unsolved goals\"); 6 goals remain (Coq: 41)"
+why = "no `match goal` in Lean; `first` + `‹pattern›` hypotheses reproduce the arms; `refine ⟨?_, ?_⟩` is `repeat split` for ForallT conjunctions"
+part = "BST 불변식 5"
+
+[[deviation]]
+coq = 13
+what = "the Coq display of two hypotheses (with Abs) → a display of the first remaining Lean goal's two hypotheses and its target, as Lean prints them (inaccessible names z✝, left✝²)"
+why = "the Lean goal differs in names and has no Abs"
+part = "BST 불변식 7"
+
+[[deviation]]
+coq = 14
+what = "display `Abort.` dropped"
+why = "the error block before it is the Lean form of the aborted attempt"
+part = "BST 불변식 8"
+
+[[deviation]]
+coq = 15
+what = "ForallT_imp/ForallT_greater/ForallT_less → forallT_imp/forallT_greater/forallT_less with named hypotheses; `eapply ForallT_imp; eauto; intros; lia` → `apply forallT_imp _ _ t h; intro k' _ hk'; lia`"
+why = "Lean naming (as VFA.SearchTree's forallT_insert)"
+part = "ForallT_imp"
+
+[[deviation]]
+coq = 16
+what = "final balance_BST: the loop of block 12 followed by `all_goals solve_by_elim [forallT_greater, forallT_less]` (Coq: `all: try eapply ForallT_greater; try eapply ForallT_less; eauto; try lia`)"
+why = "solve_by_elim backtracks over the lemmas and hypotheses as eauto does; plain `apply` with metavariables picks wrong Int64 hypotheses and can time out (checked)"
+part = "BST 불변식 9"
+
+[[deviation]]
+coq = 17
+what = "balanceP: hypotheses named hl hr hkv before the colon"
+why = "Lean style"
+part = "balanceP"
+
+[[deviation]]
+coq = 18
+what = "insP: hypotheses named ht hkv before the colon"
+why = "Lean style"
+part = "insP"
+
+[[deviation]]
+coq = 19
+what = "ins_BST → ins_bst; hypothesis h before the colon"
+why = "Lean naming (as VFA.SearchTree's insert_bst)"
+part = "ins_BST"
+
+[[deviation]]
+coq = 20
+what = "insert_BST → insert_bst; hypothesis h before the colon"
+why = "Lean naming"
+part = "BST 불변식 11"
+
+[[deviation]]
+coq = 21
+what = "spec display with `emptyTree`"
+why = "Lean name"
+part = "검증 1"
+
+[[deviation]]
+coq = 22
+what = "`Proof. auto. Qed.` → `rfl`"
+why = "the equation holds by definition"
+part = "lookup_empty"
+
+[[deviation]]
+coq = 23
+what = "balance_lookup: `Abs k' <? Abs k` / `Abs k' >? Abs k` → `k' < k` / `k' > k` in `if`; hypotheses named hbl hbr hl hr"
+why = "comparisons on Int64 directly (VFA conventions)"
+part = "balance_lookup"
+
+[[deviation]]
+coq = 24
+what = "lookup_ins_eq: hypothesis h before the colon"
+why = "Lean style"
+part = "lookup_ins_eq"
+
+[[deviation]]
+coq = 25
+what = "lookup_ins_neq: hypotheses h hne before the colon"
+why = "Lean style"
+part = "lookup_ins_neq"
+
+[[deviation]]
+coq = 26
+what = "lookup_insert_eq/lookup_insert_neq: hypotheses before the colon; two blanks as in Coq"
+why = "Lean style"
+part = "lookup_insert_eq"
+
+[[deviation]]
+coq = 27
+what = "`Check X : T` → `example : T := by exact @X` (five examples)"
+why = "§5.2 (Check with implicit arguments)"
+part = "검증 2"
+
+[[deviation]]
+coq = 28
+what = "RB constructors RB_leaf/RB_r/RB_b → leaf/red/black with implicit arguments and named premises hl hr; Red/Black → .red/.black; `S n` → `n + 1`"
+why = "Lean naming (constructors in the type's namespace); upstream implicit-index style"
+part = "RB"
+
+[[deviation]]
+coq = 29
+what = "RB_blacken_parent → rb_blacken_parent; hypothesis h before the colon"
+why = "Lean naming"
+part = "RB_blacken_parent"
+
+[[deviation]]
+coq = 30
+what = "NearlyRB constructors NearlyRB_r/NearlyRB_b → red/black with implicit arguments"
+why = "Lean naming"
+part = "NearlyRB"
+
+[[deviation]]
+coq = 31
+what = "`Ltac prove_RB := admit.` → `scoped macro \"prove_RB\" : tactic => `(tactic| sorry)` (the chapter's blank, Coq's blank being the final `Admitted`); ins_RB → ins_rb; `induction t; split; intros; inv H; repeat constructor` → structured `induction t generalizing n with` + `cases h with`; `specialize …; intuition; clear …` → `have hl' := (ihl _).2 hl` etc., then `simp only [ins]` and `generalize ins k v l = a at *` / `generalize ins k v r = b at *` before prove_RB; the E case by `NearlyRB.red RB.leaf RB.leaf` and `RB.red RB.leaf RB.leaf`"
+why = "Lean has no Ltac/admit (sorry is the blank); no `intuition` in core; generalizing the recursive calls keeps the induction facts usable by automation (`cases` cannot case on `ins …` indices); naming constructors avoids `constructor`'s ambiguity warning"
+part = "prove_RB"
+
+[[deviation]]
+coq = 32
+what = "Corollary ins_red → theorem; `apply ins_RB. assumption.` → `exact (ins_rb k v t n).2 h`"
+why = "Lean has no Corollary; the conjunction's second part"
+part = "ins_red"
+
+[[deviation]]
+coq = 33
+what = "RB_blacken_root → rb_blacken_root; make_black → makeBlack"
+why = "Lean naming"
+part = "RB_blacken_root"
+
+[[deviation]]
+coq = 34
+what = "insert_RB → insert_rb"
+why = "Lean naming"
+part = "insert_RB"
+
+[[deviation]]
+coq = 35
+what = "`Fixpoint height … (* ':= _여러분의_정의_ .' *). Admitted.` → `def height … : Nat := sorry` (likewise mindepth → minDepth); redblack_balanced statement with `2 * minDepth t + 1`; the `manual_grade_for_redblack_bound` definition is omitted"
+why = "a definition blank is `sorry` (3 blanks as in Coq); the Lean edition has no autograder"
+part = "height"
+
+[[deviation]]
+coq = 36
+what = "`Extraction \"redblack.ml\" …` → the red-black version of the Lean edition's Extract test program (insertAll, countFound, printTest, runTests), reusing `VFA.Extract.randomKeys`/`consecutiveKeys`; the prose's OCaml commands and timings are replaced by `lake env lean --run` / `lean_exe` and timings measured for this edition ([[fence]])"
+why = "Lean programs are run directly; same measurement method as Extract"
+part = "효율 5"
+
+[[drop]]
+coq = "14"
+reason = "Coq `Abort`; the attempt above is an error block that stops where the Coq text aborts"
+part = "BST 불변식 8"
+
+[[prose]]
+after = 0
+coq = "이 장은 Coq 표준 라이브러리 모듈"
+note = "the module is Rocq's, not the language of this edition"
+part = "Redblack 1"
+
+[[prose]]
+after = 0
+coq = "에서 공리화한"
+note = "the Lean edition's Extract uses the core type `Int64`, not an axiomatized type"
+part = "구현 1"
+
+[[prose]]
+after = 11
+coq = "꼴의 가설이 있으면 단순화한 뒤"
+note = "Coq's simpl/destruct/constructor/auto → Lean's simp only/cases/apply/assumption; `repeat match goal` → `repeat' (first | …)` with `‹…›` to find hypotheses (Lean has no `match goal`)"
+part = "BST 불변식 4"
+
+[[prose]]
+after = 12
+coq = "41개 경우가 남았습니다."
+note = "Lean's split makes one goal per match arm, so the counts differ (Coq: 58 cases, 41 left; Lean: 6 cases, 6 goals left)"
+part = "BST 불변식 6"
+
+[[prose]]
+after = 16
+coq = "이나 `all:`, 또는 둘 다를 이용한"
+note = "`match goal` / `all:` → `repeat'`+`first` / `all_goals`"
+part = "BST 불변식 10"
+
+[[prose]]
+after = 27
+coq = "Coq에는 실행에 대한 형식적인 시간 비용 모델이 없으므로"
+note = "true of Lean too; the shared text would keep the word Coq"
+part = "효율 1"
+
+[[prose]]
+after = 30
+coq = "택틱만 빼고 이미 완성되어 있습니다."
+note = "`Ltac prove_RB := admit` → a scoped macro whose body is `sorry`; Coq's tactic list (bdestruct, destruct, inv, constructor, auto, repeat match goal) → Lean's (split, cases, constructor application, lemmas, repeat'/first, all_goals, grind as the finishing step)"
+part = "효율 2"
+
+[[prose]]
+after = 35
+coq = "추출한 코드의 성능"
+note = "section heading: compiled, not extracted"
+part = "효율 3"
+
+[[prose]]
+after = 35
+coq = "레드-블랙 트리 구현을 추출할 수 있습니다."
+note = "no extraction; the test program of the Lean edition's Extract is rewritten for red-black trees"
+part = "효율 4"
+
+[[prose]]
+after = 36
+coq = "다음 명령으로 OCaml 톱레벨에서 실행해 보세요."
+note = "the driver is a Lean file with `main`, as in the Lean edition's Extract"
+part = "효율 6"
+
+[[prose]]
+after = 36
+coq = "2.9 GHz Intel Core i9를 탑재한 최신 컴퓨터에서는 다음이 출력됩니다."
+note = "measured for this edition"
+part = "효율 8"
+
+[[prose]]
+after = 36
+coq = "이 실행은 바이트코드 인터프리터를 사용한 것입니다."
+note = "`lean --run` interprets; a `lean_exe` target compiles to machine code"
+part = "효율 10"
+
+[[prose]]
+after = 36
+coq = "무작위 삽입에서는 레드-블랙 트리가 일반 BST와 거의 같습니다."
+note = "the Lean measurements differ from the OCaml ones for random insertions: the red-black tree is slower (insertion measured apart: about 3.5 times; lookup about 1.4 times)"
+part = "효율 13"
+
+[[fence]]
+after = 36
+line = 748
+coq = "#use \"redblack.ml\""
+note = "OCaml toplevel commands → running the Lean driver"
+part = "효율 7"
+
+[[fence]]
+after = 36
+line = 755
+coq = "0.860663"
+note = "measured for this edition with Lean v4.37.1 (`lake env lean --run`)"
+part = "효율 9"
+
+[[fence]]
+after = 36
+line = 763
+coq = "ocamlopt -c redblack.mli redblack.ml"
+note = "native build with Lake"
+part = "효율 11"
+
+[[fence]]
+after = 36
+line = 771
+coq = "0.475669"
+note = "measured for this edition (an executable built by Lake from the same definitions)"
+part = "효율 12"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, the `~` notation and Perm's scoped tactics (bdestruct, inv), as Coq's `From VFA Require Import Perm Extract`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "5" }
+L008 = { coq = "6" }
+L009 = { coq = "7", allow-warning = "is not explicitly referenced" }
+L010 = { coq = "8" }
+L011 = { coq = "9" }
+L012 = { coq = "10" }
+L013 = { coq = "11" }
+L014 = { coq = "12" }
+L015 = { coq = "13" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17", exercise = "balanceP" }
+L019 = { coq = "18", exercise = "insP" }
+L020 = { coq = "19", exercise = "ins_BST" }
+L021 = { coq = "20", exercise = "insert_BST" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23", exercise = "balance_lookup" }
+L025 = { coq = "24", exercise = "lookup_ins_eq" }
+L026 = { coq = "25", exercise = "lookup_ins_neq" }
+L027 = { coq = "26", exercise = "lookup_insert" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29", exercise = "RB_blacken_parent" }
+L031 = { coq = "30" }
+L032 = { coq = "31", exercise = "ins_RB" }
+L033 = { coq = "32" }
+L034 = { coq = "33", exercise = "RB_blacken_root" }
+L035 = { coq = "34", exercise = "insert_RB" }
+L036 = { coq = "35", exercise = "redblack_bound" }
+L037 = { coq = "36" }
+L038 = { coq = "37", reason = "closes the chapter namespace in place of the Coq timestamp" }

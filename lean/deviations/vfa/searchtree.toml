@@ -1,0 +1,410 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.SearchTree"
+coq = "vfa/searchtree.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 00:02)"
+comments = '''
+# Side file of VFA.SearchTree (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"nat"                  = …  # 냇
+"<=?"                  = …  # 이하
+"tree"                 = …  # 트리
+"empty_tree"           = …  # …트리
+"×"                    = …  # 곱하기
+"t_apply_empty"        = …  # …엠티
+"t_update_eq"          = …  # …이큐
+"t_update_neq"         = …  # …엔이큐
+"∃"                    = …  # 이그지스츠
+"NoDup"                = …  # …노덥
+"map"                  = …  # 리스트 맵
+"fast_elements"        = …  # …엘리먼츠
+"kvs_insert"           = …  # …인서트
+"update"               = …  # …업데이트
+"empty"                = …  # …엠티
+"update_eq"            = …  # …이큐
+"None"                 = …  # 논
+"option"               = …  # 옵션
+"Abs"                  = …  # 앱스
+# Redblack comes after this chapter: these links become real once it is in (audit.py links --fix)
+'''
+
+[[deviation]]
+coq = 1
+what = "key → `abbrev Key : Type := Nat`"
+why = "type synonym that must stay interchangeable with Nat (instances, lia)"
+part = "key"
+
+[[deviation]]
+coq = 2
+what = "tree → Tree with constructors E and T (kept, the prose names them), opened with `open Tree (E T)`; Arguments E {V}/T {V} not needed (V is implicit in constructors); `attribute [pp_nodot] Tree.T` added"
+why = "without pp_nodot, Lean prints `T l k v r` as `l.T k v r` (generalized field notation)"
+part = "tree"
+
+[[deviation]]
+coq = 5
+what = "bound/lookup/insert: `k <? x` / `k >? x` → `k < x` / `k > x` in `if`; empty_tree → emptyTree, ex_tree → exTree; functions stay at chapter level (VFA.SearchTree), not in namespace Tree"
+why = "VFA convention (Prop comparisons); camelCase; the chapter namespace plays the role of Coq's file, as in VFA.Sort"
+part = "bound"
+
+[[deviation]]
+coq = 9
+what = "Example bst_ex1..4 → anonymous examples; `Open Scope string_scope` dropped"
+why = "string literals need no scope in Lean"
+part = "bst_ex₁"
+
+[[deviation]]
+coq = 11
+what = "not_bst_lookup_wrong: simpl/unfold not/intros/discriminate → simp only [lookup, t] / intro / contradiction"
+why = "Lean idioms; `contradiction` sees the two distinct string literals"
+part = "not_bst_lookup_wrong"
+
+[[deviation]]
+coq = 13
+what = "BST_E/BST_T → BST.empty/BST.node with implicit l x v r and named hypotheses hl hr hbl hbr; `Hint Constructors BST : core` dropped"
+why = "upstream naming and implicit-index style (as VFA.Sort's Sorted); no hint database in Lean"
+part = "BST"
+
+[[deviation]]
+coq = 14
+what = "is_BST_ex: repeat (constructor; try lia) → repeat (constructor <;> try simp [ForallT]); not_BST_ex: inv contra; inv H3; lia → cases contra with | node hl … => simp only [ForallT] at hl; lia"
+why = "ForallT is a def that `constructor` does not unfold; Lean names hypotheses in the cases pattern"
+part = "is_BST_ex"
+
+[[deviation]]
+coq = 15
+what = "empty_tree_BST → emptyTree_bst, ForallT_insert → forallT_insert, insert_BST → insert_bst; arguments and hypotheses before the colon"
+why = "Lean naming (Props in lowerCamel inside theorem names) and upstream style"
+part = "empty_tree_BST"
+
+[[deviation]]
+coq = 18
+what = "the algebraic-specification displays (Coq blocks 18–21) are `display` blocks with `*` and Lean names"
+why = "schematic equations, not code"
+part = "BST 연산의 정확성 1"
+
+[[deviation]]
+coq = 22
+what = "lookup_empty: `auto` → `rfl`; lookup_insert_eq: the Coq proof's second round of bdestructs (three bullets) and `auto` are not needed"
+why = "Lean's `lia` is a front end of `grind`: it splits on the remaining `if`s and uses the induction hypotheses' equations; prose rewritten"
+part = "lookup_empty"
+
+[[deviation]]
+coq = 23
+what = "Ltac bdestruct_guard (match goal … bdestruct) → core `split`; bdall → scoped macro `repeat ((try simp only [bound, lookup, insert]); split <;> try lia)`"
+why = "`split` is Lean's tactic for splitting on the `if` in the goal; Coq's generic `simpl` needs the chapter's definitions named; `auto` is subsumed by `lia` here"
+part = "bdestruct_guard"
+
+[[deviation]]
+coq = 25
+what = "bound_correct: free-form blank `--  여기를 채우세요`; manual_grade line omitted"
+why = "PORTING §5.3"
+part = "manual_grade_for_bound_correct"
+
+[[deviation]]
+coq = 27
+what = "Check X : T (blocks 27–30) → `example : T := by exact X`, with `∀ {V : Type}` (V is implicit in the Lean theorems)"
+why = "`#check (X : T)` prints `fun {V} => X : <original type>`, which hides the stated type"
+part = "BST와 고차 함수 비교 (선택 사항) 1"
+
+[[deviation]]
+coq = 31
+what = "lookup_insert_shadow: `bdestruct (k =? k')` → `bdestruct h : k = k'` followed by one `sorry` per case (blanks=2)"
+why = "Lean's bdestruct gives an inaccessible hypothesis unless named; one Coq blank covers both cases"
+part = "lookup_insert_shadow"
+
+[[deviation]]
+coq = 34
+what = "insert_shadow_equality: `induction t; intros; bdall. - rewrite IHt1; auto. - rewrite IHt2; auto.` → `induction t <;> bdall`"
+why = "Lean's `lia` inside bdall closes the remaining goals by congruence with the induction hypotheses"
+part = "insert_shadow_equality"
+
+[[deviation]]
+coq = 36
+what = "elements: `elements l ++ [(k, v)] ++ elements r` → `elements l ++ ([(k, v)] ++ elements r)`; list notation `[(2, \"two\"), …]`"
+why = "Lean's ++ is left-associative; the parentheses keep Coq's term"
+part = "elements"
+
+[[deviation]]
+coq = 37
+what = "elements_complete_broken_spec/elements_complete_spec/elements_correct_spec → ElementsCompleteBrokenSpec/ElementsCompleteSpec/ElementsCorrectSpec; In (k, v) l → (k, v) ∈ l"
+why = "PascalCase for Props; membership notation"
+part = "elements_complete_broken_spec"
+
+[[deviation]]
+coq = 38
+what = "elements_complete_broken is an `error` block with the stuck goal as output; Coq block 39 (Abort.) dropped"
+why = "Lean has no Abort (upstream convention: unfinished error block)"
+part = "elements_complete_broken"
+
+[[deviation]]
+coq = 43
+what = "Check Forall_app → #check List.forall_mem_append (with output)"
+why = "VFA convention: Forall f l → ∀ x ∈ l, f x"
+part = "1부: 같은 바인딩 4"
+
+[[deviation]]
+coq = 44
+what = "uncurry with `fun (a, b) => f a b` and {α β γ}; `Hint Transparent uncurry : core` dropped; Forall (uncurry P) (elements t) → ∀ p ∈ elements t, uncurry P p"
+why = "Lean pattern-matching fun; no hint databases; VFA convention for Forall"
+part = "uncurry"
+
+[[deviation]]
+coq = 51
+what = "sorted_app: Sort.sorted → VFA.Sort.Sorted; Forall (fun n => n < x) l₁ → ∀ n ∈ l₁, n < x"
+why = "VFA.Sort's Sorted; VFA convention for Forall"
+part = "sorted_app"
+
+[[deviation]]
+coq = 52
+what = "list_keys → listKeys; `map fst lst` → `List.map Prod.fst lst`"
+why = "camelCase; core names"
+part = "list_keys"
+
+[[deviation]]
+coq = 54
+what = "Print NoDup (display) → #print List.Nodup and #check List.nodup_cons, with outputs"
+why = "core's List.Nodup is defined with List.Pairwise, not as an inductive with NoDup_nil/NoDup_cons; nodup_cons shows the cons form"
+part = "3부: 중복 없음 (고급, 선택) 2"
+
+[[deviation]]
+coq = 55
+what = "disjoint → Disjoint {α}; NoDup_append → nodup_append; NoDup l → l.Nodup"
+why = "PascalCase for Props; core's List.Nodup"
+part = "disjoint"
+
+[[deviation]]
+coq = 56
+what = "nodup_append is kept as an exercise although a lemma of core proves it; the prose no longer says the library lacks it and does not name it"
+why = "PORTING §5.4: a library lemma solves it, so do not mention that lemma"
+part = "NoDup_append"
+redacted = "an exercise solution may not be in the repository (lean/PORTING.md §5.3, §5.4); the library lemma(s) the side file named are left out here"
+
+[[deviation]]
+coq = 58
+what = "fast_elements_tr/fast_elements → fastElementsTr/fastElements; fast_elements_tr_helper → fastElementsTr_helper; fast_elements_correct → fastElements_correct (`rewrite … in *` → `rw … at hin`)"
+why = "camelCase definitions keep their casing in theorem names"
+part = "fast_elements_tr"
+
+[[deviation]]
+coq = 63
+what = "kvs_insert → kvsInsert (`<?`/`>?` → `<`/`>`); kvs_insert_split: Forall (fun '(k',_) => k' < k0) e1 → ∀ p ∈ e₁, p.1 < k₀"
+why = "camelCase; VFA convention for Forall"
+part = "kvs_insert"
+
+[[deviation]]
+coq = 66
+what = "map_of_list → mapOfList, Abs → abs, find kept, map_bound → mapBound; partial maps are VFA.Maps' PartialMap with PartialMap.empty/PartialMap.update"
+why = "camelCase for functions; Maps' names"
+part = "map_of_list"
+
+[[deviation]]
+coq = 69
+what = "the concrete/abstract table and `update' k v m = update m k v` are `display` blocks with Lean names"
+why = "schematic"
+part = "모델 기반 명세 1"
+
+[[deviation]]
+coq = 70
+what = "in_fst {α β}; in_map_of_list → in_mapOfList; not_in_map_of_list → not_in_mapOfList; `map fst` → `List.map Prod.fst`"
+why = "Lean naming"
+part = "in_fst"
+
+[[deviation]]
+coq = 76
+what = "insert_relate scaffold: `rewrite kvs_insert_elements; auto` → `rw [kvsInsert_elements t h]`; `remember (elements t) as l. clear -l.` → `generalize elements t = l` + `clear h t`"
+why = "Lean idioms for the same steps"
+part = "insert_relate"
+
+[[deviation]]
+coq = 78
+what = "elements_relate keeps `BST t →` in its type and introduces it with `intro _`"
+why = "the hypothesis is unused (the unused-variable linter would warn on a named binder)"
+part = "elements_relate"
+
+[[deviation]]
+coq = 79
+what = "union {α}; Abs' → abs', map_of_tree → mapOfTree, map_of_tree_prop → mapOfTree_prop (k v before the colon), map_of_list_app → mapOfList_app"
+why = "Lean naming and upstream style"
+part = "union"
+
+[[drop]]
+coq = "39"
+reason = "Coq `Abort`; Lean has no Abort, the attempt above is an error block that stops where the Coq text aborts"
+part = "1부: 같은 바인딩 1"
+
+[[prose]]
+after = 17
+coq = "Coq는 OCaml을 비롯한 다른 함수형 언어처럼 모듈 시스템으로 이렇게 할 수 있습니다."
+note = "Coq's module system → Lean's `private` constructors / structures"
+part = "BST 불변식 1"
+
+[[prose]]
+after = 22
+coq = "`lia`와 `auto`를 아낌없이 쓰는 것입니다"
+note = "the Lean proof uses no `auto`; Lean's `lia` (a front end of `grind`) also splits on the `if`s left in the goal and uses equations among the hypotheses, so the Coq proof's second round of bdestructs is not needed"
+part = "BST 연산의 정확성 5"
+
+[[prose]]
+after = 42
+coq = "`Forall`과 연결해야 합니다."
+note = "Coq's `Forall` → `∀ x ∈ l, P x` (VFA convention)"
+part = "1부: 같은 바인딩 2"
+
+[[prose]]
+after = 42
+coq = "표준 라이브러리에는 `Forall`에 관한 유용한 보조정리가 있습니다."
+note = "Forall_app → List.forall_mem_append"
+part = "1부: 같은 바인딩 3"
+
+[[prose]]
+after = 43
+coq = "아래에 쓰인 작은따옴표는 함수 인자에서 패턴 매칭을 하기 위한 Coq 구문입니다."
+note = "the Lean statement applies `uncurry P` to the pairs of the list; Coq's quote pattern → Lean's `fun (a, b) => …`"
+part = "1부: 같은 바인딩 5"
+
+[[prose]]
+after = 44
+coq = "라이브러리 정리 `Forall_forall`를 활용할 방법을 찾아보세요."
+note = "no Forall_forall needed: `∀ x ∈ l, P x` is already the quantified form"
+part = "1부: 같은 바인딩 6"
+
+[[prose]]
+after = 53
+coq = "표준 라이브러리에는 이미 유용한 귀납적 명제 `NoDup`이 있습니다."
+note = "Coq's inductive NoDup → core's List.Nodup, defined with the inductive List.Pairwise; List.nodup_cons gives the head/tail form"
+part = "3부: 중복 없음 (고급, 선택) 1"
+
+[[prose]]
+after = 54
+coq = "하지만 라이브러리에는 `NoDup`과 `++`에 관한 정리가 하나 빠져 있습니다."
+note = "Lean's core library does have a theorem about Nodup and ++; the exercise is kept, without naming that theorem"
+part = "3부: 중복 없음 (고급, 선택) 3"
+
+[[prose]]
+after = 89
+coq = "Coq의 `nat` 타입은 비교 한 번에 선형 시간이 걸립니다."
+note = "Lean's Nat is unary by definition but binary (arbitrary precision) in compiled code and in the kernel"
+part = "탐색 트리의 효율 1"
+
+[[prose]]
+after = 89
+coq = "이 장에서 `nat`을 쓴 것은 다루기 쉽기 때문입니다."
+note = "Lean's Nat already has an efficient comparison"
+part = "탐색 트리의 효율 2"
+
+[[prose]]
+after = 89
+coq = "진짜 구현이 Coq 모델과 다르다면 어떻게 할까요?"
+note = "Lean functions are themselves the executable programs"
+part = "탐색 트리의 효율 5"
+
+[[prose]]
+after = 89
+coq = "Coq의 `extraction` 기능을 사용해"
+note = "extraction/Compute/native_compute → Lean compiles its functions; Lean has no extraction"
+part = "탐색 트리의 효율 6"
+
+[[prose]]
+after = 89
+coq = '3\. Coq에는 실행 시간이라는 개념이 없습니다.'
+note = "Coq → Lean: Lean's logic has no cost model either"
+part = "탐색 트리의 효율 3"
+
+[[prose]]
+after = 89
+coq = "효율적이라는 것은 (Coq에서) 증명하지 말고"
+note = "Coq → Lean; Redblack proves facts about tree heights in Lean too (vfa-Redblack is a deferred link)"
+part = "탐색 트리의 효율 4"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, the `~` notation, Perm's scoped tactics (bdestruct, inv) and the maps of VFA.Maps" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15", exercise = "empty_tree_BST" }
+L017 = { coq = "16", exercise = "insert_BST" }
+L018 = { coq = "17", exercise = "insert_BST" }
+L019 = { coq = "18" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "25", exercise = "bound_correct" }
+L027 = { coq = "26", exercise = "bound_default" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29" }
+L031 = { coq = "30" }
+L032 = { coq = "31", exercise = "lookup_insert_shadow", blanks = "2", reason = "one per case of `bdestruct` (Coq: one blank after `bdestruct (k =? k')`)" }
+L033 = { coq = "32", exercise = "lookup_insert_same" }
+L034 = { coq = "33", exercise = "lookup_insert_permute" }
+L035 = { coq = "34" }
+L036 = { coq = "35", exercise = "direct_equalities_break" }
+L037 = { coq = "36" }
+L038 = { coq = "37" }
+L039 = { coq = "38" }
+L040 = { coq = "40" }
+L041 = { coq = "41", exercise = "elements_complete" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44", exercise = "elements_preserves_forall" }
+L045 = { coq = "45", exercise = "elements_preserves_relation" }
+L046 = { coq = "46", exercise = "elements_correct" }
+L047 = { coq = "47" }
+L048 = { coq = "48", exercise = "elements_complete_inverse" }
+L049 = { coq = "49", exercise = "elements_correct_inverse" }
+L050 = { coq = "50", exercise = "elements_correct_inverse" }
+L051 = { coq = "51", exercise = "sorted_app" }
+L052 = { coq = "52" }
+L053 = { coq = "53", exercise = "sorted_elements" }
+L054 = { coq = "54" }
+L055 = { coq = "55" }
+L056 = { coq = "56", exercise = "NoDup_append" }
+L057 = { coq = "57", exercise = "elements_nodup_keys" }
+L058 = { coq = "58" }
+L059 = { coq = "59", exercise = "fast_elements_eq_elements" }
+L060 = { coq = "60" }
+L061 = { coq = "61" }
+L062 = { coq = "62" }
+L063 = { coq = "63" }
+L064 = { coq = "64", exercise = "kvs_insert_split" }
+L065 = { coq = "65", exercise = "kvs_insert_elements" }
+L066 = { coq = "66" }
+L067 = { coq = "67" }
+L068 = { coq = "68" }
+L069 = { coq = "69" }
+L070 = { coq = "70", exercise = "in_fst" }
+L071 = { coq = "71", exercise = "in_map_of_list" }
+L072 = { coq = "72", exercise = "not_in_map_of_list" }
+L073 = { coq = "73" }
+L074 = { coq = "74", exercise = "bound_relate" }
+L075 = { coq = "75", exercise = "lookup_relate" }
+L076 = { coq = "76", exercise = "insert_relate" }
+L077 = { coq = "77" }
+L078 = { coq = "78" }
+L079 = { coq = "79" }
+L080 = { coq = "80", exercise = "union_collapse" }
+L081 = { coq = "81", exercise = "union_update" }
+L082 = { coq = "82" }
+L083 = { coq = "83", exercise = "map_of_tree_prop" }
+L084 = { coq = "84" }
+L085 = { coq = "85", exercise = "bound_relate'" }
+L086 = { coq = "86", exercise = "lookup_relate'" }
+L087 = { coq = "87", exercise = "insert_relate'" }
+L088 = { coq = "88", exercise = "map_of_list_app" }
+L089 = { coq = "89", exercise = "elements_relate'" }
+L090 = { coq = "90", reason = "closes the chapter namespace in place of the Coq timestamp" }

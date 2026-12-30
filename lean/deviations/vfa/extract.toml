@@ -1,0 +1,404 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Extract"
+coq = "vfa/extract.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:52)"
+comments = '''
+# Side file of VFA.Extract (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+#
+# The Coq chapter is about extracting Coq programs to OCaml and about an
+# axiomatized `int`. Lean compiles its own definitions and has a fixed-width
+# integer type, `Int64`, defined in the core library with theorems about it,
+# so the Lean edition tells the same story with compiled Lean code, `Int64`
+# for OCaml's `int`, `Int64.toInt` for `Abs`, and theorems for the axioms.
+"int" = …  # 인트 육십사
+"Z"   = …  # 인트
+# Redblack links back to this chapter, so one of the two links cannot exist
+# when the first of them is integrated; this one is shown as text.
+'''
+
+[[deviation]]
+coq = 1
+what = "`i <=? h` → `i ≤ h` (a Prop in `if`); Fixpoint → def with structural recursion"
+why = "VFA conventions (§5.9)"
+part = "ins"
+
+[[deviation]]
+coq = 2
+what = "`Extraction sort.` → `#eval sort [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5]` with its output"
+why = "Lean compiles and runs the definition itself; the prose points to the C code Lake leaves"
+part = "Extract 6"
+
+[[deviation]]
+coq = 3
+what = "`Recursive Extraction sort.` dropped"
+why = "every Lean module is compiled; nothing to collect"
+part = "Extract 8"
+
+[[deviation]]
+coq = 4
+what = "`Extract Inductive bool/list` + `Recursive Extraction` dropped"
+why = "no such directive in Lean; all Lean code shares Bool and List (the prose says so)"
+part = "Extract 10"
+
+[[deviation]]
+coq = 5
+what = "`Z` → `Int` (no ZArith import, no scope); `Recursive Extraction sortZ` → `#eval sortZ […]` with its output"
+why = "Int is Lean's arbitrary-precision integer, compiled efficiently"
+part = "insZ"
+
+[[deviation]]
+coq = 6
+what = "`Parameter int : Type` + `Extract Inlined Constant int` → `#print Int64` with its output"
+why = "Lean's fixed-width integer is defined in core and compiled to machine integers; no parameter"
+part = "int"
+
+[[deviation]]
+coq = 7
+what = "`Parameter Abs` + `Axiom Abs_inj` → `#check Int64.toInt` and `#check Int64.toInt_inj` with outputs"
+why = "Int64.toInt is the core counterpart of Abs and its injectivity is a theorem"
+part = "Abs"
+
+[[deviation]]
+coq = 8
+what = "`Parameter ltb/leb` + `Extract Inlined Constant` + `Axiom ltb_lt/leb_le` → `#check Int64.lt_iff_toInt_lt` and `#check Int64.le_iff_toInt_le` with outputs"
+why = "Int64's < and ≤ are defined (compiled to machine comparisons) and their meaning is a core theorem"
+part = "ltb"
+
+[[deviation]]
+coq = 9
+what = "display of the unsound axiom `ocaml_plus_plus` → compiled `theorem int64_plus_plus_false : ¬ ∀ a b c : Int64, a + b = c ↔ a.toInt + b.toInt = c.toInt` (by `decide` on the counterexample maxValue + maxValue)"
+why = "Lean can refute the would-be axiom; the lesson (overflow) is kept and made checkable"
+part = "ocaml_plus"
+
+[[deviation]]
+coq = 10
+what = "display `Abs max_int + Abs max_int = Abs (ocaml_plus max_int max_int)` → `#eval` of both sides (18446744073709551614 vs -2) and `#check Int64.toInt_add` with outputs"
+why = "shows the overflow by computation; Int64.toInt_add states the wrap-around"
+part = "Extract 24"
+
+[[deviation]]
+coq = 11
+what = "int_ltb_reflect/int_leb_reflect → int64_ltb_reflect/int64_leb_reflect : `(decide (x < y)).Reflects (x.toInt < y.toInt)` (Abs x → x.toInt); Z_eqb/ltb/leb/gtb/geb_reflect → int_eqb/ltb/leb/gtb/geb_reflect over `decide` on Int; `apply iff_reflect; symmetry; apply …` → `apply Bool.Reflects.of_imp <;> rw [decide_eq_true_iff, …] <;> exact id`"
+why = "Lean's Int64 is Coq's int and Lean's Int is Coq's Z; names keep the Coq pattern with the Lean type names; reflect → Bool.Reflects (§5.9)"
+part = "int_ltb_reflect"
+
+[[deviation]]
+coq = 12
+what = "`Hint Resolve … : bdestruct` + Ltac bdestruct_guard + Ltac bdall → one `scoped syntax \"bdall\" (\" [\" simpLemma,* \"]\")?` with a `macro_rules`: repeat' (simp only [defs] at *; simp only [ne_eq, ← Int64.toInt_inj] at *; split <;> try lia)"
+why = "`split` finds the `if`s (bdestruct_guard's job) for any decidable condition; VFA's lia handles Int64 order but not Int64 (dis)equalities (checked), hence the toInt_inj step; the optional list replaces Coq's `simpl`"
+part = "bdestruct_guard"
+
+[[deviation]]
+coq = 13
+what = "ins_int/sort_int → insInt/sortInt; `leb i h` → `i ≤ h` on Int64; `Recursive Extraction sort_int` → `#eval sortInt […]` with its output"
+why = "Lean naming (camelCase defs); comparisons as Props in `if`"
+part = "ins_int"
+
+[[deviation]]
+coq = 14
+what = "sorted (sorted_nil/sorted_1/sorted_cons) → `Sorted : List Int64 → Prop` with constructors nil/singleton/cons (as VFA.Sort), `Abs x ≤ Abs y` → `x ≤ y`; `Hint Constructors sorted` dropped"
+why = "VFA.Sort's names; lia handles Int64 order directly, so the Abs detour (needed in Coq for lia) is unnecessary; no hint databases"
+part = "sorted"
+
+[[deviation]]
+coq = 15
+what = "sort_int_correct → sortInt_correct; `Permutation al (sort_int al)` → `al ~ sortInt al`"
+why = "Lean naming; Permutation → List.Perm (§5.9)"
+part = "sort_int_correct"
+
+[[deviation]]
+coq = 16
+what = "key/tree/E/T/empty_tree/lookup/insert/elements_aux/elements/lookup_empty → Key (abbrev Int64)/Tree/E/T/emptyTree/lookup/insert/elementsAux/elements/lookup_empty as VFA.SearchTree (open Tree (E T), pp_nodot); `ltb x k` → `x < k`, `ltb k x` → `x > k`; `default` → `d`; `Proof. auto.` → `rfl`"
+why = "aligned with the SearchTree port; `x > k` unfolds to `k < x`, Coq's `ltb k x`"
+part = "key"
+
+[[deviation]]
+coq = 17
+what = "argument `default` → `d`"
+why = "as VFA.SearchTree (`default` would shadow `Inhabited.default`)"
+part = "lookup_insert_eq"
+
+[[deviation]]
+coq = 18
+what = "argument `default` → `d`; the hypothesis `k ≠ k'` is named `h` before the colon"
+why = "as VFA.SearchTree"
+part = "lookup_insert_neq"
+
+[[deviation]]
+coq = 19
+what = "`Extract Inductive prod` + `Recursive Extraction empty_tree insert lookup elements` → `#eval elements (insert 5 \"five\" (insert 2 \"two\" (insert 4 \"four\" emptyTree)))` with its output"
+why = "pairs need no directive; running the tree replaces looking at extracted code"
+part = "Extract 34"
+
+[[deviation]]
+coq = 20
+what = "`Extraction \"searchtree.ml\" …` → the performance-test program in Lean (insertAll, countFound, randomKeys, consecutiveKeys, printTest, runTests), the Lean counterpart of the Coq distribution's test_searchtree.ml; the prose's OCaml commands and timings are replaced by `lake env lean --run` / `lean_exe` and timings measured for this edition ([[fence]])"
+why = "Lean programs are run directly; the tree is built and then looked up in two separate `IO.lazyPure` steps, because the compiler otherwise specializes the lookup fold over the tree's definition and rebuilds the tree for every lookup (observed: quadratic time)"
+part = "성능 테스트 2"
+
+[[drop]]
+coq = "3"
+reason = "`Recursive Extraction`: Lean compiles every definition by itself, so there is nothing to collect (the prose points to the C code Lake leaves instead)"
+part = "Extract 8"
+
+[[drop]]
+coq = "4"
+reason = "`Extract Inductive bool/list`: Lean has no user-level directive; the compiler represents `Bool` and `List` itself (the prose says so)"
+part = "Extract 10"
+
+[[prose]]
+after = 0
+coq = "Extract: Coq 프로그램을 OCaml에서 실행하기"
+note = "the chapter title: Lean runs its own definitions; there is no OCaml step"
+token = "장 제목"
+
+[[prose]]
+after = 0
+coq = "Coq의 `Extraction` 기능을 쓰면"
+note = "Rocq extracts to OCaml; Lean compiles definitions itself (as LF.Extraction says)"
+part = "Extract 1"
+
+[[prose]]
+after = 0
+coq = "장에 Coq의 프로그램 추출 기능을 보여 주는 간단한 예제가 있지만"
+note = "Lean compiles its definitions instead of extracting them (the Extraction chapter of Logical Foundations)"
+part = "Extract 2"
+
+[[prose]]
+after = 0
+coq = "추출 <vfa-Extract-lab191>"
+note = "section heading: running, not extracting"
+part = "Extract 3"
+
+[[prose]]
+after = 0
+coq = "구현했던 삽입 정렬을 추출해 봅시다."
+note = "running instead of extracting"
+part = "Extract 4"
+
+[[prose]]
+after = 1
+coq = "명령은 함수를 OCaml 코드로 출력합니다."
+note = "`Extraction` → `#eval`"
+part = "Extract 5"
+
+[[prose]]
+after = 2
+coq = "IDE에서 `sort`를 Rocq에서 OCaml로 번역한 결과를 볼 수 있습니다."
+note = "no extraction output to look at; the C code Lake leaves is the counterpart (path and function name checked in this build); `Recursive Extraction` has no counterpart"
+part = "Extract 7"
+
+[[prose]]
+after = 3
+coq = "거기서 가장 먼저 보이는 것은 `bool` 타입을 다시 정의하는 부분입니다."
+note = "`Extract Inductive` has no Lean counterpart; every Lean program shares `Bool` and `List`, and the compiler represents `Bool` as an 8-bit integer"
+part = "Extract 9"
+
+[[prose]]
+after = 4
+coq = "하지만 이 프로그램은 여전히 자연수를 단항(unary) 표현으로 나타냅니다."
+note = "Lean's compiler represents `Nat` as machine integers / bignums and compiles its operations to runtime functions; the C code above calls `lean_nat_dec_le`"
+part = "Extract 11"
+
+[[prose]]
+after = 4
+coq = "대신 정수를 이진 표현으로 나타내는 Coq의"
+note = "Coq's `Z` → Lean's `Int`, also compiled to an efficient representation (the C code calls `lean_int_dec_le`)"
+part = "Extract 12"
+
+[[prose]]
+after = 5
+coq = "물론 이 추출이 의미가 있으려면"
+note = "no extraction"
+part = "Extract 13"
+
+[[prose]]
+after = 5
+coq = "다른 대안으로는 다음과 같은 것들이 있습니다."
+note = "the alternatives are re-told for Lean"
+part = "Extract 14"
+
+[[prose]]
+after = 5
+coq = "을 OCaml `int`로 바로 추출합니다. 하지만"
+note = "the Rocq alternatives, with their Lean counterparts: Lean's core library has the fixed-width types (Rocq's Int63 approach) with many theorems; @[implemented_by]/@[extern] are the counterpart of Extract Constant; axioms are as dangerous in Lean"
+part = "Extract 15"
+
+[[prose]]
+after = 5
+coq = "로의 가벼운 추출"
+note = "section heading: Lean's fixed-width integers are defined, not axiomatized"
+part = "Extract 16"
+
+[[prose]]
+after = 5
+coq = "로 추출될 Coq 타입"
+note = "no Parameter: Int64 is defined in the core library"
+part = "Extract 17"
+
+[[prose]]
+after = 6
+coq = "모든 `int`는 `Z`로 표현할 수 있지만, 그 반대 방향은 성립할 수 없습니다."
+note = "`Abs` → `Int64.toInt` (a function, not a Parameter); `Abs_inj` → the core theorem `Int64.toInt_inj`"
+part = "Extract 18"
+
+[[prose]]
+after = 7
+coq = "에 대해 알려진 것은 이것뿐입니다."
+note = "Lean's comparison operators on Int64 are defined and compiled to machine comparisons; their meaning is stated by core theorems"
+part = "Extract 19"
+
+[[prose]]
+after = 8
+coq = "이 공리들은 건전합니다."
+note = "axioms → theorems; what remains to trust is the compiler"
+part = "Extract 20"
+
+[[prose]]
+after = 8
+coq = "에도 할 수 있다고 생각할지 모르지만, 그것은 잘못입니다."
+note = "the Coq inline code is split word by word; the unsound axiom becomes a Lean theorem stating its negation"
+part = "Extract 21"
+
+[[prose]]
+after = 9
+coq = "처음 두 줄은 괜찮습니다."
+note = "the paragraph is about the first two lines of the Coq axiom block, which Lean does not need"
+part = "Extract 22"
+
+[[prose]]
+after = 9
+coq = "는 건전하지 않습니다. 이 공리로부터 다음을 증명할 수 있는데,"
+note = "the Coq display is the would-be consequence; the Lean block evaluates both sides"
+part = "Extract 23"
+
+[[prose]]
+after = 10
+coq = "이것은 오버플로 때문에 OCaml에서는 참이 아닙니다."
+note = "the overflow is stated by the core theorem `Int64.toInt_add`"
+part = "Extract 25"
+
+[[prose]]
+after = 11
+coq = "이 `Z`와 `int`에서도 동작하도록 개선합니다."
+note = "Lean's `split` and `lia` work on `Int` and `Int64` already; the only addition is turning `Int64` (dis)equalities into `Int` ones, which `lia` does not handle (checked)"
+part = "Extract 26"
+
+[[prose]]
+after = 12
+coq = "추출된 삽입 정렬"
+note = "section heading"
+part = "Extract 27"
+
+[[prose]]
+after = 12
+coq = "로 삽입 정렬을 작성하고 추출할 준비가 되었습니다."
+note = "no extraction"
+part = "Extract 28"
+
+[[prose]]
+after = 13
+coq = "이번에도 이 추출이 의미가 있으려면"
+note = "`lia` works on Int64 order directly, so Sorted states `x ≤ y` instead of `Abs x ≤ Abs y`"
+part = "Extract 29"
+
+[[prose]]
+after = 14
+coq = "에 대한 여러분의 해답을 고쳐서"
+note = "`<=?` is Nat-only in Coq; Lean's `≤` is overloaded, so only Nat library lemmas need adjusting"
+part = "Extract 30"
+
+[[prose]]
+after = 15
+coq = "추출된 이진 탐색 트리"
+note = "section heading"
+part = "Extract 31"
+
+[[prose]]
+after = 18
+coq = "의 정의를 옮겨 오고,"
+note = "the Lean edition drops the request to send solutions to the Coq series' authors"
+part = "Extract 32"
+
+[[prose]]
+after = 18
+coq = "이제 IDE에서 추출 결과를 확인해 보세요."
+note = "no extraction; run `elements` instead"
+part = "Extract 33"
+
+[[prose]]
+after = 19
+coq = "먼저 OCaml 파일로 추출합니다."
+note = "no extraction; the test program is written in Lean (Coq's test_searchtree.ml)"
+part = "성능 테스트 1"
+
+[[prose]]
+after = 20
+coq = "같은 디렉터리에 `test_searchtree.ml` 파일이 있습니다."
+note = "the driver is a Lean file with `main`, run with `lake env lean --run` (as in LF.Extraction)"
+part = "성능 테스트 3"
+
+[[prose]]
+after = 20
+coq = "2.9 GHz Intel Core i9를 탑재한 최신 컴퓨터에서는"
+note = "measured for this edition"
+part = "성능 테스트 5"
+
+[[prose]]
+after = 20
+coq = "이 실행에는 바이트코드 인터프리터가 쓰였습니다."
+note = "`lean --run` interprets; a `lean_exe` target compiles to machine code"
+part = "성능 테스트 7"
+
+[[fence]]
+after = 20
+line = 339
+coq = "#use \"searchtree.ml\""
+note = "OCaml toplevel commands → running the Lean driver"
+part = "성능 테스트 4"
+
+[[fence]]
+after = 20
+line = 346
+coq = ".889566"
+note = "measured for this edition with Lean v4.37.1 (`lake env lean --run`)"
+part = "성능 테스트 6"
+
+[[fence]]
+after = 20
+line = 354
+coq = "ocamlopt -c searchtree.mli searchtree.ml"
+note = "native build with Lake"
+part = "성능 테스트 8"
+
+[[fence]]
+after = 20
+line = 362
+coq = "0.488973"
+note = "measured for this edition (an executable built by Lake from the same definitions)"
+part = "성능 테스트 9"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, the `~` notation and Perm's scoped tactics (bdestruct, inv), as Coq's `From VFA Require Import Perm`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "5" }
+L005 = { coq = "6" }
+L006 = { coq = "7" }
+L007 = { coq = "8" }
+L008 = { coq = "9" }
+L009 = { coq = "10" }
+L010 = { coq = "11" }
+L011 = { coq = "12" }
+L012 = { coq = "13" }
+L013 = { coq = "14" }
+L014 = { coq = "15", exercise = "sort_int_correct" }
+L015 = { coq = "16" }
+L016 = { coq = "17", exercise = "lookup_insert_eq" }
+L017 = { coq = "18", exercise = "lookup_insert_neq" }
+L018 = { coq = "19" }
+L019 = { coq = "20" }
+L020 = { coq = "21", reason = "closes the chapter namespace in place of the Coq timestamp" }

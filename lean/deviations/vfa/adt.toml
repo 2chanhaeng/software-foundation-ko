@@ -1,0 +1,542 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.ADT"
+coq = "vfa/adt.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 02:50)"
+comments = '''
+# Side file of VFA.ADT (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph (or heading line) that
+# contains the excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"table" = …  # 테이블
+"rep_ok" = …  # 렙오케이
+"∀ (t : table), rep_ok t → ..." = …  # …점점점
+"tree" = …  # 트리
+"list V" = …  # 리스트 브이
+"Abs" = …  # 앱스
+"Abs'" = …  # 앱스 프라임
+"even_nat" = …  # 이븐냇
+"sig" = …  # 서브타입
+"ex" = …  # 이그지스츠
+"vector X" = …  # 벡터 엑스
+'''
+
+[[deviation]]
+coq = 1
+what = "Module Type Table → structure Table: each Parameter is a field (table → the type field Table, named like the structure), each Axiom a Prop-valued field (law) with its data binders before the colon and the hypotheses as arrows; `Definition key := nat` (block 3) → `abbrev Key : Type := Nat` before the structure, block 3 is a comment line inside it"
+why = "a structure whose fields are types, operations and laws is Lean's counterpart of a module type (as in Priqueue); a type that all tables share needs no field"
+part = "테이블 ADT 2"
+
+[[deviation]]
+coq = 10
+what = "Module Type ValType → structure ValType"
+why = "functor parameters become ordinary function arguments"
+part = "함수로 Table 구현하기 3"
+
+[[deviation]]
+coq = 11
+what = "Module FunTable (VT : ValType) <: Table → namespace FunTable whose definitions and theorems take VT (explicitly where it cannot be inferred: Table, empty, get_empty_default; implicitly elsewhere), followed after the namespace by `def funTable (VT : ValType) : Table where …`; the module's `V`, `default` and `key` definitions are not repeated (VT.V, VT.default and Key are used directly)"
+why = "Lean has no functors; building the structure value is where Lean checks that every field is provided with the right type (Coq's `<:`); the same pattern is used for every functor of the chapter (ListsTable, TreeTable, TreeETable, ListETableAbs, TreeETableSubset)"
+part = "함수로 Table 구현하기 5"
+
+[[deviation]]
+coq = 14
+what = "Module StringVal → `def stringVal : ValType`; `Module StringFunTable := FunTable StringVal. Import StringFunTable.` → `def stringFunTable : Table := funTable stringVal` and dot notation (`stringFunTable.get`); Examples ex1–ex3 → anonymous examples; Open Scope string_scope dropped"
+why = "modules are values; dot notation replaces Import; Lean string literals need no scope"
+part = "ex₁"
+
+[[deviation]]
+coq = 16
+what = "exercise skeletons (also blocks 17, 39, 42, 44): `Fixpoint/Definition … (* REPLACE THIS LINE … *). Admitted.` → `def … := sorry`; `Proof. (* FILL IN HERE *) Admitted.` → `:= by sorry`; the bundling value after each namespace (listsTable, listETableAbs, listQueue, twoListQueueAbs) is given"
+why = "PORTING §5.3; the bundle is Lean's form of the `<:` check, not part of the exercise"
+part = "get_set_other"
+
+[[deviation]]
+coq = 18
+what = "TreeTable: `@SearchTree.empty_tree V` → `@emptyTree VT.V`; `insert` → `SearchTree.insert` (the chapter does not open the name)"
+why = "SearchTree's Lean names"
+part = "BST로 Table 구현하기 1"
+
+[[deviation]]
+coq = 20
+what = "Module Type ETable_first_attempt + `Include Table` → `structure ETableFirstAttempt` / `extends Table where …`, the header split across the two blocks; `In (k, v) (elements t)` → `(k, v) ∈ elements t`"
+why = "`extends` is Lean's way of including a structure's fields; Lean naming"
+part = "ETable의 첫 번째 시도 1"
+
+[[deviation]]
+coq = 22
+what = "Module TreeETable_first_attempt (VT) <: ETable_first_attempt + `Include TreeTable VT` → namespace TreeETableFirstAttempt with `export TreeTable (Table empty get set …)`; `Check get : key → table → V` → `example (VT : ValType) : Key → Table VT → VT.V := get`; the stuck elements_correct (`pose proof …; unfold … in Hcorrect; apply Hcorrect. Admitted.`) → an error block `apply SearchTree.elements_correct <;> assumption` whose message shows the unprovable goal `BST t`; elements_complete: `eapply …; eauto` → `apply SearchTree.elements_complete <;> assumption`; the namespace is closed without a bundle"
+why = "`open TreeTable` would let the chapter's structure Table and core's MonadState.get shadow the exported names; Lean has no Admitted for an unfinished proof outside blanks, so the stuck proof is shown failing; without elements_correct there is no ETableFirstAttempt value to build"
+part = "ETable의 첫 번째 시도 3"
+
+[[deviation]]
+coq = 26
+what = "Module Type ETable (Include Table) → `structure ETable extends Table`; rep_ok → RepOk; TreeETable → namespace TreeETable (export TreeTable) + `def treeETable (VT) : ETable` whose `toTable := treeTable VT`; elements_complete/correct: `pose proof … ; unfold …_spec in …; apply …; assumption` → `apply SearchTree.elements_* <;> assumption`"
+why = "the SearchTree specs are Lean definitions that `apply` unfolds itself; the Table part is the already built treeTable"
+part = "rep_ok"
+
+[[deviation]]
+coq = 30
+what = "StringTreeETableExample: `auto using empty_ok, set_ok, bound_set_same, get_set_same` → `solve_by_elim [...]` on the table's fields"
+why = "solve_by_elim is core's counterpart of auto using"
+part = "개정한 ETable 2"
+
+[[deviation]]
+coq = 31
+what = "exposed_trees_ex: `unfold StringTreeETable.get. reflexivity.` → unfold the table value, treeETable and treeTable, `dsimp only`, `unfold TreeTable.get` (shows lookup), rfl; anonymous example"
+why = "the table is a structure value, so its definition is unfolded before the field projection reduces"
+part = "exposed_trees_ex"
+
+[[deviation]]
+coq = 32
+what = "Module TreeETableFullyEncapsulated (VT) : ETable (a full copy of TreeETable) → `opaque treeETableFullyEncapsulated (VT : ValType) : ETable := treeETable VT`"
+why = "`opaque` is Lean's way of hiding a definition's value entirely; the copy is unnecessary in Lean"
+part = "set_ok"
+
+[[deviation]]
+coq = 33
+what = "Fail Example ex1 → an error block (Lean's message: `\"\"` is not of type `…V`), the example is anonymous"
+why = "shows Coq's Fail in Lean (PORTING error blocks)"
+part = "개정한 ETable 8"
+
+[[deviation]]
+coq = 34
+what = "display `Print OverlyEncapsulatedExample.StringTreeETableFullyEncapsulated.V.` → compiled `#print treeETableFullyEncapsulated` with its output"
+why = "a field of an opaque value cannot be printed as an axiom; printing the opaque constant shows the same thing (type, no value)"
+part = "개정한 ETable 10"
+
+[[deviation]]
+coq = 35
+what = "SimpleTable toy: Module Type SimpleTable → structure; `Module SimpleStringTable1 : SimpleTable` → `opaque simpleStringTable1`; `Module Type SimpleTable2/3 := SimpleTable with Definition …` have no Lean form; SimpleStringTable2/3 → namespaces of `@[irreducible] def`s for the hidden components and transparent bundles; each `Print …V/default` → an rfl example (exposed) or an error block whose rfl fails (abstract)"
+why = "Lean has no sharing constraints; irreducible components are the closest Lean counterpart (see the prose); `#reduce` ignores irreducibility, so definitional checks show what is exposed"
+part = "개정한 ETable 12"
+
+[[deviation]]
+coq = 36
+what = "TreeETableEncapsulated (VT) : (ETable with Definition V := VT.V with Definition default := VT.default) → wrapper constants in namespace TreeETableEncapsulated, a transparent bundle `treeETableEncapsulated` whose laws are TreeETable's theorems, then `attribute [irreducible]` on the wrappers; `Fail reflexivity.` → `fail_if_success rfl`; Fail Example ex2 → an error block"
+why = "sealing TreeETable's own definitions would also seal treeETable; the laws only typecheck while the wrappers are still transparent"
+part = "bound_set_same"
+
+[[deviation]]
+coq = 37
+what = "map_update/map_find/empty_map → mapUpdate/mapFind/emptyMap over VFA.Maps' PartialMap (`Maps.empty` → PartialMap.empty, `update m k v` → PartialMap.update m k v)"
+why = "Lean naming; VFA.Maps' names"
+part = "map_update"
+
+[[deviation]]
+coq = 38
+what = "Module Type ETableAbs → structure ETableAbs; Abs → field abs (as SearchTree's abs), rep_ok → RepOk, map_bound → mapBound, map_of_list → mapOfList"
+why = "Lean naming (functions camelCase, Props PascalCase)"
+part = "Abs"
+
+[[deviation]]
+coq = 39
+what = "`Module StringListETableAbs := ListETableAbs StringVal` (for autograding) → `def stringListETableAbs : ETableAbs := listETableAbs stringVal`"
+why = "instantiation checks that the implementation fits the signature"
+part = "empty_relate"
+
+[[deviation]]
+coq = 41
+what = "Module Type Queue → structure Queue (queue → field Queue, is_empty → isEmpty, is_empty_empty/nonempty → isEmpty_empty/nonempty)"
+why = "Lean naming"
+part = "queue"
+
+[[deviation]]
+coq = 43
+what = "QueueAbs: `hd d (Abs q)` → `(abs q).headD d`, `tl` → `List.tail`, Abs → abs"
+why = "core's List.headD/List.tail"
+part = "enq"
+
+[[deviation]]
+coq = 44
+what = "TwoListQueueAbs: pattern binders `'((f, b) : queue)` → `match q with | (f, b) => …`; rev → List.reverse; `Definition V := nat` → abbrev"
+why = "Lean has no pattern binders in def headers; abbrev keeps the list instances available"
+part = "deq"
+
+[[deviation]]
+coq = 45
+what = "`{x : A | P}` → `{x : A // P}`"
+why = "Lean's subtype notation (see the prose)"
+part = "표현 불변식과 부분집합 타입 2"
+
+[[deviation]]
+coq = 46
+what = "Nat.Even (stdlib) → `def Even (n : Nat) : Prop := ∃ m, n = 2 * m`; even_nat → `def EvenNat : Type := {x : Nat // Even x}`"
+why = "core has no Nat.Even; a def (not abbrev) keeps EvenNat as opaque to instance search as Coq's definition"
+part = "even_nat"
+
+[[deviation]]
+coq = 47
+what = "Fail Definition two := 2 → an error block (Lean: no OfNat EvenNat 2 instance)"
+why = "PORTING error blocks"
+part = "예제: 짝수 자연수 3"
+
+[[deviation]]
+coq = 48
+what = "Lemma Even2 : Nat.Even 2 (`exists 1. reflexivity.`) → `theorem even_two : Even 2 := by exists 1`"
+why = "Lean naming; Lean's `exists` closes the goal by rfl"
+part = "Even2"
+
+[[deviation]]
+coq = 49
+what = "`Check exist : ∀ {A} (P) (x), P x → {x | P x}` → `example … := by exact Subtype.mk` (p implicit in Lean); `exist Nat.Even 2 Even2` → `Subtype.mk 2 even_two`"
+why = "Lean's constructor takes the predicate implicitly"
+part = "two"
+
+[[deviation]]
+coq = 50
+what = "two': `apply exist with (x := 2). exists 1. reflexivity. Defined.` → `def two' : EvenNat := by apply Subtype.mk 2; exists 1`"
+why = "Lean's `def` by tactics is transparent (no Defined)"
+part = "two'"
+
+[[deviation]]
+coq = 51
+what = "Fail Example plus_two → an error block (no HAdd Nat EvenNat instance); Check proj1_sig/proj2_sig → examples `by exact Subtype.val/Subtype.property`; plus_two uses `two.val`; Example Even2' → anonymous example `two.property`"
+why = "Lean's projections; Coq's Check with a type is a type ascription"
+part = "plus_two"
+
+[[deviation]]
+coq = 53
+what = "SigSandbox: `Inductive sig {A} (P) : Type := exist (x : A) : P x → sig P` → `inductive Subtype {α} (p) : Type | mk (val : α) : p val → Subtype p`; the Notation line → a comment (core already has `{x : α // p}`)"
+why = "Lean's names; redefining core's notation would break the rest of the chapter"
+part = "sig"
+
+[[deviation]]
+coq = 54
+what = "Inductive ex → `inductive Exists … : Prop | intro`"
+why = "Lean's names"
+part = "ex"
+
+[[deviation]]
+coq = 55
+what = "proj1_sig → `def Subtype.val` by match; proj2_sig (a Definition with a dependent match) → `theorem Subtype.property` by tactic match; Fail Definition proj1_ex → an error block `def Exists.val` (Lean: `Exists.casesOn` can only eliminate into `Prop`)"
+why = "Lean naming; a proof-valued declaration is a theorem in Lean"
+part = "proj1_sig"
+
+[[deviation]]
+coq = 56
+what = "vector: `{ '(xs, n) : list X * nat | length xs = n }` → `{p : List X × Nat // p.1.length = p.2}`; vector_cons/vector_app/a_vector → vectorCons/vectorApp/aVector (theorem names vectorCons_correct/vectorApp_correct); `fst (proj1_sig v)` → `v.val.1`"
+why = "Lean's subtype binder takes no pattern; Lean naming; the chapter's Vector shadows core's Vector inside VFA.ADT"
+part = "vector"
+
+[[deviation]]
+coq = 62
+what = "Module Type ETableSubset (Include Table) → `structure ETableSubset extends Table`; TreeETableSubset: `{ t : tree V | BST t }` → `abbrev Table (VT) : Type := {t : Tree VT.V // BST t}`; empty/set by tactics (`apply (exist _ …)` → `apply Subtype.mk …`, `destruct t as [t Ht]` → `rcases t with ⟨t, ht⟩`, Defined → def); proj1_sig → `.val`; proofs: `destruct t as [t Hbst]. simpl in *.` → `rcases t with ⟨t, hbst⟩; dsimp only at *`; `apply Hcomplete with default` → `apply SearchTree.elements_complete (d := VT.default)`"
+why = "Lean's subtype API"
+part = "부분집합 타입으로 BST 불변식 강제하기 1"
+
+[[deviation]]
+coq = 69
+what = "the timestamp → `end VFA.ADT`"
+why = "closes the chapter namespace"
+part = "부분집합 타입으로 BST 불변식 강제하기 5"
+
+[[drop]]
+coq = "40"
+reason = "grading scaffold (manual_grade_for_TreeTableModel); the exercise is free-form and its prose stays"
+part = "manual_grade_for_TreeTableModel"
+
+[[drop]]
+coq = "68"
+reason = "grading scaffold (manual_grade_for_ListsETable); the exercise is free-form and its prose stays"
+part = "manual_grade_for_ListsETable"
+
+[[prose]]
+after = 0
+coq = "이 장에서는 Coq의 _모듈 시스템_을 조금 공부합니다"
+note = "Lean has no ML-style module system: the chapter uses structures and namespaces for interfaces and implementations, and `opaque`/`@[irreducible]` to hide details"
+part = "ADT 1"
+
+[[prose]]
+after = 0
+coq = "ML 계열의 모듈 시스템, 특히 OCaml의 모듈 시스템을 미리 알고 있으면 도움이 됩니다."
+note = "the chapter's structures and namespaces imitate an ML module system, so the OCaml references still help"
+part = "ADT 2"
+
+[[prose]]
+after = 0
+coq = "아래는 테이블 ADT의 _인터페이스_를 선언하는 Coq"
+note = "Module Type with Parameters and Axioms → structure Table whose fields are the types, the operations and the laws (Prop-valued fields)"
+part = "테이블 ADT 1"
+
+[[prose]]
+after = 2
+coq = "키는 자연수입니다."
+note = "`Definition key := nat` → `abbrev Key : Type := Nat` before the structure; the block is a comment line inside the structure"
+part = "테이블 ADT 3"
+
+[[prose]]
+after = 8
+coq = "다음 세 공리는 테이블 ADT의 등식 명세입니다."
+note = "Axiom → law (Prop-valued field)"
+part = "테이블 ADT 4"
+
+[[prose]]
+after = 9
+coq = "값의 타입을 매개변수로 받는 `Module`로"
+note = "a parameterized Module (functor) → a function from ValType to Table values"
+part = "함수로 Table 구현하기 1"
+
+[[prose]]
+after = 9
+coq = "모듈 타입 `ValType`은"
+note = "Module Type ValType → structure ValType"
+part = "함수로 Table 구현하기 2"
+
+[[prose]]
+after = 10
+coq = "펑터 `FunTable`은 `ValType` 타입의 모듈을 입력으로"
+note = "Module FunTable (VT : ValType) <: Table → definitions in the namespace FunTable taking VT, bundled after the namespace into `funTable VT : Table`; building the value is Lean's `<:` check"
+part = "함수로 Table 구현하기 4"
+
+[[prose]]
+after = 12
+coq = "구현은 인터페이스가 공리로 명시한 것들을 정리로 증명해야 합니다."
+note = "axioms → laws"
+part = "함수로 Table 구현하기 7"
+
+[[prose]]
+after = 13
+coq = "예로, 값이 문자열인 `FunTable`을 인스턴스화해 봅시다."
+note = "Module StringVal → value stringVal; instantiating the functor → applying funTable; Import → dot notation"
+part = "함수로 Table 구현하기 8"
+
+[[prose]]
+after = 14
+coq = "`FunTable`을 사용해 키를 값에 대응시키는"
+note = "module → table value; nat → Nat; hint: numerals of the type `t.V` need a type ascription (instance search does not unfold the table value)"
+part = "함수로 Table 구현하기 9"
+
+[[prose]]
+after = 20
+coq = "`Include`는 이름 그대로"
+note = "Include Table (in a Module Type) → `extends Table`"
+part = "ETable의 첫 번째 시도 2"
+
+[[prose]]
+after = 22
+coq = "로 인스턴스화한 `TreeTable`의 모든 정의를 포함시킵니다."
+note = "Include TreeTable VT (in a Module) → `export TreeTable (…)`"
+part = "ETable의 첫 번째 시도 4"
+
+[[prose]]
+after = 23
+coq = "덕분에 이제 이 모듈에서는 트리 연산이 모두"
+note = "Include → export; module → namespace; Check → an example with the type"
+part = "ETable의 첫 번째 시도 6"
+
+[[prose]]
+after = 25
+coq = "인터페이스에 함수 `rep_ok`를 선언하고"
+note = "rep_ok → field RepOk; axioms → laws; table → Table"
+part = "개정한 ETable 1"
+
+[[prose]]
+after = 30
+coq = "== Coq 모듈 시스템을 이용한 캡슐화 (고급)"
+note = "heading: Lean hides definitions with `opaque` and `@[irreducible]`, not with a module system"
+part = "개정한 ETable 3"
+
+[[prose]]
+after = 30
+coq = "위의 펑터 `TreeETable`은 내부 구현의"
+note = "the functor is the function treeETable"
+part = "개정한 ETable 4"
+
+[[prose]]
+after = 31
+coq = "여러 언어와 마찬가지로 Coq에서도 이런 세부 사항을"
+note = "`<:` → `:` (opaque module ascription) → declaring the value with `opaque` instead of `def`; the implementation is reused, not copied"
+part = "개정한 ETable 5"
+
+[[prose]]
+after = 31
+coq = "구문은 모듈 타입을 _불투명하게_ 만듭니다"
+note = "opaque vs transparent ascription → `opaque` vs `def`"
+part = "개정한 ETable 6"
+
+[[prose]]
+after = 32
+coq = "안타깝게도 이제는 모듈이 지나치게 캡슐화되어"
+note = "module → table"
+part = "개정한 ETable 7"
+
+[[prose]]
+after = 33
+coq = "문제는 이제 모듈이 내부 구현뿐 아니라"
+note = "functor output sealed by `:` → opaque constant; `Print …V` showing an axiom → `#print` showing the constant without a value"
+part = "개정한 ETable 9"
+
+[[prose]]
+after = 34
+coq = "구현의 세부 사항 가운데 일부만 골라서 노출해야 합니다."
+note = "Lean has no sharing constraints; a transparent value whose hidden components are separate `@[irreducible]` constants comes close (softer: `unfold` still opens them)"
+part = "개정한 ETable 11"
+
+[[prose]]
+after = 35
+coq = "공유 제약을 활용해서, 트리 기반 테이블 구현에서"
+note = "sharing constraints → irreducible wrapper constants; why the wrappers are separate constants and are sealed only after the bundle"
+part = "개정한 ETable 13"
+
+[[prose]]
+after = 39
+coq = "`relate` 공리들의 증명은"
+note = "Abs → abs; axioms → laws"
+part = "모델 기반 명세 2"
+
+[[prose]]
+after = 45
+coq = "는 성질 `P`를 만족하는, 타입 `A`의 모든 값"
+note = "Lean writes `//` where Coq writes `|` (`{x : A | P}` is set-builder notation for sets in libraries such as Mathlib)"
+part = "표현 불변식과 부분집합 타입 3"
+
+[[prose]]
+after = 45
+coq = "표준 라이브러리의 성질 `Nat.Even`을 사용해"
+note = "Lean's core library has no Nat.Even; the chapter defines Even"
+part = "예제: 짝수 자연수 1"
+
+[[prose]]
+after = 47
+coq = "아직 `Nat.Even` `2`를 증명하지 않았다는 점입니다."
+note = "Lean's message is about reading the numeral 2 as an EvenNat; Nat.Even → Even"
+part = "예제: 짝수 자연수 4"
+
+[[prose]]
+after = 48
+coq = "그러려면 함수 `exist`를 사용하면 되는데"
+note = "exist → the constructor Subtype.mk (and the anonymous constructor)"
+part = "예제: 짝수 자연수 5"
+
+[[prose]]
+after = 49
+coq = "Coq의 증명 스크립트 모드에 들어가서"
+note = "proof scripting mode → tactic mode entered with `by`"
+part = "예제: 짝수 자연수 6"
+
+[[prose]]
+after = 50
+coq = "꾸러미에서 이 구성 요소들을 꺼내려면 함수를 사용해야 합니다."
+note = "even_nat → EvenNat, nat → Nat; proj1_sig/proj2_sig → the projections Subtype.val/Subtype.property"
+part = "예제: 짝수 자연수 7"
+
+[[prose]]
+after = 51
+coq = "Coq 논리에서 지금까지 본 거의 모든 것과 마찬가지로"
+note = "standard library → core library, which defines Subtype as a structure; the sandbox redefines it as an inductive type"
+part = "부분집합 타입 정의하기 1"
+
+[[prose]]
+after = 53
+coq = "`sig`라는 이름은 그리스 대문자 시그마를 줄인 것입니다."
+note = "the name sig does not exist in Lean; Lean calls it Subtype and has a separate Sigma"
+part = "부분집합 타입 정의하기 3"
+
+[[prose]]
+after = 57
+coq = "`Qed`가 아니라 `Defined`로 끝내야"
+note = "Qed/Defined: a definition made with tactics and declared with `def` stays transparent in Lean"
+part = "예제: 벡터 1"
+
+[[prose]]
+after = 36
+coq = "먼저 새로운 맵 연산 `bound`를 정의하고"
+note = "the Coq text says it defines a map operation `bound`, which its block does not (nor the Lean one): the Lean edition says what the block does; the bound law uses SearchTree's mapBound"
+part = "모델 기반 명세 1"
+
+[[prose]]
+after = 44
+coq = "Coq에서는 어떤 타입의 값이 명제를 만족해야 한다는 요구 사항을 직접 표현할 수 있습니다."
+note = "Coq → Lean"
+part = "표현 불변식과 부분집합 타입 1"
+
+[[prose]]
+after = 46
+coq = "말하려고 하면 Coq는 그 정의를 거부합니다."
+note = "Coq → Lean"
+part = "예제: 짝수 자연수 2"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, Perm's scoped tactics (bdestruct, inv), SearchTree's `bdall` and the names of VFA.Maps and VFA.SearchTree the chapter uses, as Coq's `From VFA Require Import Perm Maps SearchTree`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15", exercise = "NatFunTableExamples" }
+L017 = { coq = "16", exercise = "lists_table" }
+L018 = { coq = "17", exercise = "lists_table" }
+L019 = { coq = "18" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "24" }
+L027 = { coq = "25" }
+L028 = { coq = "26" }
+L029 = { coq = "27" }
+L030 = { coq = "28" }
+L031 = { coq = "29" }
+L032 = { coq = "29" }
+L033 = { coq = "30" }
+L034 = { coq = "31" }
+L035 = { coq = "32" }
+L036 = { coq = "33" }
+L037 = { coq = "33" }
+L038 = { coq = "33" }
+L039 = { coq = "34" }
+L040 = { coq = "35" }
+L041 = { coq = "35" }
+L042 = { coq = "35" }
+L043 = { coq = "35" }
+L044 = { coq = "35" }
+L045 = { coq = "36" }
+L046 = { coq = "36" }
+L047 = { coq = "36" }
+L048 = { coq = "36" }
+L049 = { coq = "37" }
+L050 = { coq = "38" }
+L051 = { coq = "39", exercise = "list_etable_abs" }
+L052 = { coq = "41" }
+L053 = { coq = "42", exercise = "list_queue" }
+L054 = { coq = "43" }
+L055 = { coq = "44", exercise = "two_list_queue" }
+L056 = { coq = "45" }
+L057 = { coq = "46" }
+L058 = { coq = "47" }
+L059 = { coq = "48" }
+L060 = { coq = "49" }
+L061 = { coq = "50" }
+L062 = { coq = "51" }
+L063 = { coq = "51" }
+L064 = { coq = "52" }
+L065 = { coq = "53" }
+L066 = { coq = "54" }
+L067 = { coq = "55" }
+L068 = { coq = "55" }
+L069 = { coq = "55" }
+L070 = { coq = "56" }
+L071 = { coq = "57", exercise = "a_vector" }
+L072 = { coq = "58", exercise = "vector_cons_correct" }
+L073 = { coq = "59", exercise = "vector_cons_correct" }
+L074 = { coq = "60", exercise = "vector_app_correct" }
+L075 = { coq = "61", exercise = "vector_app_correct" }
+L076 = { coq = "62" }
+L077 = { coq = "63" }
+L078 = { coq = "63" }
+L079 = { coq = "64" }
+L080 = { coq = "65" }
+L081 = { coq = "66" }
+L082 = { coq = "67" }
+L083 = { coq = "69", reason = "closes the chapter namespace in place of the Coq timestamp" }

@@ -1,0 +1,258 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.LibSepSimpl"
+coq = "slf/libsepsimpl.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:57)"
+comments = '''
+"H₁ \\−∗ H₂" = …  # 에이치 이
+"Q₁ \\−−∗ Q₂" = …  # 큐 이
+"\\∃ Y, x ~> R Y" = …  # 와이
+"\\∃ p, (r ~> Ref p) \\* (p ~> Ref 3)" = …  # 삼
+'''
+
+[[deviation]]
+coq = 2
+what = "Module Type XsimplParams → type classes XsimplOps (operators, blocks 2–5) and XsimplParams (properties, blocks 7–17)"
+why = "Lean has no functors; a class instance plays the role of the functor argument"
+part = "LibSepSimpl 6"
+
+[[deviation]]
+coq = 3
+what = "qimpl is defined after the class XsimplOps, not inside it"
+why = "a definition cannot sit among class fields; it is a derived notion"
+part = "hprop"
+
+[[deviation]]
+coq = 6
+what = 'notations are scoped in SLF.LibSepSimpl.XsimplOps with Lean precedences (==> 55, \-* 56, \* 57, \*+ 58, ~> 60; \exists/\forall bodies at 56)'
+why = "Lean's precedence runs the other way (higher binds tighter); the relative order is Coq's"
+part = "표기법 1"
+
+[[deviation]]
+coq = 18
+what = "Module XsimplSetup (HP) → section with variable [XsimplParams hprop]; Hint Resolve dropped"
+why = "no functors; no auto hint databases"
+part = "표기법 6"
+
+[[deviation]]
+coq = 25
+what = "rew_heap is a simp only call; the ~ and * variants are dropped, `in *` / `in H` are `at *` / `at H`"
+why = "no auto_tilde/auto_star in this port"
+part = "star_post_empty"
+
+[[deviation]]
+coq = 26
+what = "the Ltac helpers become Lean meta functions (TacticM/MetaM) and scoped tactic syntax; `tt` arguments disappear; Ltac match backtracking is reproduced with explicit alternatives (firstAlt)"
+why = "xsimpl is reimplemented as a Lean tactic; the step structure follows Coq exactly (the demos' step counts agree)"
+part = "remove_empty_heaps_from"
+
+[[deviation]]
+coq = 28
+what = "xsimpl_hint_put (>> 3 true) → xsimpl_hint_put [3, true]; xsimpl_hint_next ltac:(fun x => tac) → xsimpl_hint_next x => tac"
+why = "no TLC boxer lists or Ltac closures"
+part = "Xsimpl_hint"
+
+[[deviation]]
+coq = 30
+what = "the identity tag hstars_last → the index type HstarsIdx (nth/last)"
+why = "meta functions pass indices as data"
+part = "hstars_last"
+
+[[deviation]]
+coq = 51
+what = "Opaque Xsimpl → attribute [irreducible] Xsimpl; TLC's ltac_mark/gen_until_mark → SLF.TLC.LtacMark/genUntilMark"
+why = "Lean equivalents"
+part = "xsimpl_handle_qimpl"
+
+[[deviation]]
+coq = 56
+what = "xsimpl x₁ … xₙ elaborates its hints lazily at the existential's type; xsimpl~ / xsimpl* are not provided"
+why = "Lean numerals need an expected type; no auto_tilde/auto_star"
+part = "xpull_core"
+
+[[deviation]]
+coq = 58
+what = "xchange (>> L args) → xchange L args; the failure marker is shown as __XCHANGE_FAILED_TO_MATCH_PRECONDITION__ by an unexpander; the ~ and * variants are dropped"
+why = "Lean applications fill remaining arguments with metavariables; no auto_tilde/auto_star"
+part = "xchange_hidden"
+
+[[deviation]]
+coq = 59
+what = "dup/demo branches → separate examples; branches and Abort-ed lemmas that leave goals → error blocks; hstars_pick_lemma 3 → apply hstars_pick_3"
+why = "Lean has no dup/demo; unfinished proofs are error blocks"
+part = "rew_heap_demo_with_evar"
+
+[[deviation]]
+coq = 65
+what = "unused binders (x, Q2) of xsimpl_demo_qwand_r dropped; hforall_specialize takes A implicitly"
+why = "Lean's unused-variable linter; TLC's >> skipped A"
+part = "xpull_demo"
+
+[[drop]]
+coq = "1"
+reason = "Coq preamble (`Set Implicit Arguments`, `Require`); Lean imports are not shown"
+part = "LibSepSimpl 1"
+
+[[prose]]
+after = 1
+coq = "분리 논리 함축을 위한 펑터"
+note = "the Coq functor becomes Lean type classes"
+part = "LibSepSimpl 2"
+
+[[prose]]
+after = 1
+coq = "그래서 힙 술어의 추상적인 정의를 기준으로 택틱을 구현하려고 펑터를 사용합니다."
+note = "functor → type classes; tactics are meta programs"
+part = "LibSepSimpl 3"
+
+[[prose]]
+after = 1
+coq = "이 파일은 펑터의 요구 사항을 만족하는 모든 분리 논리 변형에서"
+note = "functor → instance of XsimplParams"
+part = "LibSepSimpl 4"
+
+[[prose]]
+after = 1
+coq = "== 펑터의 가정"
+note = "functor → type classes"
+part = "LibSepSimpl 5"
+
+[[prose]]
+after = 6
+coq = "=== 펑터가 가정하는 성질"
+note = "functor → XsimplParams"
+part = "표기법 2"
+
+[[prose]]
+after = 17
+coq = "== 펑터의 본문"
+note = "functor body → generic section"
+part = "표기법 4"
+
+[[prose]]
+after = 17
+coq = "펑터의 가정이 모두 만족되면"
+note = "functor body → section over an instance"
+part = "표기법 5"
+
+[[prose]]
+after = 28
+coq = "지원하는 최대 항수인 9를 넘어"
+note = "Ltac `tt` argument dropped; the tactic is a meta function"
+part = "반복된 hstar를 뒤집는 보조정리 hstars_reorder_.. 1"
+
+[[prose]]
+after = 29
+coq = "여기서 `hstars_last`는 항등 태그입니다."
+note = "hstars_last identity tag → HstarsIdx.last; search is a meta function"
+part = "깊숙이 있는 가설을 꺼내는 보조정리 hstars_pick_... 1"
+
+[[prose]]
+after = 51
+coq = "같은 표현 술어 `R`을 공유하는 경우에"
+note = "Ltac `tt` argument dropped"
+part = "단계에 쓰이는 보조 함수 1"
+
+[[prose]]
+after = 52
+coq = "존재 양화의 인스턴스화를 지정하는 힌트가 있으면"
+note = "Ltac → meta function; hints given to xsimpl are elaborated at the existential's type"
+part = "단계에 쓰이는 보조 함수 2"
+
+[[prose]]
+after = 53
+coq = "(예를 들어 `hsingle`)의 상쇄를 처리하도록"
+note = "Ltac redefinition (::=) → extending a scoped tactic with macro_rules/elab_rules"
+part = "단계에 쓰이는 보조 함수 3"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace and the metaprogramming namespaces the tactics are written in" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44" }
+L045 = { coq = "45" }
+L046 = { coq = "46" }
+L047 = { coq = "47" }
+L048 = { coq = "48" }
+L049 = { coq = "49" }
+L050 = { coq = "50" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53" }
+L054 = { coq = "54" }
+L055 = { coq = "55" }
+L056 = { coq = "56" }
+L057 = { coq = "57" }
+L058 = { coq = "58" }
+L059 = { coq = "59" }
+L060 = { coq = "59" }
+L061 = { coq = "59" }
+L062 = { coq = "60" }
+L063 = { coq = "60" }
+L064 = { coq = "61" }
+L065 = { coq = "62" }
+L066 = { coq = "62" }
+L067 = { coq = "63" }
+L068 = { coq = "63" }
+L069 = { coq = "64" }
+L070 = { coq = "65" }
+L071 = { coq = "65" }
+L072 = { coq = "65" }
+L073 = { coq = "65" }
+L074 = { coq = "65" }
+L075 = { coq = "65" }
+L076 = { coq = "65" }
+L077 = { coq = "65" }
+L078 = { coq = "65" }
+L079 = { coq = "65" }
+L080 = { coq = "65" }
+L081 = { coq = "65" }
+L082 = { coq = "65" }
+L083 = { coq = "65" }
+L084 = { coq = "65" }
+L085 = { coq = "65" }
+L086 = { coq = "65" }
+L087 = { coq = "66" }
+L088 = { coq = "66" }
+L089 = { coq = "66" }
+L090 = { coq = "66" }

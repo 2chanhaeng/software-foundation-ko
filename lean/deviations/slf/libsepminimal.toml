@@ -1,0 +1,231 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.LibSepMinimal"
+coq = "slf/libsepminimal.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 13:26)"
+comments = '''
+"hprop" = …  # 에이치프롭
+"\\∃ x, H" = …  # 에이치
+"\\∀ x, H" = …  # 에이치
+'''
+
+[[deviation]]
+coq = 1
+what = "Module Fmap := LibSepFmap → open SLF.LibSepFmap (the finite-map names are written Fmap.…); Set Implicit Arguments and Require are not shown"
+why = "Lean namespaces; imports are not shown"
+part = "구문 1"
+
+[[deviation]]
+coq = 2
+what = "var → abbrev Var := String; var_eq := String.string_dec (a sumbool) → def var_eq (x y : Var) : Bool := decide (x = y)"
+why = "SLF naming; Lean's if needs a Bool or a decidable Prop, and the prose calls var_eq a boolean comparison"
+part = "var"
+
+[[deviation]]
+coq = 4
+what = "prim, val, trm → Prim, Val, Trm (a mutual inductive split over blocks 5–6); constructors val_ref … → Prim.ref …, val_unit … → Val.unit …, trm_val … → Trm.val …, as in LibSepReference"
+why = "SLF naming: types PascalCase, constructors in the type's namespace"
+part = "prim"
+
+[[deviation]]
+coq = 7
+what = "Coercion … >-> Funclass → CoeFun Trm, plus CoeFun instances for Val and Prim; attribute [coe] on the constructors"
+why = "Lean does not chain Coe into CoeFun; [coe] makes goals print ↑v"
+part = "구문 3"
+
+[[deviation]]
+coq = 8
+what = "Inhab_val → instance inhabVal : Inhabited Val"
+why = "Lean's Inhabited class"
+part = "Inhab_val"
+
+[[deviation]]
+coq = 11
+what = "subst: the local definition aux is inlined (if_y_eq stays a local let)"
+why = "with aux, Lean cannot see the structural recursion"
+part = "subst"
+
+[[deviation]]
+coq = 12
+what = "eval → inductive Eval with implicit binders; eval_val … eval_free → Eval.val, Eval.fix, Eval.appFix, Eval.let, Eval.if, Eval.add, Eval.div, Eval.rand, Eval.ref, Eval.get, Eval.set, Eval.free; Z.quot → Int.tdiv; 0 <= n1 < n → 0 ≤ n₁ ∧ n₁ < n; Implicit Types Q dropped"
+why = "SLF naming (Prop-valued PascalCase, rules as constructors); Int.tdiv is Z.quot (rounds toward zero)"
+part = "eval"
+
+[[deviation]]
+coq = 13
+what = "Hint Rewrite … : fmap and Hint Extern (_ = _ :> heap) → scoped tactic heap_eq (subst_vars; simp only [union_assoc, union_empty_l, union_empty_r]), called explicitly"
+why = "no hint databases or autorewrite in Lean"
+part = "힙 동등성과 힙 서로소성을 위한 자동화 2"
+
+[[deviation]]
+coq = 14
+what = "Hint Resolve disjoint_empty_l/r, Hint Rewrite … : disjoint, Hint Extern (Fmap.disjoint _ _) → scoped tactic heap_disjoint (subst_vars; rew_disjoint; jauto_set; then assumption, disjoint_empty_l/r or disjoint_sym), called explicitly"
+why = "no hint databases in Lean; the last step does what auto did with the hints"
+part = "힙 동등성과 힙 서로소성을 위한 자동화 4"
+
+[[deviation]]
+coq = 15
+what = "Axiom functional_extensionality, Axiom propositional_extensionality → #check @funext, #check @propext (two blocks with outputs); no axiom is declared"
+why = "funext (a theorem) and propext (an axiom) are built into Lean"
+part = "functional_extensionality"
+
+[[deviation]]
+coq = 16
+what = "hprop → abbrev HProp := Heap → Prop"
+why = "SLF naming; an abbrev keeps HProp interchangeable with Heap → Prop"
+part = "hprop"
+
+[[deviation]]
+coq = 18
+what = "hexists over {A : Sort u}, hforall over {A : Type}; notations scoped in SLF.LibSepMinimal with Lean precedences (~~> 60, \\*+ 58, \\* 57, ==> and ===> 55, \\exists/\\forall bodies at 56) and unexpanders for \\exists/\\forall; Declare Scope dropped; hpure's binder is _"
+why = "Coq's cumulativity lets hexists range over a proof of P, Lean needs Sort u; Lean's precedence runs the other way; the unused-variable linter"
+part = "hempty"
+
+[[deviation]]
+coq = 22
+what = "Hint Resolve himpl_refl qimpl_refl dropped"
+why = "no hint databases"
+part = "himpl_refl"
+
+[[deviation]]
+coq = 24
+what = "hstar_hempty_r is proved with hstar_comm and hstar_hempty_l instead of TLC's neutral_r_of_comm_neutral_l"
+why = "no TLC"
+part = "hstar_hempty_r"
+
+[[deviation]]
+coq = 29
+what = "xsimpl (Tactic Notation) → a scoped elaborator doing the same four steps; the match goal patterns are compared syntactically by the scoped tactic xsimpl_step, in Coq's order, falling through to the next pattern when a tactic fails; autorewrite with hstar → simp only [hstar_assoc, hstar_hempty_l, hstar_hempty_r]; xsimpl* is not provided"
+why = "Lean core has no match goal or autorewrite; no auto_star"
+part = "함축을 단순화하는 기본 택틱 1"
+
+[[deviation]]
+coq = 30
+what = "xchange M → apply xchange_lemma _ _ M <;> xsimpl (Coq's ; is Lean's <;>). TLC's forwards_nounfold_then is not reproduced: M must be a proof of H₁ ==> H₁' with its arguments given (xchange (L p v₁ v₂)). xchange_lemma's proof uses refine where Coq uses applys"
+why = "Lean would unfold ==> while filling M's arguments; apply cannot use himpl_trans when the right-hand side is already a metavariable"
+part = "xchange_lemma"
+
+[[deviation]]
+coq = 31
+what = "triple → def Triple"
+why = "SLF naming: Prop-valued definitions PascalCase"
+part = "triple"
+
+[[deviation]]
+coq = 32
+what = "eval_conseq: induction M; try solve [constructors*] → induction M <;> solve_by_elim (maxDepth := 10) [the Eval constructors]; eval_frame: hint hstar_intro; constructors* → try solve_by_elim (maxDepth := 10) [hstar_intro, …], the other cases by case; (= h2) → (· = h₂); rew_logic → simp only [not_or]"
+why = "no constructors*/hint in Lean; solve_by_elim plays eauto's role"
+part = "eval_conseq"
+
+[[deviation]]
+coq = 35
+what = "triple_set, triple_free: fun r => … → fun _ => …"
+why = "the unused-variable linter"
+part = "triple_add"
+
+[[deviation]]
+coq = 36
+what = "Open Scope string_scope dropped"
+why = "string literals need no scope in Lean"
+part = "incr"
+
+[[deviation]]
+coq = 37
+what = "p ~~> (n+1) → p ~~> ↑(n + 1)"
+why = "Lean's binop elaborator would read n + 1 at type Val; ↑ elaborates it at Int first"
+part = "triple_incr"
+
+[[deviation]]
+coq = 38
+what = "simpl → simp [subst, var_eq]; { applys triple_frame. applys triple_add. } becomes the argument of apply triple_conseq; intros -> → rintro rfl"
+why = "simp evaluates the string comparisons; apply would leave the frame's metavariable as a goal of the bullet, which Coq keeps as an evar for the following xsimpl"
+part = "보너스: 증명 예제 1"
+
+[[drop]]
+coq = "10"
+reason = "Lean has no `Implicit Types`; every binder below carries its type"
+part = "구문 6"
+
+[[drop]]
+coq = "17"
+reason = "Lean has no `Implicit Types`; every binder below carries its type"
+part = "핵심 힙 술어 2"
+
+[[drop]]
+coq = "19"
+reason = "Lean has no notation scopes: the notations of this chapter are `scoped` in the namespace `SLF.LibSepMinimal`"
+part = "함축 1"
+
+[[prose]]
+after = 8
+coq = "일부러 TLC의 유한 맵 라이브러리를 쓰지 않습니다"
+note = "the Lean edition's finite maps are the module SLF.LibSepFmap; the remark on TLC's library concerns Coq"
+part = "구문 4"
+
+[[prose]]
+after = 9
+coq = "암묵적 타입(implicit types) 선언으로 메타변수를 타입과 연관 짓습니다"
+note = "Lean has no Implicit Types; the Coq block is dropped"
+part = "구문 5"
+
+[[prose]]
+after = 12
+coq = "몇 가지 정리 작업을 수행하도록 자동화를 설정합니다"
+note = "no hint databases in Lean: the hints become the tactic heap_eq"
+part = "힙 동등성과 힙 서로소성을 위한 자동화 1"
+
+[[prose]]
+after = 13
+coq = "TLC 라이브러리에서 온 것으로"
+note = "no hint databases in Lean: the hints become the tactic heap_disjoint; rew_disjoint and jauto_set come from SLF.LibSepFmap"
+part = "힙 동등성과 힙 서로소성을 위한 자동화 3"
+
+[[prose]]
+after = 14
+coq = "사후 조건 사이의 동등성을 단언하는 데 꼭 필요합니다"
+note = "funext and propext are built into Lean; the Coq axioms become #check blocks"
+part = "외연성 공리 1"
+
+[[prose]]
+after = 16
+coq = "메타변수를 몇 개 더 바인딩합니다"
+note = "Lean has no Implicit Types; the Coq block is dropped"
+part = "핵심 힙 술어 1"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "11" }
+L011 = { coq = "12" }
+L012 = { coq = "13" }
+L013 = { coq = "14" }
+L014 = { coq = "15" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "18" }
+L018 = { coq = "20" }
+L019 = { coq = "21" }
+L020 = { coq = "22" }
+L021 = { coq = "23" }
+L022 = { coq = "24" }
+L023 = { coq = "25" }
+L024 = { coq = "26" }
+L025 = { coq = "27" }
+L026 = { coq = "28" }
+L027 = { coq = "29" }
+L028 = { coq = "30" }
+L029 = { coq = "31" }
+L030 = { coq = "32" }
+L031 = { coq = "33" }
+L032 = { coq = "34" }
+L033 = { coq = "35" }
+L034 = { coq = "36" }
+L035 = { coq = "37" }
+L036 = { coq = "38" }

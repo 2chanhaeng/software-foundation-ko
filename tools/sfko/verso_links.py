@@ -6,8 +6,9 @@ chapter, or in the Rocq standard library, and it marks each definition
 with an anchor.  The Verso source keeps the code as plain text, and the
 links go to a link table per code block, which the Lean side places again
 by searching for each linked token in order.  ``find`` and ``eligible``
-must stay identical to their Lean counterparts in
-``sfverso/SFVerso/CoqLinks.lean``.
+are the rules of their Lean counterparts in the Verso edition
+(``sfverso/SFVerso/CoqLinks.lean`` of commit 88771b8), which
+``typst/lib/code.typ`` follows too.
 """
 
 import re

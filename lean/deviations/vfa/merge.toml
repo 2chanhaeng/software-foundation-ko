@@ -1,0 +1,314 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Merge"
+coq = "vfa/merge.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:59)"
+comments = '''
+# Side file of VFA.Merge (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"list_ind2_principle" = …  # …프린시플
+"Permutation" = …  # 리스트 펌
+'''
+
+[[deviation]]
+coq = 1
+what = "From VFA Require Import Perm/Sort/Recdef → namespace VFA.Merge, open scoped List / VFA.Perm, open VFA.Sort (Sorted IsASortingAlgorithm)"
+why = "VFA convention; Lean needs no Recdef (well-founded recursion is built in)"
+part = "Merge 1"
+
+[[deviation]]
+coq = 2
+what = "the language-neutral pseudo-code is kept verbatim as a display block"
+why = "not Lean code; shown, not compiled"
+part = "Merge 2"
+
+[[deviation]]
+coq = 4
+what = "Abort → error block with the stuck goal as output; `induction l generalizing l₁ l₂` (arguments before the colon); destruct (split l') eqn:E → rcases e : split l' with ⟨l₁', l₂'⟩ + simp only [split, e] at h"
+why = "upstream convention for Abort; Lean style"
+part = "split_len_first_try"
+
+[[deviation]]
+coq = 5
+what = "list_ind2_principle → ListInd2Principle; the three premises are named (nil, singleton, cons_cons)"
+why = "PascalCase for a Prop; `induction … using … with` takes the case names from the premises' binder names (anonymous premises give unnamed cases and are not introduced)"
+part = "list_ind2_principle"
+
+[[deviation]]
+coq = 6
+what = "`list_ind2_principle →` + intro IP → hypothesis (ip : ListInd2Principle) before the colon; induction l using ip generalizing l₁ l₂ with | nil | singleton | cons_cons"
+why = "Lean style; `induction … using` accepts a local hypothesis"
+part = "split_len'"
+
+[[deviation]]
+coq = 7
+what = "Definition list_ind2 := fun … ⇒ fix IH … → theorem list_ind2 := fun … => let rec ih … ; ih"
+why = "Lean has no anonymous `fix`; `let rec` is the local recursive definition (kept as a term-mode proof, as the text discusses the proof term)"
+part = "list_ind2"
+
+[[deviation]]
+coq = 9
+what = "split_perm: induction l using list_ind2 generalizing l₁ l₂ with three alternatives, one sorry each (blanks=3)"
+why = "Coq's single blank after `induction … using list_ind2; intros` covers all three cases (PORTING §5.3)"
+part = "split_perm"
+
+[[deviation]]
+coq = 10
+what = "naive merge → error block with expect=\"Could not find a decreasing measure\" and no output; Coq block 11 (the error message) dropped; the prose explains Lean's message (structural recursion fails on l₁ and l₂; the guessed lexicographic measure fails because the call `merge l₁ l₂'` passes the unrefined l₁)"
+why = "Lean's message contains a table with source positions, which would change with the manuscript"
+part = "merge"
+
+[[deviation]]
+coq = 12
+what = "nested `fix merge_aux` → the naive definition with the second call `merge (a₁ :: l₁') l₂'`; Lean then finds the lexicographic measure (l₁, l₂) itself (well-founded recursion); `<=?` → `≤`"
+why = "Lean's counterpart of the workaround; Lean has no need for the nested-fix trick"
+part = "merge 정의하기 6"
+
+[[deviation]]
+coq = 13
+what = "Print merge → #check of merge.eq_1/eq_2/eq_3; Coq block 14 (printed term) → three recall-statement blocks of the equation lemmas"
+why = "the equation lemmas are what Lean's rw/simp use on a well-founded definition (#print shows only merge._unary)"
+part = "merge 정의하기 10"
+
+[[deviation]]
+coq = 15
+what = "merge2: simpl → rw [merge] (equation lemma); bdestruct h₀ : x₁ ≤ x₂; `simpl (* does nothing *)` → `try simp only [merge]`; destruct r₂; simpl → cases r₂ <;> simp only [merge]. merge_nil_l: `rw [merge]` without destructing l"
+why = "the true case is closed by bdestruct; merge_nil_l's equation lemma matches directly in Lean"
+part = "merge2"
+
+[[deviation]]
+coq = 16
+what = "naive mergesort → error block with Lean's message as output; Coq block 17 dropped"
+why = "the message belongs to the block; its text has no source positions"
+part = "mergesort"
+
+[[deviation]]
+coq = 18
+what = "mergesort with base cases → error block, expect=\"failed to prove termination\""
+why = "Lean cannot prove l₁ shorter than l by itself"
+part = "mergesort 정의하기 5"
+
+[[deviation]]
+coq = 19
+what = "Function {measure length l} → def … termination_by l.length; third pattern `_` → `x₁ :: x₂ :: l'`; `let (l₁,l₂) := split l` → `match h : split (x₁ :: x₂ :: l') with | (l₁, l₂) => …`; allow-warning for the unused-variable linter on h"
+why = "the decreasing proof needs the list's shape and the equation for split; v4.37.1's linter does not count uses of h inside decreasing_by"
+part = "mergesort 정의하기 7"
+
+[[deviation]]
+coq = 20
+what = "Proof … Defined → decreasing_by with one bullet per recursive call (rcases/simp only/inv/split_len/lia); #eval mergesort … added with its output"
+why = "Lean's obligations for the measure; shows that the function computes"
+part = "mergesort 정의하기 9"
+
+[[deviation]]
+coq = 21
+what = "Check mergesort_equation → #check @mergesort.eq_def; Coq block 22 → recall-statement of mergesort.eq_def (allow-warning: the restated `match h :` binder is unused)"
+why = "Lean's unfolding lemma; recall checks the shown statement against Lean's"
+part = "mergesort 정의하기 12"
+
+[[deviation]]
+coq = 23
+what = "Check mergesort_ind → #check @mergesort.induct_unfolding; Coq block 24 → recall-statement"
+why = "induct_unfolding has Coq's shape (motive over l and mergesort l); fun_induction uses it"
+part = "mergesort 정의하기 16"
+
+[[deviation]]
+coq = 25
+what = "is_a_sorting_algorithm mergesort → display `IsASortingAlgorithm mergesort`"
+why = "a goal statement, not a printout"
+part = "정확성: 정렬됨 1"
+
+[[deviation]]
+coq = 28
+what = "apply mergesort_ind; intros → fun_induction mergesort l with | case1 | case2 x | case3 x₁ x₂ l' l₁ l₂ h ih₁ ih₂, one sorry each (blanks=3)"
+why = "Lean's functional induction; Coq's single blank covers all three cases"
+part = "mergesort_sorts"
+
+[[deviation]]
+coq = 31
+what = "split → intro l; constructor"
+why = "IsASortingAlgorithm is a ∀ over lists"
+part = "mergesort_correct"
+
+[[drop]]
+coq = "11"
+reason = "Lean's message for L010 lists source positions (its table of measures per recursive call), which change with the manuscript; the prose describes the message instead"
+part = "merge 정의하기 2"
+
+[[drop]]
+coq = "17"
+reason = "the error message is the output O002 of L017"
+part = "mergesort 정의하기 2"
+
+[[prose]]
+after = 2
+coq = "병합 정렬의 Gallina 코드를 적어 봅시다."
+note = "Gallina (Coq's term language) → Lean"
+part = "split과 그 성질 1"
+
+[[prose]]
+after = 5
+coq = "사용할 귀납 원리를 지정할 수 있는 형태의 `induction` 택틱을 써서"
+note = "Lean's form is `induction … using …`; the principle's premises are named so that the `with` alternatives can use those names"
+part = "split과 그 성질 2"
+
+[[prose]]
+after = 7
+coq = "여기서 `fix` 키워드는 타입이"
+note = "Coq's `fix` → Lean's `let rec`; Coq → Lean"
+part = "split과 그 성질 3"
+
+[[prose]]
+after = 10
+coq = "하지만 Coq는 다음 메시지와 함께 이 정의를 거부합니다."
+note = "the Lean message is not shown (it lists source positions); its two parts are described instead (Coq block 11 dropped)"
+part = "merge 정의하기 1"
+
+[[prose]]
+after = 11
+coq = "Coq는 모든 `Fixpoint` 정의가 지정된 어떤 인자에 대해 구조적으로 재귀적이기를 요구합니다."
+note = "Lean has no Fixpoint; it first looks for a structurally decreasing argument"
+part = "merge 정의하기 3"
+
+[[prose]]
+after = 11
+coq = "그래서 Coq가 어느 인자를 써야 할지 추측하지 못한 것입니다."
+note = "Lean goes on to well-founded recursion and fails for a Lean-specific reason (the call passes the unrefined `l₁`)"
+part = "merge 정의하기 4"
+
+[[prose]]
+after = 11
+coq = "\"자연스러운\" `Fixpoint`가 통하지 않을 때"
+note = "the Lean workaround: pass the pattern's pieces in the second call"
+part = "merge 정의하기 5"
+
+[[prose]]
+after = 12
+coq = "Coq가 바깥쪽 정의를 받아들이는 것은"
+note = "why Lean accepts the definition: a lexicographic measure found automatically"
+part = "merge 정의하기 7"
+
+[[prose]]
+after = 12
+coq = "단순화하면 `merge_aux`의 정의가 드러난다는 것입니다."
+note = "no merge_aux in Lean; the nuisance is that well-founded definitions do not unfold by computation"
+part = "merge 정의하기 8"
+
+[[prose]]
+after = 12
+coq = "먼저 Coq가 여러 인자에 대한 `match`를"
+note = "Coq's Print merge (desugared nested matches) → the equation lemmas"
+part = "merge 정의하기 9"
+
+[[prose]]
+after = 13
+coq = '\==> (알아보기 쉽도록 이름을 조금 바꾼 뒤)'
+note = "the Lean statements are shown as Lean prints them (recall-statement blocks), not renamed"
+part = "merge 정의하기 11"
+
+[[prose]]
+after = 14
+coq = "`merge`에 관한 다음의 간단한 보조정리들을 증명해 봅시다."
+note = "explains the side condition of merge.eq_2 (overlapping patterns)"
+part = "merge 정의하기 13"
+
+[[prose]]
+after = 15
+coq = "(1) 지역 재귀 함수가 들어 있는 증명 상태는"
+note = "no local recursive function in Lean's merge; the Lean moral is about equation lemmas"
+part = "merge 정의하기 14"
+
+[[prose]]
+after = 16
+coq = "이 함수에는 인자가 하나뿐이므로 Coq는"
+note = "Lean tries structural recursion, then a sizeOf measure; its message is the output of the block above (Coq block 17 dropped)"
+part = "mergesort 정의하기 1"
+
+[[prose]]
+after = 18
+coq = "여기서는 `Function` 명령을 사용하겠습니다."
+note = "Function → termination_by/decreasing_by; the two changes the Lean definition needs"
+part = "mergesort 정의하기 6"
+
+[[prose]]
+after = 19
+coq = "`Function`은 `Fixpoint`와 비슷하지만"
+note = "{measure length l} → termination_by l.length; Coq's proof mode → decreasing_by; the unused-variable warning on h"
+part = "mergesort 정의하기 8"
+
+[[prose]]
+after = 20
+coq = "`Proof`는 `Qed`가 아니라 `Defined` 키워드로 끝나야"
+note = "Qed/Defined has no Lean counterpart; the termination proof does not affect computation, but the function does not unfold in proofs"
+part = "mergesort 정의하기 10"
+
+[[prose]]
+after = 20
+coq = "`mergesort`를 `Fixpoint`가 아니라 `Function`으로 정의하면"
+note = "mergesort_equation → mergesort.eq_def, generated for every recursive definition"
+part = "mergesort 정의하기 11"
+
+[[prose]]
+after = 22
+coq = "`mergesort` 호출을 단순화할 때는"
+note = "unfold/simpl/apply mergesort_equation → rw [mergesort.eq_def], unfold, rw/simp only with the equation lemmas"
+part = "mergesort 정의하기 14"
+
+[[prose]]
+after = 22
+coq = "둘째로, 귀납 원리 `mergesort_ind`를 얻습니다."
+note = "mergesort_ind → mergesort.induct_unfolding, used by fun_induction"
+part = "mergesort 정의하기 15"
+
+[[prose]]
+after = 15
+coq = "(2) Coq가 \"뻔한\" 적용을 단순화하지 않으면 인자를 분해해 보세요."
+note = "the second moral in Lean's terms: an equation lemma applies only once the argument has the pattern's shape (merge2: `simp only [merge]` does nothing until `cases r₂`)"
+part = "merge 정의하기 15"
+
+[[prose]]
+after = 17
+coq = "이번에도 문제는 `l₁`과 `l₂`가 `l`보다 \"작다\"는 것을 Coq가 알 방법이 없다는 것입니다."
+note = "Coq → Lean (the claim holds for Lean: the goal it could not prove is the last line of the message above)"
+part = "mergesort 정의하기 3"
+
+[[prose]]
+after = 17
+coq = "이는 Coq가 함수의 전체성(totality)을 요구하는 덕분에"
+note = "Coq → Lean: Lean too accepts a recursive definition only once it is shown to terminate"
+part = "mergesort 정의하기 4"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9", exercise = "split_perm", blanks = "3", reason = "one per alternative (Coq: one blank after `induction … using list_ind2; intros`)" }
+L010 = { coq = "10" }
+L011 = { coq = "12" }
+L012 = { coq = "13" }
+L013 = { coq = "14" }
+L014 = { coq = "14" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "18" }
+L019 = { coq = "19", allow-warning = "is not explicitly referenced" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22", allow-warning = "is not explicitly referenced" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26", exercise = "sorted_merge1" }
+L027 = { coq = "27", exercise = "sorted_merge" }
+L028 = { coq = "28", exercise = "mergesort_sorts", blanks = "3", reason = "one per alternative (Coq: one blank after `apply mergesort_ind; intros`)" }
+L029 = { coq = "29", exercise = "merge_perm" }
+L030 = { coq = "30", exercise = "mergesort_perm" }
+L031 = { coq = "31" }
+L032 = { coq = "32", reason = "closes the chapter namespace in place of the Coq timestamp" }

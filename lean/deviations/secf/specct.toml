@@ -1,0 +1,545 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SECF.SpecCT"
+coq = "secf/specct.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 13:00)"
+comments = '''
+# SECF SpecCT → Lean: tokens, passages, fences, deviations (see PORTING.md §5.6).
+"binop" = …  # 바이납
+"nat" = …  # 냇
+"while be do c end" = …  # …씨
+"cct_insecure_load" = …  # …로드
+"cct_insecure_store" = …  # …스토어
+"cct_fixed_load" = …  # …로드
+"l₁ =? l₂" = …  # 엘 이
+"label_eqb_eq" = …  # …이큐
+"label_eqb_neq" = …  # …엔이큐
+"cct_secure" = …  # …시큐어
+"cct_well_typed" = …  # …타입드
+"cteval" = …  # …이밸
+"Spec_While" = …  # …두
+"spec_insecure_prog_2" = …  # …이
+"x := e₁ div e₂" = …  # …이 이
+"OBranch" = …  # 브랜치
+"OALoad" = …  # 에이로드
+"OAStore" = …  # 에이스토어
+"ODiv" = …  # 디브
+"DStep" = …  # 스텝
+"DForce" = …  # 포스
+"DLoad" = …  # 로드
+"DLoad a' i'" = …  # …프라임
+"DLoad AS 3" = …  # …삼
+"DStore AP 0" = …  # …영
+"if Y < 3" = …  # …삼
+"if X ≤ 5" = …  # …오
+"com" = …  # 컴
+"com → dirs → Prop" = …  # …프롭
+"lia" = …  # 오메가
+"msf !-> s msf; s'" = …  # …프라임
+"s msf = (if b then 1 else 0)" = …  # …영
+"Compute" = …  # 이밸
+'''
+
+[[deviation]]
+coq = 1
+what = "Coq imports and `Ltac invert` → `namespace SECF.SpecCT`, `open scoped MyGetElem` only: LF.Imp's `Com` and `SECF.Noninterference` are not opened (unlike §5.9's SECF first block)"
+why = "the chapter defines its own `Exp`, `Com`, `State`, `Label`, `PubEquiv`, as the Coq chapter does (it imports only Maps), and opening the others would make those names ambiguous; Lean imports modules (`--@ import SECF.StaticIFC` for the base chain); the proofs use `cases`, which substitutes as `invert` does"
+part = "invert"
+
+[[deviation]]
+coq = 2
+what = "the four motivating displays are written in this chapter's Lean syntax (`if (Wsecret) {…} else {skip}`, `Usecret := Vsecret / Wsecret`), with the placeholder in Korean"
+why = "they show the reader the program shapes of the Lean edition"
+part = "암호학적 상수 시간 1"
+
+[[deviation]]
+coq = 9
+what = "Coq's `<{{ … }}>` custom entry → syntax categories `ct_exp`/`ct_com` with the brackets `exp {…}`/`com {…}`, antiquotation `~t`, and unexpanders"
+why = "Lean's syntax extension; the brackets differ from Imp's `imp {…}` because `Exp`/`Com` are the chapter's own types"
+part = "U"
+
+[[deviation]]
+coq = 12
+what = "`Check nth` → `#check @List.getD`; the notation `ns.[i]` stands for `List.getD ns i 0`"
+why = "Lean core's list lookup with a default is `List.getD` (arguments list, index, default)"
+part = "배열 추가 2"
+
+[[deviation]]
+coq = 15
+what = "`deriving Repr` added to `Observation`"
+why = "`#eval` (Coq block 107) prints the observations"
+part = "observation"
+
+[[deviation]]
+coq = 19
+what = "the constructor `public` is `«public»` (written `.public`); `Label` gets `BEq`/`LawfulBEq` instances, so `l₁ =? l₂` is `l₁ == l₂`; `label_eqb_*` are `Label.eqb_*`, `label_eqb_spec` uses `Bool.Reflects`"
+why = "`public` is a Lean keyword; core's `==` is the boolean equality of the volume (VFA's `reflect` convention)"
+part = "label"
+
+[[deviation]]
+coq = 53
+what = "the division command is written `x := e₁ / e₂`, not `x := e₁ div e₂` (also in Coq block 4's display)"
+why = "a `div` token would be reserved wherever the syntax is open and break the names `Com.div`/`Observation.div`; `/` is free in `ct_exp`"
+part = "obs"
+
+[[deviation]]
+coq = 55
+what = "the exercise box shows `Div.CctWellTyped`; the blank is the `--  여기를 채우세요` line inside the inductive"
+why = "an inductive cannot hold a `sorry` constructor"
+part = "manual_grade_for_cct_well_typed_div"
+
+[[deviation]]
+coq = 82
+what = "`IdealEval.aLoad`/`aLoadU` write the masked value in the conclusion instead of `let v := … in`"
+why = "the rule stays one conclusion term, as in `SpecEval`; the displays keep the `let` for reading"
+part = "ideal_eval"
+
+[[deviation]]
+coq = 85
+what = "the `prefix_*` lemmas take implicit arguments"
+why = "their arguments are determined by the hypotheses (volume naming conventions)"
+part = "prefix"
+
+[[deviation]]
+coq = 86
+what = "`Ltac split4` (a display in Coq) → a compiled `scoped macro \"split4\"` (`refine ⟨?_, ?_, ?_, ?_⟩`)"
+why = "the proofs that follow use it; Lean's `split` splits `if`/`match`, not conjunctions"
+part = "split4"
+
+[[deviation]]
+coq = 93
+what = "`Check measure_induction` → `#check @WellFounded.induction` and `#check @measure`; `size_ind` is proved by `(measure …).wf.induction` on the pair `(c, ds)` and used as `induction c, ds using size_ind`"
+why = "core has no `measure_induction`; the well-founded measure gives the same principle"
+part = "size_ind"
+
+[[deviation]]
+coq = 95
+what = "`Ltac size_auto` → `scoped macro \"size_auto\"`, `lia` → `omega`"
+why = "Lean's tactic macros; `omega` is core's linear arithmetic"
+part = "size_auto"
+
+[[deviation]]
+coq = 102
+what = "the interpreter's `>>=`/`>>` are core notations (`Bind.bind`, `HAndThen.hAndThen`); `scoped macro_rules` in `SpecCTInterpreter` read them as the chapter's `bind`"
+why = "the chapter's `bind` is not a `Monad` instance; the macros keep the Coq code's shape"
+part = "prog_st"
+
+[[deviation]]
+coq = 104
+what = "`<?`/`=?` → `Nat.blt`/`Nat.beq`"
+why = "the Coq functions compute with them; `ltb_reflect`/`eqb_reflect` state their `Bool.Reflects`"
+part = "spec_eval_engine_aux"
+
+[[deviation]]
+coq = 105
+what = "added lemma `bind_eq_finished` (a `bind` that finished means both parts finished), used by `spec_eval_engine_aux_sound`"
+why = "the Coq proof destructs the `bind` inline; one lemma keeps the Lean cases short"
+part = "ltb_reflect"
+
+[[deviation]]
+coq = 107
+what = "`Compute` → `#eval`, with the output pinned"
+why = "Lean's evaluation command; the Lean edition shows the output, so the fence after it is dropped"
+part = "다시 예제가 추측 상수 시간이 아님을 보이기 1"
+
+[[drop]]
+coq = "56"
+reason = "Coq `Hint Constructors` for `auto`; Lean has no hint database, and the proofs name the constructors"
+part = "연습문제: 나눗셈(상수 시간이 아닌 연산) 추가하기 5"
+
+[[prose]]
+after = 5
+coq = "nat으로 bool을 인코딩하는 방식은"
+note = "the Lean types are `Nat` and `Bool`"
+part = "상수 시간 조건식 추가와 식 리팩터링 1"
+
+[[prose]]
+after = 6
+coq = "의미론은 nat 위에서 직접 정의합니다"
+note = "the Lean type is `Nat`"
+part = "상수 시간 조건식 추가와 식 리팩터링 2"
+
+[[prose]]
+after = 8
+coq = "식에 사용하는 표기법은 새로 추가된"
+note = "the expressions and commands of this chapter have their own brackets, `exp {…}` and `com {…}`, with `~` for a Lean term"
+part = "상수 시간 조건식 추가와 식 리팩터링 3"
+
+[[prose]]
+after = 11
+coq = "배열 로드에는 Rocq 라이브러리의"
+note = "Coq `nth` → Lean core `List.getD`"
+part = "배열 추가 1"
+
+[[prose]]
+after = 16
+coq = "전제에서 Rocq의 `let`과"
+note = "the Lean rule puts the `if-then-else` into the premise's command with `~(…)`; there is no `let`"
+part = "관측을 기록하도록 의미론 계측하기 9"
+
+[[prose]]
+after = 34
+coq = "특히 두 증명 모두 순차 경우를 증명할 때"
+note = "Coq `noninterference` names the noninterference result; in this chapter it is `cct_well_typed_noninterferent`"
+part = "정리: 타이핑에 의한 암호학적 상수 시간 보안 1"
+
+[[prose]]
+after = 44
+coq = "평가를 역전(inversion)하세요"
+note = "hints in Lean terms: `cases` for inversion, `s[W]`, `simp +decide` with the TotalMap simp lemmas instead of `unfold t_update; simpl`"
+part = "연습문제: CCT 위반 고치기 2"
+
+[[prose]]
+after = 80
+coq = "reflexivity로 증명할 수 있습니다"
+note = "Coq `reflexivity` → Lean `rfl`"
+part = "선택적 SLH 변환 1"
+
+[[prose]]
+after = 85
+coq = "아래 증명에서 사용할 `split`의 변형도"
+note = "Lean's `split` splits `if`/`match`, not conjunctions; the chapter's `split4` macro splits a four-way conjunction"
+part = "이상적 의미론은 추측 상수 시간을 강제한다 3"
+
+[[prose]]
+after = 90
+coq = '컴파일러로서 sel\_slh의 정확성'
+note = "the heading names the Lean function `selSlh` (the Coq heading writes sel_slh as plain text, which no token reaches)"
+part = "이상적 의미론은 추측 상수 시간을 강제한다 4"
+
+[[prose]]
+after = 107
+coq = "결과는 다음과 같습니다"
+note = "the Lean edition shows the `#eval` output right after the block; the sentence and the fence that repeats it are dropped"
+part = "다시 예제가 추측 상수 시간이 아님을 보이기 2"
+
+[[fence]]
+after = 16
+coq = "(CTE_Skip)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 2"
+
+[[fence]]
+after = 16
+coq = "(CTE_Asgn)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 3"
+
+[[fence]]
+after = 16
+coq = "(CTE_Seq)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 4"
+
+[[fence]]
+after = 16
+coq = "(CTE_If)"
+note = "the rule in the Lean notation of `CtEval`; the premise's command is an `if-then-else` term (`~(…)`), no `let`"
+part = "관측을 기록하도록 의미론 계측하기 5"
+
+[[fence]]
+after = 16
+coq = "(CTE_While)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 6"
+
+[[fence]]
+after = 16
+coq = "(CTE_ALoad)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 7"
+
+[[fence]]
+after = 16
+coq = "(CTE_AStore)"
+note = "the rule in the Lean notation of `CtEval`"
+part = "관측을 기록하도록 의미론 계측하기 8"
+
+[[fence]]
+after = 25
+coq = "(T_CTIf)"
+note = "the rule in the Lean notation of `ExpHasLabel`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 1"
+
+[[fence]]
+after = 25
+coq = "(T_Num)"
+note = "the rule in the Lean notation of `ExpHasLabel`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 2"
+
+[[fence]]
+after = 25
+coq = "(T_Id)"
+note = "the rule in the Lean notation of `ExpHasLabel`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 3"
+
+[[fence]]
+after = 25
+coq = "(T_Bin)"
+note = "the rule in the Lean notation of `ExpHasLabel`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 4"
+
+[[fence]]
+after = 28
+coq = "(CCT_Skip)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 5"
+
+[[fence]]
+after = 28
+coq = "(CCT_Asgn)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 6"
+
+[[fence]]
+after = 28
+coq = "(CCT_Seq)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 7"
+
+[[fence]]
+after = 28
+coq = "(CCT_If)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 8"
+
+[[fence]]
+after = 28
+coq = "(CCT_While)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 9"
+
+[[fence]]
+after = 28
+coq = "(CCT_ALoad)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 10"
+
+[[fence]]
+after = 28
+coq = "(CCT_AStore)"
+note = "the rule in the Lean notation of `CctWellTyped`"
+part = "암호학적 상수 시간 프로그래밍을 위한 타입 시스템 11"
+
+[[fence]]
+after = 53
+coq = "(CTE_Div)"
+note = "the rule in the Lean notation of `Div.CtEval`; division is written `x := e₁ / e₂`"
+part = "연습문제: 나눗셈(상수 시간이 아닌 연산) 추가하기 3"
+
+[[fence]]
+after = 64
+coq = "(Spec_Skip)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 1"
+
+[[fence]]
+after = 64
+coq = "(Spec_Asgn)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 2"
+
+[[fence]]
+after = 64
+coq = "(Spec_Seq)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 3"
+
+[[fence]]
+after = 64
+coq = "(Spec_While)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 4"
+
+[[fence]]
+after = 64
+coq = "(Spec_If)"
+note = "the rule in the Lean notation of `SpecEval`; the premise's command is an `if-then-else` term (`~(…)`), no `let`"
+part = "추측 의미론 5"
+
+[[fence]]
+after = 64
+coq = "(Spec_If_F)"
+note = "the rule in the Lean notation of `SpecEval`; the premise's command is an `if-then-else` term (`~(…)`), no `let`"
+part = "추측 의미론 6"
+
+[[fence]]
+after = 64
+coq = "(Spec_ALoad)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 7"
+
+[[fence]]
+after = 64
+coq = "(Spec_ALoad_U)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 8"
+
+[[fence]]
+after = 64
+coq = "(Spec_AStore)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 9"
+
+[[fence]]
+after = 64
+coq = "(Spec_AStore_U)"
+note = "the rule in the Lean notation of `SpecEval`"
+part = "추측 의미론 10"
+
+[[fence]]
+after = 81
+coq = "forall L LA c, L;;LA ⊢ct- c"
+note = "the statement in Lean notation"
+part = "sel_slh의 보안을 증명하는 핵심 아이디어: 이상적 의미론 사용하기 1"
+
+[[fence]]
+after = 81
+coq = "forall s1 s2 m1 m2"
+note = "the statement in Lean notation"
+part = "sel_slh의 보안을 증명하는 핵심 아이디어: 이상적 의미론 사용하기 2"
+
+[[fence]]
+after = 81
+coq = "<(s,m,b,ds)> =[ sel_slh L c ]=>"
+note = "the statement in Lean notation"
+part = "sel_slh의 보안을 증명하는 핵심 아이디어: 이상적 의미론 사용하기 3"
+
+[[fence]]
+after = 81
+coq = "(Ideal_ALoad)"
+note = "the rule in the Lean notation of `IdealEval` (the Lean rule writes the masked value in place of `v`)"
+part = "이상적 의미론의 정의 1"
+
+[[fence]]
+after = 81
+coq = "(Ideal_ALoad_U)"
+note = "the rule in the Lean notation of `IdealEval` (the Lean rule writes the masked value in place of `v`)"
+part = "이상적 의미론의 정의 2"
+
+[[fence]]
+after = 90
+coq = "=[[ sel_slh L c ]]=>"
+note = "the statement in Lean notation"
+part = "이상적 의미론은 추측 상수 시간을 강제한다 5"
+
+[[fence]]
+after = 107
+coq = "[OBranch true; OALoad AP 0;"
+note = "the `#eval` output is shown with the block"
+part = "다시 예제가 추측 상수 시간이 아님을 보이기 3"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "10" }
+L013 = { coq = "10" }
+L014 = { coq = "11" }
+L015 = { coq = "12" }
+L016 = { coq = "13" }
+L017 = { coq = "14" }
+L018 = { coq = "15" }
+L019 = { coq = "16" }
+L020 = { coq = "17" }
+L021 = { coq = "18" }
+L022 = { coq = "19" }
+L023 = { coq = "20" }
+L024 = { coq = "21" }
+L025 = { coq = "22" }
+L026 = { coq = "23" }
+L027 = { coq = "24" }
+L028 = { coq = "25", exercise = "cct_insecure_store_is_not_cct_secure" }
+L029 = { coq = "26" }
+L030 = { coq = "27" }
+L031 = { coq = "28" }
+L032 = { coq = "29" }
+L033 = { coq = "30" }
+L034 = { coq = "31" }
+L035 = { coq = "32" }
+L036 = { coq = "32" }
+L037 = { coq = "33" }
+L038 = { coq = "34" }
+L039 = { coq = "34" }
+L040 = { coq = "35" }
+L041 = { coq = "36" }
+L042 = { coq = "37", exercise = "fixing_cct_insecure_branch" }
+L043 = { coq = "38", exercise = "fixing_cct_insecure_branch" }
+L044 = { coq = "39", exercise = "fixing_cct_insecure_branch" }
+L045 = { coq = "40", exercise = "fixing_cct_insecure_branch" }
+L046 = { coq = "41", exercise = "fixing_cct_insecure_branch" }
+L047 = { coq = "42", exercise = "fixing_cct_insecure_load" }
+L048 = { coq = "43", exercise = "fixing_cct_insecure_load" }
+L049 = { coq = "44", exercise = "fixing_cct_insecure_load" }
+L050 = { coq = "45", exercise = "fixing_cct_insecure_load" }
+L051 = { coq = "46", exercise = "fixing_cct_insecure_load" }
+L052 = { coq = "47", exercise = "fixing_cct_insecure_store" }
+L053 = { coq = "48", exercise = "fixing_cct_insecure_store" }
+L054 = { coq = "49", exercise = "fixing_cct_insecure_store" }
+L055 = { coq = "50", exercise = "fixing_cct_insecure_store" }
+L056 = { coq = "51" }
+L057 = { coq = "52" }
+L058 = { coq = "53" }
+L059 = { coq = "54" }
+L060 = { coq = "55", exercise = "cct_well_typed_div" }
+L061 = { coq = "57", exercise = "cct_well_typed_div_noninterferent", blanks = "2", reason = "given cases + the blank line where the division case goes + `| _ => sorry`, which Lean needs to close the `induction … with`" }
+L062 = { coq = "58" }
+L063 = { coq = "59", exercise = "cct_well_typed_div_secure", blanks = "2", reason = "given cases + the blank line where the division case goes + `| _ => sorry`, which Lean needs to close the `induction … with`" }
+L064 = { coq = "60" }
+L065 = { coq = "61" }
+L066 = { coq = "62" }
+L067 = { coq = "63" }
+L068 = { coq = "64" }
+L069 = { coq = "65" }
+L070 = { coq = "66" }
+L071 = { coq = "67", exercise = "speculation_bit_monotonic" }
+L072 = { coq = "68" }
+L073 = { coq = "69" }
+L074 = { coq = "70" }
+L075 = { coq = "71", exercise = "ct_well_typed_seq_spec_eval_ct_secure" }
+L076 = { coq = "72" }
+L077 = { coq = "73" }
+L078 = { coq = "74" }
+L079 = { coq = "75" }
+L080 = { coq = "76" }
+L081 = { coq = "77" }
+L082 = { coq = "78" }
+L083 = { coq = "79" }
+L084 = { coq = "79" }
+L085 = { coq = "80", exercise = "sel_slh_store_then_load" }
+L086 = { coq = "81", exercise = "sel_slh_store_then_load" }
+L087 = { coq = "82" }
+L088 = { coq = "83" }
+L089 = { coq = "84" }
+L090 = { coq = "85" }
+L091 = { coq = "86" }
+L092 = { coq = "87" }
+L093 = { coq = "88" }
+L094 = { coq = "89" }
+L095 = { coq = "90" }
+L096 = { coq = "91" }
+L097 = { coq = "92" }
+L098 = { coq = "93" }
+L099 = { coq = "94" }
+L100 = { coq = "95" }
+L101 = { coq = "96" }
+L102 = { coq = "97" }
+L103 = { coq = "98" }
+L104 = { coq = "99" }
+L105 = { coq = "100" }
+L106 = { coq = "101" }
+L107 = { coq = "102" }
+L108 = { coq = "103" }
+L109 = { coq = "104" }
+L110 = { coq = "105" }
+L111 = { coq = "106" }
+L112 = { coq = "107" }
+L113 = { coq = "108" }

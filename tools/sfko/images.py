@@ -1,7 +1,7 @@
 """Hand-drawn SVG images inlined into EPUB pages.
 
 The roadmaps are images/<key>/roadmap.svg; the covers are kept with the
-Verso books, books/coq/<key>/cover.svg and books/coq/cover.svg.
+Verso books, verso/coq/<key>/cover.svg and verso/coq/cover.svg.
 
 The SVG files keep every word as real text so that they can be translated
 and corrected like the rest of the book.  They are embedded inline in the
@@ -27,7 +27,7 @@ COVER_SVG = "cover.svg"
 COVER_RASTER = "cover.jpg"
 ROADMAP_SVG = "roadmap.svg"
 # The key of all the volumes together, whose cover is at the top of
-# books/coq/
+# verso/coq/
 SERIES_KEY = "all"
 
 

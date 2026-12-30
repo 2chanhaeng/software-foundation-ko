@@ -1,152 +1,283 @@
-# Builds the two combined volumes of verso-press.toml with verso-press
-# (https://github.com/2chanhaeng/verso-press) and publishes their EPUB and PDF
-# files as assets of a GitHub Release.  The files are never committed:
+# Builds the two editions of the Korean Software Foundations from their Typst
+# manuscripts (typst/) and publishes them as assets of a GitHub Release.  The
+# files are never committed:
 #
-#   software-foundations-ko-coq.epub, .pdf, -dark.pdf    Coq (Rocq) edition, books/coq/
-#   software-foundations-ko-lean.epub, .pdf, -dark.pdf   Lean edition, books/lean/
+#   software-foundations-ko-coq.epub, .pdf, -html.zip, -markdown.zip
+#       Coq (Rocq) edition, typst/coq/
+#   software-foundations-ko-lean.epub, .pdf, -html.zip, -markdown.zip
+#       Lean edition, typst/lean/
+#
+# (-html.zip is the static HTML site, an HTML file per chapter; -markdown.zip
+# is the GitHub Markdown.)
 #
 # - Pushing a tag such as v1.0.0 creates (or updates) the release of that tag.
 # - Running the workflow by hand only builds, and keeps the files as a
 #   workflow artifact for checking before a release.
 #
-# The Lean builds (.lake) are cached per edition.  A tag's run can restore the
-# caches of the default branch but not those of another tag, so a run by hand
-# on main before tagging also spares the release most of the Lean build.
-name: Release EPUBs and PDFs
+# Four jobs: test (the Python and Rust tests), lean (the Lean edition's code,
+# built and checked with Lean), books (the files) and release, which publishes
+# the files of books once all three have passed, and only for a tag.
+#
+# The books are made on Ubuntu with open fonts.  The PDFs take the candidates
+# of typst/lib/fonts.typ that are installed (`--fonts auto`): Noto Serif CJK
+# KR and Noto Sans CJK KR for Hangul, DejaVu Sans for symbols and Noto Color
+# Emoji (Ubuntu's packages), D2Coding for code (downloaded, pinned), and the
+# fonts embedded in Typst (Libertinus Serif, DejaVu Sans Mono, New Computer
+# Modern Math).  No Apple font is embedded in the released PDFs.  The job
+# prints the fonts it chose, and fails if a role of the PDF would have no font
+# with Hangul or if code would go without D2Coding.  The HTML site names no
+# font (the reader's device chooses) unless [fonts] of typst-press.toml does.
+#
+# The Lean builds (.lake) and the Rust builds are cached.  A tag's run can
+# restore the caches of the default branch but not those of another tag, so a
+# run by hand on main before tagging also spares the release most of the Lean
+# build.
+name: Release the books
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
+# Only the release job writes (the release and its files)
 permissions:
-  contents: write
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RUSTUP_TOOLCHAIN: "1.100.1"
+  UV_VERSION: "0.14.0"
+  UV_PYTHON: "3.12"
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    env:
-      # The .lake directories of each edition's Lean projects: the shared
-      # package (with Verso and its dependencies) and every book
-      COQ_LAKE: |
-        sfverso/.lake
-        sfverso/verso-press-export/.lake
-        books/coq/*/.lake
-      LEAN_LAKE: |
-        books/lean/*/.lake
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      # The token stays out of .git, where the Lean builds could read it
-      - uses: actions/checkout@v4
+      # The token stays out of .git, where the builds could read it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v6
+      # Typst runs the tests of the manuscripts' library and converters
+      - uses: ./.github/actions/setup-typst
 
-      - name: Run tests
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            typst-press/target
+          key: cargo-test-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('typst-press/Cargo.lock') }}
+
+      # tools/tests/test_qctool.py needs Lake, so the lean job runs those
+      # tests (lake test) and here they are skipped
+      - name: Run the Python tests
         run: uv run --with lxml --with pytest pytest tools/tests -q
 
-      # Each edition's cache depends on its toolchains and dependencies; the
-      # commit in the key keeps the latest books, and a restore goes no further
-      # back than the same toolchains and dependencies
-      - id: lake
-        name: Key the Lean builds
-        env:
-          COQ: ${{ hashFiles('sfverso/lean-toolchain', 'sfverso/lake-manifest.json', 'sfverso/verso-press-export/lean-toolchain', 'sfverso/verso-press-export/lake-manifest.json', 'books/coq/*/lean-toolchain', 'books/coq/*/lake-manifest.json') }}
-          LEAN: ${{ hashFiles('books/lean/*/lean-toolchain', 'books/lean/*/lake-manifest.json') }}
+      - name: Run the Rust tests
+        run: cargo test --locked --manifest-path typst-press/Cargo.toml
+
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ELAN_VERSION: "4.2.4"
+      ELAN_SHA256: 42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63
+      # The harness (batteries, Plausible and the volumes) and qctool
+      LAKE: |
+        lean/.lake
+        lean/qctool/.lake
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The harness reads the Lean code out of the manuscripts with Typst
+      - uses: ./.github/actions/setup-typst
+
+      - name: Install elan and the Lean toolchain
         run: |
-          echo "coq=lake-coq-$RUNNER_OS-$RUNNER_ARCH-$COQ" >> "$GITHUB_OUTPUT"
-          echo "lean=lake-lean-$RUNNER_OS-$RUNNER_ARCH-$LEAN" >> "$GITHUB_OUTPUT"
+          curl -sSfL -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/v$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(< lean/lean-toolchain)"
 
-      - id: restore-coq
-        name: Restore the Lean builds of the Coq edition
-        uses: actions/cache/restore@v6
+      # The cache depends on the toolchains and dependencies; the commit in
+      # the key keeps the latest build, and a restore goes no further back
+      # than the same toolchains and dependencies
+      - id: restore
+        name: Restore the Lean builds
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.COQ_LAKE }}
-          key: ${{ steps.lake.outputs.coq }}-${{ github.sha }}
-          restore-keys: ${{ steps.lake.outputs.coq }}-
+          path: ${{ env.LAKE }}
+          key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.toml', 'lean/lake-manifest.json', 'lean/qctool/lean-toolchain', 'lean/qctool/lakefile.toml', 'lean/qctool/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.toml', 'lean/lake-manifest.json', 'lean/qctool/lean-toolchain', 'lean/qctool/lakefile.toml', 'lean/qctool/lake-manifest.json') }}-
 
-      - id: restore-lean
-        name: Restore the Lean builds of the Lean edition
-        uses: actions/cache/restore@v6
+      # Every volume (without arguments, only volumes 1 and 2)
+      - id: build
+        name: Build the Lean code of all volumes
+        run: python3 lean/tools/sfl.py build LF PLF VFA QC SLF SECF
+
+      # check exits 1 on an error only, so the warnings are counted here
+      - name: Check every chapter (no errors, no warnings)
+        run: |
+          python3 lean/tools/sfl.py check --all | tee "$RUNNER_TEMP/check.log"
+          if ! grep -q '^== ' "$RUNNER_TEMP/check.log"; then
+            echo "::error::sfl.py check reported no chapter"
+            exit 1
+          fi
+          if grep '^== ' "$RUNNER_TEMP/check.log" |
+              grep -v ': OK (0 error(s), 0 warning(s),'; then
+            echo "::error::a chapter has errors or warnings"
+            exit 1
+          fi
+
+      - name: Test qctool
+        working-directory: lean/qctool
+        run: lake test
+
+      - name: Save the Lean builds
+        if: always() && steps.build.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.LEAN_LAKE }}
-          key: ${{ steps.lake.outputs.lean }}-${{ github.sha }}
-          restore-keys: ${{ steps.lake.outputs.lean }}-
+          path: ${{ env.LAKE }}
+          key: ${{ steps.restore.outputs.cache-primary-key }}
 
-      # Installs elan, builds verso-press itself (cached by the action), and
-      # runs verso-press build: lake exe BOOK --depth 2 --with-html-single in
-      # each book, one at a time, in the order of the volumes (lf, hl, ts in
-      # the Lean edition)
-      - name: Build the books with Lean
-        uses: 2chanhaeng/verso-press@v1
+  books:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      D2CODING_URL: https://github.com/naver/d2-coding-font/releases/download/VER1.4.0/D2Coding-Ver1.4.0-20261003.zip
+      D2CODING_SHA256: 17e2da5e2879006eb725b87943f7988736ef8b6c9f8b84bc8e3bdbcb8dd46744
+      D2CODING_FILE: D2Coding/D2Coding-Ver1.4.0-20261003.ttc
+      EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          commands: build
+          persist-credentials: false
 
-      - name: Save the Lean builds of the Coq edition
-        if: steps.restore-coq.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+      - uses: ./.github/actions/setup-typst
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          path: ${{ env.COQ_LAKE }}
-          key: ${{ steps.restore-coq.outputs.cache-primary-key }}
+          version: ${{ env.UV_VERSION }}
 
-      - name: Save the Lean builds of the Lean edition
-        if: steps.restore-lean.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.LEAN_LAKE }}
-          key: ${{ steps.restore-lean.outputs.cache-primary-key }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            typst-press/target
+          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('typst-press/Cargo.lock') }}
 
-      # Pygments for the Coq code and the runner's Google Chrome for printing
-      # come with the action; the Korean PDFs need CJK fonts.  The release
-      # notes are written on every run, so that a broken template shows
-      # before a release.
-      - id: books
-        name: Make the EPUB and PDF files
-        uses: 2chanhaeng/verso-press@v1
-        with:
-          commands: epub pdf
-          apt-packages: fonts-noto-cjk
-          epubcheck: false
-          release-notes: true
-          release-notes-template: .github/release-notes.md
+      # The books carry the time of their commit, so that a commit always
+      # makes the same files
+      - name: Date the books by their commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
-      # Informational only: a finding here does not block the release.
-      # EPUBCheck is the version that verso-press checks its EPUBs with.
+      # The open fonts of the PDFs from Ubuntu (SIL Open Font License 1.1, and
+      # DejaVu's free license), and D2Coding (SIL Open Font License 1.1) in a
+      # directory of its own, which Typst searches besides the system fonts
+      - name: Install the fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            fonts-noto-cjk fonts-noto-color-emoji fonts-dejavu-core
+          curl -sSfL -o "$RUNNER_TEMP/d2coding.zip" "$D2CODING_URL"
+          echo "$D2CODING_SHA256  $RUNNER_TEMP/d2coding.zip" | sha256sum --check
+          mkdir "$RUNNER_TEMP/fonts"
+          unzip -q -j "$RUNNER_TEMP/d2coding.zip" "$D2CODING_FILE" -d "$RUNNER_TEMP/fonts"
+          echo "TYPST_FONT_PATHS=$RUNNER_TEMP/fonts" >> "$GITHUB_ENV"
+
+      # The fonts that --fonts auto chooses, from what `typst fonts` lists;
+      # the script fails if a role would have no font with Hangul
+      - name: Show the fonts of the PDFs
+        run: |
+          uv run tools/sf_typst_build.py --fonts auto --show-fonts |
+            tee "$RUNNER_TEMP/fonts.txt"
+          if ! grep -E '^ +mono ' "$RUNNER_TEMP/fonts.txt" | grep -q 'D2Coding'; then
+            echo "::error::code goes without D2Coding"
+            exit 1
+          fi
+
+      - name: Build the PDFs and the bundles with Typst
+        run: |
+          uv run tools/sf_typst_build.py coq lean --format pdf,bundle --fonts auto
+          if grep -H 'warning' _typst/coq/pdf.log _typst/lean/pdf.log; then
+            echo "::error::Typst warned about a PDF"
+            exit 1
+          fi
+
+      - name: Make the EPUBs and the Markdown with typst-press
+        run: cargo run --release --locked --manifest-path typst-press/Cargo.toml -- --strict
+
+      # Informational only: a finding here does not block the release
       - name: Validate with W3C EPUBCheck
         continue-on-error: true
-        env:
-          DIST: ${{ steps.books.outputs.dist-directory }}
-          EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
         run: |
           curl -sSfL -o "$RUNNER_TEMP/epubcheck.zip" \
             https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
           echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/epubcheck.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
           status=0
-          for book in "$DIST"/*.epub; do
+          for book in _typst/dist/*.epub; do
             java -jar "$RUNNER_TEMP/epubcheck-5.4.0/epubcheck.jar" "$book" || status=1
           done
           exit "$status"
 
+      # The release notes are written on every run, so that a broken
+      # template shows before a release
+      - name: Gather the files and write the release notes
+        run: |
+          uv run tools/sf_release.py \
+            --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --commit "$GITHUB_SHA"
+          cat _typst/release/notes.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Keep the files as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: books
-          path: ${{ steps.books.outputs.files }}
+          path: _typst/release/
           if-no-files-found: error
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, lean, books]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: books
+          path: books
+
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          NOTES: ${{ steps.books.outputs.release-notes }}
-          DIST: ${{ steps.books.outputs.dist-directory }}
         run: |
-          sed "s#{{REPO_URL}}#$GITHUB_SERVER_URL/$GITHUB_REPOSITORY#g" \
-            "$NOTES" > "$RUNNER_TEMP/notes.md"
           gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --title "$TAG" \
-              --notes-file "$RUNNER_TEMP/notes.md"
-          gh release upload "$TAG" "$DIST"/*.epub "$DIST"/*.pdf --clobber
+            gh release create "$TAG" --title "$TAG" --notes-file books/notes.md
+          gh release upload "$TAG" books/*.epub books/*.pdf books/*.zip --clobber

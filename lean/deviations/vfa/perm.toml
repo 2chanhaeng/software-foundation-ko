@@ -1,0 +1,374 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Perm"
+coq = "vfa/perm.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 22:29)"
+comments = '''
+# Side file of VFA.Perm (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph (or heading line) that
+# contains the excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"maybe_swap" = …  # 메이비스왑
+"maybe_swap_correct" = …  # …코렉트
+"Permutation" = …  # 리스트 펌
+"Permutation_app_comm" = …  # …컴
+"Permutation_app_head" = …  # …레프트
+"perm_skip" = …  # …콘스
+"perm_swap" = …  # …스왑
+"perm_trans" = …  # …트랜스
+"length" = …  # 리스트 렝스
+"[1;1]" = …  # 일 일
+"[1;2]" = …  # 일 이
+"[1;2;3;4]" = …  # …사
+"[3;4;2;1]" = …  # …일
+"[u;t;t;e;r]" = …  # …알
+"[f;l]" = …  # 에프 엘
+"Check" = …  # 체크
+"×" = …  # 곱하기
+'''
+
+[[deviation]]
+coq = 1
+what = "lt / <? → Nat.lt / decide (x < y) (= Nat.blt x y); Nat.ltb_lt → decide_eq_true_iff, Nat.blt_eq"
+why = "Lean compares with decidable propositions; `if` takes a Prop"
+part = "자연수의 미만 순서 2"
+
+[[deviation]]
+coq = 5
+what = "geb/gtb definitions → rfl examples showing ≥ and > unfold to ≤ and <"
+why = "Lean's ≥ and > are notations and are decidable; nothing to define"
+part = "geb"
+
+[[deviation]]
+coq = 6
+what = "lia_example1 etc. keep Coq's ∀-form statement with `intro`"
+why = "the prose walks through the intro'd context; upstream style would put arguments before the colon"
+part = "lia_example1"
+
+[[deviation]]
+coq = 7
+what = "the stuck hard-way proof is an error block; truncated_subtraction follows as its own block"
+why = "Coq aborts the attempt inside the same block (Abort); Lean has no Abort"
+part = "truncated_subtraction"
+
+[[deviation]]
+coq = 12
+what = "naive maybeSwap_idempotent uses by_cases + ite_eq_left/right; lia then succeeds"
+why = "Lean's `if` takes a Prop, so the case hypotheses are Props and lia sees the contradiction; prose rewritten"
+part = "maybe_swap_idempotent"
+
+[[deviation]]
+coq = 14
+what = "reflect → Bool.Reflects; iff_reflect → Bool.Reflects.of_imp; *_reflect theorems state Bool.Reflects about Nat.beq/blt/ble"
+why = "core's reflection predicate; Decidable bundles a Bool with Bool.Reflects"
+part = "reflect"
+
+[[deviation]]
+coq = 17
+what = "destruct (ltb_reflect a 5) → cases Nat.decLt a 5 (isTrue/isFalse); assert/remember → show"
+why = "the `if` is decided by the instance Nat.decLt a 5, which is rfl-equal to ⟨Nat.blt a 5, ltb_reflect a 5⟩"
+part = "reflect_example1"
+
+[[deviation]]
+coq = 19
+what = "Hint DB bdestruct dropped"
+why = "typeclass resolution finds the Decidable instance"
+part = "불리언 분해 택틱 2"
+
+[[deviation]]
+coq = 20
+what = "bdestruct is a scoped macro (later chapters `open scoped VFA.Perm`): by_cases + simp only [ite_eq_left/right, dite_eq_left/right] at * + Nat.not_lt/not_le; takes a Prop (`bdestruct (a < 5)`, `bdestruct h : a < 5`)"
+why = "Lean's `if` conditions are Props; no reflect lemma needed"
+part = "bdestruct"
+
+[[deviation]]
+coq = 25
+what = "Permutation → List.Perm (notation `~` via `open scoped List`); constructors nil/cons/swap/trans; Coq's perm_swap orientation differs (y :: x :: l ~ x :: y :: l)"
+why = "no Permutation in core; List.Perm has the same constructors"
+part = "Permutation"
+
+[[deviation]]
+coq = 26
+what = "Search Permutation dropped"
+why = "Lean has no Search command (Batteries' #print prefix is not built)"
+part = "순열 4"
+
+[[deviation]]
+coq = 29
+what = "change t with u → change <whole goal>; ++ is left-associative in Lean, so the regrouping is shown explicitly"
+why = "Lean's change takes the whole new goal"
+part = "순열 7"
+
+[[deviation]]
+coq = 37
+what = "permut_example: hints are core names (List.Perm.cons, List.perm_append_comm, List.append_assoc, List.append_nil, List.cons_append); statement adds parentheses `5 :: 6 :: (a ++ b)`"
+why = "Lean's :: binds tighter than ++; parentheses keep Coq's parse"
+part = "permut_example"
+
+[[deviation]]
+coq = 38
+what = "not_a_permutation hints: List.Perm.cons_inv, List.singleton_perm"
+why = "Lean names of Permutation_cons_inv and Permutation_length_1_inv"
+part = "not_a_permutation"
+
+[[deviation]]
+coq = 41
+what = "inv H → scoped macro `inversion +clear h <;> subst_vars` (LF.CustomTactics); later chapters `open scoped VFA.Perm`"
+why = "Lean has no inversion built in"
+part = "inv"
+
+[[deviation]]
+coq = 42
+what = "Forall f al → ∀ x ∈ al, f x; Forall_perm → forall_perm"
+why = "core has no List.Forall; LF.Logic's List.All is an exercise blank"
+part = "Forall_perm"
+
+[[drop]]
+coq = "19"
+reason = "Coq hint database for bdestruct; Lean finds the Decidable instances by typeclass resolution"
+part = "불리언 분해 택틱 2"
+
+[[drop]]
+coq = "26"
+reason = "Lean has no Search command; the prose points to the library documentation instead"
+part = "순열 4"
+
+[[drop]]
+coq = "27"
+reason = "grading scaffold"
+part = "manual_grade_for_Permutation_properties"
+
+[[prose]]
+after = 0
+coq = "== Coq 표준 라이브러리"
+note = "heading: names Coq's standard library; the replacement keeps the section label"
+part = "Perm 1"
+
+[[prose]]
+after = 0
+coq = "Rocq의 표준 라이브러리에서 직접 가져옵니다"
+note = "the volume takes its definitions from Rocq's standard library"
+part = "Perm 2"
+
+[[prose]]
+after = 0
+coq = "Coq 표준 라이브러리에는 자연수에 대한 명제 버전의 미만 연산자"
+note = "Coq's standard library"
+part = "자연수의 미만 순서 1"
+
+[[prose]]
+after = 1
+coq = "`true`나 `false`를 반환하는 계산은 `x` `<?` `y`로 씁니다"
+note = "the Boolean comparison is `decide (x < y)`, which computes `Nat.blt x y`"
+part = "자연수의 미만 순서 3"
+
+[[prose]]
+after = 2
+coq = "`<` 연산은 `<?` 연산의 리플렉션입니다"
+note = "reflection between `x < y` and `decide (x < y)`; the Lean theorems are `decide_eq_true_iff` and `Nat.blt_eq`"
+part = "자연수의 미만 순서 5"
+
+[[prose]]
+after = 3
+coq = "`Nat` 모듈에는 `lt`의 동의어가 들어 있습니다."
+note = "`Nat.lt` is the definition itself, not a synonym"
+part = "자연수의 미만 순서 7"
+
+[[prose]]
+after = 4
+coq = "어떤 이유에서인지 `Nat`은 `>=?` 연산과 `>?` 연산을 정의하지 않습니다."
+note = "Lean needs no `>=?`/`>?`: `≥` and `>` unfold to `≤` and `<`, and are decidable"
+part = "자연수의 미만 순서 9"
+
+[[prose]]
+after = 5
+coq = "다행히 Coq은 이럴 때 꽤 도움이 되는"
+note = "Coq provides `lia`"
+part = "Lia 택틱 1"
+
+[[prose]]
+after = 9
+coq = "`lia` 택틱은 파일 첫머리에서 `Lia`를 임포트했기 때문에 쓸 수 있습니다."
+note = "Lia import; Coq types `Z`/`nat`"
+part = "Lia 택틱 3"
+
+[[prose]]
+after = 12
+coq = "안타깝게도 `lia`는 이를 곧바로 보여 주지 못합니다."
+note = "in Lean `by_cases` gives Prop hypotheses, so `lia` succeeds where Coq's fails"
+part = "교환 1"
+
+[[prose]]
+after = 13
+coq = "물론 `bool`에서의 부등식에 대해 직접 추론해 증명을 마칠 수도 있습니다."
+note = "the Lean proof succeeded; the repetitive part is by_cases plus simplifying the ifs"
+part = "교환 3"
+
+[[prose]]
+after = 13
+coq = "불리언 검사에 `lia`를 쓸 수 있게 해 주는 장치를 마련해 봅시다."
+note = "motivates the reflection section differently"
+part = "교환 4"
+
+[[prose]]
+after = 13
+coq = "`reflect` 타입은 명제와 불리언을 연결합니다"
+note = "`reflect` → `Bool.Reflects`, met in Typeclasses as the field type of `Decidable`"
+part = "리플렉션 1"
+
+[[prose]]
+after = 14
+coq = "`P`가 `b`를 반영(reflect)한다는 정리가 증명되어 있습니다."
+note = "`iff_reflect` → `Bool.Reflects.of_imp`, which takes the two directions separately"
+part = "리플렉션 2"
+
+[[prose]]
+after = 16
+coq = "이때 `ltb_reflect`를 \"손으로\" 쓸 수 있습니다."
+note = "the Lean example destructs the instance `Nat.decLt a 5` (= `Nat.blt a 5` with `ltb_reflect a 5`)"
+part = "리플렉션 4"
+
+[[prose]]
+after = 17
+coq = "`ReflectT` 생성자의 경우"
+note = "`ReflectT` → the `isTrue` case of the Decidable instance"
+part = "리플렉션 5"
+
+[[prose]]
+after = 17
+coq = "`ReflectF` 생성자의 경우"
+note = "`ReflectF` → the `isFalse` case"
+part = "리플렉션 6"
+
+[[prose]]
+after = 17
+coq = "`assert`와 `remember`를 생략하고 곧바로 `destruct`로 넘어갈 수 있습니다."
+note = "the Lean proof has `show` lines instead of assert/remember"
+part = "리플렉션 7"
+
+[[prose]]
+after = 18
+coq = "하지만 이 증명도 아직 조금 아쉽습니다."
+note = "Lean destructs the instance `Nat.decLt a 5`; `ltb_reflect` keeps its Coq name in Lean, so no token"
+part = "리플렉션 8"
+
+[[prose]]
+after = 18
+coq = "같은 식으로만 말해도 리플렉션을 \"공짜로\" 얻을 수 있다면 좋을 것입니다."
+note = "Lean's bdestruct takes the proposition `a < 5`"
+part = "리플렉션 9"
+
+[[prose]]
+after = 18
+coq = "이 `reflect` 보조정리 몇 개를 힌트 데이터베이스에 넣어 봅시다."
+note = "no hint database in Lean (Coq block 19 dropped); instances are found by typeclass resolution"
+part = "불리언 분해 택틱 1"
+
+[[prose]]
+after = 19
+coq = "불리언 식 `b`에 대해 `bdestruct`를 호출하면"
+note = "what the Lean macro does"
+part = "불리언 분해 택틱 3"
+
+[[prose]]
+after = 22
+coq = "가설이 `a` `>?` `b` `=` `true`가 아니라 `a` `>` `b`라는 점에 주목하세요."
+note = "in Lean the hypothesis is a Prop either way; bdestruct already closed the `¬ a > b` case"
+part = "maybe_swap 증명 마무리하기 2"
+
+[[prose]]
+after = 24
+coq = "불리언 비교를 사용하는 프로그램에 대한 정리를 증명할 때는"
+note = "advice phrased for Boolean comparisons"
+part = "maybe_swap 증명 마무리하기 5"
+
+[[prose]]
+after = 24
+coq = "Coq의 `Permutation` 라이브러리에는 순열의 귀납적 정의가 있습니다."
+note = "Coq's Permutation library → core's List.Perm and its notation"
+part = "순열 1"
+
+[[prose]]
+after = 25
+coq = "혹은 Coq과 자연어를 섞어서"
+note = "Coq → Lean"
+part = "순열 2"
+
+[[prose]]
+after = 25
+coq = "이제 Coq 라이브러리에 있는 순열에 관한 정리를 모두 살펴봅시다."
+note = "Lean has no Search (Coq block 26 dropped)"
+part = "순열 3"
+
+[[prose]]
+after = 26
+coq = "Coq 라이브러리 개발자들이 이미 정리로 증명해 둔 것은"
+note = "Coq → Lean"
+part = "순열 5"
+
+[[prose]]
+after = 28
+coq = "`change` `t` `with` `u` 택틱은 `t`를 `u`로 바꿉니다."
+note = "Lean's `change e` restates the whole goal; convertible → definitionally equal"
+part = "순열 6"
+
+[[prose]]
+after = 36
+coq = "원한다면 `Search`로 다른 보조정리를 찾아보세요."
+note = "no Search; also explains the parentheses Lean's precedences require"
+part = "순열 15"
+
+[[prose]]
+after = 40
+coq = "Coq의 `inversion` `H` 택틱은"
+note = "Lean's `inversion` comes from LF.CustomTactics; `inv` uses `+clear` and `subst_vars`"
+part = "inversion 택틱 1"
+
+[[prose]]
+after = 41
+coq = "`All` 명제의 Coq 라이브러리 버전인데"
+note = "Coq's `Forall` → `∀ x ∈ al, f x`"
+part = "inversion 택틱 2"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace (VFA convention: one namespace per chapter)" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "7" }
+L010 = { coq = "8" }
+L011 = { coq = "9" }
+L012 = { coq = "10" }
+L013 = { coq = "11" }
+L014 = { coq = "12" }
+L015 = { coq = "13" }
+L016 = { coq = "14" }
+L017 = { coq = "15" }
+L018 = { coq = "16" }
+L019 = { coq = "17" }
+L020 = { coq = "18" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "25" }
+L027 = { coq = "28" }
+L028 = { coq = "29" }
+L029 = { coq = "30" }
+L030 = { coq = "31" }
+L031 = { coq = "32" }
+L032 = { coq = "33" }
+L033 = { coq = "34" }
+L034 = { coq = "35" }
+L035 = { coq = "36" }
+L036 = { coq = "37", exercise = "permut_example" }
+L037 = { coq = "38", exercise = "not_a_permutation" }
+L038 = { coq = "39" }
+L039 = { coq = "40" }
+L040 = { coq = "41" }
+L041 = { coq = "42", exercise = "Forall_perm" }
+L042 = { coq = "43", reason = "closes the chapter namespace in place of the Coq timestamp" }

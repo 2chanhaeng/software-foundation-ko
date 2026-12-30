@@ -1,0 +1,269 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Affine"
+coq = "slf/affine.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 17:30)"
+comments = '''
+# key: the Coq prose's inline code; lean: the Lean spelling (Typst markup).
+"succ_using_incr_attempt" = …  # 석유징인크르어템프트
+"succ_using_incr" = …  # 석유징인크르
+"\\∃" = …  # 이그지스츠
+"∃" = …  # 이그지스츠 (the Coq text writes exists for the heap-level \exists)
+"\\∀" = …  # 포올
+"(x:A)," = …  # 엑스 에이
+"(h:heap)" = …  # 에이치 힙
+"(H:hprop)," = …  # 에이치 에이치프롭
+"⇒" = …  # 화살표
+"Inhab A" = …  # 인해비티드 에이
+"triple" = …  # 트리플 (플: ㄹ)
+"triple_htop_post" = …  # 트리플 에이치지시 포스트 (the Coq text names a lemma that does not exist)
+"triple_haffine_hpost" = …  # … 포스트 (likewise)
+"triple_haffine_hpre" = …  # … 프리 (likewise)
+"eval s t Q" = …  # 이밸 에스 티 큐
+"eval s t (Q \\*+ \\GC)" = …  # … 지시
+'''
+
+[[deviation]]
+coq = 1
+what = "Implicit Types dropped; Require Rules → import only (not opened)"
+why = "Lean has no implicit types; Coq requires Rules without importing it"
+part = "Affine 1"
+
+[[deviation]]
+coq = 7
+what = "Parameter triple_hany_post → section variable, included by the one theorem that uses it (likewise triple_hany_pre, block 9, and triple_hgc_post, block 26)"
+why = "false (7, 9) or not guaranteed (26) for the library's linear Triple: as axioms they would make the development inconsistent or force heap_affine to hold of the empty heap only"
+part = "triple_hany_post"
+
+[[deviation]]
+coq = 17
+what = 'Declare Scope/Open Scope/Notation → scoped notation (priority := high) "\\GC" => hgc'
+why = "open SLF.LibSepReference already declares \\GC for the library's hgc; the higher priority makes the chapter's win, as Coq's later-opened scope does"
+part = "hgc"
+
+[[deviation]]
+coq = 28
+what = "Parameter heap_affine_def → variable of FullyAffineLogic (block 33: of FullyLinearLogic); `include heap_affine_def in` before each theorem that uses it; rewrite* haffine_equiv → rw [haffine_equiv heap_affine_def]"
+why = "the two definitions contradict each other (and the abstract heap_affine); Lean passes a section variable as an explicit argument"
+part = "heap_affine_def"
+
+[[deviation]]
+coq = 40
+what = "triple_hpure: Coq's intro pattern on \\[P] \\* H → hstar_inv, hpure_inv; specializes → replace"
+why = "hstar and hpure are irreducible in the Lean library, so anonymous constructor patterns do not see through them"
+part = "triple_conseq"
+
+[[deviation]]
+coq = 43
+what = "asserts R → have R; xchange (rm R) → xchange R"
+why = "TLC's asserts/rm; Lean keeps R in the context (harmless)"
+part = "기존 규칙의 건전성 3"
+
+[[deviation]]
+coq = 58
+what = "Tactic Notation \"xwp\" → scoped macro_rules for the library's xwp (refine xwp_lemma' _ _ _ _ _ _ rfl ?_; xwp_simpl)"
+why = "Lean extends the existing syntax; a rule added later is tried first, and falls back to the library's xwp if it fails"
+part = "증명에서 폐기 규칙 활용하기 1"
+
+[[deviation]]
+coq = 60
+what = "Parameter haffine_hany → variable of MotivatingExampleWithUpdatedXwp, included by triple_succ_using_incr"
+why = "it fixes heap_affine to hold of every heap, which contradicts FullyLinearLogic"
+part = "haffine_hany"
+
+[[deviation]]
+coq = 65
+what = 'set (X := hgc) at 3; replace X with (\GC \* \GC) → rw (occs := .pos [3]) [← hstar_hgc_hgc]'
+why = 'no set … at in core Lean; rw with an occurrence rewrites the same (third) \GC'
+part = "mkstruct_hgc"
+
+[[deviation]]
+coq = 71
+what = "Create HintDb dropped; xaffine → scoped macro_rules with repeat', intro after the quantifier lemmas (as LibSepReference's xaffine) and solve_by_elim for eauto with haffine; XsimplExtended: Import LibSepReference → open Xaffine and a scoped XsimplParams instance with the chapter's hgc and haffine"
+why = "a label attribute cannot be used in the file that declares it; the library's haffine holds of every predicate and its xaffine closes every haffine goal, so the demos (haffine H₂, haffine H₁ remain) are shown with the chapter's \\GC and haffine"
+part = "xaffine_demo"
+
+[[deviation]]
+coq = 74
+what = "Module XGC + Import LibSepReference → namespace NewTriples.XGC, open Xaffine XsimplExtended"
+why = "the library's mkstruct is linear, for which mkstruct_hgc is false; NewTriples' mkstruct satisfies it (proved in block 65)"
+part = "폐기 규칙 적용을 위한 택틱 1"
+
+[[deviation]]
+coq = 75
+what = "Parameter mkstruct_hgc → recall-statement of NewTriples.mkstruct_hgc"
+why = "the property is proved for NewTriples' mkstruct; the restatement is checked against it"
+part = "폐기 규칙 적용을 위한 택틱 3"
+
+[[deviation]]
+coq = 76
+what = "Tactic Notation xgc/xgc_keep (eapply …; [ xsimpl | xaffine | ]) → scoped elab over a helper xgcApply"
+why = "core Lean has no t <;> [t₁; t₂] and no eapply; the helper applies the lemma (dependent arguments left as metavariables) and runs xsimpl, xaffine on the first two goals"
+part = "xgc_lemma"
+
+[[deviation]]
+coq = 79
+what = 'hypothesis haffine H₁ → haffine H₂; Q \*+ H₂ \*+ H₃ → (Q \*+ H₂) \*+ H₃'
+why = "the postcondition discards H₂ and H₃ (with haffine H₁ the final xsimpl leaves haffine H₂); Lean's \\*+ does not chain"
+part = "폐기 규칙 적용을 위한 택틱 4"
+
+[[deviation]]
+coq = 81
+what = "display of haffine_hexists, haffine_hforall → two recall-statement blocks"
+why = "Lean can check the recalled statements"
+part = "haffine_hexists"
+
+[[deviation]]
+coq = 85
+what = "Parameters triple_hgc_pre, triple_hgc_post → section variables; Import Rules → Rules.triple_let, Rules.triple_val qualified; simpl → simp [subst, var_eq]"
+why = "false or not guaranteed for the library's linear Triple; Rules' names clash with the opened LibSepReference's"
+part = "triple_hgc_pre"
+
+[[prose]]
+after = 7
+coq = "규칙을 사용하면, 남은 사후 조건을 언급하는 명세로부터"
+note = "Coq's Parameters that are false or not guaranteed for the library's linear Triple become section variables (hypotheses), not axioms"
+part = "폐기 규칙의 진술 1"
+
+[[prose]]
+after = 27
+coq = "완전한 아핀 논리를 구성하려면, 모든 힙에 대해"
+note = "heap_affine_def is a variable of the namespace (FullyLinearLogic assumes the contrary); theorems include it, and pass it on as an argument"
+part = "완전한 아핀 논리를 위한 heap_affine의 인스턴스화 2"
+
+[[prose]]
+after = 32
+coq = "완전한 아핀 논리를 구성하려면, 빈 힙에 대해서만"
+note = "the Coq text says \"fully affine\" for the fully linear logic; the definition is again a variable"
+part = "완전한 선형 논리를 위한 heap_affine의 인스턴스화 2"
+
+[[prose]]
+after = 39
+coq = '`triples`의 정의에 `\GC`가 추가된 것을'
+note = "the Lean scripts are close to, not the same as, the library's; the chapter's \\GC is an atom for xsimpl here, as in Coq"
+part = "기존 규칙의 건전성 1"
+
+[[prose]]
+after = 59
+coq = "완전한 아핀 논리를 가정합니다."
+note = "haffine_hany is a variable of the namespace, not an axiom"
+part = "아핀 분리 논리에서의 증명 예 2"
+
+[[prose]]
+after = 70
+coq = "마지막에는 `eauto` `with` `haffine`를 호출하는데"
+note = "no hint database: the last step is solve_by_elim; xaffine is extended with macro_rules, as LibSepReference does with haffine_hany"
+part = "xaffine 택틱과 GC에 대한 xsimpl의 동작 2"
+
+[[prose]]
+after = 71
+coq = "`xsimpl` 택틱은 보조정리 `himpl_hgc_r`를 사용해"
+note = "Coq imports LibSepReference here; Lean makes xsimpl use this chapter's hgc and haffine through a scoped XsimplParams instance"
+part = "xaffine 택틱과 GC에 대한 xsimpl의 동작 3"
+
+[[prose]]
+after = 74
+coq = "이 절에서는 폐기 택틱 `xgc`, `xc_keep`, `xgc_post`를 소개합니다."
+note = "the Coq text writes xc_keep for xgc_keep; the library's mkstruct is linear, so the section lives in NewTriples and recalls its mkstruct_hgc"
+part = "폐기 규칙 적용을 위한 택틱 2"
+
+[[prose]]
+after = 84
+coq = "구체적으로, `triple_hgc_pre`를 가정하고 결과 `triple_hgc_post`를 증명해 봅시다."
+note = "both rules are section variables: Triple is the library's linear triple here"
+part = "GC-Pre 규칙에서 GC-Post 규칙 유도하기 2"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18", exercise = "triple_frame" }
+L019 = { coq = "19", exercise = "hgc_inv" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25", exercise = "himpl_hgc_absorb" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44", exercise = "triple_hgc_post" }
+L045 = { coq = "45", exercise = "triple_haffine_post" }
+L046 = { coq = "46", exercise = "triple_hgc_post_from_triple_haffine_post" }
+L047 = { coq = "47", exercise = "triple_haffine_pre" }
+L048 = { coq = "48", exercise = "triple_conseq_frame_hgc" }
+L049 = { coq = "49", exercise = "triple_ramified_frame_hgc" }
+L050 = { coq = "50" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53", exercise = "wp_hgc_post" }
+L054 = { coq = "54", exercise = "wp_haffine_pre" }
+L055 = { coq = "55", exercise = "wp_haffine_pre" }
+L056 = { coq = "56" }
+L057 = { coq = "57" }
+L058 = { coq = "58" }
+L059 = { coq = "59" }
+L060 = { coq = "60" }
+L061 = { coq = "61" }
+L062 = { coq = "62" }
+L063 = { coq = "63" }
+L064 = { coq = "64" }
+L065 = { coq = "65" }
+L066 = { coq = "66" }
+L067 = { coq = "67", exercise = "mkstruct_haffine_post" }
+L068 = { coq = "68", exercise = "mkstruct_haffine_pre" }
+L069 = { coq = "69" }
+L070 = { coq = "70" }
+L071 = { coq = "71" }
+L072 = { coq = "71" }
+L073 = { coq = "71" }
+L074 = { coq = "72" }
+L075 = { coq = "73" }
+L076 = { coq = "74" }
+L077 = { coq = "75" }
+L078 = { coq = "76" }
+L079 = { coq = "76" }
+L080 = { coq = "77" }
+L081 = { coq = "77" }
+L082 = { coq = "78" }
+L083 = { coq = "79" }
+L084 = { coq = "80" }
+L085 = { coq = "81" }
+L086 = { coq = "81" }
+L087 = { coq = "82" }
+L088 = { coq = "83" }
+L089 = { coq = "84" }
+L090 = { coq = "85" }
+L091 = { coq = "86" }
+L092 = { coq = "87" }
+L093 = { coq = "88", reason = "the chapter namespace closes in the last block, in place of the timestamp" }

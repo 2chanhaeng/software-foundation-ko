@@ -1,0 +1,177 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.LibSepFmap"
+coq = "slf/libsepfmap.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 12:14)"
+comments = '''
+"disjoint" = …  # …디스조인트
+"agree" = …  # …어그리
+"disjoint (2)" = …  # …디스조인트
+"disjoint (3)" = …  # …디스조인트
+"fmap" = …  # 에프맵
+"option" = …  # 옵션
+"rew_map" = …  # 루 에프맵
+"eq" = …  # 에프맵 이큐
+"nat" = …  # 냇
+'''
+
+[[deviation]]
+coq = 2
+what = "map, map_union, map_remove, map_finite, map_disjoint, map_agree, map_indom, map_filter, map_map → abbrev Map, Map.union, Map.remove, Map.Finite, Map.Disjoint, Map.Agree, Map.Indom, Map.filter, Map.map (lemmas keep their names map_disjoint_eq, …)"
+why = "SLF naming: types and Prop-valued definitions PascalCase, operations in the type's namespace"
+part = "map"
+
+[[deviation]]
+coq = 4
+what = "TLC's classical If → if with `open scoped Classical`; Map.remove, Map.filter, Fmap.single, Fmap.update, Fmap.remove, Fmap.filter, Fmap.conseq are noncomputable"
+why = "the equality on keys and the filter predicate are not decidable in general"
+part = "map_remove"
+
+[[deviation]]
+coq = 13
+what = "map_disjoint_sym : sym (@map_disjoint A B) → ∀ f1 f2, Map.Disjoint f1 f2 → Map.Disjoint f2 f1"
+why = "no TLC `sym`; the statement is the unfolded one"
+part = "map_disjoint_sym"
+
+[[deviation]]
+coq = 19
+what = "Inductive fmap … make { fmap_data :> …; fmap_finite } → structure Fmap with constructor Fmap.make and fields data, finite; the coercion to a function is a CoeFun instance"
+why = "a record is a structure in Lean; `:>` is a coercion instance"
+part = "fmap"
+
+[[deviation]]
+coq = 21
+what = "fmap operations live in namespace Fmap; indom → Fmap.Indom, agree → Fmap.Agree, disjoint → Fmap.Disjoint, disjoint_3 → Fmap.Disjoint3; Program Definition … Next Obligation → make … (by …)"
+why = "Prop-valued definitions PascalCase; Lean has no Program obligations, the finiteness proof is given inline"
+part = "indom"
+
+[[deviation]]
+coq = 26
+what = "read: `Inhab B` / `arbitrary` → `[Inhabited B]` / `default`; Inhab_fmap → instance Fmap.inhabFmap"
+why = "Lean's Inhabited class"
+part = "read"
+
+[[deviation]]
+coq = 34
+what = '`\# h1 h2`, `\# h1 h2 h3` are scoped syntax (level 60, arguments at max) in NotationForFmapDisjoint, with app unexpanders; `h1 \+ h2` is scoped infixr:65 in SLF.LibSepFmap'
+why = "Lean has no notation scopes; the unexpanders print goals in the same notation"
+part = "유한 맵에 대한 술어 1"
+
+[[deviation]]
+coq = 46
+what = "rew_disjoint (autorewrite) → simp only at *; jauto_set (TLC) is defined here as a scoped tactic; fmap_disjoint's `auto` with the DisjointHints database → a fixed `first` over assumption, disjoint_empty_l/r and disjoint_sym; the dup demo becomes an example (step by step) and the theorem disjoint_demo"
+why = "no hint databases or autorewrite in Lean; TLC's jauto_set is not in core"
+part = "fmap_disjoint_pre"
+
+[[deviation]]
+coq = 47
+what = "rew_fmap (autorewrite with rew_fmap in *) → simp only [union_assoc, union_empty_l, union_empty_r] at *"
+why = "no autorewrite bases"
+part = "식을 정규화하는 택틱 rew_map 1"
+
+[[deviation]]
+coq = 49
+what = "fmap_eq_step (Ltac match goal) → an elaborator that compares the subterms syntactically, in Coq's order of patterns; fmap_eq's rewrite base → simp only; the dup demo becomes an example (step by step) and the theorem fmap_eq_demo"
+why = "Lean core has no match goal; syntactic matching reproduces the Ltac patterns"
+part = "union_eq_cancel_1"
+
+[[deviation]]
+coq = 50
+what = "Global Opaque conseq → attribute [irreducible] conseq; `Hint Rewrite conseq_nil conseq_cons' : rew_listx` dropped"
+why = "no rewrite bases; irreducible plays Opaque's role"
+part = "conseq"
+
+[[deviation]]
+coq = 51
+what = "loc_fresh_gen → locFreshGen; `mem` → `∈`"
+why = "SLF naming: functions camelCase"
+part = "loc_fresh_gen"
+
+[[deviation]]
+coq = 55
+what = "fresh, smallest_fresh → Fmap.Fresh, Fmap.SmallestFresh"
+why = "Prop-valued definitions PascalCase"
+part = "fresh"
+
+[[deviation]]
+coq = 56
+what = "exists_not_empty : `{Inhab B} → [Inhabited B]"
+why = "Lean's Inhabited class"
+part = "exists_not_empty"
+
+[[drop]]
+coq = "1"
+reason = "Coq preamble (`Set Implicit Arguments`, `Require`); Lean imports are not shown"
+part = "LibSepFmap 1"
+
+[[drop]]
+coq = "20"
+reason = "Lean has no notation scopes: the notations of this chapter are `scoped` in the namespace `SLF.LibSepFmap`"
+part = "연산 (2) 1"
+
+[[drop]]
+coq = "45"
+reason = "`Arguments` only fixes which arguments are implicit; in Lean the maps of `union_assoc`, `union_comm_of_disjoint` and `union_comm_of_agree` are explicit binders already"
+part = "제거 2"
+
+[[prose]]
+after = 44
+coq = "인자 고정하기"
+note = "the Coq `Arguments` block is dropped: the maps are explicit binders in Lean"
+part = "제거 1"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace; Coq's classical `If` is Lean's `if` with classical decidability" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "21" }
+L021 = { coq = "22" }
+L022 = { coq = "23" }
+L023 = { coq = "24" }
+L024 = { coq = "25" }
+L025 = { coq = "26" }
+L026 = { coq = "27" }
+L027 = { coq = "28" }
+L028 = { coq = "29" }
+L029 = { coq = "30" }
+L030 = { coq = "31" }
+L031 = { coq = "32" }
+L032 = { coq = "33" }
+L033 = { coq = "34" }
+L034 = { coq = "35" }
+L035 = { coq = "36" }
+L036 = { coq = "37" }
+L037 = { coq = "38" }
+L038 = { coq = "39" }
+L039 = { coq = "40" }
+L040 = { coq = "41" }
+L041 = { coq = "42" }
+L042 = { coq = "43" }
+L043 = { coq = "44" }
+L044 = { coq = "46" }
+L045 = { coq = "47" }
+L046 = { coq = "48" }
+L047 = { coq = "49" }
+L048 = { coq = "50" }
+L049 = { coq = "51" }
+L050 = { coq = "52" }
+L051 = { coq = "53" }
+L052 = { coq = "54" }
+L053 = { coq = "55" }
+L054 = { coq = "56" }

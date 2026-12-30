@@ -1,0 +1,273 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Himpl"
+coq = "slf/himpl.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:42)"
+comments = '''
+# key: the Coq prose's inline code; lean: the Lean spelling (Typst markup).
+"hprop" = …  # 에이치프롭
+"\\∃" = …  # 이그지스츠
+"(\\∃" = …  # 이그지스츠
+"triple" = …  # 트리플 (플: ㄹ)
+"LibSepSimpl.v" = …  # … 점 린
+"functional_extensionality" = …  # 펀엑스트
+"A→hprop" = …  # … 에이치프롭
+"\\{p}" = …  # 피
+"\\∃ (H₀:hprop), H₀" = …  # … 에이치 영
+"\\∃ h, \\[H h] \\* (= h))" = …  # … 에이치
+"rewrite" = …  # 알더블유
+'''
+
+[[deviation]]
+coq = 1
+what = "Set Implicit Arguments / Require LibSepReference / Require Export Hprop → namespace SLF.Hprop reopened; open SLF.LibSepFmap (Fmap); open SLF.LibSepReference (Val Loc). The definitions of Coq blocks 3–17 are SLF.Hprop.himpl, … ; the Coq modules (XsimplTactic, EntailmentRulesProofs) are in namespace SLF.Himpl"
+why = "Require Export Hprop: Himpl's first part extends Hprop's vocabulary, so `open SLF.Hprop` gives both chapters (SLF-PORTING §3 wants namespace SLF.Himpl; this mirrors the Coq export instead). Opening the whole library would make its scoped notations ambiguous with Hprop's"
+part = "Himpl 1"
+
+[[deviation]]
+coq = 2
+what = "the statement of triple_conseq_frame → a display block with LibSepReference's Lean statement (explicit binders, Triple)"
+why = "the chapter does not define Triple; the display shows the library's rule"
+part = "triple_conseq_frame"
+
+[[deviation]]
+coq = 3
+what = "Notation H₁ ==> H₂ (at level 55) and Q₁ ===> Q₂ (block 6) → scoped infix:55, as in LibSepReference"
+why = "notations of a chapter are scoped"
+part = "himpl"
+
+[[deviation]]
+coq = 4
+what = "intros h. hnf. auto. → intro h M; exact M; introv M₁ M₂ … eauto → intro …; exact M₂ h (M₁ h H1h); eapply himpl_trans; eauto → exact himpl_trans _ _ _ (M₁ v) (M₂ v)"
+why = "no hnf, introv or auto hints in Lean; the lemmas take their arguments explicitly"
+part = "himpl_refl"
+
+[[deviation]]
+coq = 9
+what = "Parameter himpl_frame_l → axiom (listed in --@ axioms)"
+why = "a Coq Parameter is an axiom; the statement is true and is proved as the exercise himpl_frame_l in EntailmentRulesProofs"
+part = "himpl_frame_l"
+
+[[deviation]]
+coq = 12
+what = "∀ A (x:A) H J → {A : Type} (x : A) (H : HProp) (J : A → HProp)"
+why = "Lean has no implicit types; A is implicit as in Coq's Set Implicit Arguments"
+part = "himpl_hexists_r"
+
+[[deviation]]
+coq = 15
+what = "Check disjoint_single_single_same_inv : … → a display block `example : ∀ (p : Loc) (v₁ v₂ : Val), Fmap.Disjoint … → False := by exact Fmap.disjoint_single_single_same_inv` (checked in scratch)"
+why = "the block stands inside the declaration of hstar_hsingle_same_loc (blocks 14–16), where no command can be compiled"
+part = "힙 술어에서 정보 추출하기 1"
+
+[[deviation]]
+coq = 16
+what = "intros h (h₁&h₂&E₁&E₂&D&E). false. subst. eapply … → rintro h ⟨h₁, h₂, E₁, E₂, D, E⟩; exfalso; subst E₁ E₂; exact Fmap.disjoint_single_single_same_inv _ _ _ D"
+why = "Lean's rintro patterns; false → exfalso"
+part = "힙 술어에서 정보 추출하기 2"
+
+[[deviation]]
+coq = 17
+what = "(= h) → (· = h); the prose's `(= h))` (an extra parenthesis) is the token `\\exists h, \\[H h] \\* (· = h)`"
+why = "Lean's section syntax; the stray parenthesis of the Coq text is a typo"
+part = "hexists_named_eq"
+
+[[deviation]]
+coq = 18
+what = "Module XsimplTactic. Import LibSepReference. → end SLF.Hprop; namespace SLF.Himpl; namespace XsimplTactic; open SLF.TLC SLF.LibSepFmap SLF.LibSepVar SLF.LibSepReference; open scoped SLF.LibSepSimpl"
+why = "outside SLF.Hprop neither Hprop's names nor its scoped notations are in scope, so \\*, ==>, himpl_frame_l, hstar_hsingle_same_loc, … are the library's, as after Coq's Import"
+part = "xsimpl 택틱 2"
+
+[[deviation]]
+coq = 19
+what = "the demos that end with Abort (blocks 19, 21–24, 26, 27, 29, 30, 32–35, 38–40) → error blocks with the remaining goal pinned as their output; intros. is dropped (the binders stand before the colon)"
+why = "PORTING §5.2: Abort → an unfinished error block; the pinned goals show what the prose describes"
+part = "xsimpl_demo_lhs_hpure"
+
+[[deviation]]
+coq = 27
+what = "xsimpl_demo_rhs_hexists: the metavariable ?n stays unassigned, so Lean also reports \"(kernel) declaration has metavariables\" (not pinned)"
+why = "a Lean declaration cannot end with an unassigned metavariable; the error block expects the failure"
+part = "xsimpl_demo_rhs_hexists"
+
+[[deviation]]
+coq = 28
+what = "the display fence `Abort.` is dropped (D001)"
+why = "the error block of Coq block 27 holds the whole attempt"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 3"
+
+[[deviation]]
+coq = 33
+what = "xsimpl __ 9 → xsimpl _ 9"
+why = "LibSepSimpl's xsimpl reads a hole _ as \"leave this existential as a metavariable\""
+part = "xsimpl_demo_rhs_hints_evar"
+
+[[deviation]]
+coq = 34
+what = 'Q₁ \*+ H₂ ===> Q₂ \*+ H₂ \*+ H₃ → Q₁ \*+ H₂ ===> (Q₂ \*+ H₂) \*+ H₃'
+why = "Coq parses \\*+ (level 40) to the left; LibSepReference's \\*+ is not associative, so the grouping is written out"
+part = "qimpl_example_1"
+
+[[deviation]]
+coq = 35
+what = "one Coq block (xpull_example_1 … Abort. and xpull_example_2 … Qed.) → two Lean blocks: an error block L034 and an ordinary block L035"
+why = "an error block leaves no trace, so the finished proof gets its own block"
+part = "xpull_example_1"
+
+[[deviation]]
+coq = 36
+what = "(* xsimpl. *) → -- xsimpl (the statement block ends with := by and the proof continues in block 37)"
+why = "comment syntax"
+part = "xpull_example_3"
+
+[[deviation]]
+coq = 41
+what = "Parameter case_study_N : ∀ p q, … → def case_study_N : Prop := ∀ (p q : Loc), …; Implicit Types p q : loc / n m : int → explicit binders"
+why = "case studies 2, 3, 5 and 9 are false (the quiz's point): declaring them as axioms would make the logic inconsistent. case_study_9 keeps Coq's Prop-level `exists n, p ~~> n ==> p ~~> 3`, which reads ∃ n, (p ~~> n ==> p ~~> 3) in both languages (and so is true, against the answer; upstream presumably meant \\exists)"
+part = "case_study_1"
+
+[[deviation]]
+coq = 42
+what = "Implicit Types → explicit binders; intros. xchange (hstar_hsingle_same_loc p) → xchange (hstar_hsingle_same_loc p); xsimpl (n+1). math. math. → xsimpl (n + 1) with two bullets; false. math. → exfalso; math"
+why = "Lean idiom; library lemma of the same name and arity"
+part = "case_study_4"
+
+[[deviation]]
+coq = 43
+what = "Module EntailmentProofs. Implicit Types p : loc. Implicit Types n : int. → namespace EntailmentProofs (binders in each statement)"
+why = "Lean has no implicit types"
+part = "함축을 손으로 증명하기 1"
+
+[[deviation]]
+coq = 50
+what = "Module EntailmentRulesProofs → namespace SLF.Himpl.EntailmentRulesProofs with open SLF.LibSepFmap (Fmap) and open SLF.Hprop"
+why = "Coq's module sees the chapter's definitions (Hprop's hstar, the axiom himpl_frame_l); opening SLF.Hprop does the same, and the theorems declared inside shadow the axiom"
+part = "함축 규칙의 증명 1"
+
+[[drop]]
+coq = "28"
+reason = "Coq's `Abort` of the proof begun in block 27: the Lean error block L027 holds the whole attempt (an error block cannot be split by prose)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 3"
+
+[[prose]]
+after = 2
+coq = "TLC 택틱 하나를 더 활용합니다"
+note = "TLC's applys has no counterpart: Lean's apply and exact take placeholders for the arguments they do not name"
+part = "첫 번째 훑어보기 1"
+
+[[prose]]
+after = 16
+coq = "의 줄임 표기로, `h`와 정확히 같은 힙만"
+note = "Coq's section (= h) is (· = h) in Lean"
+part = "힙에 이름을 붙이는 규칙 1"
+
+[[prose]]
+after = 17
+coq = "모듈로 구분된 스코프 안에서"
+note = "Import inside a Module → open inside a namespace that lies outside SLF.Hprop"
+part = "xsimpl 택틱 1"
+
+[[prose]]
+after = 26
+coq = "Rocq 용어로 \"evar\"를 도입합니다"
+note = "Coq's evar ?Goal → a Lean metavariable, which xsimpl names after the bound variable (?n)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 1"
+
+[[prose]]
+after = 27
+coq = "`Show` `Existentials` 명령의 출력을 보면"
+note = "no Show Existentials in Lean: the metavariable is visible in the goal the block reports"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 2"
+
+[[prose]]
+after = 28
+coq = "\"evar\"는 이후 소거 단계의 결과로"
+note = "evar ?Goal → metavariable ?n; the original says the cancelled p ~~> ?Goal is on the left and p ~~> 3 on the right, the other way round (Lean text: as the example has them)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 4"
+
+[[prose]]
+after = 29
+coq = "\"evar\"의 인스턴스화는"
+note = "evar → metavariable; the original puts the assertion n > 0 on the left-hand side, where the example has it on the right (Lean text: right-hand side)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 5"
+
+[[prose]]
+after = 30
+coq = "실제로는 대부분의 경우 `xsimpl`가 좌변의 존재 양화사를 인스턴스화한 다음"
+note = "the original says existentials on the left-hand side; the examples that follow instantiate those of the right-hand side (Lean text: right-hand side)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 6"
+
+[[prose]]
+after = 32
+coq = "특수한 값 `__`를 넘기면"
+note = "Coq's __ → Lean's placeholder _; evar → metavariable; the original says LHS where the example has the existentials on the right (Lean text: right-hand side)"
+part = "우변의 순수 사실과 양화사를 인스턴스화하는 xsimpl 7"
+
+[[prose]]
+after = 36
+coq = "속박 변수 `x`에 의존하는 Rocq 메타 변수"
+note = "the goal Lean's xsimpl leaves here: the metavariable is a function of the bound variable"
+part = "예: xpull와 xsimpl를 이용한 함축 증명 1"
+
+[[prose]]
+after = 45
+coq = "TLC 택틱 `math_rewrite`"
+note = "TLC's math_rewrite has no counterpart in SLF.TLC; rw with an equation proved by math does the same"
+part = "함축을 손으로 증명하기 2"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5", exercise = "himpl_antisym" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8", exercise = "qimpl_antisym" }
+L009 = { coq = "9" }
+L010 = { coq = "10", exercise = "himpl_hstar_hpure_r" }
+L011 = { coq = "11", exercise = "himpl_hstar_hpure_l" }
+L012 = { coq = "12", exercise = "himpl_hexists_r" }
+L013 = { coq = "13", exercise = "himpl_hexists_l" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17", exercise = "hexists_named_eq" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "29" }
+L029 = { coq = "30" }
+L030 = { coq = "31" }
+L031 = { coq = "32" }
+L032 = { coq = "33" }
+L033 = { coq = "34" }
+L034 = { coq = "35" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44", exercise = "himpl_example_1" }
+L045 = { coq = "45", exercise = "himpl_example_2" }
+L046 = { coq = "46", exercise = "himpl_example_3" }
+L047 = { coq = "47" }
+L048 = { coq = "48", exercise = "xchange_lemma" }
+L049 = { coq = "49" }
+L050 = { coq = "50" }
+L051 = { coq = "51", exercise = "himpl_frame_l" }
+L052 = { coq = "52", exercise = "himpl_frame_r" }
+L053 = { coq = "53", exercise = "himpl_frame_lr" }
+L054 = { coq = "54" }
+L055 = { coq = "55", reason = "the chapter's namespace closes where the Coq chapter ends with its timestamp" }

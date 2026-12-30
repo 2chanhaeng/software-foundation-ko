@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["lxml", "pillow"]
 # ///
-"""Render every books/coq/<key>/cover.svg (and books/coq/cover.svg) into
+"""Render every verso/coq/<key>/cover.svg (and verso/coq/cover.svg) into
 the cover.jpg beside it.
 
 Usage:

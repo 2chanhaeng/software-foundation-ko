@@ -1,0 +1,359 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Wand"
+coq = "slf/wand.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:53); the entry for Coq block 81 is reconstructed (see its `reconstructed`)"
+comments = '''
+"hprop" = …  # 에이치프롭
+"\\−∗" = …  # 완드
+"\\−−∗" = …  # 큐완드
+"\\∀" = …  # 포올
+"\\∃" = …  # 이그지스츠
+"⇒" = …  # 화살표
+"Fmap.disjoint" = …  # 에프맵 디스조인트
+"destruct" = …  # 케이시즈
+"ref" = …  # 프림 레프
+"(A * B) → C" = …  # … 씨
+"qwand H₁ H₂" = …  # 큐완드 큐 일 큐 이 (the Coq text names the postconditions H₁ H₂)
+# The original titles two exercises (hor_comm): the second proves MList_using_hor
+'''
+
+[[deviation]]
+coq = 1
+what = "Set Implicit Arguments, Close Scope trm_scope and the Implicit Types dropped (every binder carries its type, implicit where Coq's would be); From SLF Require Repr → --@ import SLF.Repr (opened only in HorExample, as Coq's Import Repr); open SLF.LibSepReference hiding the 27 names the chapter's modules redefine (hforall … qwand_specialize); open scoped SLF.Repr for case_if; the chapter is namespace SLF.Wand"
+why = "Lean has no Implicit Types and no notation scopes; an `open` does not shadow another `open` as Coq's later Import does — two opened namespaces with the same name make every use ambiguous, so the library's copies are hidden and reopened by name where Coq sees them (Qwand, QwandEquiv); TLC's case_if is SLF.Repr's chapter shim"
+part = "Wand 1"
+
+[[deviation]]
+coq = 2
+what = "Module X. … End X. → namespace X … end X (likewise every module of the chapter); Import X → open X"
+why = "Lean namespaces (SLF-PORTING §3)"
+part = "hforall 연산자의 정의 1"
+
+[[deviation]]
+coq = 3
+what = "(A : Type) → {A : Type}; Notation \"'\\forall' x1 .. xn , H\" (level 39) → a scoped \\forall macro with priority high over LibSepReference's, and a scoped app unexpander that prints hforall J as \\forall x, J x"
+why = 'Set Implicit Arguments; without the priority both \forall notations parse and the term is ambiguous'
+part = "hforall"
+
+[[deviation]]
+coq = 4
+what = "∀ A J h after the colon → binders before the colon (every lemma of the chapter, whose leading intros. then has no counterpart); introv M. applys* M. → intro M; apply M (likewise block 6: intros h K. apply* K. → intro h K; apply K)"
+why = "SLF-PORTING §9 (Basic): binders before the colon; TLC's applys*/apply* is Lean's apply here"
+part = "hforall_intro"
+
+[[deviation]]
+coq = 5
+what = "introv M. intros h K x. apply~ M. → intro M h K x; apply M; assumption"
+why = "auto_tilde is assumption here"
+part = "himpl_hforall_r"
+
+[[deviation]]
+coq = 7
+what = "applys himpl_trans_r M → apply himpl_trans_r _ _ _ M"
+why = "Lean's apply takes the explicit heap predicates first; TLC's applys finds the place of M"
+part = "himpl_hforall_l"
+
+[[deviation]]
+coq = 8
+what = "applys triple_conseq M. { … } { … } → apply triple_conseq _ _ _ _ _ M, then the two bullets"
+why = "as block 7"
+part = "triple_hforall"
+
+[[deviation]]
+coq = 13
+what = "unfolds hor. exists* true. → unfold hor; xsimpl true (likewise false)"
+why = "hexists is irreducible in LibSepReference and himpl is a function type, so Lean's exists (an anonymous constructor) does not apply; xsimpl true picks the witness of the right-hand \\exists and closes the goal"
+part = "himpl_hor_r_l"
+
+[[deviation]]
+coq = 14
+what = "applys himpl_trans W. applys himpl_hor_r_l. → refine himpl_trans _ _ _ W ?_; apply himpl_hor_r_l (likewise himpl_hor_r_r_trans)"
+why = "apply fails when the conclusion's right-hand heap predicate is still a metavariable (it unfolds ==> to ?H h and tries only that arity); refine leaves the second premise as Coq's applys does"
+part = "himpl_hor_r_l_trans"
+
+[[deviation]]
+coq = 15
+what = "case_if* → case_if <;> assumption"
+why = "the Lean case_if (SLF.Repr) is split plus contradiction; auto_star is assumption here"
+part = "himpl_hor_l"
+
+[[deviation]]
+coq = 16
+what = "∀ (b:bool) A (X Y:A), … neg b … → (b : Bool) {A : Type} (X Y : A), … !b …; case_if* → case_if <;> simp_all"
+why = "Lean's Bool negation is !; simp_all computes !true, !false and closes X = X as Coq's auto_star does"
+part = "if_neg"
+
+[[deviation]]
+coq = 18
+what = "Import Repr → open SLF.Repr; Implicit Types q : loc → a comment"
+why = "Lean has no Implicit Types"
+part = "hor 연산자의 정의 2"
+
+[[deviation]]
+coq = 19
+what = "nil → []; \\∃ x q L' → \\exists (x : Val) (q : Loc) (L' : List Val)"
+why = "a bare \\exists would infer x : Val but q from the record field as Val (SLF.Repr's deviation for block 3)"
+part = "MList_using_hor"
+
+[[deviation]]
+coq = 25
+what = "applys* himpl_hforall_l true → apply himpl_hforall_l true; xsimpl (likewise false); introv M₁ M₂ Hh. intros b. case_if*. → intro M₁ M₂ h Hh b; case_if <;> solve_by_elim"
+why = "the premise if true then H₁ else H₂ ==> H₁ is closed by xsimpl (auto_star in Coq); solve_by_elim applies M₁ or M₂ to Hh"
+part = "himpl_hand_l_r"
+
+[[deviation]]
+coq = 31
+what = 'Notation "H1 \-* H2" (at level 43, right associativity) → scoped infixr:56 (priority := high) " \\-* " (likewise \--* in block 52)'
+why = "the level of LibSepReference's \\-* (SLF-PORTING §4), so that H₀ ==> H₁ \\-* H₂ parses as in Coq; the priority makes it win over the library's notation where both are open"
+part = "hwand"
+
+[[deviation]]
+coq = 32
+what = "iff M → constructor <;> intro M (likewise blocks 54, 88, 91)"
+why = "TLC's iff has no Lean counterpart"
+part = "hwand_equiv"
+
+[[deviation]]
+coq = 33
+what = "applys hwand_equiv → apply (hwand_equiv H₀ H₁ H₂).mpr (block 34: .mp)"
+why = "Lean's apply does not choose a direction of an ↔; with .mp the conclusion H₁ \\* H₀ ==> ?H₂ has a metavariable head, so the arguments are given"
+part = "himpl_hwand_r"
+
+[[deviation]]
+coq = 35
+what = "Arguments hwand_cancel : clear implicits. → a comment"
+why = "H₁ and H₂ are explicit arguments in Lean from the start"
+part = "hwand_cancel"
+
+[[deviation]]
+coq = 50
+what = "Import Hwand → open Hwand, plus open SLF.LibSepReference (hforall_intro hforall_inv himpl_hforall_r himpl_hforall_l hforall_specialize)"
+why = "Coq's Qwand does not import Hforall and uses the library's hforall lemmas, which L001 hides"
+part = "사후 조건용 마법 지팡이 연산자의 정의: qwand 1"
+
+[[deviation]]
+coq = 62
+what = "Proof using. intros. xsimpl. Abort. → an error block whose message shows the goal xsimpl leaves (likewise blocks 63, 64, 67)"
+why = "a Lean theorem cannot be left unfinished; Abort has no counterpart (PORTING.md)"
+part = "xsimpl_demo_hwand_cancel"
+
+[[deviation]]
+coq = 65
+what = "intros. xsimpl. auto. → intro M; xsimpl; apply M"
+why = "auto applies the hypothesis"
+part = "xsimpl_demo_hwand_iter"
+
+[[deviation]]
+coq = 70
+what = "Definition hexists A (J:A→hprop) → def hexists {A : Type} (J : A → HProp)"
+why = "Set Implicit Arguments"
+part = "hempty"
+
+[[deviation]]
+coq = 71
+what = '\∃ (p:P), \[] → \exists (_ : P), \[]'
+why = "the unused-variable linter (SLF-PORTING §9)"
+part = "hpure"
+
+[[deviation]]
+coq = 74
+what = "Parameter triple_conseq_frame → axiom (likewise triple_conseq_frame' in block 77 and triple_ref in block 78, listed in --@ axioms); val_ref v → Prim.ref v"
+why = "SLF-PORTING §6; the constructor names of LibSepReference"
+part = "triple_conseq_frame"
+
+[[deviation]]
+coq = 75
+what = 'applys triple_conseq_frame (Q₁ \--* Q) M → apply triple_conseq_frame (Q₁ \--* Q) _ _ _ _ _ M (block 76: applys triple_ramified_frame M → apply triple_ramified_frame _ _ _ _ _ M)'
+why = "as block 7"
+part = "triple_ramified_frame"
+
+[[deviation]]
+coq = 79
+what = "the statement and the attempt (block 80) form one error block; the pinned message is the goal xsimpl leaves in the second bullet; the comments say metavariable for evar"
+why = "a Lean theorem cannot be left unfinished; Lean's apply also adds the unassigned ?H₂ as a last goal"
+part = "triple_ref_extended"
+
+[[deviation]]
+coq = 81
+what = "intros x. xsimpl. auto. → intro x; xpull; intro p E; xsimpl p; exact E"
+why = "LibSepReference's xsimpl_hook cancels the right-hand ?p ~~> v against the first left-hand l' ~~> v' (it assigns the location metavariable, where Coq's Ltac pattern hsingle p ?v' matches only the same evar), which leaves the false goal v' = v; giving the witness p makes the cancellation the one Coq's xsimpl finds"
+part = "triple_ref_extended'"
+superseded = "by the next entry: since the fix of LibSepReference's xsimpl_hook for hsingle (lean/SLF-PORTING.md §10, 2026-12-23, round 2) the script is no longer this one"
+
+[[deviation]]
+coq = 81
+what = "intros x. xsimpl. auto. → intro x; xsimpl; intro _ E; exact E"
+why = "the hook no longer assigns the location metavariable, so xsimpl cancels the cell Coq's xsimpl cancels (lean/SLF-PORTING.md §9, §10); Coq's auto is spelled out as intro _ E; exact E"
+part = "triple_ref_extended'"
+reconstructed = "from lean/SLF-PORTING.md §10 (2026-12-23, round 2: \"Wand's triple_ref_extended' (block 81) intro x; xpull; intro p E; xsimpl p; exact E → intro x; xsimpl; intro _ E; exact E (Coq: intros x. xsimpl. auto.)\") and the manuscript typst/lean/slf/wand.typ; the script was changed after integration, so the side file kept by integrate.py has the entry above"
+
+[[deviation]]
+coq = 83
+what = "rew_logic → rewrite [Classical.not_forall]; lets (h,Hh): (@Fmap.exists_not_empty val _) → have ⟨h, Hh⟩ := @Fmap.exists_not_empty Val _; forwards K: M h. { applys* himpl_hwand_r (fun h ⇒ …). xsimpl*. } → have K := M h (by apply himpl_hwand_r (fun h => …) <;> try assumption; xsimpl); lets: hempty_inv K. false* Hh. → have := hempty_inv _ K; contradiction"
+why = "core Lean has no rew_logic; have with ?_ would put the premise after the main goal, so the premise is proved in place"
+part = "himpl_hwand_same_hempty_counterexample"
+
+[[deviation]]
+coq = 84
+what = 'exists \[False] \[] → exists \[False], \[]; forwards K: N (Fmap.empty:heap). applys hempty_intro. → have K := N (Fmap.empty : Heap) (by apply hempty_intro); destruct K. auto. → cases K; assumption'
+why = "as block 83"
+part = "not_himpl_hwand_r_inv_reciprocal"
+
+[[deviation]]
+coq = 86
+what = "Implicit Type op → a comment; the definitions give op's type (likewise block 89)"
+why = "Lean has no Implicit Types"
+part = "마법 지팡이의 여러 정의 사이의 동치 1"
+
+[[deviation]]
+coq = 88
+what = "applys pred_ext_1. intros op. → funext op; apply propext; apply pred_ext_3. intros H₁ H₂ h. → funext H₁ H₂ h; apply propext; apply fun_ext_2. intros H₁ H₂. → funext H₁ H₂; asserts K: … { intros. iff; subst*. } → have K : … := by intro A B E; constructor <;> intro <;> subst_vars <;> rfl; exists (=h) → apply hexists_intro (· = h); destruct M as (H₀&M) → obtain ⟨H₀, M⟩ := hexists_inv _ _ M and destruct K₃ as (h₁&…) → obtain … := hstar_inv _ _ _ K₃; lets (N&E): hpure_inv (rm K₂) → obtain ⟨N, E⟩ := hpure_inv _ _ K₂; rewrites (>> union_comm_of_disjoint D) → rewrite [Fmap.union_comm_of_disjoint _ _ D]; apply <- K → apply (K _ _ _).mpr; apply K. auto. → apply (K _ H₁ H₂).mp; apply himpl_refl; lets (M&_): (K …) → have ⟨M, _⟩ := K …; destruct K as (K₁&K₂) → obtain ⟨K₁, K₂⟩ := K (likewise block 91)"
+why = "funext and propext are built in (SLF-PORTING §6); hexists and hstar are irreducible in LibSepReference, so their inversion lemmas replace destruct; TLC's tactics have no Lean counterpart"
+part = "hwand_characterization_1_eq_2"
+
+[[deviation]]
+coq = 89
+what = "open SLF.LibSepReference (qwand qwand_cancel hwand_equiv himpl_hforall_r)"
+why = "Coq's QwandEquiv imports none of the chapter's modules and uses the library's qwand, which L001 hides"
+part = "사후 조건용 마법 지팡이에 대한 동치 결과 1"
+
+[[deviation]]
+coq = 92
+what = "the timestamp → end SLF.Wand"
+why = "the chapter's namespace closes here"
+part = "역사적 배경 1"
+
+[[drop]]
+coq = "80"
+reason = "the attempt is in the error block of Coq block 79: a Lean `theorem` cannot be left unfinished, so the statement and the attempt form one command, and `Abort` has no Lean counterpart"
+part = "분기 프레임 규칙의 이점 3"
+
+[[prose]]
+after = 21
+coq = "논리합 연산자 `P₁` `∧` `P₂`를"
+note = "the original calls P₁ ∧ P₂ a disjunction (Lean text: conjunction)"
+part = "hand 연산자의 정의 2"
+
+[[prose]]
+after = 25
+coq = "`hprop_op_comm`과 `rewrite` `if_neg`를 사용하거나"
+note = "core Lean has its own if_neg; in Hand, which opens Hor, the bare name is ambiguous"
+part = "hand 연산자의 정의 3"
+
+[[prose]]
+after = 74
+coq = "\"evar\"(Rocq의 단일화 변수)"
+note = "Coq's evar → a Lean metavariable"
+part = "분기 프레임 규칙 2"
+
+[[prose]]
+after = 76
+coq = "evar를 다루는 데 문제가 있기 때문이었습니다"
+note = "evar → metavariable"
+part = "분기 프레임 규칙의 이점 1"
+
+[[prose]]
+after = 77
+coq = "`H₂`를 evar로 남겨 두고"
+note = "evar → metavariable"
+part = "분기 프레임 규칙의 이점 2"
+
+[[prose]]
+after = 86
+coq = "의 세 가지 특성화가 동치임을 증명합니다"
+note = "the original says three characterisations and lists four (Lean text: four)"
+part = "마법 지팡이의 여러 정의 사이의 동치 2"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44" }
+L045 = { coq = "45" }
+L046 = { coq = "46" }
+L047 = { coq = "47" }
+L048 = { coq = "48" }
+L049 = { coq = "49" }
+L050 = { coq = "50" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53" }
+L054 = { coq = "54" }
+L055 = { coq = "55" }
+L056 = { coq = "56" }
+L057 = { coq = "57" }
+L058 = { coq = "58" }
+L059 = { coq = "59" }
+L060 = { coq = "60" }
+L061 = { coq = "61" }
+L062 = { coq = "62" }
+L063 = { coq = "63" }
+L064 = { coq = "64" }
+L065 = { coq = "65" }
+L066 = { coq = "66" }
+L067 = { coq = "67" }
+L068 = { coq = "68" }
+L069 = { coq = "69" }
+L070 = { coq = "70" }
+L071 = { coq = "71" }
+L072 = { coq = "72" }
+L073 = { coq = "73" }
+L074 = { coq = "74" }
+L075 = { coq = "75" }
+L076 = { coq = "76" }
+L077 = { coq = "77" }
+L078 = { coq = "78" }
+L079 = { coq = "79" }
+L080 = { coq = "81" }
+L081 = { coq = "82" }
+L082 = { coq = "83" }
+L083 = { coq = "84" }
+L084 = { coq = "85" }
+L085 = { coq = "86" }
+L086 = { coq = "87" }
+L087 = { coq = "88" }
+L088 = { coq = "89" }
+L089 = { coq = "90" }
+L090 = { coq = "91" }
+L091 = { coq = "92" }

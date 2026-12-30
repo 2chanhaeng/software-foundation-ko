@@ -1,0 +1,208 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.WPsem"
+coq = "slf/wpsem.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:38)"
+comments = '''
+"triple" = …  # 트리플 (플: ㄹ)
+"(triple" = …  # 트리플 (플: ㄹ)
+"\\[triple" = …  # 트리플 (플: ㄹ)
+"eval" = …  # 이밸
+"eval_if" = …  # 이밸 이프
+"hprop" = …  # 에이치프롭
+"heap" = …  # 힙
+"heap→Prop" = …  # 힙 화살표 프롭
+"\\∃" = …  # 이그지스츠
+"∃" = …  # 이그지스츠 (the Coq text writes Coq's exists inside a heap predicate)
+"(\\∀" = …  # 포올
+"\\−∗" = …  # 매직 완드
+"\\−−∗" = …  # 매직 완드
+"⇒" = …  # 화살표
+"trm_seq" = …  # 텀 섹
+"trm_let" = …  # 텀 렛
+"trm_fun" = …  # 텀 펀
+"val_fun" = …  # 밸 펀
+"(val_fun" = …  # 밸 펀
+"val_loc" = …  # 밸 록
+"val_ref" = …  # 프림 레프
+"(val_ref" = …  # 프림 레프
+"triple_if" = …  # 텀 이프 (the Coq text names the rule for the term)
+"wk_weakest" = …  # 더블유피 위키스트 (a typo of the Coq text)
+"Hprop.v" = …  # 에스엘에프 베이직 (incr is Basic's, not Hprop's)
+'''
+
+[[deviation]]
+coq = 1
+what = "Set Implicit Arguments and Implicit Types dropped (every binder carries its type); Require Export Rules → --@ import SLF.LibSepReference SLF.Rules; the chapter is namespace SLF.WPsem with the course-chapter opens; SLF.Rules is imported, not opened"
+why = "Lean has no Implicit Types; SLF namespaces (SLF-PORTING §3); opening SLF.Rules beside SLF.LibSepReference would make the rules both prove (triple_seq, triple_get, …) ambiguous"
+part = "WPsem 1"
+
+[[deviation]]
+coq = 2
+what = "the display Definition triple → a recall block of LibSepReference's Triple"
+why = "the display restates the library's definition"
+part = "triple"
+
+[[deviation]]
+coq = 3
+what = "wp is a new definition SLF.WPsem.wp, as in Coq; inside the chapter it and the lemmas wp_equiv, wp_pre, wp_weakest, wp_frame, wp_conseq, wp_ramified, wp_val, … shadow LibSepReference's of the same names (same statements, about the library's wp)"
+why = "the current namespace wins over opened ones, as Coq's later definitions hide the exported ones"
+part = "wp"
+
+[[deviation]]
+coq = 4
+what = "iff M. { introv Hs. applys M Hs. } { … } → constructor, then · intro M s Hs; exact M s Hs in each case (block 65: iff M → constructor <;> intro M); intros. dropped wherever the binders are before the colon"
+why = "TLC's iff is constructor followed by intro; introv also names the state"
+part = "wp_equiv"
+
+[[deviation]]
+coq = 5
+what = "rewrite <- wp_equiv. applys himpl_refl. → rewrite [← wp_equiv]; apply himpl_refl (and rewrite in blocks 6, 61, 65, 67–68)"
+why = "Lean's rw would close the goal by rfl before the next step"
+part = "wp_pre"
+
+[[deviation]]
+coq = 8
+what = "intros. unfold wp. intros h HF. lets (h₁&h₂&M₁&M₂&MD&MU): hstar_inv HF. subst. → unfold wp; intro h HF; obtain ⟨h₁, h₂, M₁, M₂, MD, MU⟩ := hstar_inv _ _ _ HF; subst MU; { applys eval_frame M₁ MD. } → · exact eval_frame _ _ _ _ M₁ MD; intros h' ->. applys M₂. → rintro h' rfl; exact M₂"
+why = "obtain is the destructuring lets; Coq's -> is the rintro pattern rfl"
+part = "프레임 규칙 1"
+
+[[deviation]]
+coq = 12
+what = "unfold wp. introv M. intros s Hs. applys* eval_conseq. → unfold wp; intro M s Hs; exact eval_conseq _ _ _ _ Hs M; likewise intros h K. applys* eval_X. → intro h K; exact Eval.X K in blocks 27, 30, 32, 34, 35, 39, 42, 43 (Eval.val, Eval.seq, Eval.let, Eval.fun, Eval.fix, Eval.if, Eval.appFun E, Eval.appFix E; the second premise of Eval.seq and Eval.let is fun _ _ K' => K')"
+why = "applys* finds the premises by automation, exact gives them"
+part = "wp_conseq"
+
+[[deviation]]
+coq = 15
+what = "applys wp_conseq WQ → apply wp_conseq _ _ _ WQ (block 19: applys himpl_hstar_hpure_l M → exact himpl_hstar_hpure_l _ _ _ M)"
+why = "Lean's apply and exact take placeholders for the arguments before the one they name"
+part = "귀결 규칙 2"
+
+[[deviation]]
+coq = 16
+what = "the Parameters triple_hpure, triple_ramified_frame, triple_val, triple_seq, triple_let, triple_fun, triple_if, triple_app_fun, triple_conseq_frame, TexanTriples.triple_ref, wp_ref, triple_set', triple_free', incr, triple_incr → axioms (listed in --@ axioms) (blocks 16, 20, 25, 28, 31, 33, 36, 41, 44, 59, 60, 68, 69); inside the chapter they shadow LibSepReference's proved lemmas"
+why = "Coq states them as Parameters in this chapter"
+part = "triple_hpure"
+
+[[deviation]]
+coq = 48
+what = "Module X. … End X. → namespace X … end X (blocks 48, 51, 52, 55, 58, 71); Section WpSpecRef. … End WpSpecRef. → section WpSpecRef … end WpSpecRef (blocks 66, 68)"
+why = "Lean namespaces and sections"
+part = "삼중쌍으로부터 유도한 최약 사전 조건, 첫 번째 방법 1"
+
+[[deviation]]
+coq = 56
+what = "the binders wp₁ wp₂ : Trm → (Val → HProp) → HProp (also wp' in block 57); applys fun_ext_2. intros t Q. → funext t Q; rewrite <- M₂. rewrite M₁. auto. → rewrite [← M₂, M₁]; exact himpl_refl _"
+why = "funext takes several variables; auto closes H ==> H by himpl_refl"
+part = "wp_unique"
+
+[[deviation]]
+coq = 57
+what = "the comments (* wp_pre *), (* wp_weakest *), (* wp_equiv *) → line comments -- wp_pre, …"
+why = "Lean syntax"
+part = "wp_equiv_iff_wp_pre_and_wp_weakest"
+
+[[deviation]]
+coq = 63
+what = "intros. applys himpl_trans wp_ref_1. xsimpl. → refine himpl_trans _ _ _ ?_ (wp_ref_1 _ _); xsimpl"
+why = "applys puts wp_ref_1 at the first premise it fits, refine names that position"
+part = "wp_ref_2"
+
+[[deviation]]
+coq = 64
+what = "intros. applys himpl_trans_r wp_ref_2. xsimpl. intros ? p ->. → refine himpl_trans_r _ _ _ (wp_ref_2 _ _) ?_; xsimpl; rintro _ p rfl (block 65: intros r x -> → rintro r x rfl, applys himpl_trans_r M. xsimpl~. → apply himpl_trans_r _ _ _ (M _); xsimpl; exact fun _ => rfl)"
+why = "Lean syntax; xsimpl~ closes the leftover equalities vof x = vof x by automation, rfl closes them"
+part = "wp_ref_3"
+
+[[deviation]]
+coq = 67
+what = "{ applys triple_get. } → · apply triple_get v: the cell's content is given (likewise triple_set v, triple_free _ v, and in block 68 triple_set' _ _ v, triple_free' _ v); triple_get, triple_set and triple_free are LibSepReference's (Coq: those of Rules, the same statements); intros ? ->. auto. → rintro _ rfl; exact himpl_refl _"
+why = "only the precondition, still a metavariable of triple_conseq_frame, mentions the content, so Lean's apply would leave it as a goal of the bullet, where Coq keeps an evar for the next bullet; SLF.Rules is not opened (deviation 1), and Rules' triple_set and triple_free rest on its exercises"
+part = "wp_get"
+
+[[deviation]]
+coq = 68
+what = "wp_free' : ∀ v w p Q → (v _ : Val) (p : Loc) (Q : Val → HProp): the unused w is _"
+why = "the unused-variable linter flags a named binder the statement does not use"
+part = "triple_set'"
+
+[[deviation]]
+coq = 72
+what = "the timestamp block → end SLF.WPsem"
+why = "the chapter namespace closes in the last block"
+part = "역사적 배경 1"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23", exercise = "wp_conseq_of_wp_ramified" }
+L024 = { coq = "24", exercise = "wp_frame_of_wp_ramified" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40", exercise = "wp_if'" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44" }
+L045 = { coq = "45", exercise = "wp_conseq_frame_trans" }
+L046 = { coq = "46", exercise = "wp_conseq_frame" }
+L047 = { coq = "47" }
+L048 = { coq = "48" }
+L049 = { coq = "49" }
+L050 = { coq = "50", exercise = "wp_equiv_1" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53" }
+L054 = { coq = "54", exercise = "wp_equiv_2" }
+L055 = { coq = "55" }
+L056 = { coq = "56" }
+L057 = { coq = "57", exercise = "wp_equiv_iff_wp_pre_and_wp_weakest" }
+L058 = { coq = "58" }
+L059 = { coq = "59" }
+L060 = { coq = "60" }
+L061 = { coq = "61" }
+L062 = { coq = "62" }
+L063 = { coq = "63" }
+L064 = { coq = "64" }
+L065 = { coq = "65" }
+L066 = { coq = "66" }
+L067 = { coq = "67" }
+L068 = { coq = "68" }
+L069 = { coq = "69" }
+L070 = { coq = "70", exercise = "wp_incr" }
+L071 = { coq = "71" }
+L072 = { coq = "72" }

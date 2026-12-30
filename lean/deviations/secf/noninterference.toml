@@ -1,0 +1,320 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SECF.Noninterference"
+coq = "secf/noninterference.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 12:35)"
+comments = '''
+# Side file of the port SECF.Noninterference (see lean/PORTING.md, 5.6).
+"nat" = …  # 냇
+"secure_f" = …  # 시큐어에프
+"insecure_f" = …  # 인시큐어에프
+"sme insecure_f 0" = …  # …인시큐어에프
+"less_obvious_f₄" = …  # …에프 사
+"less_obvious_f₅" = …  # …에프 오
+"less_obvious_f₆" = …  # …에프 육
+"noninterferent" = …  # 논인터페런트
+"noninterferent_state" = …  # …스테이트
+"noninterferent_com" = …  # …콤
+"state→state" = …  # 스테이트 화살표 스테이트
+"pub_equiv" = …  # 퍼브이퀴브
+"pub_equiv L" = …  # …엘
+"pub_equiv L s₁ s₂" = …  # …에스 이
+"pub_equiv L s₁' s₂'" = …  # …프라임
+"L x" = …  # 엘 엑스
+"L x = public" = …  # …퍼블릭
+"L x = secret" = …  # …시크릿
+"set" = …  # 렛
+"split_state" = …  # 스플릿스테이트
+"split_state s L public" = …  # …퍼블릭
+"split_state s L secret" = …  # …시크릿
+"split_state _ _ public" = …  # …퍼블릭
+"merge_state" = …  # 머지스테이츠
+"merge_states" = …  # 머지스테이츠
+"split_state_fun" = …  # …펀
+"merge_state_fun" = …  # …펀
+"sme_state" = …  # 에스엠이스테이트
+"secure_com" = …  # 시큐어콤
+"insecure_com1" = …  # 인시큐어콤 일
+"insecure_com2" = …  # 인시큐어콤 이
+"insecure_com2'" = …  # …프라임
+"secure_com2" = …  # 시큐어콤 이
+"sme_no_while" = …  # …노와일
+"pX" = …  # 피엑스
+"pY" = …  # 피와이
+"ceval" = …  # 콤 이밸알
+"fact_in_coq" = …  # 팩트 인 린
+"while Z ≠ 0 do ...; Z := Z - 1 end" = …  # …중괄호
+"sme_com" = …  # 에스엠이콤
+"sme_com L" = …  # …엘
+"termination_leak" = …  # 터미네이션리크
+# StaticIFC comes in after this chapter (they link each other): `audit.py links --fix` links them then
+'''
+
+[[deviation]]
+coq = 1
+what = "definitions are renamed Lean-style: functions and data camelCase (secure_f → secureF, split_state → splitState, sme_no_while → smeNoWhile, …), Prop-valued definitions PascalCase (noninterferent → Noninterferent, pub_equiv → PubEquiv, sme_com → SmeCom, tsni_com_R → TsniComR, …); theorem names are kept"
+why = "Lean naming conventions; the chapter opens namespace SECF.Noninterference"
+part = "secure_f"
+
+[[deviation]]
+coq = 11
+what = "`if si =? 1 then … else …` (Bool test) → `if si = 1 then … else …` (decidable Prop), likewise in the other less_obvious/another_insecure functions"
+why = "Lean idiom (VFA convention, PORTING 5.9); the values are the same"
+part = "less_obvious_f₂"
+
+[[deviation]]
+coq = 39
+what = "constructor `public` of `Label` is declared `«public»` and written `.public` / `Label.public`; label_map → `abbrev LabelMap := TotalMap Ident Label`"
+why = "`public` is a keyword in Lean v4.37.1"
+part = "label"
+
+[[deviation]]
+coq = 40
+what = "label_eqb and `Infix \"=?\"` → `Label.eqb` with a `BEq Label` instance (`==`); label_eqb_refl/eq/spec/neq → Label.eqb_refl/eqb_eq/eqb_spec/eqb_neq (spec stated with `Bool.Reflects`); added a `LawfulBEq Label` instance"
+why = "Lean's boolean equality notation is the BEq class; LawfulBEq lets simp turn `l == l'` into `l = l'`"
+part = "label_eqb"
+
+[[deviation]]
+coq = 46
+what = "`__ !-> secret` (constant map) → `⟨fun _ => .secret⟩`; added lemma `TotalMap.getElem_mk` (block L047) reading such a map; `t_apply_empty` → that lemma"
+why = "Lean's TotalMap is a structure whose ∅ uses an Inhabited default, and Label has no natural default"
+part = "LXP"
+
+[[deviation]]
+coq = 47
+what = "`destruct (String.eqb_spec x X)` → `by_cases h : x = X`"
+why = "Lean decides string equality directly; no reflect lemma needed"
+part = "LXP_public"
+
+[[deviation]]
+coq = 52
+what = "`set` → tactic `let`; `functional_extensionality`/`apply functional_extensionality` → `funext` / `ext` (TotalMap.ext)"
+why = "`set` is Mathlib-only; Lean's maps are structures with an @[ext] lemma"
+part = "LXPX"
+
+[[deviation]]
+coq = 77
+what = "`Print ceval_fun_no_while` → the definition of `Com.evalNoWhile` (same equations, `while` returns the state); Coq's `flip` → core `flip` (shown by an example)"
+why = "the Lean edition's Imp has no while-less evaluator (its failed attempt is rejected as a whole)"
+part = "flip"
+
+[[deviation]]
+coq = 92
+what = "pX/pY → `abbrev PX : Ident := \"PX\"`, `PY`"
+why = "inside `imp {…}` capitalized bare names are Imp variables while lowercase names are Lean terms"
+part = "pX"
+
+[[deviation]]
+coq = 95
+what = "`Ltac invert` dropped; proofs use `cases`"
+why = "Lean's `cases` already substitutes and clears"
+part = "noninterferent_com"
+
+[[deviation]]
+coq = 107
+what = "`Check t : T` → `#check (t : T)` (also blocks 110 and 114; 110 checks `@ceval_deterministic` with implicit arguments)"
+why = "Lean syntax; ceval_deterministic's arguments are implicit in LF.Imp"
+part = "sme_com"
+
+[[deviation]]
+coq = 112
+what = "display repeating noninterferent_com → `#print NoninterferentCom` with its output"
+why = "Lean can print the definition itself (PORTING 5.3)"
+part = "루프가 있는 Imp 프로그램을 위한 SME 1"
+
+[[deviation]]
+coq = 123
+what = "`Section TSNICOUNTER` → `namespace TsniCounter`; `empty_st` → `∅`"
+why = "Lean sections do not scope definitions; a namespace keeps s₁/s₂/counter local as the Coq section intends"
+part = "counter"
+
+[[deviation]]
+coq = 47
+what = "proofs depend on base exercise lemmas left as blanks in the student copies: `TotalMap.update_neq` (LF.Typeclasses) and `loop_never_stops` (LF.Imp, block 114)"
+why = "the Coq chapter likewise uses the Admitted t_update_neq / loop_never_stops of the student Maps.v / Imp.v it ships with"
+part = "LXP_public"
+
+[[prose]]
+after = 39
+coq = "불리언 동등성 검사에 흔히 쓰는 `=?` 표기법을 도입합니다."
+note = "Lean: a BEq instance gives the usual `==` notation (no Infix); the LawfulBEq instance lets simp use it"
+part = "상태 변환기의 비간섭성 1"
+
+[[prose]]
+after = 45
+coq = "`t_update` `s` `X` `c`에 대한 문법적 설탕일 뿐입니다."
+note = "the Lean edition's total maps (and the →ₜ notation) are in LF's Typeclasses chapter"
+part = "상태 변환기의 비간섭성 2"
+
+[[prose]]
+after = 47
+coq = "`t_update_neq` 보조정리와 `t_apply_empty` 보조정리를 사용합니다."
+note = "Lean names (TotalMap.update_neq from Typeclasses; getElem_mk proved above); the case analysis is by_cases, not String.eqb_spec/reflect"
+part = "상태 변환기의 비간섭성 3"
+
+[[prose]]
+after = 76
+coq = "\"실패한 시도\" 평가 함수가 잘 동작하므로"
+note = "Lean rejects the Imp chapter's failed attempt as a whole; the chapter defines the while-less variant itself"
+part = "루프가 없는 Imp 프로그램의 비간섭성 1"
+
+[[prose]]
+after = 98
+coq = "`subtract_slowly`가 `Z`의 초기 값을 `X`로 누출하지 않음을 증명할 수 있습니다."
+note = "the same text as the Coq side's since the Lean edition took the original's volumes (2026-12-23); the part dates from when its Imp chapter was in a volume of its own (Hoare Logic, label hl-Imp)"
+part = "루프가 있는 Imp 프로그램의 비간섭성 1"
+
+[[prose]]
+after = 102
+coq = "`Y`나 `Z`의 초기 값을 `X`로 누출하지 않음을 증명합니다."
+note = "the Lean edition's Imp chapter calls the program fact_in_lean"
+part = "루프가 있는 Imp 프로그램의 비간섭성 3"
+
+[[prose]]
+after = 113
+coq = "Imp 장의 숙제 연습문제였던 보조정리를 사용합니다."
+note = "the Lean edition's Imp chapter has loop_never_stops as an optional exercise, not a homework one"
+part = "루프가 있는 Imp 프로그램을 위한 SME 2"
+
+[[prose]]
+after = 117
+coq = 'TSNI가 TINI(noninterferent\_com)보다'
+note = "the definition of TINI is NoninterferentCom in Lean (plain text in the Coq prose, so no token)"
+part = "종료 민감 비간섭성 1"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace and the Imp notations (SECF convention: one namespace per chapter)" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "8" }
+L011 = { coq = "8" }
+L012 = { coq = "8" }
+L013 = { coq = "9" }
+L014 = { coq = "10" }
+L015 = { coq = "11" }
+L016 = { coq = "12" }
+L017 = { coq = "13" }
+L018 = { coq = "14", exercise = "prove_or_disprove_obvious_f₁" }
+L019 = { coq = "15", exercise = "prove_or_disprove_obvious_f₂" }
+L020 = { coq = "16", exercise = "prove_or_disprove_less_obvious_f₄" }
+L021 = { coq = "17", exercise = "prove_or_disprove_less_obvious_f₄" }
+L022 = { coq = "18", exercise = "prove_or_disprove_less_obvious_f₅" }
+L023 = { coq = "19", exercise = "prove_or_disprove_less_obvious_f₅" }
+L024 = { coq = "20", exercise = "prove_or_disprove_less_obvious_f₆" }
+L025 = { coq = "21", exercise = "prove_or_disprove_less_obvious_f₆" }
+L026 = { coq = "22", exercise = "prove_or_disprove_less_obvious_f₇" }
+L027 = { coq = "23", exercise = "noninterferent_diff_si_same" }
+L028 = { coq = "24", exercise = "noninterferent_diff_si_same" }
+L029 = { coq = "25" }
+L030 = { coq = "26" }
+L031 = { coq = "26" }
+L032 = { coq = "27" }
+L033 = { coq = "28" }
+L034 = { coq = "29" }
+L035 = { coq = "30" }
+L036 = { coq = "31" }
+L037 = { coq = "32" }
+L038 = { coq = "33" }
+L039 = { coq = "33" }
+L040 = { coq = "34" }
+L041 = { coq = "35" }
+L042 = { coq = "36", exercise = "sme_another_insecure_f₂" }
+L043 = { coq = "37", exercise = "sme_another_insecure_f₃" }
+L044 = { coq = "38", exercise = "sme_correct_so" }
+L045 = { coq = "39" }
+L046 = { coq = "39" }
+L047 = { coq = "-", reason = "Lean's TotalMap is a structure: this lemma reads a map built from a function (Coq: beta reduction, and t_apply_empty for constant maps)" }
+L048 = { coq = "40" }
+L049 = { coq = "41" }
+L050 = { coq = "42" }
+L051 = { coq = "43" }
+L052 = { coq = "44" }
+L053 = { coq = "45" }
+L054 = { coq = "46" }
+L055 = { coq = "47" }
+L056 = { coq = "48" }
+L057 = { coq = "49", exercise = "noninterferent_tincX" }
+L058 = { coq = "50", exercise = "noninterferent_tincY" }
+L059 = { coq = "51" }
+L060 = { coq = "52" }
+L061 = { coq = "53", exercise = "interferent_tXtimesYtoX" }
+L062 = { coq = "54" }
+L063 = { coq = "55" }
+L064 = { coq = "56" }
+L065 = { coq = "57" }
+L066 = { coq = "58" }
+L067 = { coq = "59" }
+L068 = { coq = "60" }
+L069 = { coq = "61" }
+L070 = { coq = "62" }
+L071 = { coq = "63" }
+L072 = { coq = "64" }
+L073 = { coq = "65" }
+L074 = { coq = "66" }
+L075 = { coq = "67" }
+L076 = { coq = "68" }
+L077 = { coq = "69" }
+L078 = { coq = "70" }
+L079 = { coq = "71" }
+L080 = { coq = "72" }
+L081 = { coq = "73", exercise = "sme_state_tXplusYtoX" }
+L082 = { coq = "74" }
+L083 = { coq = "75" }
+L084 = { coq = "76" }
+L085 = { coq = "77" }
+L086 = { coq = "78" }
+L087 = { coq = "79", exercise = "noninterferent_secure_ex₁" }
+L088 = { coq = "80", exercise = "noninterferent_secure_ex₂" }
+L089 = { coq = "81" }
+L090 = { coq = "82" }
+L091 = { coq = "83", exercise = "interferent_insecure_com_explicit" }
+L092 = { coq = "84" }
+L093 = { coq = "85" }
+L094 = { coq = "86", exercise = "interferent_insecure_com_implicit" }
+L095 = { coq = "87" }
+L096 = { coq = "87" }
+L097 = { coq = "88" }
+L098 = { coq = "89" }
+L099 = { coq = "89" }
+L100 = { coq = "90" }
+L101 = { coq = "91" }
+L102 = { coq = "92" }
+L103 = { coq = "93" }
+L104 = { coq = "94" }
+L105 = { coq = "95" }
+L106 = { coq = "96" }
+L107 = { coq = "96" }
+L108 = { coq = "97", exercise = "noninterferent_incX" }
+L109 = { coq = "98", exercise = "interferent_YtoX_com" }
+L110 = { coq = "99" }
+L111 = { coq = "100" }
+L112 = { coq = "101" }
+L113 = { coq = "101" }
+L114 = { coq = "102" }
+L115 = { coq = "103" }
+L116 = { coq = "104" }
+L117 = { coq = "105", exercise = "noninterferent_fact_in_coq_LXP" }
+L118 = { coq = "106", exercise = "noninterferent_fact_in_coq_LZP" }
+L119 = { coq = "107" }
+L120 = { coq = "108", exercise = "sme_com_YtoX" }
+L121 = { coq = "109" }
+L122 = { coq = "110" }
+L123 = { coq = "111" }
+L124 = { coq = "112" }
+L125 = { coq = "113" }
+L126 = { coq = "114" }
+L127 = { coq = "115" }
+L128 = { coq = "116", exercise = "tsni_incX" }
+L129 = { coq = "117" }
+L130 = { coq = "118" }
+L131 = { coq = "119" }
+L132 = { coq = "120" }
+L133 = { coq = "121" }
+L134 = { coq = "122" }
+L135 = { coq = "123" }

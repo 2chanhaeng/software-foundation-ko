@@ -1,0 +1,1052 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "LF.AltAuto"
+coq = "lf/altauto.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 12:09)"
+comments = '''
+# Side file of the port LF.AltAuto (see lean/PORTING.md, 5.6).
+#
+# The chapter is about Coq's automation; the Lean edition keeps its teaching
+# sequence with the Lean tool that plays the same role:
+#   tacticals try / ; / repeat      → try / <;> / repeat (Lean calls them combinators)
+#   local form T; [T1 | .. | Tn]    → induction … with alternatives, case / case',
+#                                      wildcard alternative | _ => (for ..); no list form in core
+#   idtac                           → skip (and trace "…" for idtac "…")
+#   subst                           → subst x / subst_vars
+#   lia / ring / congruence         → lia / grind (ring arithmetic) / grind
+#   intuition (+ tac)               → grind (classical; no core counterpart of intuition)
+#   auto / auto n / using / info    → solve_by_elim / (maxDepth := n) / [..] / show_term
+#   Create HintDb + Hint …          → a namespace + scoped grind attributes, open … in grind
+#   auto with arith                 → exact?
+#   eapply / eauto                  → apply (leaves metavariables) / solve_by_elim
+#   Ltac f x := …                   → scoped macro
+#   match goal                      → first | (show pat; …) for the goal, and a small
+#                                      scoped elab `match_hyp h => tac` for hypotheses
+# Bool theorems take the names of the Lean edition's Basics (not_involutive,
+# and_commutative, and3_exchange, and_true_elim2).
+"auto" = …  # 솔브 바이 엘림
+";" = …  # 세미콜론 → 순차 조합자
+"HP" = …  # 에이치피
+"intros" = …  # 인트로
+"reflexivity" = …  # 알에프엘
+"rewrite" = …  # 알더블유
+"congruence" = …  # 그라인드
+"intuition" = …  # 그라인드
+"Inductive" = …  # 인덕티브
+"nor" = …  # 노어
+'''
+
+[[deviation]]
+coq = 3
+what = "induction … as + bullets + simpl → induction … with alternatives; inversion → cases; the same for 9, 14, 20"
+why = "Lean's apply unfolds reOptE by definitional unfolding, so no simpl step is needed"
+part = "re_opt_e_match"
+
+[[deviation]]
+coq = 4
+what = "silly1: ∀ n, 1 + n = S n → (n : Nat) : n + 1 = Nat.succ n; Fail reflexivity → fail_if_success rfl"
+why = "Nat.add recurses on its second argument in Lean, and rfl does not introduce binders"
+part = "silly1"
+
+[[deviation]]
+coq = 5
+what = "(n + 1 =? 0) = false → (n + 1 == 0) = false; simpl; reflexivity → simp; destruct n; simpl; reflexivity → cases n <;> simp; destruct n; reflexivity → rintro (_ | n) <;> rfl"
+why = "Lean's cases cannot reach under ∀; simp both simplifies and closes"
+part = "simple_semi"
+
+[[deviation]]
+coq = 9
+what = "try (apply MApp; try apply IH₁; apply IH₂) → try ((apply mApp <;> try apply ih₁) <;> apply ih₂)"
+why = "Lean's `;` acts on the main goal only, and `try a <;> b` would parse as `try (a <;> b)`"
+part = "re_opt_e_match'"
+
+[[deviation]]
+coq = 10
+what = "T; [T' | T' | ... | T'] display → dropped"
+why = "Coq-only syntax; the prose describes induction … with alternatives"
+part = "AltAuto 20"
+
+[[deviation]]
+coq = 11
+what = "local form [T₁ | T₂] → induction … with alternatives; [idtac | T]; T' → case' + all_goals; nil case simp, cons case finished by lia"
+why = "core Lean has no list form; alternatives must close their goals; 0 + n is not rfl in Lean"
+part = "app_length"
+
+[[deviation]]
+coq = 14
+what = "[apply IH₁ | apply IH₂] → (case h₁ => apply ih₁); (case h₂ => apply ih₂)"
+why = "goal tags take the names of mApp's arguments"
+part = "re_opt_e_match''"
+
+[[deviation]]
+coq = 15
+what = "remember (Star re) as re' → generalize heq : Star re = re' at h₁; discriminate → contradiction; [discriminate .. | …] → wildcard alternative | _ => contradiction placed last"
+why = "Lean's wildcard alternative must come last"
+part = "star_app'"
+
+[[deviation]]
+coq = 25
+what = "Check ev_0 : ev 0 / Check ev_SS : … → #check Even.zero / #check Even.succ_succ; rewrite add_comm; simpl → rw [Nat.add_add_add_comm]"
+why = "the IndProp of the Lean edition names the predicate Even; the goal shape differs with + on the right"
+part = "constructor_example"
+
+[[deviation]]
+coq = 26
+what = "Fail lia / Abort → error blocks with the lia message"
+why = "the Lean edition shows the failures as error blocks"
+part = "lia_succeed1"
+
+[[deviation]]
+coq = 27
+what = "ring → grind"
+why = "ring/field are in Mathlib; grind has a commutative-ring solver in core"
+part = "mult_comm"
+
+[[deviation]]
+coq = 31
+what = "intuition → grind (also on intuition_simplify1, which grind proves); Fail congruence. intuition. congruence. → grind"
+why = "core Lean has no intuition; grind reasons classically and combines propositional and equational reasoning"
+part = "intuition_succeed1"
+
+[[deviation]]
+coq = 32
+what = "intuition congruence → dropped"
+why = "grind already proves intuition_simplify2 (block 31)"
+part = "intuition_simplify2'"
+
+[[deviation]]
+coq = 35
+what = "auto → intros; solve_by_elim (also 36, 38, 40)"
+why = "solve_by_elim counts each intro toward its depth limit"
+part = "auto_example_1'"
+
+[[deviation]]
+coq = 37
+what = "auto (doing nothing) → try solve_by_elim; auto 6 → solve_by_elim (maxDepth := 7)"
+why = "solve_by_elim fails instead of doing nothing, and its default depth is 6"
+part = "auto_example_3"
+
+[[deviation]]
+coq = 38
+what = "auto → solve_by_elim [Or.inr]"
+why = "solve_by_elim has no hint database with or_intror"
+part = "auto_example_4"
+
+[[deviation]]
+coq = 39
+what = "info_auto → show_term solve_by_elim"
+why = "no info_auto; show_term prints the proof term"
+part = "auto_example_5"
+
+[[deviation]]
+coq = 41
+what = "Create HintDb db → dropped"
+why = "a namespace needs no creation step"
+part = "auto 택틱 7"
+
+[[deviation]]
+coq = 43
+what = "Create HintDb le_db / Hint Resolve le_antisym : le_db / auto with le_db → namespace LeDb + attribute [scoped grind →] le_antisym + open LeDb in grind"
+why = "no named hint databases in core; grind attributes scoped in a namespace play the role (grind would prove this goal without the hint too, as a comment says)"
+part = "auto_example_6'"
+
+[[deviation]]
+coq = 46
+what = "auto (does nothing) → grind error; Hint Unfold is_fortytwo : le_db → attribute [scoped grind] isFortytwo; info_auto with le_db → open LeDb in grind"
+why = "grind unfolds definitions carrying the grind attribute"
+part = "is_fortytwo"
+
+[[deviation]]
+coq = 47
+what = "auto (no progress) → fail_if_success solve_by_elim; info_auto with arith → exact?"
+why = "no arith hint database; exact? searches the library"
+part = "auto_example_8"
+
+[[deviation]]
+coq = 51
+what = "apply Nat.le_trans with (b + b × c) → apply Nat.le_trans (m := b + b * c); simpl in H₂; rewrite mul_comm → rw [Nat.add_mul, Nat.one_mul] at h₂; rw [Nat.mul_comm]"
+why = "named argument for the implicit; (1 + c) * b is not simplified by computation in Lean"
+part = "trans_example1"
+
+[[deviation]]
+coq = 52
+what = "le_trans display → #check @Nat.le_trans with output"
+why = "Lean can print it"
+part = "auto 택틱 23"
+
+[[deviation]]
+coq = 53
+what = "eapply → apply"
+why = "Lean's apply leaves metavariables"
+part = "trans_example1'"
+
+[[deviation]]
+coq = 54
+what = "info_eauto using Nat.le_trans → show_term solve_by_elim [Nat.le_trans]"
+why = "solve_by_elim uses apply, which defers instantiation"
+part = "trans_example2"
+
+[[deviation]]
+coq = 55
+what = "Ltac simpl_and_try tac := simpl; try tac (display) → compiled scoped macro (simp <;> try tac)"
+why = "the macro must be defined to be used; Lean's simp fails without progress, so it is not used on goals it cannot change"
+part = "simpl_and_try"
+
+[[deviation]]
+coq = 57
+what = "plus_1_neq_0, negb_involutive, andb_commutative → plus_1_neq_0, not_involutive, and_commutative on Bool with ==, !, &&; also 58-60, 62-63 (andb3_exchange → and3_exchange, andb_true_elim2 → and_true_elim2)"
+why = "names of the Lean edition's Basics, which states these on Bool"
+part = "plus_1_neq_0"
+
+[[deviation]]
+coq = 60
+what = "destruct b eqn:Eb with bullets → cases b with alternatives (true first, as in Coq) and simp only [Bool.true_and] / [Bool.false_and] for simpl"
+why = "Lean has no simpl; the alternatives keep Coq's order"
+part = "andb_true_elim2"
+
+[[deviation]]
+coq = 65
+what = "match goal with [⊢ True] ⇒ apply I → first | (show True; exact True.intro); likewise 66-70 with trace for idtac and show _ for [⊢ _]"
+why = "Lean core has no match goal; first backtracks over branches and show checks the goal shape"
+part = "match_ex₁"
+
+[[deviation]]
+coq = 71
+what = "match goal with [H : _ ⊢ _] ⇒ … → a scoped elab match_hyp h => tac (with trace_hyp for idtac H); also 72-75, 78, 80"
+why = "Lean core has no hypothesis matching; the elab iterates over the hypotheses newest first and backtracks, as match goal does"
+part = "match_ex₃"
+
+[[deviation]]
+coq = 74
+what = "the failing match also prints R, Q, P"
+why = "the propositions P Q R are hypotheses of the context too"
+part = "match_ex₅"
+
+[[deviation]]
+coq = 75
+what = "[H : ?X ⊢ ?X] → show type_of% h inside the branch"
+why = "nonlinear condition checked by a tactic"
+part = "auto 택틱 61"
+
+[[deviation]]
+coq = 78
+what = "Ltac simple_induction t := induction t; simpl; try match goal with [H : _ = _ ⊢ _] ⇒ rewrite H end; reflexivity → scoped macro with try simp only [List.cons_append, Nat.add_succ] and match_hyp + guard_hyp"
+why = "simp only needs its lemmas and fails without progress, hence try"
+part = "simple_induction"
+
+[[deviation]]
+coq = 79
+what = "add_assoc'' by induction on n → on p; plus_n_Sm : S (n + m) = n + S m → succ_add : (n + 1) + m = (n + m) + 1 by induction on m"
+why = "Lean's + recurses on its second argument (as in the Lean edition's Induction)"
+part = "add_assoc''"
+
+[[deviation]]
+coq = 80
+what = "apply H₁ in H₂ → replace h₂ := h₁ h₂; [⊢ ∀ _, _] ⇒ intro → (show ∀ _, _; intro)"
+why = "forward reasoning by application"
+part = "imp_intuition"
+
+[[deviation]]
+coq = 82
+what = "nor → Nor; destruct H. unfold not. intros. destruct H. auto. auto. → cases with alternatives and solve_by_elim"
+why = "Lean names inductive types in upper case; ¬ unfolds by intro"
+part = "nor"
+
+[[drop]]
+coq = "10"
+reason = "Coq's local form `T; [T' | … | T']`; Lean core has none, the prose shows the alternatives of `induction … with` instead"
+part = "AltAuto 20"
+
+[[drop]]
+coq = "32"
+reason = "Coq `intuition congruence`; grind already proves intuition_simplify2 by itself (L032), the prose says so"
+part = "intuition_simplify2'"
+
+[[drop]]
+coq = "41"
+reason = "Coq `Create HintDb`; in Lean a namespace holding scoped attributes plays the database, the prose says so"
+part = "auto 택틱 7"
+
+[[prose]]
+after = 0
+coq = "지금까지 우리는 Rocq 택틱 가운데 극히 일부만으로"
+note = "LF.Automation already introduced Lean's automation"
+part = "AltAuto 1"
+
+[[prose]]
+after = 0
+coq = "- 택틱을 조합할 수 있게 해 주는 _택티컬_"
+note = "tacticals are tactic combinators in Lean; Ltac → macros and elab metaprograms"
+part = "AltAuto 2"
+
+[[prose]]
+after = 0
+coq = "이 장은 #link(<lf-Imp>)[Imp] 장과"
+note = "UseAuto is not ported: PLF has a notice chapter in its place, linked here; the links to Imp and Auto were #xlink while those chapters were in the Lean edition's Hoare Logic volume"
+part = "AltAuto 3"
+
+[[prose]]
+after = 1
+coq = "자동화의 이점을 간단히 보여 주기 위해"
+note = "the Lean edition formalizes regular expressions in Automation, not IndProp"
+part = "AltAuto 5"
+
+[[prose]]
+after = 3
+coq = "이 증명은 _택티컬_로 간결하게"
+note = "tacticals → tactic combinators"
+part = "AltAuto 6"
+
+[[prose]]
+after = 3
+coq = "== 택티컬 <lf-AltAuto-lab515>"
+note = "section title"
+part = "AltAuto 7"
+
+[[prose]]
+after = 3
+coq = "_택티컬_은 다른 택틱을 인자로 받는 택틱입니다."
+note = "tactic combinators"
+part = "AltAuto 8"
+
+[[prose]]
+after = 3
+coq = "=== `try` 택티컬 <lf-AltAuto-lab516>"
+note = "section title"
+part = "AltAuto 9"
+
+[[prose]]
+after = 4
+coq = "다음에 소개할 `;` 택티컬과 함께 쓰면"
+note = "tacticals → combinators"
+part = "AltAuto 10"
+
+[[prose]]
+after = 4
+coq = "=== 순차 택티컬 `;` (단순한 형태) <lf-AltAuto-lab517>"
+note = "section title; Lean has no local list form, so no \"simple form\""
+part = "AltAuto 11"
+
+[[prose]]
+after = 4
+coq = "가장 흔한 형태의 순차 택티컬은 세미콜론"
+note = "Lean's `;` only sequences; `<;>` applies to every subgoal"
+part = "AltAuto 12"
+
+[[prose]]
+after = 5
+coq = "`;` 택티컬을 사용하면 이 증명을 단순하게"
+note = "combinator"
+part = "AltAuto 13"
+
+[[prose]]
+after = 6
+coq = "더 간결하게 쓸 수도 있습니다."
+note = "rintro does intro and cases at once"
+part = "AltAuto 14"
+
+[[prose]]
+after = 7
+coq = "`try`와 `;`를 사용해 다음 정리들을 증명하세요."
+note = "what a one-shot proof is in Lean"
+part = "AltAuto 15"
+
+[[prose]]
+after = 9
+coq = "=== 순차 택티컬 `;` (국소적 형태) <lf-AltAuto-lab519>"
+note = "section title; the local form becomes induction/cases alternatives and case"
+part = "AltAuto 16"
+
+[[prose]]
+after = 9
+coq = "순차 택티컬 `;`에는 위에서 본 단순한 `T;` `T'`보다"
+note = "Lean core has no `T; [T1 | … | Tn]`; Batteries has `T <;> [T1; …; Tn]`"
+part = "AltAuto 17"
+
+[[prose]]
+after = 9
+coq = "`[` `T;` `[T₁` `|` `T₂` `|` `...` `|` `Tn]` `]`"
+note = "schematic Coq syntax"
+part = "AltAuto 18"
+
+[[prose]]
+after = 9
+coq = "는 먼저 `T`를 수행한 다음, `T`가 만들어 낸 첫 번째 하위 목표에는"
+note = "alternatives are local; case picks one goal; Batteries list form"
+part = "AltAuto 19"
+
+[[prose]]
+after = 11
+coq = "항등 택틱 `idtac`은 증명 상태를 바꾸지 않고"
+note = "alternatives must close their goals, so the finishing tactic is factored out with case' + all_goals"
+part = "AltAuto 21"
+
+[[prose]]
+after = 13
+coq = "순차 택티컬의 국소적 형태를 사용하면 최적화 증명을"
+note = "case with the goal tags h₁ and h₂ of mApp"
+part = "AltAuto 22"
+
+[[prose]]
+after = 14
+coq = "국소적 형태에서는 택틱 목록 중간에 `..`을 쓸 수도 있습니다."
+note = "the wildcard alternative plays `..`"
+part = "AltAuto 23"
+
+[[prose]]
+after = 14
+coq = "`[` `T;` `[T₁` `..` `|` `Tn]` `]`"
+note = "schematic Coq syntax"
+part = "AltAuto 24"
+
+[[prose]]
+after = 14
+coq = "이렇게 하면 첫 번째 목표에는 `T₁`이, 마지막 목표에는"
+note = "Coq-only syntax"
+part = "AltAuto 25"
+
+[[prose]]
+after = 14
+coq = "`T₁`과 `..` 사이에 세로 막대가 없다는 점에"
+note = "Coq-only syntax"
+part = "AltAuto 26"
+
+[[prose]]
+after = 14
+coq = "`[` `T;` `[T₁` `|` `..` `|` `Tn]` `]`"
+note = "schematic Coq syntax"
+part = "AltAuto 27"
+
+[[prose]]
+after = 14
+coq = "그러면 첫 번째와 마지막 사이의 목표에는 아무 택틱도"
+note = "Coq-only syntax"
+part = "AltAuto 28"
+
+[[prose]]
+after = 14
+coq = "목록에서 `..` 앞이나 뒤에 다른 택틱이 올 수도 있고"
+note = "Coq-only syntax"
+part = "AltAuto 29"
+
+[[prose]]
+after = 14
+coq = "- `T;` `[T₁` `|` `T₂` `..` `|` `Tn'` `|` `Tn]`"
+note = "Coq-only syntax"
+part = "AltAuto 30"
+
+[[prose]]
+after = 14
+coq = "물론 목록에는 `..`이 하나만 나올 수 있습니다."
+note = "the wildcard must come last"
+part = "AltAuto 31"
+
+[[prose]]
+after = 14
+coq = "예로, #link(<lf-IndProp>)[IndProp]에서 증명했던 보조정리를"
+note = "star_app is proved in Automation in the Lean edition"
+part = "AltAuto 32"
+
+[[prose]]
+after = 15
+coq = "`..`을 사용하면 이를 다음과 같이 줄일 수 있습니다."
+note = "wildcard alternative"
+part = "AltAuto 33"
+
+[[prose]]
+after = 16
+coq = "=== `repeat` 택티컬 <lf-AltAuto-lab521>"
+note = "section title"
+part = "AltAuto 34"
+
+[[prose]]
+after = 16
+coq = "`repeat` 택티컬은 다른 택틱을 하나 받아서"
+note = "Lean's repeat stops only when the tactic fails"
+part = "AltAuto 35"
+
+[[prose]]
+after = 18
+coq = "`repeat` `T` 택틱은 `T`를 적용하는 횟수에 상한도 없습니다."
+note = "Lean: repeat skip loops until the heartbeat limit; termination of definitions"
+part = "AltAuto 36"
+
+[[prose]]
+after = 21
+coq = "우리는 수고스럽게 `HP`라는 이름을 지어낸 다음"
+note = "Lean names the hypotheses in intro"
+part = "이름을 언급할 필요가 없게 해 주는 택틱 1"
+
+[[prose]]
+after = 23
+coq = "=== `subst` 택틱 <lf-AltAuto-lab528>"
+note = "section title: subst x and subst_vars"
+part = "contradiction 택틱 1"
+
+[[prose]]
+after = 23
+coq = "`subst` 택틱은 식별자를 치환해 없앱니다."
+note = "subst_vars is the no-argument form"
+part = "contradiction 택틱 2"
+
+[[prose]]
+after = 24
+coq = "사실 이 택틱에는 두 가지 형태가 있습니다."
+note = "two tactics in Lean"
+part = "contradiction 택틱 3"
+
+[[prose]]
+after = 24
+coq = "- `subst` `x`는 문맥에서 가정"
+note = "subst x / subst_vars"
+part = "contradiction 택틱 4"
+
+[[prose]]
+after = 25
+coq = "- `nat`, `Z` 및 다른 정수 타입의 변수와 상수"
+note = "Lean's lia: Nat and Int; * by constants; / and % by constants"
+part = "선형 정수 산술: lia 택틱 1"
+
+[[prose]]
+after = 26
+coq = "산술 목표를 해결할 수 있는 택틱은 이 밖에도 있습니다."
+note = "ring/field are Mathlib tactics; grind handles commutative-ring equalities"
+part = "선형 정수 산술: lia 택틱 2"
+
+[[prose]]
+after = 27
+coq = "=== 등식: `congruence` 택틱 <lf-AltAuto-lab532>"
+note = "section title"
+part = "선형 정수 산술: lia 택틱 3"
+
+[[prose]]
+after = 28
+coq = "위의 증명에서 `rewrite`를 할 때 우리가 사용하는 것이"
+note = "ProofObjects of the Lean edition has the Leibniz-equality exercise"
+part = "선형 정수 산술: lia 택틱 4"
+
+[[prose]]
+after = 28
+coq = "`congruence` 택틱은 해석되지 않은 함수와 기타 기호가"
+note = "grind is built around congruence closure"
+part = "선형 정수 산술: lia 택틱 5"
+
+[[prose]]
+after = 30
+coq = "=== 명제: `intuition` 택틱 <lf-AltAuto-lab533>"
+note = "section title; no core counterpart of intuition"
+part = "선형 정수 산술: lia 택틱 6"
+
+[[prose]]
+after = 30
+coq = "_항진식_(tautology)이란 언제나 증명 가능한 논리식입니다."
+note = "grind decides propositional tautologies classically"
+part = "선형 정수 산술: lia 택틱 7"
+
+[[prose]]
+after = 31
+coq = "앞의 예에서는 `congruence`와 `intuition` 모두"
+note = "grind combines propositional and equational reasoning, so the second Coq example is dropped"
+part = "선형 정수 산술: lia 택틱 8"
+
+[[prose]]
+after = 33
+coq = "대체로 우리가 직접 증명했거나 불러온 라이브러리가 제공하는 보조정리는"
+note = "grind uses library lemmas tagged with grind attributes"
+part = "탐색 택틱 1"
+
+[[prose]]
+after = 35
+coq = "- (기본적으로는 국소 문맥에 있는 가설의) `apply`"
+note = "default lemma set of solve_by_elim"
+part = "auto 택틱 1"
+
+[[prose]]
+after = 35
+coq = "`auto`는 절대 실패하지 않고 증명 상태를 절대 바꾸지 않는다는"
+note = "solve_by_elim fails instead of doing nothing"
+part = "auto 택틱 2"
+
+[[prose]]
+after = 37
+coq = "`auto` 택틱은 현재 문맥의 가설들과 함께, 다른 보조정리와 생성자를 모아 둔"
+note = "no hint database; small default set; lemmas are passed in brackets"
+part = "auto 택틱 3"
+
+[[prose]]
+after = 38
+coq = "`auto`가 어떤 사실을 사용하는지 보고 싶다면"
+note = "show_term plays info_auto"
+part = "auto 택틱 4"
+
+[[prose]]
+after = 39
+coq = "`auto` `using` `t`라고 쓰면"
+note = "brackets play using"
+part = "auto 택틱 5"
+
+[[prose]]
+after = 40
+coq = "이런 것들은 `db`라는 이름의 힌트 데이터베이스에 추가할 수 있습니다."
+note = "no hint databases for solve_by_elim in core; grind attributes scoped in a namespace"
+part = "auto 택틱 6"
+
+[[prose]]
+after = 41
+coq = "로 데이터베이스를 만든 다음,"
+note = "the namespace needs no creation step"
+part = "auto 택틱 8"
+
+[[prose]]
+after = 42
+coq = "로 `T`를 데이터베이스에 추가합니다."
+note = "scoped grind → attribute; open … in grind"
+part = "auto 택틱 10"
+
+[[prose]]
+after = 43
+coq = "줄임 표기로"
+note = "grind intro registers every constructor"
+part = "auto 택틱 11"
+
+[[prose]]
+after = 44
+coq = "라고 쓰면 `c`의 귀납적 정의에 있는 생성자 _모두_에 대해"
+note = "grind intro"
+part = "auto 택틱 13"
+
+[[prose]]
+after = 45
+coq = "도 추가해야 합니다. 여기서 `d`는 정의된 기호입니다."
+note = "grind attribute on a definition unfolds it"
+part = "auto 택틱 15"
+
+[[prose]]
+after = 46
+coq = "`auto`가 항상 사용하는 \"전역\" 데이터베이스의 이름은"
+note = "global grind attributes; the library is already annotated; exact? for library search"
+part = "auto 택틱 16"
+
+[[prose]]
+after = 47
+coq = "`auto`를 사용해 `re_opt_match`의 증명을 더욱 줄여 보세요."
+note = "induction / cases"
+part = "auto 택틱 17"
+
+[[prose]]
+after = 48
+coq = "#link(<lf-IndProp>)[IndProp]의 약한 펌핑 보조정리"
+note = "pumping lemmas are in Automation in the Lean edition"
+part = "auto 택틱 18"
+
+[[prose]]
+after = 49
+coq = "#link(<lf-IndProp>)[IndProp]의 더 강한 펌핑 보조정리"
+note = "pumping lemmas are in Automation in the Lean edition"
+part = "auto 택틱 19"
+
+[[prose]]
+after = 50
+coq = "=== `eauto` 변형 <lf-AltAuto-lab541>"
+note = "section title; Lean's apply already defers instantiation"
+part = "auto 택틱 20"
+
+[[prose]]
+after = 50
+coq = "`auto`(그리고 `apply` 같은 다른 택틱)에는 양화사의 인스턴스화를"
+note = "Lean's apply and solve_by_elim defer instantiation by default"
+part = "auto 택틱 21"
+
+[[prose]]
+after = 51
+coq = "증명의 첫 단계에서는 Rocq가 `le_trans` 생성자의"
+note = "Nat.le_trans and its implicit m"
+part = "auto 택틱 22"
+
+[[prose]]
+after = 52
+coq = "결론에 나타나지 않는 변수 `n`에 대해 양화되어 있어서"
+note = "Lean's apply leaves ?m instead of failing"
+part = "auto 택틱 24"
+
+[[prose]]
+after = 52
+coq = "명시적인 `with` 절을 피하는 방법 하나는 이미 알고 있습니다."
+note = "plain apply"
+part = "auto 택틱 25"
+
+[[prose]]
+after = 53
+coq = "`eapply` `H` 택틱은 `apply` `H`와 똑같이 동작합니다."
+note = "apply leaves metavariables"
+part = "auto 택틱 26"
+
+[[prose]]
+after = 53
+coq = "위의 증명을 한 단계씩 따라가 보면, 위치 `1`의 목표 상태에서"
+note = "positions (1) and (2), metavariable ?m"
+part = "auto 택틱 27"
+
+[[prose]]
+after = 53
+coq = "지금까지 본 택틱 중 `∃`, `constructor`, `auto`를"
+note = "constructor and solve_by_elim leave metavariables too"
+part = "auto 택틱 28"
+
+[[prose]]
+after = 54
+coq = "`eauto` 택틱은 `auto`와 똑같이 동작하지만,"
+note = "solve_by_elim uses apply"
+part = "auto 택틱 29"
+
+[[prose]]
+after = 54
+coq = "전문가의 팁: `eapply`와 `eauto`가"
+note = "no e-variants in Lean; keep the lemma list small"
+part = "auto 택틱 30"
+
+[[prose]]
+after = 54
+coq = "== Ltac: 택틱 언어 <lf-AltAuto-lab542>"
+note = "section title: macros and elab"
+part = "auto 택틱 31"
+
+[[prose]]
+after = 54
+coq = "지금까지 사용해 온 택틱은 대부분 OCaml로 구현되어 있으며"
+note = "Lean's tactics are written in Lean"
+part = "auto 택틱 32"
+
+[[prose]]
+after = 54
+coq = "Rocq에는 OCaml로 빠져나갈 필요 없이"
+note = "macro and elab"
+part = "auto 택틱 33"
+
+[[prose]]
+after = 54
+coq = "이제부터는 Ltac을 이용해 우리가 직접 작성해야 하는"
+note = "macro and elab"
+part = "auto 택틱 34"
+
+[[prose]]
+after = 54
+coq = "=== Ltac 함수 <lf-AltAuto-lab543>"
+note = "section title"
+part = "auto 택틱 35"
+
+[[prose]]
+after = 54
+coq = "다음은 간단한 `Ltac` 예입니다."
+note = "scoped macro"
+part = "auto 택틱 36"
+
+[[prose]]
+after = 55
+coq = "이 코드는 택틱 `tac` 하나를 인자로 받는"
+note = "simp <;> try tac"
+part = "auto 택틱 37"
+
+[[prose]]
+after = 56
+coq = "하지만 이 예는 Ltac으로 정의한 택틱을 매개변수화할 수 있고"
+note = "macros"
+part = "auto 택틱 38"
+
+[[prose]]
+after = 56
+coq = "좀 더 유용한 택틱을 위해, #link(<lf-Basics>)[Basics]에 나온 다음 세 증명이"
+note = "the Lean Basics states these a little differently"
+part = "auto 택틱 39"
+
+[[prose]]
+after = 57
+coq = "- 각 갈래를 가능하다면 `reflexivity`로 마무리한다."
+note = "destruct → cases"
+part = "auto 택틱 40"
+
+[[prose]]
+after = 59
+coq = "#link(<lf-Basics>)[Basics]에 나온 다음 정리는 `destructpf`로"
+note = "not in the Lean Basics"
+part = "auto 택틱 41"
+
+[[prose]]
+after = 60
+coq = "아래에 있는 `destructpf'` 정의의 주석을 풀고"
+note = "scoped macro"
+part = "auto 택틱 42"
+
+[[prose]]
+after = 63
+coq = "=== Ltac 패턴 매칭 <lf-AltAuto-lab546>"
+note = "section title"
+part = "auto 택틱 43"
+
+[[prose]]
+after = 64
+coq = "`rewrite`를 하는 시점에서는 `t`를 치환해 없앨 수 없습니다."
+note = "ih; our own tactics"
+part = "auto 택틱 44"
+
+[[prose]]
+after = 64
+coq = "이 문제와 그 밖의 문제를 해결하기 위해 Ltac에는"
+note = "no match goal in Lean core; first + show for the goal"
+part = "auto 택틱 45"
+
+[[prose]]
+after = 65
+coq = "구문은 Gallina(Rocq의 항 언어)의 `match`와 비슷하지만"
+note = "first"
+part = "auto 택틱 46"
+
+[[prose]]
+after = 65
+coq = "- 여기서 `goal`이라는 낱말은 매칭 대상이 되는 식이 아니라"
+note = "Coq syntax"
+part = "auto 택틱 47"
+
+[[prose]]
+after = 65
+coq = "따라서 위의 유일한 갈래는 결론이 항 `True`이고"
+note = "show True; exact True.intro"
+part = "auto 택틱 48"
+
+[[prose]]
+after = 66
+coq = "어떤 갈래가 시도되는지 보려면 항등 택틱 `idtac`의"
+note = "trace"
+part = "auto 택틱 49"
+
+[[prose]]
+after = 67
+coq = "택틱 `match` `goal`의 의미론은 항의 `match`의 의미론과"
+note = "first versus term match"
+part = "auto 택틱 50"
+
+[[prose]]
+after = 68
+coq = "하지만 `match` `goal`에서는 어떤 갈래의 택틱이 실패하면"
+note = "first backtracks; show _ is the wildcard"
+part = "auto 택틱 52"
+
+[[prose]]
+after = 69
+coq = "첫 번째 갈래가 시도되었다가 실패했고, 그다음 두 번째 갈래가"
+note = "trace messages survive backtracking"
+part = "auto 택틱 53"
+
+[[prose]]
+after = 70
+coq = "이번에는 가설에 대해 매칭해 봅시다."
+note = "match_hyp, an elab metaprogram"
+part = "auto 택틱 54"
+
+[[prose]]
+after = 71
+coq = "가설의 실제 이름은 물론 `HP`이지만"
+note = "trace_hyp prints hp"
+part = "auto 택틱 55"
+
+[[prose]]
+after = 72
+coq = "`match` `goal`의 동작을 관찰하기 위해 당분간 `idtac`을"
+note = "match_hyp / trace_hyp"
+part = "auto 택틱 56"
+
+[[prose]]
+after = 72
+coq = "매치되는 가설이 여러 개라면 Ltac은 그중 어느 것을 고를까요?"
+note = "match_hyp tries every hypothesis"
+part = "auto 택틱 57"
+
+[[prose]]
+after = 73
+coq = "이 예는 \"HQ\"를 출력한 다음 \"HP\"를 출력합니다."
+note = "hq then hp"
+part = "auto 택틱 58"
+
+[[prose]]
+after = 73
+coq = "하지만 성공하는 가설이 하나도 없다면 매치 전체가 실패합니다."
+note = "P, Q, R are hypotheses too"
+part = "auto 택틱 59"
+
+[[prose]]
+after = 74
+coq = "지금까지는 가설을 매치하는 방법에 그다지 까다로운 조건을"
+note = "conditions inside the branch: show type_of% h"
+part = "auto 택틱 60"
+
+[[prose]]
+after = 75
+coq = "이번에는 `idtac`이 출력하는 가설이 `HP`뿐이라는 점에"
+note = "only hp passes the show"
+part = "auto 택틱 62"
+
+[[prose]]
+after = 75
+coq = "이 패턴에 나오는 `?X`는 _메타변수_로서"
+note = "nonlinear condition"
+part = "auto 택틱 63"
+
+[[prose]]
+after = 75
+coq = "(`match` `goal`의 구문에서는 메타변수를"
+note = "Coq syntax"
+part = "auto 택틱 64"
+
+[[prose]]
+after = 75
+coq = "이제 `match` `goal`과 항에 대한 일반 `match` 사이의 또 다른 차이를"
+note = "term match patterns are linear"
+part = "auto 택틱 65"
+
+[[prose]]
+after = 76
+coq = "이를 가리키는 전문 용어는 _선형성_(linearity)입니다."
+note = "nonlinear conditions are checked by a tactic"
+part = "auto 택틱 67"
+
+[[prose]]
+after = 76
+coq = "`match` `goal`에 대해 조금 배웠으니"
+note = "first and match_hyp"
+part = "auto 택틱 68"
+
+[[prose]]
+after = 77
+coq = "`match` `goal`을 사용하면 그 증명 패턴을 자동화할 수 있습니다."
+note = "guard_hyp"
+part = "auto 택틱 69"
+
+[[prose]]
+after = 79
+coq = "=== `match` `goal`로 항진식 증명하기 <lf-AltAuto-lab547>"
+note = "section title"
+part = "auto 택틱 70"
+
+[[prose]]
+after = 79
+coq = "`intuition`의 Ltac 소스 코드는 Rocq의 GitHub 저장소에"
+note = "no intuition in Lean core"
+part = "auto 택틱 71"
+
+[[prose]]
+after = 79
+coq = "`intuition`을 단순화한 우리만의 \"모조품\"을 만들어 봅시다."
+note = "no intuition in Lean core"
+part = "auto 택틱 72"
+
+[[prose]]
+after = 80
+coq = "이 택틱은 매치가 더 이상 진척을 내지 못할 때까지"
+note = "repeat + first"
+part = "auto 택틱 73"
+
+[[prose]]
+after = 80
+coq = "- 결론이 이미 가설 안에 있음을 발견합니다."
+note = "the three branches of the Lean macro"
+part = "auto 택틱 74"
+
+[[prose]]
+after = 82
+coq = "여러분만의 택틱 `nor_intuition`을 만드세요."
+note = "nor_not_or is the first theorem above; no grind"
+part = "auto 택틱 75"
+
+[[prose]]
+after = 84
+coq = "- `try`, `;`, `repeat`"
+note = "the Lean tools of the chapter"
+part = "복습 1"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8", exercise = "try_sequence" }
+L009 = { coq = "9" }
+L010 = { coq = "11" }
+L011 = { coq = "12" }
+L012 = { coq = "13", exercise = "notry_sequence" }
+L013 = { coq = "14" }
+L014 = { coq = "15" }
+L015 = { coq = "16" }
+L016 = { coq = "17" }
+L017 = { coq = "18" }
+L018 = { coq = "19", exercise = "ev100" }
+L019 = { coq = "20", exercise = "re_opt" }
+L020 = { coq = "21" }
+L021 = { coq = "22" }
+L022 = { coq = "23" }
+L023 = { coq = "24" }
+L024 = { coq = "25" }
+L025 = { coq = "26" }
+L026 = { coq = "26" }
+L027 = { coq = "26" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29" }
+L031 = { coq = "30" }
+L032 = { coq = "31" }
+L033 = { coq = "33", exercise = "automatic_solvers" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "42" }
+L042 = { coq = "43" }
+L043 = { coq = "44" }
+L044 = { coq = "45" }
+L045 = { coq = "46" }
+L046 = { coq = "46" }
+L047 = { coq = "46" }
+L048 = { coq = "47" }
+L049 = { coq = "48", exercise = "re_opt_match_auto" }
+L050 = { coq = "49", exercise = "pumping_redux" }
+L051 = { coq = "50", exercise = "pumping_redux_strong" }
+L052 = { coq = "51" }
+L053 = { coq = "52" }
+L054 = { coq = "53" }
+L055 = { coq = "54" }
+L056 = { coq = "55" }
+L057 = { coq = "56" }
+L058 = { coq = "57" }
+L059 = { coq = "58" }
+L060 = { coq = "59", exercise = "andb3_exchange" }
+L061 = { coq = "60" }
+L062 = { coq = "61" }
+L063 = { coq = "62", exercise = "andb_true_elim2" }
+L064 = { coq = "63", exercise = "andb_true_elim2" }
+L065 = { coq = "64" }
+L066 = { coq = "65" }
+L067 = { coq = "66" }
+L068 = { coq = "67" }
+L069 = { coq = "68" }
+L070 = { coq = "69" }
+L071 = { coq = "70" }
+L072 = { coq = "71" }
+L073 = { coq = "72" }
+L074 = { coq = "73" }
+L075 = { coq = "74" }
+L076 = { coq = "75" }
+L077 = { coq = "76" }
+L078 = { coq = "77" }
+L079 = { coq = "78" }
+L080 = { coq = "79" }
+L081 = { coq = "80" }
+L082 = { coq = "81" }
+L083 = { coq = "82" }
+L084 = { coq = "83" }
+L085 = { coq = "84", exercise = "nor_intuition" }
+L086 = { coq = "85", reason = "closes the chapter namespace in place of the Coq timestamp" }

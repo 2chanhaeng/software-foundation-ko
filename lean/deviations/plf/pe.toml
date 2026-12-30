@@ -1,0 +1,277 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "PLF.PE"
+coq = "plf/pe.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:33)"
+comments = '''
+"ANum"                  = …  # 에이익스프 넘
+"string"                = …  # 스트링
+"nat"                   = …  # 냇
+"option"                = …  # 옵션
+"list"                  = …  # 리스트
+"None"                  = …  # 넌
+"pe_state"              = …  # 피스테이트
+"pe_lookup"             = …  # 피룩업
+"empty_pe_state"        = …  # 엠티피스테이트
+"In a l"                = …  # 에이 인 엘
+"aexp"                  = …  # 에이익스프
+"bexp"                  = …  # 비익스프
+"fold_constants_aexp"   = …  # …폴드콘스턴츠
+"pe_aexp"               = …  # 피에이익스프
+"pe_bexp"               = …  # 피비익스프
+"st:state"              = …  # …스테이트
+"pe_st:pe_state"        = …  # …피스테이트
+"pe_st"                 = …  # 피스트
+"pe_aexp pe_st a"       = …  # … 에이
+"pe_aexp pe_st a = a"   = …  # … 에이
+"pe_aexp_correct_weak"  = …  # …위크
+"aeval st (pe_aexp pe_st a)" = …  # … 에스티
+"pe_override"           = …  # 피업데이트
+"pe_update"             = …  # 피업데이트
+"pe_consistent"         = …  # 피컨시스턴트
+"Y := Z × (X + X)"      = …  # … 엑스
+"pe_add"                = …  # 피애드
+"pe_remove"             = …  # 피리무브
+"pe_add_correct"        = …  # …코렉트
+"pe_remove_correct"     = …  # …코렉트
+"if b₁ then c₁ else c₂ end" = …  # … 씨 이
+"BTrue"                 = …  # 비익스프 트루
+"BFalse"                = …  # 비익스프 폴스
+"pe_disagree_domain"    = …  # …도메인
+"pe_compare"            = …  # 피컴페어
+"pe_compare_correct"    = …  # …코렉트
+"pe_unique"             = …  # 피유니크
+"pe_removes"            = …  # 피리무브스
+"pe_compare_removes"    = …  # …리무브스
+"pe_compare_update"     = …  # …업데이트
+"assign pe_st ids"      = …  # … 아이디즈
+"PE_AsgnDynamic"        = …  # …다이내믹
+"PE_If"                 = …  # …다이내믹
+"pe_com"                = …  # 피컴
+"block"                 = …  # 블록
+"Assign"                = …  # 어사인
+"If"                    = …  # 콘드
+"Goto"                  = …  # 고투
+"program"               = …  # 프로그램
+"option (block L)"      = …  # … 엘
+"peval"                 = …  # 피발
+"pe_state × L"          = …  # … 엘
+"pe_block"              = …  # 피블록
+"pe_program"            = …  # 피프로그램
+'''
+
+[[deviation]]
+coq = 6
+what = "Require block → `namespace PE` + `open scoped Com HasEval MyGetElem`"
+why = "Lean imports modules (`LF.Imp`) in the header; the port lives in a namespace"
+part = "PE 6"
+
+[[deviation]]
+coq = 7
+what = "names: types/Props PascalCase (`PeState`, `PeConsistent`, `PeCom`, `PeCeval`, `CevalCount`, `PeCevalCount`, `Block`, `ParityLabel`, `Program`, `Peval`, `PePeval`), functions camelCase (`peLookup`, `emptyPeState`, `peAexp`, `peUpdate`, `peBexp`, `peRemove`, `peAdd`, `peDisagreeAt`, `peUnique`, `peCompare`, `peRemoves`, `squareLoop`, `parityBody`, `peBlock`, `peProgram`), theorems with the function part camelCased (`peAexp_correct`, `peCom_sound`, …), constructors lowerCamel (`PE_AsgnStatic` → `PeCom.asgnStatic`, `PE_If` → `ifDynamic`, `PE_While` → `whileDynamic`, `E'Skip` → `CevalCount.skip`, `E_None` → `Peval.none`, block `If` → `Block.cond`)"
+why = "PORTING naming rules; precedent LF.ImpCEvalFun (`ceval_step__ceval` → `cevalStep__ceval`)"
+part = "pe_state"
+
+[[deviation]]
+coq = 8
+what = "`if String.eqb V V' then …` → `if V = V' then …` (also in `peRemove`, `peUnique`)"
+why = "String has DecidableEq; proofs then split with `by_cases` and simplify with `↓reduceIte`"
+part = "pe_lookup"
+
+[[deviation]]
+coq = 11
+what = "Tactic Notation `compare` → scoped macro `compare i j` = `by_cases heq : i = j; subst heq`"
+why = "same behaviour (case split, substitution in the equal case); `heq` is visible to the proof (hygiene off)"
+part = "pe_domain"
+
+[[deviation]]
+coq = 12
+what = "display `Print In.` with its output in a comment → compiled `#print List.Mem` + output"
+why = "Lean's list membership `∈` is the inductive `List.Mem`; the PORTING rule ports printable displays as compiled blocks"
+part = "부분 상태 4"
+
+[[deviation]]
+coq = 13
+what = "`Check filter_In.` → `#check @List.mem_filter` + output"
+why = "core's name for the same lemma"
+part = "부분 상태 6"
+
+[[deviation]]
+coq = 15
+what = "`reflect P b` → `b.Reflects P` (core `Bool.Reflects`); added `eqb_spec` for strings"
+why = "Rocq's `String.eqb_spec` comes from its library; core has no such lemma, so it is proved from `beq_iff_eq` (`Bool.Reflects.of_imp`)"
+part = "inbP"
+
+[[deviation]]
+coq = 18
+what = "`st V` → `st[V]`; the `AId` case is spelled `id`, comments name `Aexp.foldConstants_sound`"
+why = "Lean's total maps are read with `m[a]` (MyGetElem); Lean's Equiv names the lemma `Aexp.foldConstants_sound`"
+part = "pe_consistent"
+
+[[deviation]]
+coq = 25
+what = "`false_eqb_string` states `(x == y) = false` (from `beq_eq_false_iff_ne`); `peUpdate_correct` and later map equalities use `TotalMap.update_apply`, `TotalMap.ext` (`ext`) instead of `unfold t_update` and `functional_extensionality`"
+why = "Lean's `TotalMap.update` reads keys with `bif a == a'`; the base `TotalMap.update_neq` is an exercise left `sorry` in LF.Typeclasses, so the port avoids it"
+part = "false_eqb_string"
+
+[[deviation]]
+coq = 31
+what = "the display writes the command first: `imp { … } / [] ==> imp { … } / [(X, 3)]`"
+why = "the Coq display puts the state first (`[] / (X := 3 ; …)`), against its own notation `c / st ==> c' / st'`"
+part = "루프가 없는 명령의 부분 평가 2"
+
+[[deviation]]
+coq = 41
+what = "constructor arguments are implicit binders and premises are named hypotheses; the notation is a local hygiene-off notation for the definition plus a scoped one after it"
+why = "the style of the base `Com.EvalR`; Lean has no `where` notation clause for inductives"
+part = "pe_com"
+
+[[deviation]]
+coq = 42
+what = "`erewrite f_equal2 with (f := fun c st ⇒ _ / _ ==> c / st)` → helper `PeCom.of_eq` (also `Loop.PeCom.of_eq`); residuals with a left-nested sequence use `~(imp { … })`"
+why = "Lean has no `erewrite`; the helper states the same congruence. Imp's Lean syntax has no parentheses for commands"
+part = "pe_example1"
+
+[[deviation]]
+coq = 43
+what = "proofs by explicit `cases`/`obtain` per constructor instead of `induction …; try (inversion …; []); eauto`"
+why = "no `eauto`/`inversion` combinator idiom in the allowed tactics; each case follows the Coq bullet"
+part = "pe_ceval"
+
+[[deviation]]
+coq = 49
+what = "`Module Loop … End Loop` → `namespace Loop … end Loop`; `Local Hint Constructors` dropped"
+why = "Lean namespaces; hints are replaced by explicit constructors in the proofs"
+part = "루프의 부분 평가 5"
+
+[[deviation]]
+coq = 50
+what = "Ltac `step i` → scoped macro `step i` (`apply i`, then `rfl`/`intro h; cases h`/`left; rfl` on the side goals, then `PeCom.seq`/`asgnStatic`/`asgnDynamic` repeatedly); `inversion H` on leftover goals → `intro h; cases h`"
+why = "same search as the Coq tactic, with Lean tactics"
+part = "step"
+
+[[deviation]]
+coq = 51
+what = "`S (n₁ + n₂)` → `n₁ + n₂ + 1`; `lt_wf_ind` → `induction n using Nat.strongRecOn`; `remember … ; induction Heval` → `generalize … at heval; induction heval`"
+why = "Lean's Nat; core's strong induction; Lean's way to induct on a non-variable index"
+part = "ceval_count"
+
+[[deviation]]
+coq = 52
+what = "`Arguments Goto {Label} _.` etc. dropped"
+why = "Lean constructors already take the inductive's parameters implicitly"
+part = "block"
+
+[[deviation]]
+coq = 56
+what = "`Definition program` → `abbrev Program`"
+why = "a type synonym that must unfold for `fun` and `match` (PORTING: `abbrev` for type synonyms)"
+part = "program"
+
+[[deviation]]
+coq = 57
+what = "`parity_eval`: the final state `X →ₜ 0` is proved equal to `∅` with `ext` and `TotalMap.update_apply`, then rewritten, instead of `erewrite f_equal` and `t_update_same`"
+why = "`TotalMap.update_same` is an exercise left `sorry` in LF.Typeclasses"
+part = "peval"
+
+[[deviation]]
+coq = 58
+what = "`option_map` → `Option.map`; `peBlock_correct`'s `replace … by (simpl; destruct …)` → a `have` proved by `generalize` + `cases`"
+why = "core names; same argument"
+part = "pe_block"
+
+[[prose]]
+after = 10
+coq = "는 `String.eqb` `V` `V'`에 대한 경우 분석으로 추론한다는 뜻입니다."
+note = "Lean compares strings with the decidable proposition `V = V'` (`by_cases`), not with `String.eqb`"
+part = "부분 상태 2"
+
+[[prose]]
+after = 11
+coq = "앞으로 표준 라이브러리의 `In` 성질을 많이 사용할 것입니다."
+note = "`In` → the core membership relation `∈` (`List.Mem`); Logic.v → the Lean LF Logic chapter, whose `List.In` is a recursive function"
+part = "부분 상태 3"
+
+[[prose]]
+after = 12
+coq = "이미 만나 본 `In`에 관한 여러 보조정리 외에"
+note = "`In` → `∈`; the lemma is core's `List.mem_filter`"
+part = "부분 상태 5"
+
+[[prose]]
+after = 14
+coq = "`reflect` 성질을 이용하면 `inb`와 `In`을 쉽게 관련지을 수 있습니다."
+note = "Coq's `reflect` → core's `Bool.Reflects`; Rocq's library lemma `String.eqb_spec` is proved in the block (`eqb_spec`)"
+part = "부분 상태 7"
+
+[[prose]]
+after = 31
+coq = "에서 쓰는 표기법에 더 가까울 것입니다. 아마 이렇게 바꿔야 할지도 모르겠습니다!)"
+note = "the notation in one code span; the part dates from when the Lean edition's Imp chapter was in a volume of its own (Hoare Logic, label hl-Imp)"
+part = "루프가 없는 명령의 부분 평가 3"
+
+[[prose]]
+after = 41
+coq = "`pe_com` 관계를 자동 부분 평가에 실제로 쓸 수 있게 하려면"
+note = "the Lean proofs fix the residual command and final partial state with the helper `PeCom.of_eq` where Rocq uses `erewrite f_equal2`"
+part = "예제 1"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "19" }
+L020 = { coq = "20" }
+L021 = { coq = "21" }
+L022 = { coq = "22" }
+L023 = { coq = "23" }
+L024 = { coq = "24" }
+L025 = { coq = "25" }
+L026 = { coq = "26" }
+L027 = { coq = "27" }
+L028 = { coq = "28" }
+L029 = { coq = "29" }
+L030 = { coq = "30" }
+L031 = { coq = "31" }
+L032 = { coq = "32" }
+L033 = { coq = "33" }
+L034 = { coq = "34" }
+L035 = { coq = "35" }
+L036 = { coq = "36" }
+L037 = { coq = "37" }
+L038 = { coq = "38" }
+L039 = { coq = "39" }
+L040 = { coq = "40" }
+L041 = { coq = "41" }
+L042 = { coq = "42" }
+L043 = { coq = "43" }
+L044 = { coq = "44" }
+L045 = { coq = "45" }
+L046 = { coq = "46" }
+L047 = { coq = "47" }
+L048 = { coq = "48" }
+L049 = { coq = "49" }
+L050 = { coq = "50" }
+L051 = { coq = "51" }
+L052 = { coq = "52" }
+L053 = { coq = "53" }
+L054 = { coq = "54" }
+L055 = { coq = "55" }
+L056 = { coq = "56" }
+L057 = { coq = "57" }
+L058 = { coq = "58" }

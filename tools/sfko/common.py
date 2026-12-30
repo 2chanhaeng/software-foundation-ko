@@ -15,7 +15,7 @@ DIST_DIR = ROOT_DIR / "dist"
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 IMAGES_DIR = ROOT_DIR / "images"
 # The Verso books of the Coq (Rocq) edition, one directory per volume
-BOOKS_DIR = ROOT_DIR / "books" / "coq"
+BOOKS_DIR = ROOT_DIR / "verso" / "coq"
 
 SITE_URL = "https://softwarefoundations.cis.upenn.edu"
 SERIES_TITLE_EN = "Software Foundations"

@@ -1,0 +1,326 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Arrays"
+coq = "slf/arrays.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:17)"
+comments = '''
+"val_array_make" = …  # 밸어레이메이크
+"val_array_length" = …  # 밸어레이렝스
+"val_array_get" = …  # 밸어레이겟
+"val_array_set" = …  # 밸어레이셋
+"val_ptr_add" = …  # 밸피티알애드
+"val_alloc" = …  # 밸얼록
+"val_quicksort_full" = …  # 밸퀵소트풀
+"val_uninit" = …  # 밸 유니닛
+"val_get" = …  # 프림 겟
+"val_set" = …  # 프림 셋
+"vals_int" = …  # 밸스인트
+"hprop" = …  # 에이치프롭
+"heap" = …  # 힙
+"list int" = …  # 리스트 인트
+"list val" = …  # 리스트 밸
+"permut" = …  # 퍼뮤트
+"sorted" = …  # 소티드
+"list_of_gt" = …  # 리스트오브지티
+"list_of_le" = …  # 리스트오브엘이
+"harray_seg" = …  # 에이치세그
+"triple_array_length_header" = …  # …에이치헤더
+"LibList.make" = …  # 리스트 리플리케이트
+"LibList.make (abs n) v" = …  # … 브이
+"abs" = …  # 인트 냇앱스
+"nth (abs i) L" = …  # … 느낌표
+"update (abs i) v L" = …  # … 브이
+"0 ≤ i < length L" = …  # … 렝스
+"v = LibList.nth (abs i) L" = …  # … 느낌표
+"x = LibList.nth 0%nat L" = …  # … 느낌표
+"hseg nil p j" = …  # … 제이
+"hseg (v::nil) p j" = …  # … 제이
+"hseg (x₀::x₁::x₂::nil) p j" = …  # … 제이
+"j + length L₁" = …  # … 렝스
+"hseg (vals_int L) p i" = …  # … 아이
+"hheader (length L) p" = …  # … 피
+"(p + 1 + abs i) ~~> v" = …  # … 브이
+"p + 1 + abs i" = …  # … 냇앱스
+"\\−∗" = …  # 매직 완드
+"rew_list" = …  # 심프
+"LibList.list_middle_inv" = …  # 리스트미들인브
+"LibList.nth_middle" = …  # 엔스미들
+"LibList.update_middle" = …  # 업데이트미들
+"LibList.update_nth_same" = …  # 업데이트엔스세임
+'''
+
+[[deviation]]
+coq = 1
+what = "Implicit Types and Open Scope dropped (every binder carries its type); the chapter is namespace SLF.Arrays with the course-chapter opens; #[global] Hint Rewrite conseq_cons' : rew_listx → hrange_intro rewrites with Fmap.conseq_cons' itself"
+why = "Lean has no Implicit Types; SLF namespaces (SLF-PORTING §3); no rew_listx database"
+part = "Arrays 1"
+
+[[deviation]]
+coq = 4
+what = "TLC LibList → core List throughout: LibList.make (abs n) v → List.replicate n.natAbs v, LibList.nth (abs i) L → L[i.natAbs]!, LibList.update (abs i) v L → L.set i.natAbs v, length L → L.length, L & x → L ++ [x], 0 ≤ i < n → 0 ≤ i ∧ i < n; the TLC lemmas the proofs and hints use (list_middle_inv, nth_middle, update_middle, update_nth_same, nth_map) are proved once in an added block before block 2"
+why = "no LibList in core + batteries; getElem!/List.set/List.replicate are core's counterparts"
+part = "triple_array_make"
+
+[[deviation]]
+coq = 3
+what = "the array operations are camelCase: val_array_make/length/get/set/fill/swap → valArrayMake/Length/Get/Set/Fill/Swap, val_pivot → valPivot, val_quicksort(_full) → valQuicksort(Full), val_ptr_add → valPtrAdd, val_alloc → valAlloc, vals_int → valsInt; permut/sorted/list_of_gt/list_of_le → Permut/Sorted/ListOfGt/ListOfLe (permut_mid/permut_trans → Permut.mid/Permut.trans, sorted_nil/one/cons → Sorted.nil/one/cons); theorems keep their names"
+why = "SLF naming (functions camelCase, Prop definitions PascalCase)"
+part = "val_array_make"
+
+[[deviation]]
+coq = 11
+what = "#[global] Hint Resolve … : triple (and #[export] at blocks 70, 73) → attribute [triple]"
+why = "LibSepReference's xapp looks up @[triple] lemmas"
+part = "triple_array_set"
+
+[[deviation]]
+coq = 23
+what = "Export NotationForVariables dropped (also Import at block 74); program variables are name literals (`p)"
+why = "'p cannot be a Lean token; LibSepVar's name literals need no import"
+part = "QuickSort의 안전성 검증 1"
+
+[[deviation]]
+coq = 25
+what = "the programs that use an axiom (valPivot, valPtrAdd, valAlloc, the array operations) are noncomputable def"
+why = "Lean's compiler cannot compile a definition that mentions an axiom"
+part = "val_quicksort"
+
+[[deviation]]
+coq = 28
+what = "Permut.mid is stated with the parentheses of Coq's right-associative ++: L₁ ++ (L₂ ++ (L₃ ++ L₄)); likewise triple_array_swap_seg_lists (block 90) writes L₁ ++ x :: (L₂ ++ y :: L₃)"
+why = "Lean's ++ is left-associative (infixl 65), so the unparenthesised Coq statement would mean another list grouping"
+part = "permut"
+
+[[deviation]]
+coq = 29
+what = "#[local] Hint Resolve permut_refl dropped; the proofs apply permut_refl"
+why = "no auto hint databases in Lean"
+part = "permut_refl"
+
+[[deviation]]
+coq = 34
+what = "Forall P L → ∀ x ∈ L, P x (also in list_of_gt/list_of_le, block 36); Forall_cons/Forall_last → List.forall_mem_cons/List.forall_mem_append"
+why = "core has no List.Forall"
+part = "permut_Forall"
+
+[[deviation]]
+coq = 40
+what = "#[export] Hint Rewrite … : rew_list / rew_listx → attribute [scoped simp]; rew_list/rew_listx in proofs → simp / simp only [...]"
+why = "no autorewrite databases in Lean; scoped keeps the rules to the namespace, as #[export] does"
+part = "vals_int_nil"
+
+[[deviation]]
+coq = 56
+what = "#[local] Hint Extern 1 (hseg ?L ?p ?j1 ==> hseg ?L ?p ?j2) => apply hseg_start_eq; math dropped; offsets are aligned with rw [show … by math]"
+why = "no auto hint databases in Lean"
+part = "hseg_start_eq"
+
+[[deviation]]
+coq = 75
+what = "val_get/val_set → Prim.get/Prim.set inside <{ }>"
+why = "LibSepReference's primitive operations"
+part = "배열의 저수준 구현 2"
+
+[[deviation]]
+coq = 81
+what = "display block #[local] Hint Extern 1 (_ >= _) => math : triple → a compiled block: local macro_rules for LibSepReference's xapp_side tactic (… => math)"
+why = "xapp's search for a specification closes side conditions by assumption or xapp_side (library fix logged in SLF-PORTING §10)"
+part = "배열에 대한 저수준 연산의 검증 4"
+
+[[deviation]]
+coq = 83
+what = "xsimpl* → xsimpl followed by the goals' closing tactics (rfl, exact Hi, math); math_rewrite (e = e') → rw [show e = e' by math]; lets/asserts → obtain; tests → by_cases; destruct L as [|x [|]] → rcases; Coq's t1; t2 on all goals → t1 <;> t2"
+why = "Lean's x-tactics have no * variant; TLC tactics have no Lean counterpart"
+part = "triple_array_set_hcell"
+
+[[deviation]]
+coq = 84
+what = "Pivot: Import QuickSort → open QuickSort; Local Ltac auto_star dropped"
+why = "Lean namespaces; no auto_star"
+part = "triple_array_get_hseg"
+
+[[deviation]]
+coq = 92
+what = "the singleton case introduces the postcondition's witnesses in their order (j' x' L' …); Coq's script names them intros j' L' x' (swapped) and substitutes accordingly"
+why = "same proof, natural names"
+part = "triple_pivot'"
+
+[[drop]]
+coq = "62"
+reason = "Lean's binders are explicit as declared: there are no implicit arguments to clear"
+part = "배열 세그먼트에 대한 초점 보조정리 2"
+
+[[drop]]
+coq = "66"
+reason = "Lean's binders are explicit as declared: there are no implicit arguments to clear"
+part = "배열 세그먼트에 대한 초점 보조정리 3"
+
+[[drop]]
+coq = "69"
+reason = "the math of SLF.LibSepReference already unfolds Loc (an abbreviation of Nat); there is no type to register"
+part = "is_additional_arith_type"
+
+[[drop]]
+coq = "74"
+reason = "program variables are name literals (`` `p ``): there is nothing to import"
+part = "배열의 저수준 구현 1"
+
+[[drop]]
+coq = "80"
+reason = "Realization.hheader is an ordinary definition, which unfold opens; there is nothing to make transparent"
+part = "배열에 대한 저수준 연산의 검증 2"
+
+[[drop]]
+coq = "82"
+reason = "TLC's auto_star has no Lean counterpart (there is no xsimpl*): the proofs close the remaining goals themselves"
+part = "auto_star"
+
+[[prose]]
+after = 11
+coq = "논리적 연산을 쓰면 결과 배열을"
+note = "LibList's nth/update/make → core's getElem!/List.set/List.replicate"
+part = "배열 연산의 큰 풋프린트 명세 1"
+
+[[prose]]
+after = 11
+coq = "외연적 특성화를 쓰면 연산"
+note = "LibList's nth → core's getElem!"
+part = "배열 연산의 큰 풋프린트 명세 2"
+
+[[prose]]
+after = 39
+coq = "아래에 진술한 재작성 규칙들을 택틱"
+note = "Coq's Hint Rewrite … : rew_list/rew_listx → Lean's scoped simp attribute"
+part = "정수 값 배열의 형식화 1"
+
+[[prose]]
+after = 48
+coq = "의 `fold` 연산은 사용자가 기대하는 대로"
+note = "Lean has no fold tactic; rw with the equation folds and unfolds"
+part = "hheader와 hcell의 실현 3"
+
+[[prose]]
+after = 55
+coq = "증명을 어지럽히지 않으려면 다음 보조정리와 그에 연관된 힌트가"
+note = "the Coq block's Hint Extern for hseg_start_eq has no Lean counterpart"
+part = "hseg와 harray의 실현 4"
+
+[[prose]]
+after = 60
+coq = "보조정리 `Inhab_val`이"
+note = "the TLC lemmas of the hint are proved at the start of the chapter; Inhab_val → the Inhabited Val instance"
+part = "배열 세그먼트에 대한 초점 보조정리 1"
+
+[[prose]]
+after = 68
+coq = "택틱의 훅 하나를 인스턴스화하여"
+note = "the math of SLF.LibSepReference already unfolds Loc"
+part = "포인터 연산의 의미론 1"
+
+[[prose]]
+after = 79
+coq = "이 증명들을 위해서는 `hheader`의 정의를 투명하게 설정해야 합니다"
+note = "Realization.hheader is an ordinary definition; nothing to make transparent"
+part = "배열에 대한 저수준 연산의 검증 1"
+
+[[prose]]
+after = 80
+coq = "산술 사전 조건을 자동으로 처리하도록"
+note = "Coq's Hint Extern … : triple → a local rule for LibSepReference's xapp_side"
+part = "배열에 대한 저수준 연산의 검증 3"
+
+[[prose]]
+after = 81
+coq = "접미사의 동작을 바꾸어"
+note = "TLC's auto_star has no Lean counterpart; the Coq block is dropped"
+part = "배열에 대한 저수준 연산의 검증 5"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "-", reason = "the TLC LibList lemmas the chapter uses (nth_middle, update_middle, …) have no core counterpart for `l[n]!` and `List.set`; they are proved once, before their first use" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17" }
+L019 = { coq = "18" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "25" }
+L027 = { coq = "26", exercise = "triple_quicksort_safety" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29" }
+L031 = { coq = "30" }
+L032 = { coq = "31" }
+L033 = { coq = "32" }
+L034 = { coq = "33" }
+L035 = { coq = "34" }
+L036 = { coq = "35" }
+L037 = { coq = "36" }
+L038 = { coq = "37" }
+L039 = { coq = "38" }
+L040 = { coq = "39" }
+L041 = { coq = "40" }
+L042 = { coq = "41" }
+L043 = { coq = "42", exercise = "triple_quicksort" }
+L044 = { coq = "43" }
+L045 = { coq = "44" }
+L046 = { coq = "45", exercise = "triple_quicksort_full" }
+L047 = { coq = "46" }
+L048 = { coq = "47" }
+L049 = { coq = "48" }
+L050 = { coq = "49" }
+L051 = { coq = "50" }
+L052 = { coq = "51" }
+L053 = { coq = "52" }
+L054 = { coq = "53" }
+L055 = { coq = "54" }
+L056 = { coq = "55" }
+L057 = { coq = "56" }
+L058 = { coq = "57" }
+L059 = { coq = "58", exercise = "hseg_app" }
+L060 = { coq = "59" }
+L061 = { coq = "60" }
+L062 = { coq = "61", exercise = "hseg_focus" }
+L063 = { coq = "63" }
+L064 = { coq = "64" }
+L065 = { coq = "65", exercise = "harray_focus_read" }
+L066 = { coq = "67" }
+L067 = { coq = "68" }
+L068 = { coq = "70" }
+L069 = { coq = "71" }
+L070 = { coq = "72" }
+L071 = { coq = "73" }
+L072 = { coq = "75" }
+L073 = { coq = "76" }
+L074 = { coq = "77" }
+L075 = { coq = "78" }
+L076 = { coq = "79" }
+L077 = { coq = "81" }
+L078 = { coq = "83" }
+L079 = { coq = "84" }
+L080 = { coq = "85" }
+L081 = { coq = "86" }
+L082 = { coq = "87" }
+L083 = { coq = "88" }
+L084 = { coq = "89" }
+L085 = { coq = "90" }
+L086 = { coq = "91" }
+L087 = { coq = "92" }
+L088 = { coq = "93", reason = "the closing `end` stands for the timestamp" }

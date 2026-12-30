@@ -1,0 +1,442 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Color"
+coq = "vfa/color.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:59)"
+comments = '''
+# Side file of VFA.Color (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+#
+# Substitute for Coq's FSets/FMaps (PositiveSet, PositiveMap): Std's
+# `TreeSet Nat` and `TreeMap Nat α` (balanced binary search trees, shipped
+# with the toolchain). Nodes are `Nat`, ordered by the usual `<`.
+"positive"                  = …  # 냇
+"S.t"                       = …  # 트리셋 냇
+"S.empty"                   = …  # 공집합
+"A"                         = …  # 알파
+"∀ x:A, In x al ↔ In x bl"  = …  # …비엘
+"In x al"                   = …  # 엑스 인 에이엘
+"equivlistA"                = …  # 이퀴브리스트에이
+"eqlistA E.eq al bl"        = …  # …비엘
+"S.remove"                  = …  # …이레이즈
+"S.elements"                = …  # …투리스트
+"S.remove i s"              = …  # …아이
+"S.elements s"              = …  # …투리스트
+"SortA_equivlistA_eqlistA"  = …  # …이큐리스트에이
+"M.eq_key_elt"              = …  # …엘트
+"M.lt_key"                  = …  # 엘티키
+"Sremove_cardinal_less"     = …  # …레스
+"coloring_ok"               = …  # 컬러링오케이
+"l: list (positive×A)"      = …  # …알파
+"map fst l"                 = …  # …퍼스트
+'''
+
+[[deviation]]
+coq = 1
+what = "the `Require Import`s → the module header (`VFA.Perm`, `Std.Data.TreeSet`, `Std.Data.TreeMap`); the block opens `Std`'s `TreeSet` and `TreeMap`"
+why = "FSets/FMaps (PositiveSet, PositiveMap) → Std's `TreeSet Nat`/`TreeMap Nat α`, balanced binary search trees shipped with Lean (no new dependency)"
+part = "준비: 그래프 표현하기 3"
+
+[[deviation]]
+coq = 2
+what = "`Module E := PositiveOrderedTypeBits. Print Module E. Print E.t.` → `#check compare` and `#eval compare 3 9`"
+why = "no ordered-type module in Lean: the trees take the key type's `compare`; nodes are `Nat` in the usual order instead of `positive` in bit order"
+part = "준비: 그래프 표현하기 5"
+
+[[deviation]]
+coq = 3
+what = "`Module S <: FSetInterface.S := PositiveSet. Print Module S. Print S.elt.` → `#check TreeSet`"
+why = "the set substitute"
+part = "준비: 그래프 표현하기 7"
+
+[[deviation]]
+coq = 4
+what = "`Module M <: FMapInterface.S := PositiveMap. Print Module M. Print M.E.` → `#check TreeMap`"
+why = "the map substitute"
+part = "준비: 그래프 표현하기 9"
+
+[[deviation]]
+coq = 5
+what = "`Module WF := WFacts_fun E M`, `Module WP := WProperties_fun E M` and their `Print Module` → `#check TreeMap.mem_erase`, `#check TreeSet.mem_erase`; `Check E.lt` → `#check (Nat.lt : Nat → Nat → Prop)`"
+why = "Std's lemmas need no instantiation; the facts modules become two sample lemmas"
+part = "집합과 맵에 관한 보조정리 2"
+
+[[deviation]]
+coq = 6
+what = "`StrictOrder` (a structure), `Respectful` with `scoped infixr \" ==> \"`, and `Proper` are defined in the block; `lt_strict` is proved with `lia` and `lt_proper` by `subst` instead of `exact M.ME.MO.IsTO.lt_strorder`/`lt_compat`"
+why = "Lean's core has none of these (Mathlib is not used); `E.lt` → `<` on `Nat`"
+part = "lt_strict"
+
+[[deviation]]
+coq = 7
+what = "`M.fold (fun n _ s ⇒ S.add n s) m S.empty` → `m.foldl (fun s n _ => s.insert n) ∅`"
+why = "`TreeMap.foldl` passes the accumulator first"
+part = "Mdomain"
+
+[[deviation]]
+coq = 8
+what = "`M.add k v m` → `m.insert k v`; `Example domain_example_map … = [2;9;3]%positive. Proof. compute. reflexivity. Qed.` → `example … = [2, 3, 9] := by rfl`"
+why = "the elements come in the usual order, not in Coq's bit order"
+part = "example_map"
+
+[[deviation]]
+coq = 9
+what = "display `Print equivlistA` → the definitions of `InA` (constructors `head`/`tail` for `InA_cons_hd`/`InA_cons_tl`) and `EquivlistA`"
+why = "Lean's core has no SetoidList; the definitions follow Coq's"
+part = "집합과 맵에 관한 보조정리 6"
+
+[[deviation]]
+coq = 10
+what = "`same_mod_10` → `sameMod10`; `Example InA_example` → `example`; `right. left. compute. reflexivity.` → `right; left; unfold sameMod10; rfl`"
+why = "Lean naming; `unfold` + `rfl` for `compute` + `reflexivity`"
+part = "same_mod_10"
+
+[[deviation]]
+coq = 11
+what = "`split; intro.` + `inv H. … inv H₁. …` → `intro x; constructor <;> intro h` + nested `cases h with | head h => … | tail h => …`"
+why = "Perm's `inv` leaves the new hypotheses inaccessible, so the next `inv` could not name them; `cases` with named alternatives does the same inversions"
+part = "equivlistA_example"
+
+[[deviation]]
+coq = 12
+what = "`Check SortA_equivlistA_eqlistA` (with the type in a comment) → `#check sortA_equivlistA_eqlistA` with output, after a library block (`coq=-`) that defines `HdRel`, `Sorted`, `EqlistA` and proves `eq_equivalence`, `inA_iff`, `inA_eq_iff`, `sorted_iff_pairwise`, `sortA_equivlistA_eqlistA`, `filter_sort`, `filter_inA`, `eqlistA_length`"
+why = "Lean's core has neither these definitions nor these theorems; `Equivalence` is core's structure and is passed explicitly"
+part = "집합과 맵에 관한 보조정리 9"
+
+[[deviation]]
+coq = 13
+what = "dropped (`Goal E.t = positive`, `Goal E.eq = @eq positive`)"
+why = "no module `E`; the prose says the nodes are `Nat` and their equivalence is `=`"
+part = "집합과 맵에 관한 보조정리 11"
+
+[[deviation]]
+coq = 14
+what = "`eqlistA_Eeq_eq` → `eqlistA_eq_iff` with `(· = ·)`; the bullets `*` (shown as `×`) → `·`"
+why = "no `E.eq`"
+part = "eqlistA_Eeq_eq"
+
+[[deviation]]
+coq = 15
+what = "`SortE_equivlistE_eqlistE` → `sortE_equivlistE_eqlistE` over `List Nat` and `(· < ·)`; `apply SortA_equivlistA_eqlistA; auto.` → `apply sortA_equivlistA_eqlistA` and `apply eq_equivalence` for the goal `auto` solved"
+why = "Lean's `apply` leaves the `Equivalence` goal that Coq's `auto` closes by instance search"
+part = "SortE_equivlistE_eqlistE"
+
+[[deviation]]
+coq = 16
+what = "`apply filter_sort with E.eq; auto.` → `apply filter_sort (· = ·)` and `apply eq_equivalence`"
+why = "as for Coq block 15"
+part = "filter_sortE"
+
+[[deviation]]
+coq = 17
+what = "`Check S.remove. Check S.elements.` → `#check TreeSet.erase`, `#check TreeSet.toList`; a library block (`coq=-`) follows with `sorted_toList` (FSets' `S.elements_3`)"
+why = "Std states sortedness as `List.Pairwise (compare · · = .lt)`"
+part = "집합과 맵에 관한 보조정리 14"
+
+[[deviation]]
+coq = 18
+what = "`Lemma Sremove_elements … Abort.` → `#check` of the statement as a `Prop`"
+why = "Lean has no `Abort`; `#check` shows the statement without proving it and without a blank"
+part = "Sremove_elements"
+
+[[deviation]]
+coq = 19
+what = "`Proper_eq_eq`, `Sremove_elements` → `proper_eq_eq`, `sremove_elements`; `S.In i s →` with `intros` → a binder `(h : i ∈ s)`; `E.eq_dec x i` → `x = i`; `apply eqlistA_Eeq_eq` → `apply (eqlistA_eq_iff _ _).mp`; `rewrite filter_InA; [ | apply Proper_eq_eq]` → `rw [filter_inA eq_equivalence (proper_eq_eq _)]`; `destruct (E.eq_dec j i)` → `by_cases hji : j = i`; the comments name the Lean lemmas (`exact?` for Coq's `Search`); 5 blanks for Coq's 6"
+why = "Lean names and Std's lemmas (`TreeSet.mem_erase` for `S.remove_1/2/3`, `TreeSet.mem_toList` with `inA_eq_iff` for `S.elements_1/2`); Coq's last blank, after the bullets, closes no goal in Lean"
+part = "Proper_eq_eq"
+
+[[deviation]]
+coq = 20
+what = "`Check M.elements` → `#check TreeMap.toList`; a library block (`coq=-`) follows with `EqKeyElt`, `LtKey`, `eqKeyElt_equiv`, `ltKey_strictOrder`, `inA_eqKeyElt_iff`, `inA_toList_iff`, `sorted_ltKey_toList`"
+why = "these come from FMaps' module `M` in Coq"
+part = "(키,값) 쌍의 리스트 2"
+
+[[deviation]]
+coq = 21
+what = "`InA_map_fst_key` → `inA_map_fst_key`; `map (@fst M.E.t A) l` → `l.map Prod.fst`; `E.eq` → `(· = ·)`; `M.eq_key_elt` → `EqKeyElt`"
+why = "Lean names"
+part = "InA_map_fst_key"
+
+[[deviation]]
+coq = 22
+what = "`Sorted_lt_key` → `sorted_lt_key`; `M.lt_key`/`E.lt` → `LtKey`/`(· < ·)`"
+why = "Lean names; `Sorted` is the chapter's (Coq's) inductive, so the exercise keeps its induction"
+part = "Sorted_lt_key"
+
+[[deviation]]
+coq = 23
+what = "`M.cardinal (M.map f g) = M.cardinal g` → `(g.map (fun _ v => f v)).size = g.size`"
+why = "`TreeMap.map` also passes the key; note a lemma of Std (a simp lemma) proves the exercise at once, so the hints do not mention it (PORTING §5.4)"
+part = "cardinal_map"
+redacted = "an exercise solution may not be in the repository (lean/PORTING.md §5.3, §5.4); the library lemma(s) the side file named are left out here"
+
+[[deviation]]
+coq = 24
+what = "the `Check`s of the hint come after `sorry` and name Lean lemmas: `M.cardinal_1` → `TreeMap.length_toList`, `M.elements_1`/`_2` → `inA_toList_iff`, `M.elements_3` → `sorted_ltKey_toList`, `length_map` → `List.length_map`, `WF.map_mapsto_iff` → `TreeMap.getElem?_map`"
+why = "Lean commands cannot stand inside a proof"
+part = "기수 1"
+
+[[deviation]]
+coq = 25
+what = "`Sremove_cardinal_less` → `sremove_cardinal_less`; `repeat rewrite S.cardinal_1` → `repeat rw [← TreeSet.length_toList]`; `generalize (Sremove_elements _ _ H); intro.` → `have h₀ := sremove_elements _ _ h`"
+why = "`TreeSet.length_toList` is Coq's `cardinal_1` reversed"
+part = "Sremove_cardinal_less"
+
+[[deviation]]
+coq = 26
+what = "`specialize_SortA_equivlistA_eqlistA` → `specialize_sortA_equivlistA_eqlistA`, `apply … with (@M.lt_key A); auto` → `apply sortA_equivlistA_eqlistA (ltA := LtKey) <;> try assumption`; `M.eqke_equiv`/`M.ltk_strorder` → `eqKeyElt_equiv`/`ltKey_strictOrder`; `destruct H, H₀. rewrite H,H₀. split; auto.` → `rw [hx.1, hy.1]` (and `obtain` in `proper_eq_key_elt`); `fun x y : E.t × A` → `fun x y : Nat × α`"
+why = "Lean names; `in ×` of the manuscript is Coq's `in *`"
+part = "specialize_SortA_equivlistA_eqlistA"
+
+[[deviation]]
+coq = 27
+what = "`Mremove_elements` → `mremove_elements`; the hint `Check`s come after `sorry`; `M.remove_1` → `TreeMap.getElem?_erase`"
+why = "Lean commands cannot stand inside a proof; `getElem?_erase` is the Std fact about lookups in a map with a key removed"
+part = "Mremove_elements"
+
+[[deviation]]
+coq = 28
+what = "`Mremove_cardinal_less` → `mremove_cardinal_less`; `M.In i s` → `i ∈ s`; `M.cardinal` → `size`"
+why = "Lean names"
+part = "Mremove_cardinal_less"
+
+[[deviation]]
+coq = 30
+what = "`fold_left f l i = fold_right (fun x y ⇒ f y x) i (rev l)` → `l.foldl f i = l.reverse.foldr (fun x y => f y x) i`; `Snot_in_empty`: `¬ S.In n S.empty` → `snot_in_empty`: `n ∉ (∅ : TreeSet Nat)`"
+why = "Lean names; a lemma of core and one of Std prove these at once, as Coq's library nearly does"
+part = "fold_right_rev_left"
+redacted = "an exercise solution may not be in the repository (lean/PORTING.md §5.3, §5.4); the library lemma(s) the side file named are left out here"
+
+[[deviation]]
+coq = 31
+what = "`Sin_domain` → `sin_domain`; `S.In n (Mdomain g) ↔ M.In n g` → `n ∈ Mdomain g ↔ n ∈ g`"
+why = "Lean names"
+part = "Sin_domain"
+
+[[deviation]]
+coq = 33
+what = "`node`, `nodeset`, `nodemap`, `graph` → `abbrev Node`, `NodeSet`, `NodeMap`, `Graph`; `M.find i g` → `g[i]?`; `undirected`, `no_selfloop` → `Undirected`, `NoSelfloop`; `subset_nodes` → `subsetNodes` with `g.foldl`"
+why = "VFA conventions (type synonyms are `abbrev`, Props PascalCase)"
+part = "node"
+
+[[deviation]]
+coq = 34
+what = "`low_deg` → `lowDeg` with `(_n : Node)` and `decide (adj.size < K)`; `remove_node` → `removeNode` with `(g.erase n).map (fun _ s => s.erase n)`"
+why = "unused-variable linter; `<?` → `decide (… < …)`; `TreeMap.map` also passes the key"
+part = "low_deg"
+
+[[deviation]]
+coq = 35
+what = "`subset_nodes_sub`: `S.Subset (subset_nodes P g) (nodes g)` → `subsetNodes_sub`: `∀ x, x ∈ subsetNodes P g → x ∈ nodes g`"
+why = "`TreeSet` has no subset relation; this is FSets' definition of `Subset`"
+part = "subset_nodes_sub"
+
+[[deviation]]
+coq = 36
+what = "`S.choose` → `TreeSet.min?`; `M.cardinal` → `size`"
+why = "`TreeSet` has no `choose`; `min?` picks an element, the least"
+part = "select_terminates"
+
+[[deviation]]
+coq = 37
+what = '`Require Import Recdef` and `Function select … {measure M.cardinal g}` with `Proof. apply select_terminates. Defined.` → `def select` with a named match `_h`, `termination_by g.size` and `decreasing_by exact select_terminates K g n _h`; `coloring` → `abbrev Coloring`; `colors_of` → `colorsOf` with `s.foldl` (accumulator first); `S.diff` → `\`; `fold_right … (M.empty _)` → `List.foldr … ∅`'
+why = "Lean's well-founded recursion; the comment about `Defined` and `Compute` has no Lean counterpart (see the prose after Coq block 42 for `#eval!`)"
+part = "select"
+
+[[deviation]]
+coq = 38
+what = "`coloring_ok` → `ColoringOk`; `M.find i f = Some ci` → `f[i]? = some ci`"
+why = "Lean naming"
+part = "coloring_ok"
+
+[[deviation]]
+coq = 39
+what = "`E.eq i j → S.eq (adj g i) (adj g j)` → `(h : i = j) : ∀ x, x ∈ adj g i ↔ x ∈ adj g j`"
+why = "FSets' `S.eq` is this pointwise equivalence (Std's `TreeSet.Equiv` is a different, structural notion)"
+part = "adj_ext"
+
+[[deviation]]
+coq = 40
+what = "`in_colors_of_1` → `in_colorsOf_1`"
+why = "Lean name of `colors_of`"
+part = "in_colors_of_1"
+
+[[deviation]]
+coq = 42
+what = "`Local Open Scope positive` dropped; `fold_right S.add S.empty [1; 2; 3]` → `[1, 2, 3].foldr (fun c s => s.insert c) ∅`; `add_edge`, `mk_graph` → `addEdge`, `mkGraph`; `Compute` → `#eval`, and `#eval!` for `color`; outputs `[1, 2, 4, 5, 6]` and `[(1, 1), (2, 3), (4, 2), (5, 2), (6, 1)]` instead of Coq's"
+why = "nodes are `Nat`; `#eval` refuses an expression whose definition depends on `sorry` (`select`'s termination proof uses the exercise `select_terminates`); usual order and `min?` change the result"
+part = "palette"
+
+[[drop]]
+coq = "13"
+reason = "no module `E`: the nodes are `Nat` itself and their equivalence is `=` (the prose says so)"
+part = "집합과 맵에 관한 보조정리 11"
+
+[[prose]]
+after = 0
+coq = "장에서는 Coq에서 키가 `positive` 수인 효율적인 맵(조회 테이블)을 표현하는 방법을 보았습니다."
+note = "Coq's standard library implements those tries as `FMaps`; Lean's core has no tries but `Std.TreeMap`, a balanced binary search tree, which this chapter uses instead"
+part = "준비: 그래프 표현하기 1"
+
+[[prose]]
+after = 0
+coq = "키의 효율적인 집합인 `FSets`도 사용합니다."
+note = "`FSets` → `Std.TreeSet`, which really is a `TreeMap` to `Unit`"
+part = "준비: 그래프 표현하기 2"
+
+[[prose]]
+after = 1
+coq = "이 원소 타입을 (그 전순서와 함께) 담은 Coq 모듈이 `PositiveOrderedTypeBits`입니다."
+note = "no module `E` (`PositiveOrderedTypeBits`): the nodes are `Nat`, and the order of a `TreeSet`/`TreeMap` is the key type's `compare`, here the usual order"
+part = "준비: 그래프 표현하기 4"
+
+[[prose]]
+after = 2
+coq = "`FSetInterface.S`는 \"함수형 집합\"의 API를 제공합니다."
+note = "`Module S <: FSetInterface.S := PositiveSet` → `Std.TreeSet Nat`"
+part = "준비: 그래프 표현하기 6"
+
+[[prose]]
+after = 3
+coq = "양의 정수 위의 함수형 맵도 마찬가지입니다."
+note = "`Module M <: FMapInterface.S := PositiveMap` → `Std.TreeMap Nat α`"
+part = "준비: 그래프 표현하기 8"
+
+[[prose]]
+after = 4
+coq = "먼저 FMaps에 대해 이미 증명된 성질들을 담은 모듈 몇 개를 가져오는 것부터 시작합시다."
+note = "Coq's `WFacts_fun`/`WProperties_fun` modules → Std's lemmas, already in the namespaces `Std.TreeMap` and `Std.TreeSet`"
+part = "집합과 맵에 관한 보조정리 1"
+
+[[prose]]
+after = 5
+coq = "이것은 보통의 미만 연산자가 _아닙니다_."
+note = "`E.lt` (bit order) → `Nat.lt`, the usual order, which is also the order of the trees; `StrictOrder`, `Proper` and `==>` are defined in the chapter (Lean's core lacks them) and the two facts are proved directly instead of being extracted from submodules of `M`"
+part = "집합과 맵에 관한 보조정리 3"
+
+[[prose]]
+after = 6
+coq = "정의역을 계산하려면 `FMaps` 추상 데이터 타입에 딸린 연산인 `M.fold`를 쓰면 됩니다."
+note = "`M.fold f m b` → `m.foldl f b`, whose function takes the accumulator first; `M.find xi m = Some yi` → `m[xi]? = some yi`"
+part = "집합과 맵에 관한 보조정리 4"
+
+[[prose]]
+after = 8
+coq = "=== equivlistA <vfa-Color-lab296>"
+note = "Lean name of the definition"
+part = "집합과 맵에 관한 보조정리 5"
+
+[[prose]]
+after = 11
+coq = '=== SortA\_equivlistA\_eqlistA <vfa-Color-lab297>'
+note = "Lean name of the theorem"
+part = "집합과 맵에 관한 보조정리 7"
+
+[[prose]]
+after = 11
+coq = "Coq 라이브러리의 정리 `SortA_equivlistA_eqlistA`가 말하는 것이 바로 이것입니다."
+note = "Lean's core has no such theorem: the chapter defines `HdRel`, `Sorted`, `EqlistA` and proves `sortA_equivlistA_eqlistA` and the other library facts it needs in the block that follows"
+part = "집합과 맵에 관한 보조정리 8"
+
+[[prose]]
+after = 12
+coq = "우리는 \"노드\" 타입 `E.t` 위의 집합과 맵을 만들 텐데"
+note = "no module `E`: the node type is `Nat` and the equivalence is `=` (Coq block 13 is dropped)"
+part = "집합과 맵에 관한 보조정리 10"
+
+[[prose]]
+after = 16
+coq = "=== S.remove와 S.elements <vfa-Color-lab298>"
+note = "`S.remove`/`S.elements` → `TreeSet.erase`/`TreeSet.toList`"
+part = "집합과 맵에 관한 보조정리 12"
+
+[[prose]]
+after = 16
+coq = "인터페이스(따라서 우리의 `Module` `S`)는 다음 두 함수를 제공합니다."
+note = "`FSets` interface → `TreeSet`"
+part = "집합과 맵에 관한 보조정리 13"
+
+[[prose]]
+after = 17
+coq = "물론 모듈 `S`에서는 `S.elt=positive`입니다."
+note = "`S.elt = positive` → `α` is `Nat`; the library block before this paragraph gives FSets' `S.elements_3` for `TreeSet`"
+part = "집합과 맵에 관한 보조정리 15"
+
+[[prose]]
+after = 19
+coq = "양의 정수에서 타입 A로 가는 유한 맵의 원소들(즉 `M.t` `A`의 `M.elements`)은"
+note = "`M.t A`/`M.elements` → `TreeMap Nat α`/`toList`; FMaps' `eq_key_elt`, `lt_key`, `eqke_equiv`, `ltk_strorder` and `elements_1`/`_2`/`_3` are given in the library block after the next block"
+part = "(키,값) 쌍의 리스트 1"
+
+[[prose]]
+after = 21
+coq = "즉 `positive×A` 타입의 두 쌍을 비교하는데, 그냥 첫 번째 원소끼리"
+note = "`M.lt_key`, `M.elements`, `E.lt` → `LtKey`, `toList`, `<`"
+part = "(키,값) 쌍의 리스트 3"
+
+[[prose]]
+after = 31
+coq = "`Mdomain`의 정의에 쓰인 `M.fold`에 대해 추론할 때는"
+note = "`WP.fold_rec_bis` → turn `TreeMap.foldl` into `List.foldl` and use induction on the list"
+part = "기수 3"
+
+[[prose]]
+after = 34
+coq = "실제로 `Function`을 정의하기 전에"
+note = "Coq's `Function` → the well-founded definition of `select`"
+part = "종료를 뒷받침하는 몇 가지 증명 1"
+
+[[prose]]
+after = 42
+coq = "이것이 우리 그래프의 색칠입니다."
+note = "Lean's result (usual order, `TreeSet.min?` for `S.choose`) differs from Coq's; explains `#eval!` (the termination proof of `select` uses the exercise `select_terminates`)"
+part = "실제 테스트 사례로 알고리즘 실행해 보기 1"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, the `~` notation and Perm's scoped tactics (bdestruct, inv), as Coq's `From VFA Require Import Perm`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "-", reason = "library: Coq's `Sorted` (Sorted.v), `eqlistA`, `SortA_equivlistA_eqlistA`, `filter_sort`, `filter_InA`, `eqlistA_length`, `InA_alt` and `eq_equivalence` (SetoidList, Setoid), which Lean's core lacks; first used in the next block and Coq block 15" }
+L014 = { coq = "12" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17" }
+L019 = { coq = "-", reason = "library: FSets' `S.elements_3` (the elements are sorted) for `TreeSet`, from Std's `TreeSet.ordered_toList`" }
+L020 = { coq = "18" }
+L021 = { coq = "19", exercise = "Sremove_elements", blanks = "5", reason = "Coq's sixth blank, before the final `Admitted` after the last bullet, has no goal left in Lean: each goal already has its own `sorry`" }
+L022 = { coq = "20" }
+L023 = { coq = "-", reason = "library: FMaps' `M.eq_key_elt`, `M.lt_key`, `M.eqke_equiv`, `M.ltk_strorder` and `M.elements_1`/`_2`/`_3` for `TreeMap`, from Std's `TreeMap.mem_toList_iff_getElem?_eq_some` and `TreeMap.ordered_keys_toList`" }
+L024 = { coq = "21", exercise = "InA_map_fst_key" }
+L025 = { coq = "22", exercise = "Sorted_lt_key" }
+L026 = { coq = "23", exercise = "cardinal_map" }
+L027 = { coq = "24" }
+L028 = { coq = "25", exercise = "Sremove_cardinal_less" }
+L029 = { coq = "26" }
+L030 = { coq = "27", exercise = "Mremove_elements" }
+L031 = { coq = "28", exercise = "Mremove_cardinal_less" }
+L032 = { coq = "29" }
+L033 = { coq = "30", exercise = "two_little_lemmas" }
+L034 = { coq = "31", exercise = "Sin_domain" }
+L035 = { coq = "32" }
+L036 = { coq = "33" }
+L037 = { coq = "34" }
+L038 = { coq = "35", exercise = "subset_nodes_sub" }
+L039 = { coq = "36", exercise = "select_terminates" }
+L040 = { coq = "37" }
+L041 = { coq = "38" }
+L042 = { coq = "39", exercise = "adj_ext" }
+L043 = { coq = "40", exercise = "in_colors_of_1" }
+L044 = { coq = "41", exercise = "color_correct" }
+L045 = { coq = "42" }
+L046 = { coq = "43", reason = "closes the chapter namespace in place of the Coq timestamp" }

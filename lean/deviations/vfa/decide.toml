@@ -1,0 +1,486 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "VFA.Decide"
+coq = "vfa/decide.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 00:00)"
+comments = '''
+# Side file of VFA.Decide (see lean/PORTING.md §5.6).
+# Each [[prose]] passage replaces the whole paragraph (or heading line) that
+# contains the excerpt `coq`; `lean` is the complete Lean-edition replacement.
+"reflect" = …  # 불 리플렉츠
+"nat" = …  # 냇
+"Z" = …  # 인트
+"list" = …  # 리스트
+"bool" = …  # 불
+"sumbool" = …  # 섬불
+"sumbool (3<7) (3>2)" = …  # …이
+"sumbool (3<7) (2>3)" = …  # …삼
+"lt_dec" = …  # 엘티덱
+"3<7" = …  # 삼 미만 칠
+"~(3<7)" = …  # …칠
+"lt_dec_axiom_2" = …  # …이
+"in_dec" = …  # …비이큐
+"f: T→bool" = …  # …불
+'''
+
+[[deviation]]
+coq = 1
+what = "Require Import Perm → namespace VFA.Decide with the volume's opens and `open VFA.Perm (ltb_reflect leb_reflect)`"
+why = "VFA convention (§5.9); the reflection theorems live in VFA.Perm"
+part = "Decide 1"
+
+[[deviation]]
+coq = 2
+what = "Nat.ltb → Nat.blt (#check with type ascriptions, outputs locked)"
+why = "Lean core's Boolean less-than on Nat"
+part = "reflect로 결정 절차 특성화하기 2"
+
+[[deviation]]
+coq = 3
+what = "Print reflect → #print Bool.Reflects (a reducible def by match on the Boolean, not an inductive in Set); ReflectT/ReflectF have no counterpart"
+why = "core's reflection predicate; Decidable's field reflects_decide has this type"
+part = "reflect로 결정 절차 특성화하기 4"
+
+[[deviation]]
+coq = 4
+what = "Goal (3 <? 7 = true) → example : Nat.blt 3 7 = true := by rfl"
+why = "Lean has no Goal command"
+part = "reflect로 결정 절차 특성화하기 10"
+
+[[deviation]]
+coq = 5
+what = "remember + destruct H as [P|Q] → generalize hb : Nat.blt 3 7 = b at H; cases b; compute/inversion Heqb → cases hb"
+why = "Bool.Reflects is not inductive, so the case split is on the Boolean; H's type then computes to 3 < 7 or ¬ 3 < 7"
+part = "three_less_seven_1"
+
+[[deviation]]
+coq = 6
+what = "inversion H as [P|Q]; apply P → exact H"
+why = "(Nat.blt 3 7).Reflects (3 < 7) is definitionally 3 < 7; prose rewritten"
+part = "three_less_seven_2"
+
+[[deviation]]
+coq = 8
+what = "Inductive sumbool : Set → inductive Sumbool : Type (Lean naming)"
+why = "inductive types are UpperCamelCase; Set → Type"
+part = "sumbool"
+
+[[deviation]]
+coq = 9
+what = "left (3<7) (3>2) less37 → @Sumbool.left (3 < 7) (3 > 2) less37"
+why = "Lean makes the parameters of constructors implicit; @ passes them explicitly as Coq's ScratchPad does"
+part = "t₁"
+
+[[deviation]]
+coq = 11
+what = "Notation \"{ A } + { B }\" : type_scope → scoped notation inside namespace ScratchPad"
+why = "keeps the notation from leaking into importers"
+part = "sumbool로 결정 절차 특성화하기 6"
+
+[[deviation]]
+coq = 13
+what = "is_3_less_7 → is3Less7; Eval compute → #eval; Print t₄ → #print t₄ (outputs locked)"
+why = "Lean naming for values; Lean commands"
+part = "v₃"
+
+[[deviation]]
+coq = 15
+what = "match ltb_reflect a b with ReflectT/ReflectF → match Nat.blt a b, ltb_reflect a b with | true, P | false, Q"
+why = "Bool.Reflects cannot be destructed; the dependent match on the Boolean refines the proof's type"
+part = "lt_dec"
+
+[[deviation]]
+coq = 16
+what = "lt_dec' by destruct/left/right/Defined → def ltDec' := by match … with | true, P => left; apply P | …; lt_dec_equivalent → ltDec_equivalent; #print outputs locked"
+why = "no destruct of a Bool.Reflects proof; the tactic-mode match produces the same term, so unfold + rfl still proves equivalence"
+part = "lt_dec'"
+
+[[deviation]]
+coq = 18
+what = "Locate sumbool dropped; Print sumbool → #print Decidable + #check @isTrue/@isFalse (outputs locked)"
+why = "Decidable is core's counterpart of sumbool P (¬P) (one-field class: decide + reflects_decide; isTrue/isFalse are functions usable as patterns)"
+part = "sumbool로 결정 절차 특성화하기 17"
+
+[[deviation]]
+coq = 19
+what = "lt_dec/le_dec : {a<b}+{~a<b} → ltDec/leDec : Decidable (a < b) built with isTrue/isFalse"
+why = "Decidable replaces the standard sumbool"
+part = "le_dec"
+
+[[deviation]]
+coq = 20
+what = "if le_dec x h then … else … → match leDec x h with | isTrue _ => … | isFalse _ => …; sorted → Sorted with implicit constructor arguments as in VFA.Sort"
+why = "Lean's `if` takes a Prop (it would use Nat.decLe via typeclass resolution, as a code comment says)"
+part = "insert"
+
+[[deviation]]
+coq = 21
+what = "insert_sorted: destruct (le_dec a x) as [Hle|Hgt] → cases leDec a x with | isTrue hle | isFalse hgt; the cases' alternatives continue in the next block"
+why = "structured cases; the Coq block ends after the destruct"
+part = "insert_sorted"
+
+[[deviation]]
+coq = 22
+what = "one Coq blank → one sorry per remaining alternative (isTrue, isFalse, cons)"
+why = "structured induction/cases alternatives must each be closed"
+part = "sumbool로 결정 절차 특성화하기 21"
+
+[[deviation]]
+coq = 24
+what = "commented-out `if lt_dec_axiom_1 i j then j else i` → error block `match lt_dec_axiom_1 i j with | Or.inl _ => j | Or.inr _ => i`"
+why = "Lean's `if` takes a Prop; the match shows the actual obstacle (no elimination from Or into data); prose rewritten"
+part = "max"
+
+[[deviation]]
+coq = 25
+what = "lt_dec_axiom_2 → ltDecAxiom2 : ∀ i j, Decidable (i < j); max_with_axiom → maxWithAxiom, shown first as an error block (code generator) and then as noncomputable def; `if` → match"
+why = "data-valued names are lowerCamelCase; Lean compiles definitions and an axiom has no code"
+part = "lt_dec_axiom_2"
+
+[[deviation]]
+coq = 26
+what = "Eval compute → #reduce (output locked) plus an error block `#eval maxWithAxiom 3 7` (output locked)"
+why = "#reduce is the counterpart of compute; #eval shows the noncomputable restriction"
+part = "결정 가능성과 계산 가능성 7"
+
+[[deviation]]
+coq = 27
+what = "destruct (lt_dec_axiom_2 3 7) → cases ltDecAxiom2 3 7 with isTrue/isFalse; contradiction n; lia → exfalso; apply n; lia; commented `unfold lt_dec_axiom_2` → `unfold ltDecAxiom2`"
+why = "Lean tactics"
+part = "prove_with_max_axiom"
+
+[[deviation]]
+coq = 29
+what = "compute_with_lt_dec (compute … Abort) → compute_with_ltDec, proved by rfl; `if` → match"
+why = "in Lean the computation goes through: ltDec splits on Nat.blt, Decidable's match reads only the Bool field, proofs are definitionally irrelevant; the Qed-opacity point does not arise and the section prose is rewritten"
+part = "compute_with_lt_dec"
+
+[[deviation]]
+coq = 30
+what = "compute_with_StdLib_lt_dec → compute_with_Nat_decLt : (if 3 < 7 then 7 else 3) = 7 := by rfl"
+why = "the `if` uses core's instance Nat.decLt"
+part = "compute_with_StdLib_lt_dec"
+
+[[deviation]]
+coq = 31
+what = "Search ({_}+{¬_}) → #synth Decidable … for eight propositions + #check @Decidable.intro/@instDecidableEqList/@List.instDecidableMemOfLawfulBEq (outputs locked)"
+why = "Lean has no Search; #synth shows which instance decides a proposition"
+part = "결정 가능성과 계산 가능성 15"
+
+[[deviation]]
+coq = 32
+what = "list_nat_eq_dec := list_eq_dec eq_nat_dec → listNatEqDec := @instDecidableEqList Nat Nat.decEq; Eval compute if … → #eval match … (outputs locked)"
+why = "core's decidable list equality takes the element decider as an instance argument"
+part = "list_nat_eq_dec"
+
+[[deviation]]
+coq = 33
+what = "list_nat_in → listNatIn : Decidable (i ∈ al) (in_dec → List.instDecidableMemOfLawfulBEq); in_4_pi → unnamed example with match; Coq's `simpl.` before the blank dropped, `(* reflexivity. *)` kept as `-- rfl`"
+why = "simp only fails with no progress while listNatIn is a sorry; core's membership decider needs BEq + LawfulBEq instead of a decidable equality"
+part = "list_nat_in"
+
+[[prose]]
+after = 1
+coq = "같은 불리언(`bool`)"
+note = "lt/ltb → Nat.lt/Nat.blt; Lean's `<` is `LT.lt`, and `decide (a < b)` computes `Nat.blt a b`"
+part = "reflect로 결정 절차 특성화하기 1"
+
+[[prose]]
+after = 2
+coq = "`bdestruct`라는 택틱을 정의했습니다"
+note = "Lean's bdestruct splits on the proposition via its Decidable instance (Nat.blt + ltb_reflect); reflect → Bool.Reflects"
+part = "reflect로 결정 절차 특성화하기 3"
+
+[[prose]]
+after = 3
+coq = "이 타입의 이름 `reflect`는"
+note = "Bool.Reflects is a predicate (a def by match), not a type"
+part = "reflect로 결정 절차 특성화하기 5"
+
+[[prose]]
+after = 3
+coq = "Coq에서는 리플렉션을 하기가 쉽습니다."
+note = "claim about Coq's logic (CiC); and/or/Inductive → And/Or/inductive"
+part = "reflect로 결정 절차 특성화하기 6"
+
+[[prose]]
+after = 3
+coq = "사이의 정합성을 어떻게 표현하는지"
+note = "Bool.Reflects is defined by match on the Boolean, not as an inductive with ReflectT/ReflectF"
+part = "reflect로 결정 절차 특성화하기 7"
+
+[[prose]]
+after = 3
+coq = "(여기서 `P`는 `3<7`의 증명이고"
+note = "ReflectT/ReflectF constructors → the two arms of the match"
+part = "reflect로 결정 절차 특성화하기 8"
+
+[[prose]]
+after = 3
+coq = "`ReflectT`를 쓰는 것이 현명합니다"
+note = "no constructors to choose between; the Boolean decides"
+part = "reflect로 결정 절차 특성화하기 9"
+
+[[prose]]
+after = 4
+coq = "일 수 없습니다. 그렇게 되면 타입 검사를 통과하지 못하기 때문입니다."
+note = "the type reduces to `3 < 7`; the proof generalizes the Boolean instead of destructing H"
+part = "reflect로 결정 절차 특성화하기 11"
+
+[[prose]]
+after = 5
+coq = "`destruct` 대신 `inversion`을 사용하는"
+note = "no inversion: H's type computes to `3 < 7`"
+part = "reflect로 결정 절차 특성화하기 12"
+
+[[prose]]
+after = 6
+coq = "귀납적 데이터 타입 `reflect`는"
+note = "Bool.Reflects is not inductive; Perm's bdestruct is a macro (not Ltac) working through the Decidable instance"
+part = "reflect로 결정 절차 특성화하기 13"
+
+[[prose]]
+after = 7
+coq = "Coq에서 널리 쓰이는 것은 귀납 타입 `sumbool`을 이용하는 것입니다."
+note = "claim about Coq practice; the section defines its own Sumbool"
+part = "sumbool로 결정 절차 특성화하기 2"
+
+[[prose]]
+after = 7
+coq = "`decidable(P)`가 성립하면"
+note = "Coq's `decidable(P)` is loose notation; stated in words"
+part = "sumbool로 결정 절차 특성화하기 3"
+
+[[prose]]
+after = 7
+coq = "Coq에서는 이 개념을 귀납적 데이터 타입으로 표현합니다."
+note = "the Lean library's form is Decidable (next section); here we define the inductive ourselves"
+part = "sumbool로 결정 절차 특성화하기 4"
+
+[[prose]]
+after = 10
+coq = "`sumbool`은 Coq 표준 라이브러리에 있으며"
+note = "Lean core has PSum (⊕') and Decidable, no sumbool; the notation is defined here as a scoped notation"
+part = "sumbool로 결정 절차 특성화하기 5"
+
+[[prose]]
+after = 11
+coq = "명제와 그 부정에 대해 아주 흔히 쓰입니다"
+note = "claim about Coq practice"
+part = "sumbool로 결정 절차 특성화하기 7"
+
+[[prose]]
+after = 12
+coq = "임의의 자연수 `a`와 `b`에 대해 `a<b`이거나"
+note = "Lean spellings of the formulas"
+part = "sumbool로 결정 절차 특성화하기 8"
+
+[[prose]]
+after = 13
+coq = "타입이 `t₄`인 값 `lt_dec`이 존재한다고"
+note = "Lean spellings (ltDec, Sumbool.left/right)"
+part = "sumbool로 결정 절차 특성화하기 9"
+
+[[prose]]
+after = 13
+coq = "그럼 `lt_dec`을 실제로 구현해 봅시다."
+note = "ltb: nat → nat → bool → Nat.blt : Nat → Nat → Bool"
+part = "sumbool로 결정 절차 특성화하기 10"
+
+[[prose]]
+after = 14
+coq = "`ltb_reflect`를 사용해 `lt_dec`을 정의하는 것은 그리 어렵지 않습니다."
+note = "explains the dependent match on (Nat.blt a b, ltb_reflect a b) that replaces Coq's match on the reflect value"
+part = "sumbool로 결정 절차 특성화하기 12"
+
+[[prose]]
+after = 15
+coq = "또 다른 동치인 방법은 택틱으로 정의하는 것입니다."
+note = "introduces Lean's left/right tactics"
+part = "sumbool로 결정 절차 특성화하기 13"
+
+[[prose]]
+after = 16
+coq = "주의: 이렇게 정의한 `lt_dec`은"
+note = "false in Lean: ltDec computes fully (see the rewritten Qed section)"
+part = "sumbool로 결정 절차 특성화하기 14"
+
+[[prose]]
+after = 17
+coq = "=== Coq 표준 라이브러리의 `sumbool`"
+note = "heading: Lean's counterpart of the standard sumbool is Decidable; the replacement keeps the label"
+part = "sumbool로 결정 절차 특성화하기 16"
+
+[[prose]]
+after = 18
+coq = "`Print` `sumbool`의 출력을 보면"
+note = "Print sumbool → #print Decidable: a Bool bundled with Bool.Reflects; left/right → isTrue/isFalse"
+part = "sumbool로 결정 절차 특성화하기 18"
+
+[[prose]]
+after = 19
+coq = "이제 `ltb`는 전혀 언급하지 않고"
+note = "Lean's `if` takes a Prop, so the Decidable value is split with match"
+part = "sumbool로 결정 절차 특성화하기 19"
+
+[[prose]]
+after = 21
+coq = "이제 증명 상태를 보세요."
+note = "destruct (le_dec a x) → cases leDec a x; hypothesis names; Coq's `¬ (a < x)` typo corrected to `¬a ≤ x`; how the match on isTrue/isFalse is displayed"
+part = "sumbool로 결정 절차 특성화하기 20"
+
+[[prose]]
+after = 22
+coq = "이 공리는 Coq의 핵심"
+note = "Lean's core library assumes Classical.choice and proves Classical.em"
+part = "결정 가능성과 계산 가능성 1"
+
+[[prose]]
+after = 22
+coq = "보다 약한 진술입니다"
+note = "{P}+{~P} → Decidable P; compute/destruct → #eval/#reduce/cases; axiomatic Decidable values do not compute"
+part = "결정 가능성과 계산 가능성 2"
+
+[[prose]]
+after = 22
+coq = "대부분의 경우에는 Coq에 공리"
+note = "Lean already has Classical.em; mentions Decidable.em"
+part = "결정 가능성과 계산 가능성 3"
+
+[[prose]]
+after = 24
+coq = "생성자가 정확히 두 개인 `Inductive` 데이터 타입이 필요한데"
+note = "Lean's reason: no elimination from a Prop (Or) into data; Lean's `if` takes a Prop, so the attempt is a match"
+part = "결정 가능성과 계산 가능성 5"
+
+[[prose]]
+after = 25
+coq = "이것은 타입 검사를 통과합니다."
+note = "Lean also compiles definitions to code; the axiom has none, so the def must be noncomputable"
+part = "결정 가능성과 계산 가능성 6"
+
+[[prose]]
+after = 26
+coq = "이 `compute`는 별로 계산을 해 주지 않았습니다!"
+note = "compute → #reduce (stuck at the axiom's decide field); #eval refuses a noncomputable def"
+part = "결정 가능성과 계산 가능성 8"
+
+[[prose]]
+after = 28
+coq = "== `Qed`의 불투명성"
+note = "heading: Lean has no Qed/Defined distinction for data; the section now explains why the theorem does not block computation"
+part = "결정 가능성과 계산 가능성 11"
+
+[[prose]]
+after = 29
+coq = "안타깝게도 `ltb_reflect`는 공리 없이 증명되었지만"
+note = "the Coq attempt is aborted (Qed opacity); in Lean the proof goes through by rfl, because ltDec splits on the Boolean and proofs are definitionally irrelevant"
+part = "결정 가능성과 계산 가능성 12"
+
+[[prose]]
+after = 29
+coq = "그 대신 Coq 표준 라이브러리에 있는 `lt_dec`을 사용해 봅시다."
+note = "standard lt_dec → core instance Nat.decLt, found by the `if`"
+part = "결정 가능성과 계산 가능성 13"
+
+[[prose]]
+after = 30
+coq = "다음 `Search` 명령을 실행하면"
+note = "no Search in Lean; #synth shows the instance typeclass resolution finds, #check its type"
+part = "결정 가능성과 계산 가능성 14"
+
+[[prose]]
+after = 31
+coq = "`list_eq_dec`의 타입은 살펴볼 만합니다."
+note = "list_eq_dec → instDecidableEqList with an instance argument, passed explicitly with @; reflect_dec → Decidable.intro"
+part = "결정 가능성과 계산 가능성 16"
+
+[[prose]]
+after = 33
+coq = "Coq의 증명으로서의 프로그램(programs-as-proof) 언어를 사용하면"
+note = "Lean library names; the core library composes Decidable instances by typeclass resolution"
+part = "결정 가능성과 계산 가능성 17"
+
+[[prose]]
+after = 33
+coq = "== `reflect`와 `sumbool`의 장단점"
+note = "heading: reflect/sumbool → Bool.Reflects/Decidable; the replacement keeps the label"
+part = "결정 가능성과 계산 가능성 18"
+
+[[prose]]
+after = 33
+coq = "지금까지 Coq에서 결정 절차를 프로그래밍하는 두 가지 방법을 보였습니다."
+note = "reflect/sumbool → Bool.Reflects/Sumbool, Decidable"
+part = "결정 가능성과 계산 가능성 19"
+
+[[prose]]
+after = 33
+coq = "_단지_ 정리인 것만이 아니라"
+note = "Lean names; no opacity caveat"
+part = "결정 가능성과 계산 가능성 20"
+
+[[prose]]
+after = 33
+coq = "세 가지를 정의하는 것은 두 가지를 정의하는 것보다"
+note = "opaque theorems are not a problem in Lean (see the rewritten section); that clause is dropped"
+part = "결정 가능성과 계산 가능성 21"
+
+[[prose]]
+after = 33
+coq = "하지만 Coq 프로그래머들 사이에서는"
+note = "claim about Coq practice; Lean's Decidable bundles both approaches (Bool + Bool.Reflects)"
+part = "결정 가능성과 계산 가능성 22"
+
+[[prose]]
+after = 22
+coq = "Coq에서는 공리로 계산할 수 없습니다! 직접 해 봅시다."
+note = "Coq → Lean (an axiom has no code in Lean either: see the `noncomputable` below); the Lean insert decides with leDec"
+part = "결정 가능성과 계산 가능성 4"
+
+[[prose]]
+after = 27
+coq = "Coq에 공리(Axiom)를 추가하는 것은 위험합니다."
+note = "Coq → Lean (`axiom`)"
+part = "결정 가능성과 계산 가능성 9"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17" }
+L019 = { coq = "18" }
+L020 = { coq = "18" }
+L021 = { coq = "19" }
+L022 = { coq = "20" }
+L023 = { coq = "21", exercise = "insert_sorted_le_dec" }
+L024 = { coq = "22", blanks = "3", reason = "one per remaining alternative (Coq: one blank for the rest of the proof)" }
+L025 = { coq = "23" }
+L026 = { coq = "24" }
+L027 = { coq = "25" }
+L028 = { coq = "25" }
+L029 = { coq = "25" }
+L030 = { coq = "26" }
+L031 = { coq = "26" }
+L032 = { coq = "27" }
+L033 = { coq = "28" }
+L034 = { coq = "29" }
+L035 = { coq = "30" }
+L036 = { coq = "31" }
+L037 = { coq = "31" }
+L038 = { coq = "32" }
+L039 = { coq = "33", exercise = "list_nat_in" }
+L040 = { coq = "34", reason = "closes the chapter namespace in place of the Coq timestamp" }

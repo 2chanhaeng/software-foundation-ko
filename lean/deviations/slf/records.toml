@@ -1,0 +1,242 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Records"
+coq = "slf/records.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:01)"
+comments = '''
+"field" = …  # 필드
+"nat" = …  # 냇
+"val" = …  # 밸
+"option val" = …  # 옵션 밸
+"Some" = …  # 섬
+"maps_all_fields" = …  # 맵스올필즈
+"hfields_lookup" = …  # 에이치필즈룩업
+"hfields_update" = …  # 에이치필즈업데이트
+"hrecord_update" = …  # 에이치필즈업데이트
+"hrecords" = …  # 에이치레코드
+"val_get_field" = …  # 밸겟필드
+"val_set_field" = …  # 밸셋필드
+"val_new_hrecord_2" = …  # 밸뉴에이치레코드투
+"val_new_hrecord" = …  # 밸뉴에이치레코드
+"val_alloc_hrecord" = …  # 밸얼록에이치레코드
+"val_uninit" = …  # 밸 유니닛
+"val_int" = …  # 밸 인트
+"ks = nat_seq 0 (length ks)" = …  # … 렝스
+"hrange (List.map snd kvs) (p+1)" = …  # … 원
+"hrecord ((k₁,v₁)::(k₂,v₂)::nil) p" = …  # … 피
+'''
+
+[[deviation]]
+coq = 1
+what = "Implicit Types dropped (every binder carries its type); the chapter is namespace SLF.Records with the course-chapter opens; Import Realization → open SLF.Arrays.Realization only (opening SLF.Arrays as well would make hheader, hcell, … ambiguous)"
+why = "Lean has no Implicit Types; SLF namespaces (SLF-PORTING §3); Lean's open does not shadow"
+part = "Records 1"
+
+[[deviation]]
+coq = 2
+what = "Definition field : Type := nat → abbrev Field := Nat (as LibSepReference's Field)"
+why = "numerals and lia need Field to unfold to Nat"
+part = "field"
+
+[[deviation]]
+coq = 3
+what = "Global Opaque hfield → attribute [irreducible]; Global Transparent hfield (block 31) → attribute [local semireducible]; the notation p `.k ~~> v is a scoped notation"
+why = "Lean's reducibility attributes"
+part = "hfield"
+
+[[deviation]]
+coq = 8
+what = "the record-list notations, ~~~> (block 11), t `.k (16), t `.k := t' (22, 33), `{ k₁ := v₁; k₂ := v₂ } (27, 43) are LibSepReference's syntax; the chapter adds scoped macro_rules that point them at its own Field, hrecord, valGetField, valSetField, valNewHrecord2 (Realization's in Realization); the only-printing notations are dropped"
+why = "a second notation with the same tokens would be ambiguous in Lean; the most recent macro rule wins"
+part = "필드 집합의 표현 3"
+
+[[deviation]]
+coq = 9
+what = "maps_all_fields → MapsAllFields; LibList.map fst kvs → kvs.map Prod.fst; nat_seq 0 n → List.range' 0 n; LibListExec.length/map → List.length/map (blocks 12, 38–40); hfields_lookup/update → hfieldsLookup/hfieldsUpdate, val_* → camelCase"
+why = "core List; SLF naming"
+part = "maps_all_fields"
+
+[[deviation]]
+coq = 13
+what = "the demo ending in Abort is an error block with the goal it leaves pinned; simpl → simp only [hfields, List.length_cons, List.length_nil, Nat.reduceAdd]"
+why = "a Lean theorem cannot be left unfinished"
+part = "head"
+
+[[deviation]]
+coq = 18
+what = "if Nat.eq_dec k ki → if k = kᵢ (also block 24); case_if → split at E; inverts → cases"
+why = "decidable equality on Nat"
+part = "hfields_lookup"
+
+[[deviation]]
+coq = 29
+what = "the programs that use an axiom (mcons, the Realization definitions) are noncomputable def"
+why = "Lean's compiler cannot compile a definition that mentions an axiom"
+part = "mcons"
+
+[[deviation]]
+coq = 31
+what = "#[local] Hint Extern 1 (_ >= _) => math : triple → local macro_rules for LibSepReference's xapp_side; Ltac is_additional_arith_type (loc, field) dropped"
+why = "xapp's side conditions go through xapp_side (SLF-PORTING §10); math already unfolds Loc and Field is an abbreviation of Nat"
+part = "is_additional_arith_type"
+
+[[deviation]]
+coq = 32
+what = "{nat_to_Z k} → {Val.int k} (also {LibListExec.length ks} → {Val.int ks.length}, block 38); val_get/val_set → Prim.get/Prim.set; #[export] Hint Resolve triple_ptr_add_nonneg dropped; unfolds field dropped; math_rewrite (…) → rw [show … by math]; the final xsimpl* of triple_get_field → rfl; in Realization the field syntax t `.k and t `.k := t' is pointed at Realization's valGetField/valSetField by scoped macro_rules, so Realization's valNewHrecord2 (block 42) writes through Realization's valSetField and block 44 uses Realization's triple_set_field_hrecord"
+why = "braces embed a Lean term of type Val; Arrays already gave triple_ptr_add_nonneg the global @[triple] attribute; Field is an abbrev; xapp leaves only the equality v = v, which xsimpl rejects (not a heap goal)"
+part = "포인터 산술을 이용한 레코드 접근 구현 2"
+
+[[deviation]]
+coq = 41
+what = "dup with two proofs → the theorem (detailed proof) and an example (short proof)"
+why = "Lean has no dup"
+part = "triple_alloc_mcons"
+
+[[deviation]]
+coq = 45
+what = "cases (hfields_lookup k kvs) → rcases C : … with _ | v (Lean's none case first; dsimp only reduces the match before xpull) (also block 46); xsimpl unfolds protect"
+why = "constructor order of Option"
+part = "xapp_get_field_lemma"
+
+[[deviation]]
+coq = 47
+what = "Ltac xapp_nosubst_for_records ::= … → scoped macro_rules for LibSepReference's xapp_nosubst_for_records; simpl → simp -failIfUnchanged +decide only [hfieldsLookup, hfieldsUpdate, ↓reduceIte]"
+why = "Lean extends a tactic with macro_rules; the scoped rule points at this chapter's lemmas"
+part = "xapp_nosubst_for_records"
+
+[[drop]]
+coq = "6"
+reason = "Lean has no Implicit Types: every binder is typed where it is introduced"
+part = "필드 집합의 표현 1"
+
+[[drop]]
+coq = "14"
+reason = "Lean has no notation scopes: the term syntax is the category trm of SLF.LibSepReference"
+part = "레코드 필드 읽기에 대한 추론 1"
+
+[[prose]]
+after = 7
+coq = "라는 구문을 지원하기 위해 다음 표기법을 도입합니다"
+note = "the record-list syntax is LibSepReference's; the chapter adds scoped rules; Lean has no separate printing notation"
+part = "필드 집합의 표현 2"
+
+[[prose]]
+after = 11
+coq = "`LibListExec.length`는 `LibList.length`의 변형으로"
+note = "Lean's List.length computes; there is no LibListExec"
+part = "레코드의 표현 2"
+
+[[prose]]
+after = 21
+coq = "`':=`"
+note = "Lean writes the write operation p `.k := v inside <{ }>"
+part = "레코드 필드 쓰기에 대한 추론 1"
+
+[[prose]]
+after = 26
+coq = "는 항 `(val_new_hrecord_2`"
+note = "Lean names; the record-allocation syntax is written as one raw span"
+part = "초기값을 주는 레코드 할당에 대한 추론 1"
+
+[[prose]]
+after = 26
+coq = "는 이름 두 개를 인자로 받아 값을 만들어 내는 Rocq 함수입니다"
+note = "Rocq function → Lean function"
+part = "초기값을 주는 레코드 할당에 대한 추론 2"
+
+[[prose]]
+after = 31
+coq = "를 감싼 중괄호는"
+note = "{nat_to_Z k} → {Val.int k}: braces embed a Lean term"
+part = "포인터 산술을 이용한 레코드 접근 구현 1"
+
+[[prose]]
+after = 32
+coq = "로 적는 필드 쓰기 연산은"
+note = "Lean writes the write operation p `.k := v"
+part = "포인터 산술을 이용한 레코드 접근 구현 3"
+
+[[prose]]
+after = 37
+coq = "{LibListExec.length"
+note = "{LibListExec.length ks} → {Val.int ks.length}"
+part = "초기화 없는 레코드 할당의 구현 2"
+
+[[prose]]
+after = 37
+coq = "Rocq 값 `val_alloc_hrecord` `ks`는"
+note = "Rocq value → Lean value; Lean names"
+part = "초기화 없는 레코드 할당의 구현 1"
+
+[[prose]]
+after = 39
+coq = "`LibListExec.map`은 `LibList.map`의 계산 가능한 버전입니다"
+note = "Lean's List.length and List.map compute; there is no LibListExec"
+part = "초기화 없는 레코드 할당의 구현 3"
+
+[[prose]]
+after = 40
+coq = "함수 `length`와 `map` 대신 계산 가능한 대응 함수를 쓰면"
+note = "no LibListExec; simp/rfl compute with List.map"
+part = "초기화 없는 레코드 할당의 구현 4"
+
+[[prose]]
+after = 41
+coq = "`val` 타입의 Rocq 값을 나타내며"
+note = "Rocq value/term → Lean value/term; the embedded list is [k₁, k₂]"
+part = "초기화를 포함한 레코드 할당의 구현 1"
+
+[[prose]]
+after = 44
+coq = "보조정리 `xapp_get_field_lemma`는 명세"
+note = "the formula is written with Lean's \\exists and match"
+part = "레코드 접근 연산을 지원하도록 xapp 확장하기 1"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "7" }
+L007 = { coq = "8" }
+L008 = { coq = "9" }
+L009 = { coq = "10" }
+L010 = { coq = "11" }
+L011 = { coq = "12" }
+L012 = { coq = "13" }
+L013 = { coq = "13" }
+L014 = { coq = "15" }
+L015 = { coq = "16" }
+L016 = { coq = "17" }
+L017 = { coq = "18" }
+L018 = { coq = "19" }
+L019 = { coq = "20" }
+L020 = { coq = "21" }
+L021 = { coq = "22" }
+L022 = { coq = "23" }
+L023 = { coq = "24" }
+L024 = { coq = "25" }
+L025 = { coq = "26" }
+L026 = { coq = "27" }
+L027 = { coq = "28" }
+L028 = { coq = "29" }
+L029 = { coq = "30" }
+L030 = { coq = "31" }
+L031 = { coq = "32" }
+L032 = { coq = "33" }
+L033 = { coq = "34" }
+L034 = { coq = "35" }
+L035 = { coq = "36" }
+L036 = { coq = "37" }
+L037 = { coq = "38" }
+L038 = { coq = "39" }
+L039 = { coq = "40" }
+L040 = { coq = "41" }
+L041 = { coq = "42" }
+L042 = { coq = "43" }
+L043 = { coq = "44" }
+L044 = { coq = "45" }
+L045 = { coq = "46" }
+L046 = { coq = "47" }
+L047 = { coq = "48", reason = "the closing `end` stands for the timestamp" }

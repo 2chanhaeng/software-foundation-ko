@@ -1,0 +1,460 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.Repr"
+coq = "slf/repr.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 16:51)"
+comments = '''
+"val" = …  # 밸
+"hprop" = …  # 에이치프롭
+"triple" = …  # 트리플 (플: ㄹ)
+"(r:val)" = …  # 알 밸
+"(p:loc)," = …  # 피 록
+"val_loc" = …  # 밸 록
+"\\∃" = …  # 이그지스츠
+"(\\∃" = …  # 이그지스츠
+"∃" = …  # 이그지스츠
+"⇒" = …  # 화살표
+"nil" = …  # 빈 리스트
+"cons" = …  # 콜론 콜론
+"mnil()" = …  # 엠닐
+"f()" = …  # 에프
+"'x;" = …  # 엑스 세미콜론
+"'q" = …  # 큐
+"val_new_hrecord_2" = …  # …투
+"get_and_free" = …  # 겟앤프리
+"mrev_aux" = …  # 엠레브옥스
+"length L' + 1 = length (x :: L')" = …  # … 렝스
+"length (x :: L')" = …  # … 렝스
+"length L' + 1" = …  # … 일
+"length L" = …  # 엘 렝스
+"Mlist q L" = …  # 엠리스트 엘 큐 (the Coq text has Mlist and the arguments swapped)
+"Mlist p (x::L)" = …  # … 피 (the Coq text has Mlist and the arguments swapped)
+"tree" = …  # 트리
+"Leaf" = …  # 트리 리프
+"Node" = …  # 트리 노드
+"Mtree" = …  # 엠트리 (the Coq text misspells MTree)
+"Mtree [Node n T₁ T₂] p" = …  # … 피 (the Coq text has Mtree and brackets)
+"tree_sub T₁ T" = …  # … 티
+"induction_wf IH: tree_sub T" = …  # … 티
+"tree_sub" = …  # 트리서브
+"tree_copy" = …  # 트리카피
+"create_counter" = …  # 크리에이트카운터
+"create_counter()" = …  # 크리에이트카운터
+"repeat" = …  # 리피트
+"repeat n f" = …  # … 엔 (the Coq text swaps the arguments)
+"repeat f n" = …  # … 엔
+"list val → hprop" = …  # … 에이치프롭
+"fun (K:list val) ⇒ ..." = …  # … 점점점
+"xapp (triple_miter (fun K ⇒ ...))" = …  # … 괄호
+"mlength_using_miter" = …  # 엠렝스유징마이터
+"mlength_using_iter" = …  # 엠렝스유징마이터 (the Coq text misspells mlength_using_miter)
+"xfun; intros f Hf" = …  # … 에이치에프
+"cps_facto_aux" = …  # 시피에스팩토옥스
+"cps_facto" = …  # 시피에스팩토
+"cps_append_aux" = …  # 시피에스어펜드옥스
+"cps_append" = …  # 시피에스어펜드
+'''
+
+[[deviation]]
+coq = 1
+what = "Implicit Types dropped (every binder carries its type); Import ProgramSyntax DemoPrograms → open SLF.LibSepReference.DemoPrograms; From SLF Require Import Basic → open SLF.Basic (getAndFree) only, since Basic's incr, triple_ref and triple_rand would clash with DemoPrograms and LibSepReference; the chapter is namespace SLF.Repr"
+why = "Lean has no Implicit Types; SLF namespaces (SLF-PORTING §3)"
+part = "Repr 1"
+
+[[deviation]]
+coq = 1
+what = "two added blocks after block 1: the tactics case_if, rew_list and math_rewrite (TLC), and TLC's list_sub as ListSub with list_sub_wf, a wf_auto rule (Hint Resolve list_sub_wf : wf) and two xapp_side rules (Hint Constructors list_sub, and q ≠ null from xif's ¬ ↑q = ↑null) — all scoped to SLF.Repr"
+why = "TLC is not available in the Lean edition (SLF-PORTING §6); the rules let xapp discharge the induction hypothesis's side conditions as Coq's eauto does"
+part = "Repr 1"
+
+[[deviation]]
+coq = 2
+what = "field := 0%nat → Field := 0 (likewise blocks 46, 58)"
+why = "Field is Nat in LibSepReference"
+part = "head"
+
+[[deviation]]
+coq = 3
+what = "Fixpoint MList … match L with nil | x::L' → def MList by structural recursion with [] and x :: L'; \\exists q → \\exists (q : Loc) (likewise blocks 4, 5, 47, 59–61)"
+why = 'a bare \exists q would infer q : Val from the record field'
+part = "MList"
+
+[[deviation]]
+coq = 5
+what = "If p = null then … else \\exists x q L', … → if p = null then … else \\exists (x : Val) (q : Loc) (L' : List Val), … (likewise block 61)"
+why = "TLC's classical If is not available; Loc equality is decidable; Lean's \\exists binders cannot mix bare and typed names"
+part = "MList_if"
+
+[[deviation]]
+coq = 7
+what = "Global Opaque MList → attribute [irreducible] MList; Opaque MTree / Opaque IsCounter (blocks 62, 80) → attribute [local irreducible]"
+why = "Lean's counterpart of Opaque"
+part = "MList의 다른 특성화 3"
+
+[[deviation]]
+coq = 8
+what = "program variables 'x → `x; programs with record operations are noncomputable def; the programs are camelCase: mrev_aux → mrevAux, tree_copy → treeCopy, create_counter → createCounter, test_counter → testCounter, mlength_using_miter → mlengthUsingMiter, cps_facto_aux → cpsFactoAux, cps_facto → cpsFacto, cps_append_aux → cpsAppendAux, cps_append → cpsAppend; repeat → «repeat» (a Lean keyword); theorems keep their names"
+why = "'x cannot be a Lean token; LibSepReference's record operations are axioms; SLF naming"
+part = "append"
+
+[[deviation]]
+coq = 10
+what = "introv N → intro L₁ L₂ p₁ p₂ N; gen p₁ … intros (block 11) → revert p₁ … intro p₁ N; intros x q₁ L₁' → (block 14) → rintro x q₁ L₁' rfl, intros → (block 16) → rintro rfl; xif; intros Cq₁ (block 15) → xif <;> intro Cq₁; { … } → bullets"
+why = "Lean tactics (SLF-PORTING §6)"
+part = "두 가변 리스트의 제자리 연결 2"
+
+[[deviation]]
+coq = 18
+what = "the closing brace } is dropped"
+why = "a Lean bullet needs no closing brace"
+part = "두 가변 리스트의 제자리 연결 13"
+
+[[deviation]]
+coq = 23
+what = "generalize (MList_nil null). intros E. → have E := MList_nil null"
+why = "Lean's have names the instance directly"
+part = "연결 리스트를 위한 스마트 생성자 2"
+
+[[deviation]]
+coq = 24
+what = "{ auto. } → · rfl; auto. → rfl (blocks 25, 30, 35, 36, 48, 49, 61, 65); xsimpl* / xchange* / xchanges* → the x-tactic followed by rfl (blocks 26, 29, 30, 36, 48, 49, 61)"
+why = "the goals left are reflexive equalities (↑p = ↑p); no star suffix in Lean"
+part = "연결 리스트를 위한 스마트 생성자 3"
+
+[[deviation]]
+coq = 26
+what = "Hint Resolve … : triple → attribute [triple] … (also blocks 31, 66); Hint Resolve tree_sub_wf : wf (block 63) → a scoped macro_rules for wf_auto"
+why = "Lean has no hint databases; triple is a label attribute (SLF.TLC)"
+part = "triple_mnil'"
+
+[[deviation]]
+coq = 29
+what = "xapp triple_new_hrecord_2; auto. xsimpl*. → xapp triple_new_hrecord_2 <;> try rfl; xsimpl; intros; rfl (also block 48)"
+why = "the field-name premises k₁ = 0 … are closed by rfl; the goal left is ∀ p, ↑p = ↑p"
+part = "연결 리스트를 위한 스마트 생성자 7"
+
+[[deviation]]
+coq = 35
+what = "{ auto. } after xsimpl → · intros; rfl; subst. → subst_vars"
+why = "the goal left is ∀ p, ↑p = ↑p; SLF-PORTING §6"
+part = "리스트 복사 함수 3"
+
+[[deviation]]
+coq = 38
+what = "val_int (length L) → Val.int L.length (likewise blocks 40, 47, 49, 96: length L → (L.length : Int)); rev L → L.reverse (block 44); L <> nil → L ≠ [] (blocks 53, 55)"
+why = "core List"
+part = "triple_mlength"
+
+[[deviation]]
+coq = 45
+what = "Module SizedStack … End SizedStack → namespace SizedStack … end SizedStack"
+why = "Coq's Module is a Lean namespace"
+part = "리스트와 크기로 표현한 스택 1"
+
+[[deviation]]
+coq = 57
+what = "Inductive tree with Leaf, Node → inductive Tree with leaf, node; Implicit Types T : tree dropped (likewise Implicit Type f : val in block 73)"
+why = "Lean naming (types PascalCase, constructors lowercase); Lean has no Implicit Types"
+part = "tree"
+
+[[deviation]]
+coq = 61
+what = "destruct T as [|n T1 T2] → cases T with | leaf | node n T₁ T₂"
+why = "Lean's cases"
+part = "MTree_if"
+
+[[deviation]]
+coq = 63
+what = "Inductive tree_sub : binary (tree) → inductive TreeSub : Tree → Tree → Prop with constructors sub₁, sub₂; wf tree_sub → WellFounded TreeSub; intros T. induction T; constructor; intros t' H; inversions~ H. → constructor; intro T; induction T <;> constructor <;> intro T' H <;> cases H <;> assumption"
+why = "Lean naming; WellFounded is a structure around ∀ a, Acc R a; inversions~ is cases + assumption"
+part = "tree_sub"
+
+[[deviation]]
+coq = 65
+what = "intros. apply triple_new_hrecord_3; auto. → apply triple_new_hrecord_3 <;> rfl"
+why = "the binders are before the colon; the field-name premises are closed by rfl"
+part = "triple_mnode"
+
+[[deviation]]
+coq = 73
+what = '\[r = m+1] → \[r = ↑(m + 1)] (likewise blocks 79, 82: \[r = 3] stays, \exists H, H → \exists (H : HProp), H)'
+why = "Lean's binop elaborator cannot coerce an Int expression to Val inside an arithmetic expression; the binder of \\exists needs its type"
+part = "CounterSpec"
+
+[[deviation]]
+coq = 75
+what = "intros p / intros f Hf / intros m → intro …; the final xsimpl. auto. → rfl"
+why = "Lean's xapp on the last call (!p) already simplifies the entailment, leaving only ↑(m + 1) = ↑(m + 1)"
+part = "지역 상태를 가진 카운터 함수의 검증 1"
+
+[[deviation]]
+coq = 84
+what = "the displays of blocks 84, 85, 87 use Lean syntax (0 ≤ i ∧ i < n, 0 ≤ m ∧ m ≤ n, «repeat», <{ f () }>)"
+why = "Lean has no chained comparisons"
+part = "고차 반복 연산자의 명세 1"
+
+[[deviation]]
+coq = 86
+what = "0 <= i < n → 0 ≤ i ∧ i < n; introv Hn Hf → intro Hn Hf"
+why = "Lean has no chained comparisons; the binders are before the colon"
+part = "triple_repeat"
+
+[[deviation]]
+coq = 88
+what = "cuts G: (…). { replace 0 with (n - n). { eapply G. math. } { math. } } → suffices G : … by rewrite [show (0 : Int) = n - n by math]; apply G; math"
+why = "TLC's cuts is Lean's suffices; Lean's core replace rewrites hypotheses only"
+part = "고차 반복 연산자의 명세 5"
+
+[[deviation]]
+coq = 89
+what = "intros m. induction_wf IH: (downto 0) m. intros Hm. … xif; intros C. → intro m; induction_wf IH : (downto 0) m; intro Hm … xif <;> intro C; { math. } → · math (blocks 90, 91)"
+why = "Lean tactics"
+part = "고차 반복 연산자의 명세 6"
+
+[[deviation]]
+coq = 95
+what = "the binders x L1 L2 of the hypothesis on f are typed (x : Val) (L₁ L₂ : List Val); x::nil → [x]"
+why = "an untyped x would be inferred as a Trm from <{ f x }>"
+part = "triple_miter"
+
+[[deviation]]
+coq = 97
+what = "Import Facto. → open SLF.Basic.Facto"
+why = "Coq's Module Facto is Basic's namespace Facto"
+part = "cps_facto_aux"
+
+[[deviation]]
+coq = 101
+what = "the statement of triple_cps_append shown as a display, without its proof"
+why = "the same theorem is stated as the exercise of block 103"
+part = "triple_cps_append"
+
+[[drop]]
+coq = "18"
+reason = "the closing brace of Coq's { … }: a Lean bullet (·) needs none"
+part = "두 가변 리스트의 제자리 연결 13"
+
+[[prose]]
+after = 1
+coq = "`introv`(TLC 택틱)"
+note = "Lean names every variable with intro and substitutes with rintro rfl; rew_list is defined by the chapter (TLC is not available)"
+part = "첫 번째 훑어보기 1"
+
+[[prose]]
+after = 1
+coq = "`xsimpl*`은"
+note = "the Lean x-tactics have no star suffix (TLC's auto_star)"
+part = "첫 번째 훑어보기 2"
+
+[[prose]]
+after = 4
+coq = "구문을 사용해 진술되어 있는데"
+note = "Lean's if decides p = null directly (Loc has decidable equality); TLC's classical If and case_if are not available, the chapter defines case_if"
+part = "MList의 다른 특성화 1"
+
+[[prose]]
+after = 9
+coq = "TLC 택틱 `introv`는"
+note = "Lean's intro names the variables and the hypothesis (TLC's introv names hypotheses only)"
+part = "두 가변 리스트의 제자리 연결 1"
+
+[[prose]]
+after = 10
+coq = "술어 `list_sub`"
+note = "TLC's list_sub is defined by the chapter as ListSub"
+part = "두 가변 리스트의 제자리 연결 3"
+
+[[prose]]
+after = 13
+coq = "택틱은 `intros` `E;` `rewrite` `E;` `clear` `E`의 약칭입니다"
+note = "Coq's intro pattern -> is the rcases pattern rfl"
+part = "두 가변 리스트의 제자리 연결 7"
+
+[[prose]]
+after = 17
+coq = "`eapply` `himpl_trans.`"
+note = "the step-by-step variant in Lean tactic syntax"
+part = "두 가변 리스트의 제자리 연결 12"
+
+[[prose]]
+after = 24
+coq = "`auto`는"
+note = "the goal left is the Val equality ↑null = ↑null, closed by rfl"
+part = "연결 리스트를 위한 스마트 생성자 4"
+
+[[prose]]
+after = 25
+coq = "`xchanges*`"
+note = "no star suffix in Lean: the goals left are closed with <;> rfl"
+part = "연결 리스트를 위한 스마트 생성자 6"
+
+[[prose]]
+after = 30
+coq = "데이터베이스에 등록합니다"
+note = "Lean has no hint databases: the specification gets the attribute triple"
+part = "연결 리스트를 위한 스마트 생성자 8"
+
+[[prose]]
+after = 34
+coq = "`inverts`"
+note = "Lean's goals print Val.loc as ↑; TLC's inverts is Lean's injection/cases"
+part = "리스트 복사 함수 2"
+
+[[prose]]
+after = 35
+coq = "전문가라면"
+note = "Coq's intros -> and star suffix are rintro rfl and <;>"
+part = "리스트 복사 함수 4"
+
+[[prose]]
+after = 52
+coq = "destruct하고"
+note = "Coq's destruct is Lean's cases"
+part = "리스트와 크기로 표현한 스택 2"
+
+[[prose]]
+after = 87
+coq = "`cut`의 변형인 TLC 택틱 `cuts`를"
+note = "TLC's cuts is Lean's suffices"
+part = "고차 반복 연산자의 명세 4"
+
+[[prose]]
+after = 91
+coq = "편리한 TLC 택틱입니다"
+note = "math_rewrite is defined by the chapter (TLC is not available)"
+part = "고차 반복 연산자의 명세 9"
+
+[[prose]]
+after = 97
+coq = "구문을 사용하세요. 여기에 제공하는 함수는"
+note = "TLC's (>> IH …) is a Lean application with a named argument; facto_init and facto_step take their premises as arguments"
+part = "연속 전달 스타일의 팩토리얼 함수 1"
+
+[[prose]]
+after = 98
+coq = "`(>>` `triple_cps_append_aux` `F)`"
+note = "TLC's (>> L F) is a Lean application; the Coq text names triple_cps_append_aux where triple_cps_facto_aux is meant"
+part = "연속 전달 스타일의 팩토리얼 함수 2"
+
+[[prose]]
+after = 101
+coq = "`(>>` `IH` `H')`"
+note = "TLC's (>> IH H') is a Lean application"
+part = "연속 전달 스타일의 제자리 연결 함수 1"
+
+[[prose]]
+after = 102
+coq = "`@triple_cps_append_aux`"
+note = "the arguments of triple_cps_append_aux are explicit in Lean: no @ needed"
+part = "연속 전달 스타일의 제자리 연결 함수 2"
+
+[[keep-name]]
+coq = "1500줄이 넘는 Rocq 코드로"
+note = "Ni and Shao's proof is Rocq (Coq) code"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "-", reason = "Coq's LibSepReference brings TLC's case_if, rew_list and math_rewrite; core Lean has no counterpart, so the chapter defines them (scoped) before their first use" }
+L003 = { coq = "-", reason = "TLC's list_sub (the well-founded sub-list order of induction_wf IH: list_sub L) has no core counterpart; Coq's eauto discharges its side conditions in xapp (Hint Constructors), and Lean's xapp gets the same through xapp_side" }
+L004 = { coq = "2" }
+L005 = { coq = "3" }
+L006 = { coq = "4" }
+L007 = { coq = "5" }
+L008 = { coq = "6" }
+L009 = { coq = "7" }
+L010 = { coq = "8" }
+L011 = { coq = "9" }
+L012 = { coq = "10" }
+L013 = { coq = "11" }
+L014 = { coq = "12" }
+L015 = { coq = "13" }
+L016 = { coq = "14" }
+L017 = { coq = "15" }
+L018 = { coq = "16" }
+L019 = { coq = "17" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "25" }
+L027 = { coq = "26" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29" }
+L031 = { coq = "30" }
+L032 = { coq = "31" }
+L033 = { coq = "32" }
+L034 = { coq = "33" }
+L035 = { coq = "34" }
+L036 = { coq = "35" }
+L037 = { coq = "36" }
+L038 = { coq = "37" }
+L039 = { coq = "38", exercise = "triple_mlength" }
+L040 = { coq = "39" }
+L041 = { coq = "40", exercise = "triple_mlength'" }
+L042 = { coq = "41" }
+L043 = { coq = "42", exercise = "Triple_mfree" }
+L044 = { coq = "43" }
+L045 = { coq = "44", exercise = "triple_mrev" }
+L046 = { coq = "45" }
+L047 = { coq = "46" }
+L048 = { coq = "47" }
+L049 = { coq = "48" }
+L050 = { coq = "49" }
+L051 = { coq = "50" }
+L052 = { coq = "51", exercise = "triple_push" }
+L053 = { coq = "52" }
+L054 = { coq = "53", exercise = "triple_pop" }
+L055 = { coq = "54" }
+L056 = { coq = "55", exercise = "triple_top" }
+L057 = { coq = "56" }
+L058 = { coq = "57" }
+L059 = { coq = "58" }
+L060 = { coq = "59" }
+L061 = { coq = "60" }
+L062 = { coq = "61" }
+L063 = { coq = "62" }
+L064 = { coq = "63" }
+L065 = { coq = "64" }
+L066 = { coq = "65" }
+L067 = { coq = "66", exercise = "triple_mnode'" }
+L068 = { coq = "67" }
+L069 = { coq = "68", exercise = "triple_tree_copy" }
+L070 = { coq = "69" }
+L071 = { coq = "70" }
+L072 = { coq = "71", exercise = "triple_mtreesum" }
+L073 = { coq = "72" }
+L074 = { coq = "73" }
+L075 = { coq = "74" }
+L076 = { coq = "75" }
+L077 = { coq = "76" }
+L078 = { coq = "77" }
+L079 = { coq = "78" }
+L080 = { coq = "79", exercise = "triple_apply_counter_abstract" }
+L081 = { coq = "80" }
+L082 = { coq = "81" }
+L083 = { coq = "82", exercise = "triple_test_counter" }
+L084 = { coq = "83" }
+L085 = { coq = "84" }
+L086 = { coq = "85" }
+L087 = { coq = "86" }
+L088 = { coq = "87" }
+L089 = { coq = "88" }
+L090 = { coq = "89" }
+L091 = { coq = "90" }
+L092 = { coq = "91" }
+L093 = { coq = "92" }
+L094 = { coq = "93" }
+L095 = { coq = "94" }
+L096 = { coq = "95", exercise = "triple_miter" }
+L097 = { coq = "96", exercise = "triple_mlength_using_miter" }
+L098 = { coq = "97" }
+L099 = { coq = "98", exercise = "triple_cps_facto_aux" }
+L100 = { coq = "99", exercise = "triple_cps_facto" }
+L101 = { coq = "100" }
+L102 = { coq = "101" }
+L103 = { coq = "102", exercise = "triple_cps_append_aux" }
+L104 = { coq = "103", exercise = "triple_cps_append" }
+L105 = { coq = "104", reason = "the chapter's namespace closes where the Coq chapter ends with its timestamp" }

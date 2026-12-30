@@ -1,0 +1,29 @@
+# Installs the pinned release of Typst for the runner's platform and puts it
+# on PATH.  The release workflow's jobs run on Linux x64; macOS arm64 is
+# pinned too, for a job on a Mac.  `shasum` comes with Perl on both.
+name: Set up Typst
+description: Install the pinned release of Typst.
+runs:
+  using: composite
+  steps:
+    - name: Install Typst
+      shell: bash
+      env:
+        VERSION: "0.15.1"
+        # SHA-256 digests of the release's archives
+        # (https://github.com/typst/typst/releases/tag/v0.15.1)
+        LINUX_X64_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+        MACOS_ARM64_SHA256: 48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) target=x86_64-unknown-linux-musl sha=$LINUX_X64_SHA256 ;;
+          macOS-ARM64) target=aarch64-apple-darwin sha=$MACOS_ARM64_SHA256 ;;
+          *) echo "::error::no pinned Typst for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        archive="$RUNNER_TEMP/typst.tar.xz"
+        curl -sSfL -o "$archive" \
+          "https://github.com/typst/typst/releases/download/v$VERSION/typst-$target.tar.xz"
+        echo "$sha  $archive" | shasum -a 256 --check
+        tar -xJf "$archive" -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/typst-$target" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/typst-$target/typst" --version

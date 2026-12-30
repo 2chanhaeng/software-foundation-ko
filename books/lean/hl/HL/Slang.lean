@@ -1,1 +1,0 @@
-../../ts/TS/Slang.lean

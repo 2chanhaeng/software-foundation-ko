@@ -1,0 +1,106 @@
+%YAML 1.2
+---
+# A compact Coq (Rocq) grammar for Typst's raw blocks (```coq, ```rocq).
+# It colours vernacular commands, Gallina keywords, tactics, sorts, the
+# names that a command defines, comments (which nest), strings and numbers.
+# Every identifier is a token of its own (variable.other.coq), so that the
+# linked-code machinery of /lib/code.typ finds token boundaries in the
+# highlighted output.
+name: Coq
+file_extensions: [coq, rocq, Coq, Rocq, v, gallina, ltac]
+scope: source.coq
+
+variables:
+  ident: '[\p{L}_](?:[\p{L}\p{N}_'']|\.(?=[\p{L}_]))*'
+  defining: >-
+    (?x:Definition|Fixpoint|CoFixpoint|Function|Inductive|CoInductive|Variant
+    |Record|Structure|Class|Instance|Theorem|Lemma|Example|Corollary
+    |Proposition|Fact|Remark|Conjecture|Axiom|Axioms|Parameter|Parameters
+    |Variable|Variables|Hypothesis|Hypotheses|Let|Ltac|Ltac2|Module|Section
+    |Program\s+Definition|Program\s+Fixpoint|Equations|Scheme|Derive
+    |Canonical|Coercion|Context|Existing\s+Instance|Declare\s+Module)
+  vernacular: >-
+    (?x:Proof|Qed|Defined|Admitted|Abort|Save|End|Require|Import|Export|From
+    |Open|Close|Scope|Notation|Reserved|Infix|Check|Compute|Eval|Print|Search
+    |SearchPattern|SearchRewrite|Locate|About|Arguments|Implicit
+    |Hint|Resolve|Rewrite|Constructors|Unfold|Extern|Opaque|Transparent
+    |Extraction|Extract|Constant|Inlined|Include|Universe|Universes
+    |Global|Local|Generalizable|Goal|Show|Undo|Restart|Obligation|Next|Fail
+    |Succeed|Time|Redirect|Load|Add|Remove|Declare|Tactic|Strategy|Unshelve
+    |Focus|Unfocus|Guarded|Ltac|Instance|Functional|Polymorphic|Monomorphic
+    |Cumulative|Printing|Sample|QuickChick|Derive|Inline|Language|Separate
+    |Recursive|Lemmas|Typeclasses|Transparent|Opaque|Primitive|Register
+    |Ltac2|Abbreviation|Collection|Using)
+  gallina: >-
+    (?x:forall|exists|exists2|fun|match|with|end|as|in|return|if|then|else
+    |let|fix|cofix|struct|where|at|using|measure|wf)
+  sorts: '(?x:Type|Prop|Set|SProp)'
+  tactics: >-
+    (?x:intros?|simpl|reflexivity|rewrite|apply|eapply|destruct|edestruct
+    |induction|inversion|inversion_clear|unfold|fold|assert|exact|eexact|split
+    |left|right|auto|eauto|trivial|tauto|intuition|firstorder|lia|lra|nia
+    |omega|ring|field|discriminate|injection|generalize|revert|subst|f_equal
+    |constructor|econstructor|exists|eexists|symmetry|transitivity|clear
+    |specialize|replace|congruence|contradiction|exfalso|remember|case|elim
+    |pose|set|change|cbv|cbn|compute|vm_compute|native_compute|repeat|try
+    |first|solve|idtac|fail|now|by|assumption|eassumption|easy|refine|rename
+    |move|dependent|functional|enough|cut|absurd|unshelve|clearbody|lazy|red
+    |hnf|instantiate|evar|shelve|admit|give_up|exact_no_check|decide|done
+    |inv|induct|apply_in|specialize|exploit|unfold_all|simpl_in|autorewrite
+    |eauto|typeclasses|setoid_rewrite|erewrite|rewrite_strat|match\s+goal
+    |lazymatch|multimatch|tryif|progress|once|exactly_once|abstract|has_evar
+    |is_var|fresh|type\s+of|constr|uconstr|ltac|context|goal|hyp|Qed)
+  bullet: '(?:[-+*]+|\{|\})'
+
+contexts:
+  main:
+    - include: comment
+    - match: '"'
+      scope: punctuation.definition.string.begin.coq
+      push: string
+    - match: '\b({{defining}})\b(\s+)({{ident}})'
+      captures:
+        1: keyword.other.vernacular.coq
+        3: entity.name.function.coq
+    - match: '\b(Set|Unset)\b(?=\s+[A-Z])'
+      scope: keyword.other.vernacular.coq
+    - match: '\b({{vernacular}})\b'
+      scope: keyword.other.vernacular.coq
+    - match: '\b({{gallina}})\b'
+      scope: keyword.control.gallina.coq
+    - match: '\b({{sorts}})\b'
+      scope: support.type.sort.coq
+    - match: '\b({{tactics}})\b'
+      scope: support.function.tactic.coq
+    - match: '\b[0-9][0-9_]*\b'
+      scope: constant.numeric.coq
+    - match: '{{ident}}'
+      scope: variable.other.coq
+    - match: '☐'
+      scope: punctuation.definition.exercise-end.coq
+    # Every other symbol is a token of its own (one highlighted run each), so
+    # that linked notations (`=`, `++`, `]=>` …) fall on run boundaries.
+    - match: '[^\s\p{L}\p{N}_]'
+      scope: punctuation.symbol.coq
+
+  comment:
+    - match: '\(\*'
+      scope: punctuation.definition.comment.begin.coq
+      push: comment-body
+
+  comment-body:
+    - meta_scope: comment.block.coq
+    - match: '\(\*'
+      scope: punctuation.definition.comment.begin.coq
+      push: comment-body
+    - match: '\*\)'
+      scope: punctuation.definition.comment.end.coq
+      pop: true
+
+  string:
+    - meta_scope: string.quoted.double.coq
+    - match: '""'
+      scope: constant.character.escape.coq
+    - match: '"'
+      scope: punctuation.definition.string.end.coq
+      pop: true

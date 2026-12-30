@@ -1,0 +1,137 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "SLF.WPsound"
+coq = "slf/wpsound.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 17:32)"
+comments = '''
+# Side file of SLF.WPsound (lean/PORTING.md, "Side files").
+"wpgen_sound_seq" = …  # …시크 사운드 (the Coq text names wpgen_sound_seq for wpgen_seq_sound)
+'''
+
+[[deviation]]
+coq = 9
+what = "`2:{ applys wp_seq. }` → `rotate_left; · apply wp_seq`"
+why = "core Lean has no goal selector `2:`; `rotate_left` brings the second goal first"
+part = "순차의 경우의 건전성 1"
+
+[[deviation]]
+coq = 10
+what = "`applys himpl_trans_r wp_let` → `refine himpl_trans_r _ _ _ (wp_let _ _ _ _) ?_` (also `himpl_trans S₁`); `intros b →` → `rintro b rfl`; `case_if` → `split`; `applys* wp_app_fun` → `apply wp_app_fun; rfl`"
+why = "`apply` cannot unify a conclusion `H ==> ?X` (SLF-PORTING.md §9, Wand); `rfl` is the premise `v₁ = Val.fun x t₁` that Coq's `*` proves"
+part = "wpgen_val_sound"
+
+[[deviation]]
+coq = 13
+what = "`applys fun_ext_1. intros Q.` → `funext Q`; `xpull. intros H Q' M. applys wp_conseq_frame M. xsimpl.` → `xpull; intro Q'; apply wp_conseq_frame; xsimpl`"
+why = "Coq's `intros H Q' M` names the postcondition `H` and the heap `Q'`, then applies the rule to the heap; the Lean script introduces the postcondition and applies the rule as an entailment. The proof depends on WPsem's exercise `wp_conseq_frame` (a `sorry`, as Coq's is `Admitted`)"
+part = "mkstruct_wp"
+
+[[deviation]]
+coq = 19
+what = "`case_eq (lookup x E)` → `cases EQ : lookup x E with | some v => … | none => …`; `rewrite <- isubst_rem_2` uses the chapter's restated `isubst_rem_2` (the block added after Coq block 18)"
+why = "Coq's `isubst_rem_2` is LibSepReference's, about the library's copy of `isubst`, which Coq converts and Lean does not"
+part = "wpgen_sound_induct"
+
+[[deviation]]
+coq = 20
+what = "`lets N: (wpgen_sound nil t)` → `have N := wpgen_sound_induct [] t`"
+why = "inside the proof of `wpgen_sound`, Coq's `wpgen_sound` is LibSepReference's lemma (about the library's `wpgen`, used by conversion); the chapter's lemma meant is `wpgen_sound_induct`"
+part = "닫힌 항에 대한 wpgen 건전성의 진술 1"
+
+[[deviation]]
+coq = 22
+what = "`asserts_rewrite (E). { rewrite isubst_rem. rewrite* isubst_nil. }` → `rw [show E by rw [isubst_rem, rem, isubst_nil]]`; likewise block 23 with `isubst_rem_2`"
+why = "Lean's `rw` does not see through `rem x []`; `rw [rem]` computes it"
+part = "triple_app_fun_from_wpgen"
+
+[[deviation]]
+coq = 27
+what = "the display of Coq's `Tactic Notation \"case_var\"` → the macro of `SLF.LibSepVar`"
+why = "Lean's `case_var` is a macro"
+part = "반복 치환의 성질에 대한 증명 6"
+
+[[deviation]]
+coq = 33
+what = "`hint ctx_equiv_rem. … fequals*. { rewrite EQ. auto. }` → `congr 1 <;> solve_by_elim [ctx_equiv_rem]`, which also closes the variable case"
+why = "Lean's `congr` and `solve_by_elim` are Coq's `fequals` and `eauto` with the hint"
+part = "isubst_ctx_equiv"
+
+[[deviation]]
+coq = 35
+what = "`rewrite lookup_rem in *. case_var.` → `rw [lookup_rem] at K₁ K₂; split at K₁ <;> split at K₂`"
+why = "Lean's `case_var` splits only the `if`s of the goal; Coq's `case_if` also those of the hypotheses"
+part = "ctx_disjoint_rem"
+
+[[deviation]]
+coq = 38
+what = "`applys* ctx_disjoint_equiv_app` uses the chapter's `ctx_disjoint_equiv_app` (the block added after Coq block 37)"
+why = "Coq's lemma is LibSepReference's, about the library's `lookup`, `ctx_disjoint`, `ctx_equiv`; Lean cannot convert between the copies"
+part = "isubst_app_swap"
+
+[[prose]]
+after = 21
+coq = 'triple\_of\_wpgen\]을'
+note = "the original's markup is broken here (\"triple_of_wpgen]\"): the Lean text names the lemma"
+part = "닫힌 항에 대한 wpgen 건전성의 진술 2"
+
+[[prose]]
+after = 25
+coq = "TLC 택틱 `fequals`는"
+note = "no fequals in Lean; the proof is simp_all after the induction"
+part = "반복 치환의 성질에 대한 증명 3"
+
+[[prose]]
+after = 26
+coq = "파일에 다음과 같이 정의되어 있습니다."
+note = "LibSepVar.v → the module SLF.LibSepVar, where case_var is a macro"
+part = "반복 치환의 성질에 대한 증명 5"
+
+[[prose]]
+after = 27
+coq = "는 `case_var` 다음에 자동화(본질적으로"
+note = "no case_var* in Lean; the scripts chain rfl or simp_all after case_var"
+part = "반복 치환의 성질에 대한 증명 7"
+
+[blocks]
+L001 = { coq = "1" }
+L002 = { coq = "2" }
+L003 = { coq = "3" }
+L004 = { coq = "4" }
+L005 = { coq = "5" }
+L006 = { coq = "6" }
+L007 = { coq = "7" }
+L008 = { coq = "8" }
+L009 = { coq = "9" }
+L010 = { coq = "10" }
+L011 = { coq = "11" }
+L012 = { coq = "12" }
+L013 = { coq = "13" }
+L014 = { coq = "14" }
+L015 = { coq = "15" }
+L016 = { coq = "16", exercise = "mkstruct_idempotent", blanks = "2", reason = "Coq's one blank proves both entailments `himpl_antisym` leaves; Lean needs a `sorry` in each bullet" }
+L017 = { coq = "17" }
+L018 = { coq = "18" }
+L019 = { coq = "-", reason = "Coq's proofs below use LibSepReference's `isubst_rem_2`, stated for the library's copy of `isubst`, which Coq converts to WPgen's (the same Fixpoint); Lean does not identify the two definitions, so the chapter proves that they agree and restates the lemma for WPgen's `isubst`" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "22" }
+L024 = { coq = "23" }
+L025 = { coq = "24" }
+L026 = { coq = "25" }
+L027 = { coq = "26" }
+L028 = { coq = "27" }
+L029 = { coq = "28" }
+L030 = { coq = "29" }
+L031 = { coq = "30" }
+L032 = { coq = "31" }
+L033 = { coq = "32" }
+L034 = { coq = "33" }
+L035 = { coq = "34" }
+L036 = { coq = "35" }
+L037 = { coq = "36" }
+L038 = { coq = "37" }
+L039 = { coq = "-", reason = "Coq's `isubst_app_swap` uses LibSepReference's `ctx_disjoint_equiv_app`, about the library's copies of `lookup`, `CtxDisjoint`, `CtxEquiv`, which Coq converts to these; Lean does not, so the lemma is proved here for the chapter's definitions (the library's proof)" }
+L040 = { coq = "38" }
+L041 = { coq = "39" }
+L042 = { coq = "40" }

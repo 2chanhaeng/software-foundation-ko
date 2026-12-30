@@ -5,6 +5,10 @@ _Software Foundations in Lean_ 의 Verso 원고를 한국어로 옮기는 작업
 [translation-guide.md](translation-guide.md)의 "문체" 절을 그대로 따릅니다.
 이 문서는 그 위에 Lean판에만 해당하는 것을 정합니다.
 
+> 이 지침이 다루는 Verso 원고(`verso/lean/`)와 그 검사기(`tools/sf_lean_check.py`)는
+> 지웠습니다. 둘 다 Git 기록의 커밋 `88771b8`에 남아 있으며(원고는 `books/lean/`), 아래의
+> 작업 순서는 지금은 따를 수 없습니다.
+
 Lean판 원고는 Coq판과 달리 **컴파일되는 Lean 파일**입니다. 원고 안의 Lean
 코드는 빌드할 때 Lean이 실제로 검사하고, `` {name}`Day` `` 같은 역할(role)도
 검사 대상입니다. 그래서 산문 밖의 것을 한 글자라도 건드리면 (오래 걸리는)
@@ -15,13 +19,13 @@ Lean판 원고는 Coq판과 달리 **컴파일되는 Lean 파일**입니다. 원
 
 1. `glossary.md`를 끝까지 읽고, `translation-guide.md`의 "문체" 절을 읽습니다.
    `glossary-collected.md`는 표에 없는 용어가 나왔을 때 찾아봅니다.
-2. 번역 파일은 장마다 하나인 `books/lean/lf/LF/<장>.lean`,
-   `books/lean/hl/HL/<장>.lean`, `books/lean/ts/TS/<장>.lean`과 세 권이 함께
-   쓰는 `books/lean/_sfl/Credits.lean`입니다. 맡은 파일을 **그 자리에서**
+2. 번역 파일은 장마다 하나인 `verso/lean/lf/LF/<장>.lean`,
+   `verso/lean/hl/HL/<장>.lean`, `verso/lean/ts/TS/<장>.lean`과 세 권이 함께
+   쓰는 `verso/lean/_sfl/Credits.lean`입니다. 맡은 파일을 **그 자리에서**
    고칩니다. 대조용 원문은 원문 저장소의 같은 경로의 파일(`../sf-in-lean/LF/<장>.lean`,
    `../sf-in-lean/Credits.lean` 등)이므로 고치지 않습니다. 원문 저장소는 저장소
-   옆(`../sf-in-lean`)에 `books/lean/UPSTREAM`의 커밋으로 있어야 합니다
-   ([books/lean/README.md의 원문과 대조하기](books/lean/README.md#원문과-대조하기)).
+   옆(`../sf-in-lean`)에 `verso/lean/UPSTREAM`의 커밋으로 있어야 합니다
+   (`verso/lean/README.md`의 "원문과 대조하기").
    다른 파일도 고치지 않습니다. `hl/HL/Slang.lean`은 `ts/TS/Slang.lean`을
    가리키는 심볼릭 링크이므로 `ts/TS/Slang.lean`을 고칩니다.
 3. 파일을 위에서부터 150줄 안팎씩 읽어 가며, 문단 단위로 `Edit`(정확한 문자열
@@ -31,7 +35,7 @@ Lean판 원고는 Coq판과 달리 **컴파일되는 Lean 파일**입니다. 원
 
    ```sh
    # 파일 하나: 원문, 번역 순서
-   uv run tools/sf_lean_check.py ../sf-in-lean/LF/<장>.lean books/lean/lf/LF/<장>.lean
+   uv run tools/sf_lean_check.py ../sf-in-lean/LF/<장>.lean verso/lean/lf/LF/<장>.lean
    # 모든 장과 _sfl/Credits.lean
    uv run tools/sf_lean_check.py --all
    ```
@@ -112,6 +116,11 @@ Verso의 글은 Markdown과 비슷하지만 더 엄격하고, 틀리면 빌드�
   Mathlib, Rocq. "Lean's"는 "Lean의".
 - 시리즈 이름 _Software Foundations in Lean_ 과 권 이름(_Logical Foundations_,
   _Hoare Logic_, _Type Systems_)은 원어 그대로 둡니다.
+- 한국어판의 Lean 판은 원래 시리즈의 권 구성을 따릅니다(1권 _Logical
+  Foundations_, 2권 _Programming Language Foundations_, …). 이 판의 원고
+  (`typst/lean/`)에서 장이 있는 권을 가리킬 때는 원래 시리즈의 권 이름을 씁니다.
+  _Hoare Logic_과 _Type Systems_는 _Software Foundations in Lean_의 권을 가리킬
+  때만 씁니다.
 - 연습문제 머리말("Exercise ★ (name)")과 "해답 보기" 같은 문구는 빌드 도구가
   만들어 내므로 원고에 없습니다. 본문에서 가리킬 때는 용어 사전대로
   "연습문제", "해답", "선택", "고급"이라고 씁니다.
@@ -184,8 +193,8 @@ Verso의 글은 Markdown과 비슷하지만 더 엄격하고, 틀리면 빌드�
   "printing X back" → "X을/를 다시 출력하기"처럼 맞춥니다.
 - 절 제목의 "(Optional)"은 "(선택 사항)", "(Advanced)"는 "(고급)"으로 씁니다.
 
-- Coq판에 같은 이름의 장이 있으면(`books/coq/lf/LF/<장>.lean`,
-  `books/coq/plf/PLF/<장>.lean`) 절 제목과 용어를 그 번역에 맞춥니다. 같은
+- Coq판에 같은 이름의 장이 있으면(`typst/coq/lf/`, `typst/coq/plf/`의 그 장. 두 판이
+  함께 쓰는 본문은 `typst/common/`) 절 제목과 용어를 그 번역에 맞춥니다. 같은
   내용을 가리키는 제목은 같은 한국어 제목을 씁니다.
 - `:::autogradedHole`처럼 위 표에 없는 지시문은 줄과 내용을 그대로 둡니다.
 

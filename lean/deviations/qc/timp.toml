@@ -1,0 +1,641 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "QC.TImp"
+coq = "qc/timp.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-23 13:12)"
+comments = '''
+# Side file of QC.TImp (see lean/PORTING.md §5.6 and lean/QC-PORTING.md).
+# Each [[prose]] passage replaces the whole paragraph that contains the
+# excerpt `coq`; `lean` is the complete Lean-edition replacement.
+#
+# QuickChick → Plausible as in QC.toml. In addition: QuickChick's
+# option-returning generators (`G (option A)`, `bindGenOpt`, `backtrack` over
+# `GOpt`) are Plausible generators that fail by throwing (`genFail`,
+# `Gen.backtrack`); nested `forAll`s over dependent generators are bundled
+# into one structure (`TypedExp`, `SoundnessCase`) with an `Arbitrary`
+# instance. Outputs pinned in the .lean file are deterministic (fixed seeds).
+"Gamma" = …  # 감마
+"has_type" = …  # 해즈타입
+"bound_to" = …  # 바운드투
+"id" = …  # 아이덴트
+"identifier" = …  # 아이덴트
+"Dec" = …  # 디사이더블
+"Show" = …  # 레퍼
+"Gen" = …  # 아비트러리
+"nat" = …  # 냇
+"ty" = …  # 타이
+"exp" = …  # 익스프
+"value" = …  # 밸류
+"TNat" = …  # 타이 냇
+"TBool" = …  # 타이 불
+"EVar" = …  # 익스프 바
+"ENum" = …  # 익스프 넘
+"EPlus" = …  # 익스프 플러스
+"ETrue" = …  # 익스프 트루
+"EFalse" = …  # 익스프 폴스
+"EEq" = …  # 익스프 이큐
+"EAnd" = …  # 익스프 앤드
+"Ty_Var" = …  # 해즈타입 바
+"Ty_Num" = …  # 해즈타입 넘
+"Ty_True" = …  # 해즈타입 트루
+"Ty_False" = …  # 해즈타입 폴스
+"Ty_Eq" = …  # 해즈타입 이큐
+"Ty_Var3" = …  # …바
+"Ty_Plus3" = …  # …플러스
+"has_type_1" = …  # …해즈타입
+"has_type_3" = …  # …해즈타입
+"has_type_value" = …  # 해즈타입밸류
+"TAsgn" = …  # …어사인
+"TIf" = …  # …콘드
+"TWhile" = …  # …와일두
+"OutOfGas" = …  # 리절트 아웃오브가스
+"None" = …  # 논
+"True" = …  # 트루
+"aexp" = …  # 에이익스프
+"bexp" = …  # 비익스프
+"elems_" = …  # 엘렘스
+"get_fresh_ids" = …  # 겟프레시아이디즈
+"empty" = …  # 맵엠프티
+"get" = …  # 맵겟
+"set" = …  # 맵셋
+"dom" = …  # 맵돔
+"oneOf_" = …  # …디폴트
+"List.combine" = …  # 리스트 집
+"gen_typed_evar" = …  # 젠타입트이바
+"gen_exp_typed" = …  # …사이즈드
+"gen_exp_typed_sized" = …  # …사이즈드
+# ── 머리말 ──────────────────────────────────────────────────────────────
+# ── 식별자 ──────────────────────────────────────────────────────────────
+# ── 타입 ────────────────────────────────────────────────────────────────
+# ── 리스트 기반 맵 ──────────────────────────────────────────────────────
+# ── BoundTo 결정하기 ────────────────────────────────────────────────────
+# ── 문맥 ────────────────────────────────────────────────────────────────
+# ── 식 ──────────────────────────────────────────────────────────────────
+# ── 타입이 있는 식 생성하기 ─────────────────────────────────────────────
+# ── 값과 상태 ───────────────────────────────────────────────────────────
+# ── 평가 ────────────────────────────────────────────────────────────────
+# ── 타입이 올바른 프로그램 ──────────────────────────────────────────────
+# ── 자동화 (다시 보기) ──────────────────────────────────────────────────
+# ── 차이 ────────────────────────────────────────────────────────────────
+'''
+
+[[deviation]]
+coq = 1
+what = "names are Lean-style: id → Ident (constructor `id`), max_elt → maxElt, get_fresh_ids → getFreshIds, ty → Ty (TBool/TNat → bool/nat), map_empty/map_get/map_set/map_dom → mapEmpty/mapGet/mapSet/mapDom, bound_to → BoundTo (constructor `bind`), context → Context, exp → Exp (EVar … EAnd → var, num, plus, minus, mult, tru, fls, eq, le, not, and), has_type → HasType (Ty_Var … → var, num, …; notation `Γ ⊢ e ⦂ T`), value → Value (VNat/VBool → nat/bool), state → State, well_typed_state → WellTypedState, com → Com, well_typed_com → WellTypedCom, result → Result (success/fail/outOfGas); generators and shrinkers camelCase; `Conjecture` → a Prop-valued `def` (ExpressionSoundness, WellTypedStateNeverStuck, ConditionalPropExample)"
+why = "Lean naming conventions; the chapter opens namespace QC.TImp"
+part = "id"
+
+[[deviation]]
+coq = 3
+what = "`Dec (x = y)` by `dec_eq` → `deriving instance DecidableEq` (also for Ty, block 10)"
+why = "Lean derives decidable equality"
+part = "eq_id_dec"
+
+[[deviation]]
+coq = 9
+what = "QCDerive (Arbitrary, Show) → `deriving instance Arbitrary, Shrinkable` and a hand-written `Repr`; `Check GenSizedty …` → `#synth`"
+why = "QuickChick's Arbitrary bundles generation and shrinking; derived Repr prints full names (`QC.TImp.Ty.bool`)"
+part = "타입 2"
+
+[[deviation]]
+coq = 17
+what = "the stepwise proof of dec_bound_to (blocks 17–21) is an `example` built by `cases`, completed with the `none` case instead of `Abort`; the Ltac blocks 22–24 are dropped and block 25 uses `decidable_of_iff`"
+why = "Lean decides BoundTo through `mapGet Γ x = some T`; no tactic automation needed"
+part = "dec_bound_to"
+
+[[deviation]]
+coq = 27
+what = "option-returning generators (`G (option A)`, `ret None`) → generators that fail by throwing (`genFail`), throughout gen_typed_id_from_context, gen_typed_evar, base, gen_has_type_2/3 and gen_exp_typed_sized; bindGenOpt (block 37) → a run showing that `do` propagates the failure; BindOptNotation (block 38) dropped"
+why = "Plausible's Gen is an exception monad and its Gen.backtrack catches thrown errors"
+part = "gen_typed_id_from_context"
+
+[[deviation]]
+coq = 30
+what = "QCDerive Show for exp → a hand-written Repr (`.and (.eq (.var 4) (.num 0)) .fls`) and one `#eval` of it"
+why = "derived Repr prints full constructor names"
+part = "식 2"
+
+[[deviation]]
+coq = 32
+what = "the IH display (block 32) and Ltac solve_inductives (block 33) → a type checker `typeOf` and `hasType_iff`; dec_has_type (block 34) by `decidable_of_iff`"
+why = "a checker proved equivalent replaces brute-force tactic automation"
+part = "타입이 있는 식 3"
+
+[[deviation]]
+coq = 35
+what = "QuickChickWith (updMaxSize stdArgs 3) cond_prop → `#eval Testable.check (∀ …) { maxSize := 3 }` (display)"
+why = "Plausible's configuration; a proposition named by `def` has no Testable instance"
+part = "타입이 있는 식 8"
+
+[[deviation]]
+coq = 43
+what = "the display of backtrack's type → `#check @Gen.backtrack`"
+why = "Plausible has the combinator"
+part = "타입이 있는 식 생성하기 10"
+
+[[deviation]]
+coq = 48
+what = "nested forAll over dependent generators → structures bundling the generated data (TypedExp, SoundnessCase) with Arbitrary instances; the commented `QuickChick` runs → `#test` (seed-independent) or seeded `Testable.check` with the output pinned"
+why = "Plausible's ∀ generates each variable from its own Arbitrary instance"
+part = "gen_typed_has_type"
+
+[[deviation]]
+coq = 53
+what = "sequenceGen → List.mapM; List.combine (block 28) → List.zip"
+why = "Gen is a monad; core names"
+part = "gen_well_typed_state"
+
+[[deviation]]
+coq = 56
+what = "the three soundness runs (blocks 56, 57, 64) use `randomSeed := some 17`, not 42"
+why = "with seed 42 the first counterexample (`.and .tru (.not (.var 4))`) has no numeric subterm, so the derived shrinker cannot show the ill-typed shrink the prose describes; seed 17 does (`.and (.num 0) (.var 2)`)"
+part = "expression_soundness_exec"
+
+[[deviation]]
+coq = 63
+what = "lift_shrink over `option` → liftShrink over SoundnessCase (shrinks the expression only)"
+why = "the generated case is a structure, not an option"
+part = "lift_shrink"
+
+[[deviation]]
+coq = 65
+what = "com without the Coq notations (`::=`, `;;;`, TEST, WHILE); QCDerive Show → a hand-written Repr"
+why = "constructors are used directly; derived Repr prints full names"
+part = "com"
+
+[[deviation]]
+coq = 68
+what = "dec_well_typed_com by recursion with `isTrue`/`isFalse`, using bind_deterministic; Ltac solve_det not ported"
+why = "term-mode Decidable instance"
+part = "dec_well_typed_com"
+
+[[deviation]]
+coq = 75
+what = "QCDerive ArbitrarySizedSuchThat, Print and QCDerive DecOpt (blocks 75–77) dropped; blocks 73–74 are Lean displays"
+why = "Plausible derives nothing for inductive relations"
+part = "자동화 (다시 보기) 4"
+
+[[deviation]]
+coq = 79
+what = "GenSizedSuchThat/GenSuchThat hold `Nat → Gen α`/`Gen α` instead of `G (option A)`; the notation stays a comment"
+why = "Plausible generators fail by throwing"
+part = "GenSizedSuchThat"
+
+[[drop]]
+coq = "22"
+reason = "Ltac `solve_left`: Lean decides the relation with `decidable_of_iff` (block L023); no tactic automation is needed"
+part = "solve_left"
+
+[[drop]]
+coq = "23"
+reason = "Ltac `solve_right`: see D001"
+part = "solve_right"
+
+[[drop]]
+coq = "24"
+reason = "Ltac `solve_sum`: see D001"
+part = "solve_sum"
+
+[[drop]]
+coq = "38"
+reason = "QuickChick's `BindOptNotation`: failing generators chain with plain `do` (block L035)"
+part = "타입이 있는 식 생성하기 4"
+
+[[drop]]
+coq = "75"
+reason = "QuickChick's `QCDerive ArbitrarySizedSuchThat`: Plausible derives no generators for inductive relations"
+part = "자동화 (다시 보기) 4"
+
+[[drop]]
+coq = "76"
+reason = "prints the instance derived in D005"
+part = "자동화 (다시 보기) 7"
+
+[[drop]]
+coq = "77"
+reason = "QuickChick's `QCDerive DecOpt`: no counterpart in Plausible"
+part = "자동화 (다시 보기) 11"
+
+[[prose]]
+after = 0
+coq = "앞 장에서 QuickChick의 기초를 다루었으니"
+note = "the chapter before is QC with Plausible; the original's volume is named with a link to its Imp chapter"
+part = "TImp 1"
+
+[[prose]]
+after = 2
+coq = "표준 `dec_eq` 택틱으로 유도할 수 있습니다"
+note = "Lean derives DecidableEq"
+part = "식별자 1"
+
+[[prose]]
+after = 4
+coq = "후자를 위해서는 QuickChick의 `elems_` 조합기가 있습니다."
+note = "elems is the QC chapter's wrapper of Gen.elements"
+part = "식별자 2"
+
+[[prose]]
+after = 6
+coq = "id를 어떻게 축소할지"
+note = "Shrink → Shrinkable"
+part = "식별자 4"
+
+[[prose]]
+after = 8
+coq = "QuickChick은 이런 인스턴스를 유도하는 최상위 vernacular 명령을 제공합니다."
+note = "Plausible's deriving handlers; derived Repr prints full names"
+part = "타입 1"
+
+[[prose]]
+after = 9
+coq = "결정 가능한 동등성 인스턴스는 아직 QuickChick이 완전히 자동으로 유도해 주지 않습니다."
+note = "Lean derives DecidableEq"
+part = "타입 3"
+
+[[prose]]
+after = 10
+coq = "_Software Foundations_ 판 Imp의 함수 기반 표현은"
+note = "the Lean edition's Imp chapter uses TotalMap"
+part = "리스트 기반 맵 1"
+
+[[prose]]
+after = 16
+coq = "이 문단들은 이런 인스턴스의 증명을 부분적으로 자동화하는 방법을 다룹니다."
+note = "no Ltac automation; the paragraphs show a tactic definition and decidable_of_iff"
+part = "bound_to 결정하기 (선택 사항) 1"
+
+[[prose]]
+after = 17
+coq = "다행히 가설 `D`를 써서 이를 결정할 수 있습니다."
+note = "cases on mapGet; DecidableEq α gives decEq"
+part = "bound_to 결정하기 (선택 사항) 2"
+
+[[prose]]
+after = 18
+coq = "constructor를 써서 곧바로 긍정적으로 결정할 수 있습니다."
+note = "isTrue with the constructor"
+part = "bound_to 결정하기 (선택 사항) 4"
+
+[[prose]]
+after = 20
+coq = "LTac을 써서 조금 자동화해 둘 만합니다."
+note = "the Lean proof closes the none case instead of Abort"
+part = "bound_to 결정하기 (선택 사항) 7"
+
+[[prose]]
+after = 21
+coq = "이를 담은 것이 `solve_left`입니다."
+note = "Ltac solve_left/solve_right/solve_sum are not ported; decidable_of_iff instead"
+part = "bound_to 결정하기 (선택 사항) 9"
+
+[[prose]]
+after = 22
+coq = "그 성질이 성립_하지 않음_을 곧바로 결정할 수 있습니다."
+note = "Ltac solve_right is dropped"
+part = "bound_to 결정하기 (선택 사항) 10"
+
+[[prose]]
+after = 23
+coq = "두 가지를 하나의 택틱으로 묶습니다."
+note = "Ltac solve_sum is dropped"
+part = "bound_to 결정하기 (선택 사항) 11"
+
+[[prose]]
+after = 24
+coq = "이제 `Dec` 인스턴스를 꽤 간결하게 증명할 수 있습니다."
+note = "decidable_of_iff"
+part = "bound_to 결정하기 (선택 사항) 12"
+
+[[prose]]
+after = 26
+coq = "`oneOf_`의 기본 원소로는 `ret` `None`을 씁니다."
+note = "Plausible generators fail by throwing; genFail"
+part = "문맥 1"
+
+[[prose]]
+after = 29
+coq = "식을 출력하기 위해 `Show` 인스턴스를 유도합니다."
+note = "hand-written Repr"
+part = "식 1"
+
+[[prose]]
+after = 31
+coq = "아니면 이 장 뒷부분에서 이런 인스턴스를 자동으로 유도하는 방법에 대해 읽어 보세요!"
+note = "Plausible derives no decision procedures"
+part = "타입이 있는 식 1"
+
+[[prose]]
+after = 31
+coq = "이 증명에는 자동화가 조금 더 필요합니다."
+note = "a type checker typeOf instead of Ltac automation"
+part = "타입이 있는 식 2"
+
+[[prose]]
+after = 32
+coq = "무식하게 밀어붙이는 방식으로"
+note = "hasType_iff by induction on e"
+part = "타입이 있는 식 4"
+
+[[prose]]
+after = 32
+coq = "`pose` `proof` 택틱은"
+note = "no pose proof / clear"
+part = "타입이 있는 식 5"
+
+[[prose]]
+after = 33
+coq = "TImp의 타이핑은 결정 가능합니다."
+note = "decidable_of_iff with hasType_iff"
+part = "타입이 있는 식 6"
+
+[[prose]]
+after = 34
+coq = "조건부 속성 `cond_prop`을 작성하세요."
+note = "Plausible finds no Testable instance for a named proposition"
+part = "타입이 있는 식 7"
+
+[[prose]]
+after = 35
+coq = "이 관용구는 모든 생성기의 최대 크기 매개변수를"
+note = "Plausible's size schedule and default; discards are not reported"
+part = "타입이 있는 식 9"
+
+[[prose]]
+after = 36
+coq = "조건부 생성기는 흔히 `option`을 반환해서"
+note = "Plausible generators fail by throwing"
+part = "타입이 있는 식 생성하기 1"
+
+[[prose]]
+after = 36
+coq = "꼴의 타입을 가진 생성기 두 개를 연결하려면"
+note = "Gen's bind already propagates failure; no bindGenOpt"
+part = "타입이 있는 식 생성하기 2"
+
+[[prose]]
+after = 37
+coq = "QuickChick은 이중 화살표를 쓰는 명시적인 모나드 표기법을 도입합니다."
+note = "BindOptNotation is dropped"
+part = "타입이 있는 식 생성하기 3"
+
+[[prose]]
+after = 40
+coq = "모나드의 `ret`임에 유의하세요."
+note = "no GOpt"
+part = "타입이 있는 식 생성하기 6"
+
+[[prose]]
+after = 42
+coq = "이제 (옵션) 생성기들의 리스트에서"
+note = "freq → Gen.frequency, oneOf → Gen.oneOf; no option generators"
+part = "타입이 있는 식 생성하기 8"
+
+[[prose]]
+after = 42
+coq = "대신 `backtrack`이라는 새 조합기를 도입합니다."
+note = "Plausible provides Gen.backtrack"
+part = "타입이 있는 식 생성하기 9"
+
+[[prose]]
+after = 43
+coq = "고른 생성기가 실패하면(즉 `None`을 내놓으면)"
+note = "Gen.backtrack catches thrown errors"
+part = "타입이 있는 식 생성하기 11"
+
+[[prose]]
+after = 47
+coq = "이런 속성은 `forAll`을 써서 인코딩할 수 있습니다."
+note = "Plausible's ∀ generates each variable independently; bundle into TypedExp"
+part = "타입이 있는 식 생성하기 13"
+
+[[prose]]
+after = 48
+coq = "_Logical Foundations_의 원래 Imp 언어에서는"
+note = "the Lean edition's Imp chapter"
+part = "값 1"
+
+[[prose]]
+after = 49
+coq = "값에 대한 타이핑 관계와 그 Dec 인스턴스"
+note = "Dec → Decidable"
+part = "값 2"
+
+[[prose]]
+after = 52
+coq = "QuickChick 조합기 `sequenceGen`"
+note = "sequenceGen → List.mapM"
+part = "상태 1"
+
+[[prose]]
+after = 52
+coq = "그러면 `sequenceGen` 조합기가 그 생성기들을 모두 차례로 연결해"
+note = "List.mapM"
+part = "상태 2"
+
+[[prose]]
+after = 54
+coq = "QuickChick을 써서 이런 _변이_를 집어넣고"
+note = "the next chapter, QuickChickTool, automates mutation testing with qctool; here it is done by hand first"
+part = "평가 1"
+
+[[prose]]
+after = 55
+coq = "이 속성을 테스트하기 위해 알맞은 검사기를 만듭니다."
+note = "bundle into SoundnessCase; Bool property; no shrinking first"
+part = "평가 2"
+
+[[prose]]
+after = 57
+coq = "식이 타입이 잘못된 무언가로 축소되어 버렸습니다!"
+note = "Plausible's derived shrinker; the property instead of a Checker"
+part = "식의 축소 2"
+
+[[prose]]
+after = 62
+coq = "축소기를 옵션 식으로 끌어올리기 위해"
+note = "liftShrink over the bundled case"
+part = "다시 건전성으로 1"
+
+[[prose]]
+after = 65
+coq = "(물론 유도된 `Show` 인스턴스는 이 표기법을 쓰지 않습니다!)"
+note = "no notations for commands in the Lean edition"
+part = "타입이 올바른 프로그램 1"
+
+[[prose]]
+after = 66
+coq = "보조정리 몇 개와 맞춤형 택틱 하나가"
+note = "no Ltac solve_det"
+part = "타입이 올바름에 대한 결정 가능 인스턴스 1"
+
+[[prose]]
+after = 73
+coq = "QuickChick은 아주 활발하게 개발되고 있습니다."
+note = "about QuickChick, as the Rocq edition's tool"
+part = "자동화 (다시 보기) 1"
+
+[[prose]]
+after = 73
+coq = "지금 QuickChick이 할 수 있는 몇 가지를 간단히 시연해 보겠습니다."
+note = "Plausible derives only for inductive types"
+part = "자동화 (다시 보기) 2"
+
+[[prose]]
+after = 74
+coq = "QuickChick에는 이런 생성기, 즉 귀납적으로 정의된 속성을 만족하는 자료 구조를 위한 생성기를"
+note = "QCDerive ArbitrarySizedSuchThat has no Plausible counterpart"
+part = "자동화 (다시 보기) 3"
+
+[[prose]]
+after = 75
+coq = "is defined."
+note = "the derivation is dropped"
+part = "자동화 (다시 보기) 5"
+
+[[prose]]
+after = 75
+coq = "(이름을 조금 바꾸고 형식을 다시 맞춘 뒤)"
+note = "the Print is dropped"
+part = "자동화 (다시 보기) 6"
+
+[[prose]]
+after = 76
+coq = "생성기보다 꽤 장황한 버전이지만"
+note = "said in the passage after block 74"
+part = "자동화 (다시 보기) 9"
+
+[[prose]]
+after = 76
+coq = "게다가 QuickChick은 DecOpt 인스턴스와"
+note = "Decidable instances are written by hand"
+part = "자동화 (다시 보기) 10"
+
+[[prose]]
+after = 77
+coq = "QuickChick은 술어를 만족하는 데이터의 생성을 자동화하기 위한 타입클래스를 제공합니다."
+note = "the classes are QuickChick's; ported to show their shape"
+part = "생성을 위한 타입클래스 (더 알아보기) 1"
+
+[[prose]]
+after = 82
+coq = "이제 QuickChick은 타입클래스 해소 메커니즘을 활용"
+note = "Plausible has no such mechanism"
+part = "\"SuchThat\" 타입클래스 사용하기 1"
+
+[[prose]]
+after = 83
+coq = "\"0 discards\"에 주목하세요."
+note = "Plausible discards silently"
+part = "\"SuchThat\" 타입클래스 사용하기 3"
+
+[[fence]]
+after = 56
+coq = "*** Failed after 8 tests and 0 shrinks. (0 discards)"
+note = "the output is pinned under the Lean block"
+part = "평가 3"
+
+[[fence]]
+after = 57
+coq = "*** Failed after 28 tests and 7 shrinks. (0 discards)"
+note = "the output is pinned under the Lean block"
+part = "식의 축소 1"
+
+[[fence]]
+after = 64
+coq = "*** Failed after 8 tests and 1 shrinks. (0 discards)"
+note = "the output is pinned under the Lean block"
+part = "다시 건전성으로 2"
+
+[[fence]]
+after = 76
+coq = "GenSizedSuchThathas_type_value = fun T : ty =>"
+note = "QuickChick's derived generator; dropped with the Print"
+part = "자동화 (다시 보기) 8"
+
+[[fence]]
+after = 83
+coq = "+++ Passed 10000 tests (0 discards)"
+note = "the output is pinned under the Lean block"
+part = "\"SuchThat\" 타입클래스 사용하기 2"
+
+[blocks]
+L001 = { coq = "-", reason = "opens the chapter namespace, Plausible and the QC chapter's `vectorOf` and `elems`, as Coq's `From QuickChick Require Import QuickChick` and `From QC Require Import QC`" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6", exercise = "genId" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17" }
+L019 = { coq = "18" }
+L020 = { coq = "19" }
+L021 = { coq = "20" }
+L022 = { coq = "21" }
+L023 = { coq = "25" }
+L024 = { coq = "26" }
+L025 = { coq = "27" }
+L026 = { coq = "28" }
+L027 = { coq = "29" }
+L028 = { coq = "30" }
+L029 = { coq = "31" }
+L030 = { coq = "32" }
+L031 = { coq = "33" }
+L032 = { coq = "34" }
+L033 = { coq = "35" }
+L034 = { coq = "36", exercise = "arbitraryExp" }
+L035 = { coq = "37" }
+L036 = { coq = "39" }
+L037 = { coq = "40" }
+L038 = { coq = "41" }
+L039 = { coq = "42" }
+L040 = { coq = "43" }
+L041 = { coq = "44" }
+L042 = { coq = "45" }
+L043 = { coq = "46" }
+L044 = { coq = "47" }
+L045 = { coq = "48" }
+L046 = { coq = "49" }
+L047 = { coq = "50" }
+L048 = { coq = "51" }
+L049 = { coq = "52" }
+L050 = { coq = "53" }
+L051 = { coq = "54" }
+L052 = { coq = "55" }
+L053 = { coq = "56" }
+L054 = { coq = "56" }
+L055 = { coq = "57" }
+L056 = { coq = "57" }
+L057 = { coq = "58" }
+L058 = { coq = "59" }
+L059 = { coq = "60" }
+L060 = { coq = "61" }
+L061 = { coq = "62" }
+L062 = { coq = "63" }
+L063 = { coq = "64" }
+L064 = { coq = "65" }
+L065 = { coq = "66" }
+L066 = { coq = "67" }
+L067 = { coq = "68" }
+L068 = { coq = "69", exercise = "arbitrary_well_typed_com" }
+L069 = { coq = "70" }
+L070 = { coq = "71" }
+L071 = { coq = "72", exercise = "well_typed_state_never_stuck" }
+L072 = { coq = "73" }
+L073 = { coq = "74" }
+L074 = { coq = "78" }
+L075 = { coq = "79" }
+L076 = { coq = "80" }
+L077 = { coq = "81" }
+L078 = { coq = "82" }
+L079 = { coq = "83" }
+L080 = { coq = "84", reason = "closes the chapter namespace in place of the Coq timestamp" }

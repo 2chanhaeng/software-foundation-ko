@@ -1,0 +1,260 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "LF.Extraction"
+coq = "lf/extraction.typ"
+source = "recovered on 2026-12-23 from the side file and port that integrate.py kept when it integrated the chapter (side file last changed 2026-12-22 23:36)"
+comments = '''
+# Side file of the port LF.Extraction (see lean/PORTING.md, 5.6).
+#
+# Coq's chapter is about extraction to OCaml, which Lean does not need: Lean
+# compiles its definitions itself (through C), runs them with `#eval`, and
+# builds executables from a `main : IO Unit`. The Lean edition keeps the
+# chapter's purpose (running the verified Imp evaluator and the parser as a
+# real program) and its sections, and rewrites the prose accordingly.
+# Every inline code span of the Coq prose lies in a rewritten passage.
+# Plain (language-less) fences of the Coq prose: `sfl.py` neither numbers them
+# as Coq blocks nor sees them as prose (see LF/ImpCEvalFun.toml).
+'''
+
+[[deviation]]
+coq = 1
+what = "dropped (extraction setup); prose rewritten"
+why = "Lean compiles definitions itself; there is no target language to choose"
+part = "Extraction 4"
+
+[[deviation]]
+coq = 3
+what = "`Extraction \"imp1.ml\" ceval_step.` → `#eval testCeval …` with its output; the prose points to the C file Lake generates (.lake/build/ir/LF/ImpCEvalFun.c)"
+why = "Lean runs definitions directly; the generated C is the counterpart of imp1.ml"
+part = "Extraction 8"
+
+[[deviation]]
+coq = 4
+what = "`Extract Inductive bool` dropped; the prose explains Bool's representation"
+why = "no user-level control of inductive representations in Lean"
+part = "Extraction 13"
+
+[[deviation]]
+coq = 5
+what = "`Extract Inductive nat ⇒ \"int\"` → an #eval of a 10 000-iteration Imp loop with cevalStep; the prose explains that Nat is a machine/arbitrary-precision integer and that matching on 0/n+1 compiles to the Coq recursor's test"
+why = "Lean's compiler represents Nat that way by itself"
+part = "Extraction 15"
+
+[[deviation]]
+coq = 6
+what = "`Extract Constant plus/mult/eqb` → recall blocks restating core's `Nat.add` and `Nat.mul` with their `@[extern]` attributes (without the `@&` borrow annotations and `instance_reducible`)"
+why = "`@[extern]` is Lean's counterpart of Extract Constant; the recall check compares the definitions (it does not check the attribute, whose names were checked against the v4.37.1 source by hand)"
+part = "Extraction 17"
+
+[[deviation]]
+coq = 7
+what = "`Extract Constant minus ⇒ \"( - )\"` → `@[implemented_by natSubFast] def natSub` with natSubFast computing in UInt64 (wraps around below 0 and above 2^64)"
+why = "`@[implemented_by]` is the unchecked replacement whose correctness is the user's responsibility, as Extract Constant is; the Coq question (why is it confusing?) stays a question"
+part = "Extraction 19"
+
+[[deviation]]
+coq = 8
+what = "dropped (second extraction run); the prose points to lean_nat_dec_eq/lean_nat_sub in ImpCEvalFun.c and lean_nat_add/sub/mul in Imp.c"
+why = "nothing to re-extract"
+part = "Extraction 20"
+
+[[deviation]]
+coq = 9
+what = "`Require Import ExtrOcamlBasic/ExtrOcamlString` → `open ImpParser`"
+why = "Lean's String needs no mapping; the parser is used directly"
+part = "완전한 예제 4"
+
+[[deviation]]
+coq = 10
+what = "`Extract Inductive sumbool` dropped"
+why = "Decidable is compiled to Bool"
+part = "완전한 예제 6"
+
+[[deviation]]
+coq = 11
+what = "`Extraction \"imp.ml\" empty_st ceval_step parse.` → the driver written in Lean (test, main; a port of impdriver.ml with capitalized variables W X Y Z), plus an added `#eval main` block with its output"
+why = "Lean needs no extraction; the driver Coq writes in OCaml is ordinary Lean code"
+part = "완전한 예제 8"
+
+[[drop]]
+coq = "1"
+reason = "Coq's extraction setup (`Require Extraction`, output directory, target language); Lean compiles every definition itself, through C, so there is nothing to set up (the prose says so)"
+part = "Extraction 4"
+
+[[drop]]
+coq = "4"
+reason = "Lean has no user-level `Extract Inductive`: the compiler itself represents `Bool` as a C `uint8_t` (the prose says so)"
+part = "Extraction 13"
+
+[[drop]]
+coq = "8"
+reason = "no second extraction run in Lean; the prose points to the generated C code instead"
+part = "Extraction 20"
+
+[[drop]]
+coq = "10"
+reason = "Lean's `Decidable` (`if x = t`) is compiled to `Bool` already; nothing to configure (the prose says so)"
+part = "완전한 예제 6"
+
+[[prose]]
+after = 0
+coq = "= Extraction: Rocq에서 OCaml 추출하기 <lf-Extraction>"
+note = "chapter title: the Lean edition runs Lean definitions as programs instead of extracting them"
+token = "장 제목"
+
+[[prose]]
+after = 0
+coq = "== 기본 추출 <lf-Extraction-lab498>"
+note = "section title"
+part = "Extraction 1"
+
+[[prose]]
+after = 0
+coq = "가장 단순한 형태로 보면, Rocq로 작성한 프로그램에서 효율적인 프로그램을 추출하는 일은 아주 간단합니다."
+note = "Lean needs no extraction: definitions are compiled and runnable"
+part = "Extraction 2"
+
+[[prose]]
+after = 0
+coq = "먼저 어떤 언어로 추출할지 정합니다."
+note = "no target language to choose: Lean compiles through C (Coq block 1, the extraction setup, is dropped)"
+part = "Extraction 3"
+
+[[prose]]
+after = 1
+coq = "이제 Rocq 환경에 몇 가지 정의를 불러옵니다."
+note = "the Lean block opens ImpCEvalFun's namespace; the import is not shown in the Lean edition"
+part = "Extraction 5"
+
+[[prose]]
+after = 2
+coq = "마지막으로, 추출할 정의의 이름과 추출된 코드를 담을 파일의 이름을 Rocq에 알려 줍니다."
+note = "no Extraction command: #eval runs the definition"
+part = "Extraction 7"
+
+[[prose]]
+after = 3
+coq = "Rocq에서 이 명령을 처리하면 `ceval_step`의 추출된 버전과"
+note = "the counterpart of imp1.ml is the C file Lake leaves in .lake/build/ir/"
+part = "Extraction 9"
+
+[[prose]]
+after = 3
+coq = "== 특정 타입의 추출 제어하기 <lf-Extraction-lab499>"
+note = "section title"
+part = "Extraction 10"
+
+[[prose]]
+after = 3
+coq = "특정 `Inductive` 정의를 지정한 OCaml 타입으로 추출하도록 Rocq에 지시할 수 있습니다."
+note = "Lean has no Extract Inductive; the compiler represents some types specially (Coq block 4 is dropped)"
+part = "Extraction 11"
+
+[[prose]]
+after = 3
+coq = "- Rocq 타입 자체를 OCaml에서 어떻게 표현할지"
+note = "the list, in terms of C and of pattern matching"
+part = "Extraction 12"
+
+[[prose]]
+after = 4
+coq = "또한 열거 타입이 아닌 타입(생성자가 인자를 받는 타입)에 대해서는,"
+note = "Bool and Nat in compiled code; Nat matching compiles to the Coq recursor's `if n=0 then … else … (n-1)`; introduces the #eval of Coq block 5's place"
+part = "Extraction 14"
+
+[[prose]]
+after = 5
+coq = "정의된 상수를 특정 OCaml 항이나 연산자로 추출할 수도 있습니다."
+note = "the counterpart of Extract Constant is the @[extern] attribute; the recall blocks restate Nat.add and Nat.mul without the compiler annotations (`@&`, `instance_reducible`) of the core source"
+part = "Extraction 16"
+
+[[prose]]
+after = 6
+coq = "중요: 여러분이 증명하는 번역이 이치에 맞는지 확인하는 것은 전적으로 _여러분의 책임_입니다."
+note = "Lean does not check @[extern]/@[implemented_by] implementations; the tempting translation is Nat subtraction by UInt64 subtraction"
+part = "Extraction 18"
+
+[[prose]]
+after = 8
+coq = "`imp2.ml` 파일을 살펴보세요."
+note = "no imp2.ml: look at the C code of ImpCEvalFun and Imp instead (Coq block 8 is dropped)"
+part = "Extraction 21"
+
+[[prose]]
+after = 8
+coq = "추출한 평가기로 Imp 프로그램을 실행하려면,"
+note = "nothing is extracted"
+part = "완전한 예제 1"
+
+[[prose]]
+after = 8
+coq = "간단하게 하기 위해, 최종 상태에서 처음 네 개의 메모리 위치를 그대로 출력하는 방식으로 결과를 보여 주겠습니다."
+note = "the driver prints the variables W, X, Y, Z"
+part = "완전한 예제 2"
+
+[[prose]]
+after = 8
+coq = "또한 예제를 입력하기 쉽도록 `ImpParser` Rocq 모듈에서 파서도 추출해 봅시다."
+note = "no string mapping needed: Lean's String is native; the Lean block opens ImpParser"
+part = "완전한 예제 3"
+
+[[prose]]
+after = 9
+coq = "불리언의 변형도 하나 더 필요합니다."
+note = "Decidable is compiled to Bool; Coq block 10 (sumbool → bool) is dropped"
+part = "완전한 예제 5"
+
+[[prose]]
+after = 10
+coq = "추출하는 방법은 언제나와 같습니다."
+note = "the driver is written in Lean (Coq's impdriver.ml is OCaml, outside the chapter) and run with #eval"
+part = "완전한 예제 7"
+
+[[prose]]
+after = 11
+coq = "이제 생성된 Imp 평가기를 실행해 봅시다."
+note = "running the driver as a standalone program: a file with a top-level main"
+part = "완전한 예제 9"
+
+[[prose]]
+after = 11
+coq = "다음으로, 아래와 같이 구동 프로그램을 추출된 코드와 함께 컴파일하고 실행합니다."
+note = "the fence that follows is replaced by [[fence]] line 111"
+part = "완전한 예제 10"
+
+[[prose]]
+after = 11
+coq = "(`ocamlc`에 준 `-w` 플래그는 쓸데없는 경고 몇 개를 숨기기 위한 것일 뿐입니다.)"
+note = "explains lake env / --run, and how to build a native executable"
+part = "완전한 예제 12"
+
+[[prose]]
+after = 11
+coq = "함수가 적절한 의미에서 `ceval` 관계와 똑같이 동작함을 증명했으므로,"
+note = "Lean names; the trusted base is the Lean compiler and the extern/implemented_by implementations"
+part = "논의 1"
+
+[[prose]]
+after = 11
+coq = "추출에 대한 더 자세한 내용은 _Verified Functional Algorithms_"
+note = "points to Functional Programming in Lean for compiling Lean programs; keeps the pointer to VFA's Extract for Rocq's extraction"
+part = "더 나아가기 1"
+
+[[fence]]
+line = 111
+after = 11
+coq = "ocamlc -w -20 -w -26 -o impdriver imp.mli imp.ml impdriver.ml"
+note = "run the driver file with Lean"
+part = "완전한 예제 11"
+
+[blocks]
+L001 = { coq = "2" }
+L002 = { coq = "3" }
+L003 = { coq = "5" }
+L004 = { coq = "6" }
+L005 = { coq = "6" }
+L006 = { coq = "7" }
+L007 = { coq = "9" }
+L008 = { coq = "11" }
+L009 = { coq = "-", reason = "runs the driver; the Coq text compiles and runs impdriver.ml outside Rocq" }
+L010 = { coq = "12", reason = "closes the chapter namespace in place of the Coq timestamp" }

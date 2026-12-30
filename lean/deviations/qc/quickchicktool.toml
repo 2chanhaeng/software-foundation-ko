@@ -1,0 +1,369 @@
+# What the Lean manuscripts do not keep of a port: where its code differs
+# from the Coq chapter, and why (lean/PORTING.md, §5.10).
+module = "QC.QuickChickTool"
+coq = "qc/quickchicktool.typ"
+source = "integrate.py, 2026-12-23"
+comments = '''
+# Side file of the port QC.QuickChickTool (see lean/PORTING.md, 5.6).
+# The chapter presents qctool (lean/qctool), the command-line tool this
+# edition wrote for Lean and Plausible in place of QuickChick's `quickChick`.
+# Every command and output of the chapter is a real run of qctool in
+# lean/qctool/examples/stack-compiler, from a fresh copy (no
+# ../_qc_stack-compiler.tmp), in the chapter's order:
+#   lake exe qctool -color -seed 42
+#   lake exe qctool -color -seed 42 -s optimizations
+#   lake exe qctool -color -seed 42 -s stack_instructions
+# (colours stripped; the text equals a run without -color).
+"Exp.v" = …  # 익스프 닷 린
+"Stack.v" = …  # 스택 닷 린
+"quickChick" = …  # 큐시툴
+"APlus e₁ e₂" = …  # 플러스 이 일 이 이
+"Push" = …  # 푸시
+"eval e" = …  # 이 닷 이발
+'''
+
+[[deviation]]
+coq = 1
+what = "the chapter's tool: QuickChick's `quickChick` (OCaml, for Rocq with extraction) → `qctool` (lean/qctool), a Lake executable written in Lean for this edition, which tests with Plausible; the running example is lean/qctool/examples/stack-compiler (Exp.lean, Stack.lean), a Lean port of QuickChick's examples/stack-compiler; every command and output shown is a real run of qctool there with `-seed 42`, from a fresh copy, in the chapter's order"
+why = "Plausible has no command-line tool; the owner chose to write one so that the chapter could be ported"
+part = "산술식 2"
+
+[[deviation]]
+coq = 1
+what = "annotations `(*! … *)` → Lean block comments `/-? … -/`: `/-? section X -/`, `/-? section X extends Y Z -/` (one annotation for `(*! Section X *)(*! extends Y *)`, coq 10), `/-? test p -/` for `(*! QuickChick p. *)`, `/-? -/`, `/-?? name -/`, `/-? code -/` (coq 11–14, 18, 19); the prose explains the choice where the Coq text explains its exclamation mark"
+why = "the unmutated files must compile, so annotations must be plain Lean comments; `/-!` is Lean's module-doc syntax and `/--` declaration docs, a question mark means nothing to Lean"
+part = "산술식 2"
+
+[[deviation]]
+coq = 1
+what = "commands: `quickChick -color -top Stack [-s …]` → `lake exe qctool -color -seed 42 [-s …]`; `-top` dropped, `-seed 42` added"
+why = "qctool takes module names from file paths; Lean seeds its RNG at random, so the shown outputs need a fixed seed (QC-PORTING §4)"
+part = "산술식 2"
+
+[[deviation]]
+coq = 1
+what = "the outputs are qctool's: `lake build` with `Built X` lines and `lake env lean --run QCTop.lean` instead of make/COQC; 100 tests per property instead of 10000 (also the prose's 10000); Plausible's counter-examples (`e := …`, `issue: false does not hold`, 0 shrinks); the runs end with `Mutants killed: K of N`; later runs show no `Built` lines (Lake's artifact cache, prose of the first run and of `-s optimizations`)"
+why = "real output of the tool; 100 is Plausible's default numInst"
+part = "산술식 2"
+
+[[deviation]]
+coq = 2
+what = "exp/ANum/APlus/AMinus/AMult → Exp/num/plus/minus/mult; eval, optimize, optimizeCorrectProp in `namespace Exp`; the chapter's code is in `namespace QC.QuickChickTool` (the example files are at the top level, so the tool reports `Exp.optimizeCorrectProp` like the original's `Exp.optimize_correct_prop`)"
+why = "Lean conventions; the QC chapters' namespace"
+part = "exp"
+
+[[deviation]]
+coq = 3
+what = "`QCDerive (Arbitrary, Show) for exp` → `deriving instance Repr, Arbitrary, Shrinkable for Exp`"
+why = "Plausible derives Arbitrary and Shrinkable, Lean Repr (QC-PORTING's table)"
+part = "산술식 5"
+
+[[deviation]]
+coq = 6
+what = "`Definition optimize_correct_prop (e : exp) := … ?` → `def optimizeCorrectProp (e : Exp) : Bool`; compiles_correctly → compilesCorrectly likewise (coq 18); qctool tests `∀ e, p e = true`"
+why = "QC convention for Coq's boolean properties"
+part = "optimize_correct_prop"
+
+[[deviation]]
+coq = 7
+what = "the fence after the annotation (QuickChick's in-file run, `QuickChecking optimize_correct_prop`) → the two lines qctool prints for this test in the first run's base"
+why = "the annotation is a comment; the tool runs it"
+part = "optimize_correct_prop"
+
+[[deviation]]
+coq = 8
+what = "`QuickChick (fun e ⇒ eval (optimize e) = eval e?)` (a display) → a compiled `#eval Testable.check (∀ e : Exp, eval (optimize e) = eval e) { maxSize := 7 }` with its output"
+why = "the in-file run of the Lean edition; maxSize 7 for the derived generator of a recursive type (QC-PORTING)"
+part = "산술식 12"
+
+[[deviation]]
+coq = 15
+what = "the block also holds `end Exp`, the section annotation `/-? section stack_instructions extends arithmetic_expressions -/` and `namespace Stack`, as Stack.lean does; sinstr/SPush/SPlus/SMinus/SMult → SInstr/push/plus/minus/mult"
+why = "Lean conventions; the chapter's code follows the example files"
+part = "sinstr"
+
+[[deviation]]
+coq = 18
+what = "the `===>` fence after the block (QuickChick's failing run of the buggy compile) is dropped; an added error block runs `#eval Testable.check (∀ e : Exp, compilesCorrectly e) { randomSeed := some 42, maxSize := 7 }` with its output pinned"
+why = "QC-PORTING §4: a shown failing run is a seeded error block"
+part = "compiles_correctly"
+
+[[deviation]]
+coq = 19
+what = "the display is Stack.lean's compile as in the file; its mutation writes `[.plus]` where the original's writes `SPlus` (not a list, so that mutant would not compile)"
+why = "a mutant must compile to be tested; qctool reports one that does not as `Build failed for this mutant`"
+part = "저수준 스택 기계 3"
+
+[[deviation]]
+coq = 19
+what = "`-s stack` → `-s stack_instructions` (command and prose after coq 19)"
+why = "the original names the section stack_instructions (its prose before coq 15) but runs `-s stack`, which names no section"
+part = "저수준 스택 기계 3"
+
+[[deviation]]
+coq = 14
+what = "mutant numbers are fixed for the project (file order) and do not change with `-s`: the `-s optimizations` run tests mutants 0 and 1, the `-s stack_instructions` run 0 and 2; the original renumbers each run's mutants (its `-s optimizations` run calls Minus-Reverse mutant 0); the prose after coq 19 says so"
+why = "`-m N` then names the same mutant in every run"
+part = "변이 테스팅 9"
+
+[[deviation]]
+coq = 19
+what = "the flags section lists qctool's other flags and points to lean/qctool/README.md instead of linking QuickChickInterface's reference manual"
+why = "the Lean edition's QuickChickInterface is Plausible's manual, which has no such tool"
+part = "저수준 스택 기계 3"
+
+[[prose]]
+after = 0
+coq = "QuickChickTool: QuickChick 명령줄 도구"
+note = "the chapter presents qctool, this edition's tool for Lean and Plausible"
+token = "장 제목"
+
+[[prose]]
+after = 0
+coq = "테스팅을 지원하는 QuickChick 명령줄 도구를 소개합니다"
+note = "Plausible has no command-line tool; this edition wrote qctool"
+part = "개요 1"
+
+[[prose]]
+after = 0
+coq = "QuickChick 저장소의 `stack-compiler` 디렉터리"
+note = "the example is lean/qctool/examples/stack-compiler, a Lake project; files .lean"
+part = "개요 2"
+
+[[prose]]
+after = 0
+coq = "`-top` 플래그는 컴파일에 쓰일 이름공간을 지정하며"
+note = "-seed fixes the outputs; qctool needs no -top"
+part = "개요 4"
+
+[[prose]]
+after = 0
+coq = "효율적인 단 한 번의 추출로 한꺼번에 실행합니다"
+note = "qctool builds once instead of extracting; it writes QCTop.lean"
+part = "개요 7"
+
+[[prose]]
+after = 0
+coq = "원래 개발의 `Makefile`은 그대로 쓰고"
+note = "lake build + lean --run instead of make, extraction and ocamlbuild; reuse through Lake's artifact cache"
+part = "개요 8"
+
+[[prose]]
+after = 0
+coq = "맨 위의 몇몇 `Import` 다음에"
+note = "Exp.lean starts with one import and an open"
+part = "산술식 1"
+
+[[prose]]
+after = 1
+coq = "quickChick 섹션이 무엇이고"
+note = "qctool's sections are not Lean's `section`"
+part = "산술식 3"
+
+[[prose]]
+after = 2
+coq = "QuickChick이 생성기, 축소기, 프린터를 자동으로 유도해 줄 수 있습니다"
+note = "Plausible derives Arbitrary and Shrinkable, Lean derives Repr"
+part = "산술식 4"
+
+[[prose]]
+after = 7
+coq = "QuickChick 테스트 표기"
+note = "the annotations are qctool's"
+part = "산술식 7"
+
+[[prose]]
+after = 7
+coq = "앞 장들에서는 `QuickChick` 명령을 주석 안에 넣어 두고"
+note = "the Lean edition's chapters run #test / #eval Testable.check in the file; no extraction"
+part = "산술식 8"
+
+[[prose]]
+after = 7
+coq = "모든 QuickChick 명령을 모아 추출과 컴파일을"
+note = "qctool collects the test annotations; the tests run only when the tool runs"
+part = "산술식 9"
+
+[[prose]]
+after = 7
+coq = "느낌표로 시작한다는 점에 주목하세요"
+note = "qctool's annotations are `/-? … -/`; why not `(*! … *)`'s exclamation mark"
+part = "산술식 10"
+
+[[prose]]
+after = 7
+coq = "각 테스트 표기에는 `optimize_correct_prop`처럼"
+note = "names are resolved in the annotation's namespace; the tool adds the ∀ (and `= true`)"
+part = "산술식 11"
+
+[[prose]]
+after = 8
+coq = "바로 이럴 때 QuickChick의 섹션이 필요합니다"
+note = "qctool's sections"
+part = "섹션 1"
+
+[[prose]]
+after = 8
+coq = "QuickChick에는 두 가지 섹션 선언이 있습니다"
+note = "qctool's section declarations"
+part = "섹션 2"
+
+[[prose]]
+after = 10
+coq = "표준 인자(`-color`, `-top` `Stack`)에 더해"
+note = "the standard arguments are -color -seed 42; why no module is built"
+part = "섹션 7"
+
+[[prose]]
+after = 10
+coq = "QuickChick 명령줄 도구의 마지막 주요 기능은"
+note = "qctool"
+part = "변이 테스팅 1"
+
+[[prose]]
+after = 10
+coq = "속성이 10000번의 테스트를 통과한 것은"
+note = "Plausible (and qctool) run 100 tests by default"
+part = "변이 테스팅 2"
+
+[[prose]]
+after = 11
+coq = "QuickChick 변이체는 세 부분으로 이루어집니다"
+note = "qctool's mutants"
+part = "변이 테스팅 4"
+
+[[prose]]
+after = 12
+coq = "파서를 돕기 위해 느낌표 두 개로 시작합니다"
+note = "two question marks"
+part = "변이 테스팅 6"
+
+[[prose]]
+after = 13
+coq = "느낌표 하나짜리 QuickChick 표기에 담아 넣습니다"
+note = "one question mark; one mutant per mutation; how a one-line mutation is placed"
+part = "변이 테스팅 8"
+
+[[prose]]
+after = 17
+coq = "(QuickChick을 실행하지 않고도 찾아낼 수 있나요?)"
+note = "without running the tests"
+part = "저수준 스택 기계 1"
+
+[[prose]]
+after = 19
+coq = "`-s` `stack`을 써서 `stack` 섹션만 검사합니다"
+note = "the section is called stack_instructions (the original's -s stack names no section)"
+part = "저수준 스택 기계 4"
+
+[[prose]]
+after = 19
+coq = "두 변이체(확장 때문에 포함된"
+note = "stack_instructions; mutant numbers; the summary lines"
+part = "저수준 스택 기계 7"
+
+[[prose]]
+after = 19
+coq = "QuickChick 명령줄 도구의 플래그"
+note = "qctool's flags"
+part = "저수준 스택 기계 8"
+
+[[prose]]
+after = 19
+coq = "도구의 플래그에 대한 자세한 정보는"
+note = "qctool's flags are listed here and in lean/qctool/README.md; the Lean QuickChickInterface is Plausible's manual"
+part = "저수준 스택 기계 9"
+
+[[fence]]
+after = 0
+line = 19
+coq = "quickChick -color -top Stack"
+note = "qctool through Lake; -seed 42 instead of -top Stack"
+part = "개요 3"
+
+[[fence]]
+after = 0
+coq = "Testing mutant 2 (./Exp.v: line 20): Plus-copy-paste-error"
+note = "qctool's header for that mutant"
+part = "개요 5"
+
+[[fence]]
+after = 0
+line = 39
+coq = "Checking Stack.compiles_correctly..."
+note = "the base part of the first run"
+part = "개요 6"
+
+[[fence]]
+after = 7
+coq = "QuickChecking optimize_correct_prop"
+note = "what qctool prints for this test (the base of the first run)"
+part = "산술식 6"
+
+[[fence]]
+after = 10
+line = 174
+coq = "quickChick -color -top Stack -s optimizations"
+note = "the second run"
+part = "섹션 5"
+
+[[fence]]
+after = 10
+coq = "... etc ..."
+note = "the base part of the second run (no Built lines: Lake reuses the first run's builds)"
+part = "섹션 6"
+
+[[fence]]
+after = 14
+line = 242
+coq = "quickChick -color -top Stack -s optimizations"
+note = "the second run again"
+part = "변이 테스팅 10"
+
+[[fence]]
+after = 14
+coq = "Testing mutant 0 (./Exp.v: line 35): Minus-Reverse"
+note = "the mutants of the second run; mutant numbers are the project's"
+part = "변이 테스팅 11"
+
+[[fence]]
+after = 18
+coq = "QuickChecking compiles_correctly"
+note = "the failing run is the seeded error block added after Coq block 18"
+part = "저수준 스택 기계 2"
+
+[[fence]]
+after = 19
+coq = "quickChick -color -top Stack -s stack"
+note = "the third run"
+part = "저수준 스택 기계 5"
+
+[[fence]]
+after = 19
+coq = "Testing mutant 0 (./Stack.v: line 33): Wrong associativity"
+note = "the third run"
+part = "저수준 스택 기계 6"
+
+[blocks]
+L001 = { coq = "-", reason = "the chapter's namespace, as in every QC chapter; the code of lean/qctool/examples/stack-compiler is at the top level of its files" }
+L002 = { coq = "1" }
+L003 = { coq = "2" }
+L004 = { coq = "3" }
+L005 = { coq = "4" }
+L006 = { coq = "5" }
+L007 = { coq = "6" }
+L008 = { coq = "7" }
+L009 = { coq = "8" }
+L010 = { coq = "9" }
+L011 = { coq = "10" }
+L012 = { coq = "11" }
+L013 = { coq = "12" }
+L014 = { coq = "13" }
+L015 = { coq = "14" }
+L016 = { coq = "15" }
+L017 = { coq = "16" }
+L018 = { coq = "17" }
+L019 = { coq = "18" }
+L020 = { coq = "-", reason = "the failing run the Coq chapter shows after this block (===>), seeded" }
+L021 = { coq = "19" }
+L022 = { coq = "20", reason = "closes the chapter's namespaces in place of the timestamp" }

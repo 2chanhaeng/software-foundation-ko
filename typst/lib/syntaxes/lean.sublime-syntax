@@ -1,0 +1,180 @@
+%YAML 1.2
+---
+# A compact Lean 4 grammar, for typst-press's EPUB (syntect). The PDF does not
+# use it: Typst highlights ```lean blocks with its own bundled grammar, and
+# /lib/code.typ lists only the syntaxes that Typst lacks (Coq).
+#
+# Scopes follow coq.sublime-syntax, so that one stylesheet colours both:
+# keyword.other.command (commands), keyword.control (term keywords),
+# keyword.operator (binders, arrows, `:=`, `=>`), storage.modifier
+# (`private`, `partial` …), support.type.sort (`Type`, `Prop`),
+# support.function.tactic (tactics), entity.name.* (the name a command
+# defines), constant.language.sorry, meta.preprocessor (`@[…]`), comments
+# (which nest), strings and characters, numbers. Identifiers are
+# variable.other, which the stylesheet leaves plain.
+#
+# Tactics are named only where one starts: at the start of a line (after a
+# bullet `·`), after `by`, `;`, `<;>`, `<|>` and `=>`; in term code the same
+# words (`left`, `exact` …) are ordinary identifiers.
+name: Lean 4
+file_extensions: [lean, lean4]
+scope: source.lean
+
+variables:
+  ident_start: '(?![λΠΣ])[\p{L}_]'
+  ident_rest: '[\p{L}\p{N}_''!?]'
+  ident: '(?:{{ident_start}}{{ident_rest}}*|«[^»\n]*»)(?:\.(?:{{ident_start}}{{ident_rest}}*|«[^»\n]*»))*'
+  boundary: '(?![\p{L}\p{N}_''!?]|\.[\p{L}_«])'
+  defining: >-
+    (?x:def|theorem|lemma|abbrev|instance|example|opaque|axiom|macro|elab
+    |syntax|notation|infix|infixl|infixr|prefix|postfix|macro_rules
+    |elab_rules|declare_syntax_cat|initialize|builtin_initialize
+    |register_option|irreducible_def)
+  typedefining: '(?x:class\s+inductive|inductive|structure|class)'
+  commands: >-
+    (?x:import|open|export|namespace|section|end|variable|universe|universes
+    |set_option|attribute|mutual|deriving|instance|extends|where|run_cmd
+    |run_elab|run_meta|add_decl_doc|unseal|seal|compile_inductive
+    |termination_by|decreasing_by|partial_fixpoint|hiding|renaming)
+  modifiers: >-
+    (?x:private|protected|public|partial|unsafe|noncomputable|nonrec|local
+    |scoped|meta|reducible|irreducible)
+  keywords: >-
+    (?x:fun|let|have|show|from|suffices|calc|match|match_expr|with|if|then
+    |else|do|return|for|in|unless|while|repeat|break|continue|try|catch
+    |finally|mut|at|using|by|nomatch|nofun|forall|generalizing|only|bif|rec)
+  # After one of these a tactic may follow.
+  tactics: >-
+    (?x:intros?|rintro|obtain|rcases|cases|induction|inversion|injections?
+    |apply|apply_rules|exact|exacts|refine|refine'|rfl|simp|simp_all
+    |simp_arith|simpa|dsimp|rw|rewrite|erw|rwa|unfold|constructor|left|right
+    |exists|use|existsi|contradiction|exfalso|omega|lia|decide|native_decide
+    |trivial|assumption|specialize|generalize|revert|subst|subst_vars|split
+    |by_cases|by_contra|push_neg|ring|linarith|nlinarith|norm_num|congr
+    |funext|ext|symm|trans|solve_by_elim|aesop|done|skip|first|all_goals
+    |any_goals|case|next|rename_i|clear|rename|set|conv|change
+    |exact_mod_cast|fun_induction|fun_cases|infer_instance|show_term|trace
+    |trace_state|focus|iterate|repeat'|fail|fail_if_success|classical
+    |contrapose|absurd|unfold_let|delta|and_intros|norm_cast|push_cast
+    |positivity|gcongr|tauto|nth_rewrite|nth_rw|ac_rfl|with_reducible
+    |simp_wf|decreasing_tactic|decreasing_trivial|repeat|try)
+  tactic_end: '(?![\p{L}\p{N}_''.])'
+  # Binders and what separates a definition from its body are keywords of a
+  # kind; the arrows and connectives are left plain, as in the Coq grammar.
+  operators: '(?::=|=>|↦|∀|∃!|∃|λ|Π|Σ)'
+
+contexts:
+  main:
+    - include: comment
+    - match: '"'
+      scope: punctuation.definition.string.begin.lean
+      push: string
+    - match: '@\['
+      scope: punctuation.definition.attribute.begin.lean
+      push: attribute
+    - include: char
+    - match: '\b({{defining}})\b{{boundary}}(\s+)({{ident}})'
+      captures:
+        1: keyword.other.command.lean
+        3: entity.name.function.lean
+    - match: '\b({{typedefining}})\b{{boundary}}(\s+)({{ident}})'
+      captures:
+        1: keyword.other.command.lean
+        3: entity.name.type.lean
+    - match: '\b(namespace|section)\b{{boundary}}(\s+)({{ident}})'
+      captures:
+        1: keyword.other.command.lean
+        3: entity.name.namespace.lean
+    - match: '#[a-z_]+\b'
+      scope: keyword.other.command.lean
+    - match: '\b(sorry)\b{{boundary}}'
+      scope: constant.language.sorry.lean
+    - match: '\b(Type|Prop|Sort|SProp)\b{{boundary}}'
+      scope: support.type.sort.lean
+    # A tactic starts a line (after a bullet), or follows `by`, `;`, `<;>`,
+    # `<|>`, `=>`.
+    - match: '^(\s*(?:·\s*)?)({{tactics}}[?!]?){{tactic_end}}'
+      captures:
+        2: support.function.tactic.lean
+    - match: '\b(by)\b{{boundary}}(\s+)({{tactics}}[?!]?){{tactic_end}}'
+      captures:
+        1: keyword.control.lean
+        3: support.function.tactic.lean
+    - match: '(;|<;>|<\|>)(\s*)({{tactics}}[?!]?){{tactic_end}}'
+      captures:
+        1: punctuation.separator.lean
+        3: support.function.tactic.lean
+    - match: '(=>)(\s*)({{tactics}}[?!]?){{tactic_end}}'
+      captures:
+        1: keyword.operator.lean
+        3: support.function.tactic.lean
+    - match: '\b({{modifiers}})\b{{boundary}}'
+      scope: storage.modifier.lean
+    - match: '\b({{defining}}|{{typedefining}}|{{commands}})\b{{boundary}}'
+      scope: keyword.other.command.lean
+    - match: '\b({{keywords}})\b{{boundary}}'
+      scope: keyword.control.lean
+    - match: '{{operators}}'
+      scope: keyword.operator.lean
+    - match: '\b0[xX][0-9a-fA-F_]+\b'
+      scope: constant.numeric.hex.lean
+    - match: '\b0[bB][01_]+\b'
+      scope: constant.numeric.binary.lean
+    - match: '\b0[oO][0-7_]+\b'
+      scope: constant.numeric.octal.lean
+    - match: '\b[0-9][0-9_]*(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\b'
+      scope: constant.numeric.lean
+    - match: '{{ident}}'
+      scope: variable.other.lean
+    - match: '[^\s\p{L}\p{N}_]'
+      scope: punctuation.symbol.lean
+
+  comment:
+    - match: '/--|/-!'
+      scope: punctuation.definition.comment.begin.lean
+      push: doc-comment-body
+    - match: '/-'
+      scope: punctuation.definition.comment.begin.lean
+      push: comment-body
+    - match: '--.*$'
+      scope: comment.line.double-dash.lean
+
+  comment-body:
+    - meta_scope: comment.block.lean
+    - match: '/-'
+      scope: punctuation.definition.comment.begin.lean
+      push: comment-body
+    - match: '-/'
+      scope: punctuation.definition.comment.end.lean
+      pop: true
+
+  doc-comment-body:
+    - meta_scope: comment.block.documentation.lean
+    - match: '/-'
+      scope: punctuation.definition.comment.begin.lean
+      push: comment-body
+    - match: '-/'
+      scope: punctuation.definition.comment.end.lean
+      pop: true
+
+  string:
+    - meta_scope: string.quoted.double.lean
+    - match: '\\(?:[nrt\\"''0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}|\n)'
+      scope: constant.character.escape.lean
+    - match: '"'
+      scope: punctuation.definition.string.end.lean
+      pop: true
+
+  char:
+    - match: '''(?:[^\\''\n]|\\(?:[nrt\\"''0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|u\{[0-9a-fA-F]+\}))'''
+      scope: constant.character.lean
+
+  attribute:
+    - meta_scope: meta.preprocessor.attribute.lean
+    - match: '\]'
+      scope: punctuation.definition.attribute.end.lean
+      pop: true
+    - include: comment
+    - match: '"'
+      scope: punctuation.definition.string.begin.lean
+      push: string
