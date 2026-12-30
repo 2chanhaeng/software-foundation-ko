@@ -11,7 +11,8 @@
 //!    makes their ids unique, and checks their links ([`links`]);
 //! 4. [`epub`] and [`markdown`] write the outputs with the writers in
 //!    [`writers`] (the EPUB's stylesheet ending with the rules of the fonts
-//!    that the configuration names, [`fonts`]), and [`report`] says what
+//!    that the configuration names, [`fonts`]; its SVG images in
+//!    `currentColor` in the pages, [`figures`]), and [`report`] says what
 //!    happened.
 
 pub mod book;
@@ -20,6 +21,7 @@ pub mod config;
 pub mod dom;
 pub mod epub;
 pub mod error;
+pub mod figures;
 pub mod fonts;
 #[cfg(feature = "highlight")]
 pub mod highlight;

@@ -9,11 +9,12 @@ use crate::book::{self, Book};
 use crate::config;
 use crate::epub::{self, Package};
 use crate::error::{Error, Result};
+use crate::figures::Inlining;
 use crate::fonts;
-use crate::images::Images;
+use crate::images::{ImageFile, Images};
 use crate::input;
 use crate::markdown;
-use crate::model::{Block, Inline, MarkKind, Visit, plain_text, walk_page};
+use crate::model::{Block, Inline, MarkKind, Visit, images as images_of, plain_text, walk_page};
 use crate::report::{Counts, Warning};
 use crate::zip::{self, Timestamp};
 
@@ -362,6 +363,37 @@ fn highlight(_: &config::Book, book: Book) -> Result<(Book, Option<Highlighted>)
     Ok((book, None))
 }
 
+/// The SVG images in `currentColor` that stay `<img>` in the EPUB, each with
+/// why, at the first page that shows it.
+fn figure_warnings(book: &Book, images: &Images) -> Vec<Warning> {
+    let first_page = |file: &ImageFile| {
+        book.pages
+            .iter()
+            .find(|page| {
+                images_of(&walk_page(page)).iter().any(|image| {
+                    images
+                        .lookup(&page.path, &image.src)
+                        .is_ok_and(|found| found.name == file.name)
+                })
+            })
+            .map_or_else(|| "images".to_owned(), |page| page.path.clone())
+    };
+    images
+        .files
+        .iter()
+        .filter_map(|file| match epub::figure_of(file) {
+            Inlining::Image(Some(problem)) => Some(Warning::new(
+                first_page(file),
+                format!(
+                    "{} draws in currentColor but stays an <img> in the EPUB, as {problem}",
+                    file.name
+                ),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Makes the outputs of a book.
 pub fn run(settings: &config::Book, modified_override: Option<&str>) -> Result<Outcome> {
     let started = Instant::now();
@@ -402,6 +434,11 @@ pub fn run(settings: &config::Book, modified_override: Option<&str>) -> Result<O
         .problems()
         .into_iter()
         .map(|problem| Warning::new("images", problem));
+    let figure_warnings = if settings.epub.is_some() {
+        figure_warnings(&book, &images)
+    } else {
+        Vec::new()
+    };
     let epub = settings
         .epub
         .as_ref()
@@ -457,6 +494,7 @@ pub fn run(settings: &config::Book, modified_override: Option<&str>) -> Result<O
         .cloned()
         .chain(link_warnings)
         .chain(image_warnings)
+        .chain(figure_warnings)
         .chain(package_warnings)
         .collect();
     Ok(Outcome {
@@ -473,6 +511,50 @@ pub fn run(settings: &config::Book, modified_override: Option<&str>) -> Result<O
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn figures_that_stay_images_are_told() {
+        use crate::classes::Classes;
+        use crate::input::{Input, Kind};
+        use base64::Engine as _;
+        let uri = |svg: &str| {
+            format!(
+                "data:image/svg+xml;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(svg)
+            )
+        };
+        let styled = uri(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\">\
+             <path style=\"stroke: currentColor\" fill=\"currentColor\"/></svg>",
+        );
+        let plain = uri("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"/>");
+        let html = format!(
+            "<title>T</title><h1>T</h1><p><img src=\"{plain}\" alt=\"\"><img src=\"{styled}\" alt=\"\"></p>"
+        );
+        let input = Input {
+            kind: Kind::Bundle,
+            root: PathBuf::from("."),
+            entry: "index.html".into(),
+            documents: vec![("index.html".into(), crate::dom::parse(&html))],
+        };
+        let book = book::assemble(
+            &input,
+            book::Options {
+                classes: &Classes::default(),
+                pages: None,
+                split_depth: 1,
+            },
+        );
+        let images = Images::collect(&book.pages, &|_| None);
+        assert_eq!(
+            figure_warnings(&book, &images),
+            vec![Warning::new(
+                "index.html",
+                "img-002.svg draws in currentColor but stays an <img> in the EPUB, \
+                 as its <path> has style"
+            )]
+        );
+    }
 
     #[test]
     fn times_are_parsed() {

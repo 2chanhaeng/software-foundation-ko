@@ -4,21 +4,27 @@
 //! document in `OEBPS/`, one XHTML content document per page under
 //! `OEBPS/text/` (keeping the paths of the input, so `lf/Basics.html`
 //! becomes `text/lf/Basics.xhtml`), images under `OEBPS/images/`, and one
-//! stylesheet. The cover, when there is one, comes first. The archive is
-//! written by [`crate::zip`], with the `mimetype` file first and stored, and
-//! is checked ([`check`]) before it is returned.
+//! stylesheet. The cover, when there is one, comes first. SVG images drawn
+//! in `currentColor` are in their pages instead ([`crate::figures`]), and
+//! those pages have the `svg` property. The archive is written by
+//! [`crate::zip`], with the `mimetype` file first and stored, and is checked
+//! ([`check`]) before it is returned.
 
 pub mod check;
 pub mod cover;
 mod documents;
 
+use std::cell::Cell;
 use std::collections::HashSet;
 
 use crate::book::{Book, OutlineNode, Resolved};
 use crate::error::{Error, Result};
-use crate::images::Images;
+use crate::figures::{self, Inlining, Place};
+use crate::images::{ImageFile, Images};
 use crate::links;
-use crate::model::{Block, Href, Visit, plain_text, walk_blocks};
+use crate::model::{
+    Block, Href, Image, Visit, images as images_of, plain_text, walk_blocks, walk_page,
+};
 use crate::writers::{heading_shift, shifted, xhtml};
 use crate::xml;
 use crate::zip::{self, Entry, Method, Timestamp};
@@ -47,6 +53,8 @@ pub const XHTML_EXTENSION: &str = "xhtml";
 pub const DEFAULT_STYLESHEET: &str = include_str!("book.css");
 /// The characters a content document's path may keep from the input.
 const SAFE_PATH_CHARACTERS: &str = "-_./";
+/// The manifest property of content documents with SVG in them.
+pub const SVG_PROPERTY: &str = "svg";
 
 /// The metadata of the package document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -226,6 +234,45 @@ fn contents_title(book: &Book) -> Option<String> {
     })
 }
 
+/// What becomes of an image file in the pages ([`figures`]): the figure in
+/// them, or an `<img>`, with why when it is an SVG file that uses
+/// `currentColor`.
+pub fn figure_of(file: &ImageFile) -> Inlining {
+    if file.media_type == figures::SVG_MEDIA_TYPE {
+        let prefix = figures::id_prefix(1);
+        figures::inline(
+            &file.bytes,
+            &Place {
+                prefix: &prefix,
+                ..Place::default()
+            },
+        )
+    } else {
+        Inlining::Image(None)
+    }
+}
+
+/// The names of the image files that are figures in the pages, which the
+/// book does not hold as files.
+fn figure_names(images: &Images) -> HashSet<String> {
+    images
+        .files
+        .iter()
+        .filter(|file| matches!(figure_of(file), Inlining::Inline(_)))
+        .map(|file| file.name.clone())
+        .collect()
+}
+
+/// Whether a page has a figure in it.
+fn has_figure(book: &Book, images: &Images, figures: &HashSet<String>, index: usize) -> bool {
+    let page = &book.pages[index];
+    images_of(&walk_page(page)).iter().any(|image| {
+        images
+            .lookup(&page.path, &image.src)
+            .is_ok_and(|file| figures.contains(&file.name))
+    })
+}
+
 /// The content document of a page.
 fn content_document(
     book: &Book,
@@ -243,9 +290,30 @@ fn content_document(
             .ok()
             .map(|file| links::link(&format!("{IMAGE_DIRECTORY}/{}", file.name), None, from))
     };
+    // The page's SVG images so far, which number the ids of its figures.
+    let drawings = Cell::new(0_usize);
+    let figure = |image: &Image| {
+        let file = images
+            .lookup(&page.path, &image.src)
+            .ok()
+            .filter(|file| file.media_type == figures::SVG_MEDIA_TYPE)?;
+        drawings.set(drawings.get() + 1);
+        let prefix = figures::id_prefix(drawings.get());
+        let place = Place {
+            prefix: &prefix,
+            alt: &image.alt,
+            width: image.width.as_deref(),
+            height: image.height.as_deref(),
+        };
+        match figures::inline(&file.bytes, &place) {
+            Inlining::Inline(figure) => Some(figure),
+            Inlining::Image(_) => None,
+        }
+    };
     let writer = xhtml::Writer {
         link: &link,
         image: &image,
+        figure: &figure,
         shift: heading_shift(&page.blocks),
         ids: &book.ids[index],
     };
@@ -275,6 +343,14 @@ fn files(book: &Book, images: &Images, options: &Options<'_>) -> Vec<(String, Ve
         .collect();
     let image_ids: Vec<String> = (1..=images.files.len())
         .map(|n| format!("image-{n:03}"))
+        .collect();
+    let figure_names = figure_names(images);
+    // The image files of the book: those that are not figures in the pages.
+    let image_files: Vec<(&ImageFile, &String)> = images
+        .files
+        .iter()
+        .zip(&image_ids)
+        .filter(|(file, _)| !figure_names.contains(&file.name))
         .collect();
     let toc = NavEntry {
         href: links::link(&paths[0], None, NAVIGATION_DOCUMENT),
@@ -318,9 +394,17 @@ fn files(book: &Book, images: &Images, options: &Options<'_>) -> Vec<(String, Ve
         paths
             .iter()
             .zip(&page_ids)
-            .map(|(path, id)| documents::Item::new(id, path, "application/xhtml+xml")),
+            .enumerate()
+            .map(|(index, (path, id))| {
+                let item = documents::Item::new(id, path, "application/xhtml+xml");
+                if has_figure(book, images, &figure_names, index) {
+                    item.with(SVG_PROPERTY)
+                } else {
+                    item
+                }
+            }),
     )
-    .chain(images.files.iter().zip(&image_ids).map(|(file, id)| {
+    .chain(image_files.iter().map(|(file, id)| {
         documents::Item::new(
             id,
             &format!("{IMAGE_DIRECTORY}/{}", file.name),
@@ -364,7 +448,7 @@ fn files(book: &Book, images: &Images, options: &Options<'_>) -> Vec<(String, Ve
             Method::Deflated,
         )
     });
-    let image_files = images.files.iter().map(|file| {
+    let image_files = image_files.iter().map(|(file, _)| {
         (
             in_content(&format!("{IMAGE_DIRECTORY}/{}", file.name)),
             file.bytes.clone(),
@@ -474,6 +558,110 @@ mod tests {
             .map(|e| (e.label.as_str(), e.children.len()))
             .collect();
         assert_eq!(labels, vec![("a", 0), ("b", 1), ("d", 0)]);
+    }
+
+    /// The EPUB of one page of HTML, by the paths of its files.
+    fn epub_of(html: &str) -> Vec<(String, String)> {
+        use crate::classes::Classes;
+        use crate::input::{Input, Kind};
+        let input = Input {
+            kind: Kind::Bundle,
+            root: std::path::PathBuf::from("."),
+            entry: "index.html".into(),
+            documents: vec![("index.html".into(), crate::dom::parse(html))],
+        };
+        let book = crate::book::assemble(
+            &input,
+            crate::book::Options {
+                classes: &Classes::default(),
+                pages: None,
+                split_depth: 1,
+            },
+        );
+        let images = Images::collect(&book.pages, &|_| None);
+        let package = Package {
+            identifier: "urn:x".into(),
+            title: "T".into(),
+            language: "ko".into(),
+            authors: Vec::new(),
+            translators: Vec::new(),
+            publisher: None,
+            rights: None,
+            date: None,
+            description: None,
+            modified: Timestamp::from_unix(0),
+        };
+        let built = build(
+            &book,
+            &images,
+            &Options {
+                package: &package,
+                cover: None,
+                stylesheet: DEFAULT_STYLESHEET,
+                toc_depth: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(built.check.problems, Vec::<String>::new());
+        zip::read(&built.bytes)
+            .unwrap()
+            .into_iter()
+            .map(|file| (file.name, String::from_utf8_lossy(&file.data).into_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn figures_in_current_color_are_in_their_pages() {
+        use base64::Engine as _;
+        let uri = |svg: &str| {
+            format!(
+                "data:image/svg+xml;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(svg)
+            )
+        };
+        let drawing = uri(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\
+             <defs><marker id=\"m\"/></defs>\
+             <path d=\"M0 0\" stroke=\"currentColor\" marker-end=\"url(#m)\"/></svg>",
+        );
+        let plain = uri("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"/>");
+        let html = format!(
+            "<title>T</title><h1 id=\"t\">T</h1>\
+             <div class=\"diagram\"><img src=\"{drawing}\" alt=\"그림\" width=\"10\" height=\"10\"></div>\
+             <p><img src=\"{plain}\" alt=\"\"><img src=\"{drawing}\" alt=\"\"></p>"
+        );
+        let files = epub_of(&html);
+        let file = |name: &str| {
+            files
+                .iter()
+                .find(|(found, _)| found == name)
+                .map(|(_, text)| text.as_str())
+        };
+        let page = file("OEBPS/text/index.xhtml").unwrap();
+        assert!(page.contains(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"inline-image\" role=\"img\" \
+             aria-label=\"그림\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\">\
+             <defs><marker id=\"figure-1-m\"/></defs>"
+        ));
+        assert!(page.contains("marker-end=\"url(#figure-1-m)\""));
+        assert!(page.contains("<img src=\"../images/img-002.svg\" alt=\"\"/>"));
+        assert!(page.contains(
+            "aria-hidden=\"true\" width=\"100%\" viewBox=\"0 0 10 10\">\
+             <defs><marker id=\"figure-3-m\"/>"
+        ));
+        let opf = file("OEBPS/content.opf").unwrap();
+        assert!(opf.contains(
+            "<item id=\"page-0001\" href=\"text/index.xhtml\" media-type=\"application/xhtml+xml\" properties=\"svg\"/>"
+        ));
+        assert!(!opf.contains("img-001.svg"));
+        assert!(opf.contains("<item id=\"image-002\" href=\"images/img-002.svg\""));
+        assert!(file("OEBPS/images/img-001.svg").is_none());
+        assert!(file("OEBPS/images/img-002.svg").is_some());
+        assert!(
+            file("OEBPS/css/book.css")
+                .unwrap()
+                .contains(".inline-image")
+        );
     }
 
     #[test]

@@ -43,6 +43,9 @@ pub struct Writer<'a> {
     /// The address of an image from this page, or `None` when it cannot be
     /// shown.
     pub image: &'a dyn Fn(&str) -> Option<String>,
+    /// An image as a figure in the page ([`crate::figures`]), or `None`
+    /// when it is an `<img>`.
+    pub figure: &'a dyn Fn(&Image) -> Option<String>,
     /// How far headings move up.
     pub shift: u8,
     /// The ids of the page.
@@ -80,6 +83,7 @@ impl Writer<'_> {
         Writer {
             link: &no_link,
             image: self.image,
+            figure: self.figure,
             shift: self.shift,
             ids: self.ids,
         }
@@ -139,6 +143,9 @@ impl Writer<'_> {
     }
 
     fn image(&self, image: &Image) -> String {
+        if let Some(figure) = (self.figure)(image) {
+            return figure;
+        }
         match (self.image)(&image.src) {
             Some(address) => {
                 let size = [("width", &image.width), ("height", &image.height)]
@@ -487,6 +494,11 @@ fn no_link(_: &Href) -> Option<String> {
     None
 }
 
+/// The figure function of a writer that puts no image into the page.
+pub fn no_figure(_: &Image) -> Option<String> {
+    None
+}
+
 /// The class attribute of code: its language and its other classes.
 fn code_attributes(code: &Code) -> String {
     let classes: Vec<String> = code
@@ -519,9 +531,11 @@ mod tests {
             Href::Broken(_) => None,
         };
         let image = |src: &str| (src == "ok").then(|| "../images/img-001.svg".to_owned());
+        let figure = |image: &Image| (image.src == "drawing").then(|| "<svg/>".to_owned());
         Writer {
             link: &link,
             image: &image,
+            figure: &figure,
             shift: 2,
             ids: &ids,
         }
@@ -585,6 +599,26 @@ mod tests {
             writer_test(&blocks, &[]),
             "<h1 id=\"h\">T</h1>\n<div class=\"details sf-details\"><p class=\"details-summary\">S</p>\n\
              <p><span class=\"image-text\">그림</span></p></div>"
+        );
+    }
+
+    #[test]
+    fn figures_take_the_place_of_their_images() {
+        let image = |src: &str| {
+            Inline::Image(Image {
+                src: src.into(),
+                alt: "그림".into(),
+                width: Some("10".into()),
+                height: None,
+            })
+        };
+        let blocks = vec![Block::Para {
+            attrs: Attrs::default(),
+            children: vec![image("drawing"), image("ok")],
+        }];
+        assert_eq!(
+            writer_test(&blocks, &[]),
+            "<p><svg/><img src=\"../images/img-001.svg\" alt=\"그림\" width=\"10\"/></p>"
         );
     }
 

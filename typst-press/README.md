@@ -78,10 +78,26 @@ percent-encoded. The stylesheet names no font but the generic `monospace` of
 code, so that the reader's device chooses them, unless `[fonts]` names them
 (below).
 
+An SVG image drawn in `currentColor` goes into its page as `<svg>` instead of
+an `<img>`, which shows it as a document of its own where `currentColor` is
+black on any page: in the page, `currentColor` is the colour of the text,
+and pure black and white in the light and the dark scheme (`.inline-image`
+of the stylesheet). Only a safe part of SVG goes in: drawing and text
+elements, geometry and presentation attributes, references only to the
+drawing's own ids, and a `viewBox`; no script, event, style, class, link,
+image of its own, or foreign content, and no DTD. A drawing with anything
+else stays an `<img>`, with a warning. In the page its ids start with
+`figure-N-` (N counts the page's SVG images), it is named by the image's
+alternative text (`role="img"`, `aria-label`; hidden from screen readers
+without one), it takes the `<img>`'s `width` and `height` and scales with
+the page, and its page has the `svg` property. Such an image is not a file
+of the EPUB; the Markdown keeps it as a file, as before.
+
 Before it is written, the EPUB is checked: every XHTML file is well-formed,
 ids are unique per file, every reference between files (`a`, `img`, `link`)
-leads to a file of the book and, with a fragment, to an id in it, and the
-manifest lists exactly the files of the book. A problem is an error, not a
+leads to a file of the book and, with a fragment, to an id in it, the
+manifest lists exactly the files of the book, and it gives the `svg`
+property to exactly the pages with SVG in them. A problem is an error, not a
 warning. The archive is deterministic: `mimetype` first and stored, no extra
 fields, fixed times (`--modified`, else `SOURCE_DATE_EPOCH`, else `modified`,
 else `date`, else 1980-01-01).

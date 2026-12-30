@@ -3,13 +3,16 @@
 //! The port of verso-press's `VersoPress.Epub.Check`, widened: every XHTML
 //! file must be well-formed XML, ids must be unique in each file, every
 //! reference between the files of the book (`a`, `img`, `link`) must lead to
-//! a file of the book and, with a fragment, to an id in it, and the package
-//! document must list every file of the book and nothing else. EPUBCheck
-//! checks much more; this check runs every time and proves that no link
-//! dangles.
+//! a file of the book and, with a fragment, to an id in it, the package
+//! document must list every file of the book and nothing else, and it must
+//! give the `svg` property to exactly the XHTML files with SVG in them.
+//! EPUBCheck checks much more; this check runs every time and proves that no
+//! link dangles.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use super::SVG_PROPERTY;
+use crate::figures::SVG_NAMESPACE;
 use crate::links;
 
 /// The attributes that refer to files, by the elements that have them.
@@ -34,10 +37,11 @@ pub struct Report {
     pub problems: Vec<String>,
 }
 
-/// An XHTML file's ids and the references in it.
+/// An XHTML file's ids, the references in it, and whether it has SVG.
 struct Parsed {
     ids: HashSet<String>,
     references: Vec<String>,
+    has_svg: bool,
     problems: Vec<String>,
 }
 
@@ -50,6 +54,7 @@ fn parse(name: &str, text: &str) -> Parsed {
         Err(error) => Parsed {
             ids: HashSet::new(),
             references: Vec::new(),
+            has_svg: false,
             problems: vec![format!("{name}: not well-formed XML: {error}")],
         },
         Ok(document) => {
@@ -81,6 +86,9 @@ fn parse(name: &str, text: &str) -> Parsed {
             Parsed {
                 ids: unique,
                 references,
+                has_svg: elements
+                    .iter()
+                    .any(|node| node.tag_name().namespace() == Some(SVG_NAMESPACE)),
                 problems: repeated
                     .into_iter()
                     .map(|id| format!("{name}: the id {id} repeats"))
@@ -91,15 +99,26 @@ fn parse(name: &str, text: &str) -> Parsed {
 }
 
 /// The files that the package document lists, by their paths in the
-/// container.
-fn manifest(package: &str, package_path: &str) -> Result<Vec<String>, String> {
+/// container, with their properties.
+fn manifest(package: &str, package_path: &str) -> Result<Vec<(String, Vec<String>)>, String> {
     let document = roxmltree::Document::parse(package)
         .map_err(|error| format!("{package_path}: not well-formed XML: {error}"))?;
     Ok(document
         .descendants()
         .filter(|node| node.has_tag_name("item"))
-        .filter_map(|node| node.attribute("href"))
-        .filter_map(|href| links::join(package_path, &links::percent_decode(href)))
+        .filter_map(|node| {
+            let path = links::join(
+                package_path,
+                &links::percent_decode(node.attribute("href")?),
+            )?;
+            let properties = node
+                .attribute("properties")
+                .unwrap_or_default()
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect();
+            Some((path, properties))
+        })
         .collect())
 }
 
@@ -115,6 +134,7 @@ pub fn check(files: &[(String, Vec<u8>)], package_path: &str) -> Report {
                 Err(_) => Parsed {
                     ids: HashSet::new(),
                     references: Vec::new(),
+                    has_svg: false,
                     problems: vec![format!("{name}: not UTF-8")],
                 },
             };
@@ -164,7 +184,24 @@ pub fn check(files: &[(String, Vec<u8>)], package_path: &str) -> Report {
     };
     let manifest_problems = match listed {
         Err(problem) => vec![problem],
-        Ok(listed) => {
+        Ok(items) => {
+            let svg = items
+                .iter()
+                .filter_map(|(path, properties)| {
+                    let declared = properties.iter().any(|p| p == SVG_PROPERTY);
+                    let has_svg = xhtml.get(path.as_str()).is_some_and(|doc| doc.has_svg);
+                    match (has_svg, declared) {
+                        (true, false) => Some(format!(
+                            "{path} has SVG in it, but {package_path} does not give it the svg property"
+                        )),
+                        (false, true) => Some(format!(
+                            "{package_path} gives {path} the svg property, but it has no SVG in it"
+                        )),
+                        _ => None,
+                    }
+                })
+                .collect::<Vec<_>>();
+            let listed: Vec<String> = items.into_iter().map(|(path, _)| path).collect();
             let listed_set: HashSet<&str> = listed.iter().map(String::as_str).collect();
             let missing = listed
                 .iter()
@@ -187,7 +224,7 @@ pub fn check(files: &[(String, Vec<u8>)], package_path: &str) -> Report {
                 .into_iter()
                 .filter(|(_, count)| *count > 1)
                 .map(|(path, _)| format!("{package_path} lists {path} twice"));
-            missing.chain(unlisted).chain(twice).collect()
+            missing.chain(unlisted).chain(twice).chain(svg).collect()
         }
     };
     Report {
@@ -235,6 +272,28 @@ mod tests {
         assert_eq!(
             (report.documents, report.references, report.fragments),
             (2, 2, 2)
+        );
+    }
+
+    #[test]
+    fn svg_in_a_page_is_declared() {
+        let package = "<package><manifest><item href=\"text/a.xhtml\" properties=\"svg\"/>\
+            <item href=\"text/b.xhtml\"/><item href=\"text/c.xhtml\" properties=\"svg\"/>\
+            </manifest></package>";
+        let svg = "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body>\
+            <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"/></body></html>";
+        let files = vec![
+            file("OEBPS/content.opf", package),
+            file("OEBPS/text/a.xhtml", svg),
+            file("OEBPS/text/b.xhtml", svg),
+            file("OEBPS/text/c.xhtml", "<html><body><p/></body></html>"),
+        ];
+        assert_eq!(
+            check(&files, "OEBPS/content.opf").problems,
+            vec![
+                "OEBPS/text/b.xhtml has SVG in it, but OEBPS/content.opf does not give it the svg property",
+                "OEBPS/content.opf gives OEBPS/text/c.xhtml the svg property, but it has no SVG in it",
+            ]
         );
     }
 

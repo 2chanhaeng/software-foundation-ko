@@ -803,6 +803,7 @@ impl Writer<'_> {
         let writer = xhtml::Writer {
             link: self.link,
             image: self.image,
+            figure: &xhtml::no_figure,
             shift: self.shift,
             ids: &ids,
         };
