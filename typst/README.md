@@ -103,7 +103,7 @@ uv run tools/sf_typst.py --out /tmp/conv --share-report   # 후보 장마다 공
 |---|---|---|
 | `pdf` | `_typst/T/book.pdf` | `--no-pdf-tags`: 접근성 태그를 빼서 파일을 크게 줄임 |
 | `html` | `_typst/T/book.html` + `sf.css` | HTML 파일 하나 |
-| `bundle` | `_typst/T/site/` | 장마다 HTML 파일 하나 (`index.html`, `lf/index.html`, `lf/Basics.html` …), `sf.css` 포함 |
+| `bundle` | `_typst/T/bundle/`, `_typst/T/site/` | 장마다 HTML 파일 하나 (`index.html`, `lf/index.html`, `lf/Basics.html` …), `sf.css` 포함. `bundle/`은 Typst가 쓴 그대로(typst-press가 읽음), `site/`는 HTML 사이트: `currentColor`로 그린 그림을 `<img>` 대신 페이지 안의 `<svg>`로 넣어, 밝은 테마에서는 검정, 어두운 테마에서는 흰색으로 그립니다(`tools/sfko/typst_figures.py`) |
 | 공통 | `_typst/T/<형식>.log` | 그 빌드의 Typst 진단(경고·오류) 전부 |
 
 대상을 주지 않으면 `coq`와 `lean`을 빌드합니다. 기본 형식은 `pdf,html`. 실패한 빌드가

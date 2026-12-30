@@ -206,7 +206,8 @@ uv run tools/sf_typst_build.py                          # 두 판의 합본, PDF
 uv run tools/sf_typst_build.py coq/lf lean/vfa --format pdf   # 권 하나씩, 형식을 골라서
 ```
 
-결과는 `_typst/<대상>/book.pdf`, `book.html`, `site/`(bundle, `--format bundle`일 때)입니다. 대상은 판(`coq`,
+결과는 `_typst/<대상>/book.pdf`, `book.html`, `bundle/`과 `site/`(`--format bundle`일 때: Typst가 쓴
+bundle과, currentColor로 그린 그림을 페이지 안에 넣은 HTML 사이트)입니다. 대상은 판(`coq`,
 `lean`), 그 판의 권(`coq/plf`, `lean/plf` …), 견본(`sample/coq`)입니다.
 
 PDF의 글꼴은 빌드하는 기기에 설치된 글꼴에서 고르고(`--show-fonts`로 확인), HTML은 읽는 기기의

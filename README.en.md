@@ -255,8 +255,9 @@ uv run tools/sf_typst_build.py                                # both editions, P
 uv run tools/sf_typst_build.py coq/lf lean/vfa --format pdf   # single volumes, one format
 ```
 
-The outputs are `_typst/<target>/book.pdf`, `book.html` and `site/` (the
-bundle, with `--format bundle`). A target is an edition (`coq`, `lean`), one of its volumes
+The outputs are `_typst/<target>/book.pdf`, `book.html`, and `bundle/` and
+`site/` (with `--format bundle`: the bundle as Typst writes it, and the HTML
+site, whose figures drawn in currentColor are in their pages). A target is an edition (`coq`, `lean`), one of its volumes
 (`coq/plf`, `lean/plf`, …) or a sample (`sample/coq`).
 
 The PDFs take their fonts from those installed on the machine that builds

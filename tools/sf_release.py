@@ -12,7 +12,7 @@ and writes, for each edition (<book> is software-foundations-ko-<edition>):
 
     <book>.epub            the EPUB 3 book
     <book>.pdf             the PDF
-    <book>-html.zip        the bundle, a static HTML site, in <book>-html/
+    <book>-html.zip        the site, a static HTML site, in <book>-html/
     <book>-markdown.zip    the GitHub Markdown, in <book>-markdown/
 
 and notes.md, the release notes from .github/release-notes.md, whose

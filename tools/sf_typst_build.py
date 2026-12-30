@@ -22,8 +22,18 @@ Outputs, for a target T:
 
     _typst/T/book.pdf         paged
     _typst/T/book.html        one HTML file (and sf.css beside it)
-    _typst/T/site/            bundle: one HTML file per chapter
+    _typst/T/bundle/          bundle: one HTML file per chapter, as Typst
+                              writes it (what typst-press reads)
+    _typst/T/site/            the bundle as a site: figures drawn in
+                              currentColor are in their pages
     _typst/T/FORMAT.log       Typst's diagnostics for that format
+
+The site (sfko/typst_figures.py): Typst shows an image as ``<img>``, a
+document of its own, where ``currentColor`` is black on any page; in the
+site, a figure that draws with it is in the page as ``<svg>``, which the
+stylesheet colours black or white with the page's scheme.  A figure in
+``currentColor`` that cannot go into the page stays an ``<img>`` with a
+warning in the log.
 
 Fonts (typst/lib/fonts.typ, typst/README.md "글꼴"): with ``--fonts auto``
 (the default) the PDF takes the candidates of typst/lib/fonts.typ that are
@@ -54,6 +64,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
+from sfko.typst_figures import write_site
 from sfko.typst_fonts import (
     AUTO,
     FONT_KEYS,
@@ -85,6 +96,9 @@ SITE_STYLESHEET = (
     '{ import "/lib/fonts.typ": site-stylesheet; str(site-stylesheet()) }'
 )
 OUTPUT_NAMES = {"pdf": "book.pdf", "html": "book.html", "bundle": "site"}
+# Where Typst writes, where that is not the output: the bundle, which
+# finish() makes the site of.
+TYPST_OUTPUT_NAMES = {**OUTPUT_NAMES, "bundle": "bundle"}
 FORMAT_FLAGS = {
     "pdf": (),
     "html": ("--features", "html", "--format", "html"),
@@ -115,6 +129,10 @@ class Build:
     @property
     def output(self) -> Path:
         return OUTPUT_ROOT / self.target / OUTPUT_NAMES[self.fmt]
+
+    @property
+    def typst_output(self) -> Path:
+        return OUTPUT_ROOT / self.target / TYPST_OUTPUT_NAMES[self.fmt]
 
     @property
     def log(self) -> Path:
@@ -163,7 +181,7 @@ def command(build: Build) -> tuple[str, ...]:
         *FORMAT_FLAGS[build.fmt],
         *(() if build.pdf_tags or build.fmt != "pdf" else ("--no-pdf-tags",)),
         str(TYPST_ROOT / build.target / ENTRY),
-        str(build.output),
+        str(build.typst_output),
     )
 
 
@@ -179,10 +197,11 @@ def count_diagnostics(log: str) -> tuple[int, int]:
 
 
 def prepare(build: Build) -> None:
-    """Clears the previous output of a build and makes its directory."""
+    """Clears the previous outputs of a build and makes their directory."""
     build.output.parent.mkdir(parents=True, exist_ok=True)
-    if build.output.is_dir():
-        shutil.rmtree(build.output)
+    for output in {build.typst_output, build.output}:
+        if output.is_dir():
+            shutil.rmtree(output)
 
 
 def typst_output(*args: str) -> str:
@@ -205,14 +224,21 @@ def site_stylesheet(fonts: tuple[str, ...]) -> str:
     )
 
 
-def finish(build: Build) -> None:
-    """Puts the stylesheet next to a one-file HTML output."""
+def finish(build: Build) -> tuple[str, ...]:
+    """Puts the stylesheet next to a one-file HTML output, and makes the
+    site of a bundle; its warnings, as Typst's short diagnostics."""
     if build.fmt == "html":
         target = build.output.parent / STYLESHEET.name
         if build.site_fonts:
             target.write_text(site_stylesheet(build.fonts), encoding="utf-8")
         else:
             shutil.copyfile(STYLESHEET, target)
+    if build.fmt == "bundle":
+        return tuple(
+            f"warning: {problem}"
+            for problem in write_site(build.typst_output, build.output)
+        )
+    return ()
 
 
 def run(build: Build) -> Result:
@@ -222,12 +248,11 @@ def run(build: Build) -> Result:
     done = subprocess.run(
         command(build), capture_output=True, text=True, check=False
     )
-    seconds = time.monotonic() - started
-    log = done.stdout + done.stderr
-    build.log.write_text(log, encoding="utf-8")
     ok = done.returncode == 0
-    if ok:
-        finish(build)
+    notes = finish(build) if ok else ()
+    seconds = time.monotonic() - started
+    log = done.stdout + done.stderr + "".join(f"{n}\n" for n in notes)
+    build.log.write_text(log, encoding="utf-8")
     warnings, errors = count_diagnostics(log)
     return Result(build, ok, seconds, warnings, errors)
 
